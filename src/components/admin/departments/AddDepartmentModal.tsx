@@ -114,7 +114,7 @@ export function AddDepartmentModal({
         <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto p-4 sm:p-6">
           {/* Backdrop */}
           <motion.div
-            className="fixed inset-0 bg-[#0F2D4A]/40 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -129,14 +129,14 @@ export function AddDepartmentModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="add-dept-title"
-            className="relative z-10 w-full max-w-[480px] rounded-2xl border border-line bg-white p-6 shadow-pop"
+            className="relative z-10 w-full max-w-[480px] rounded-2xl border border-line bg-white dark:bg-surface p-6 shadow-pop"
             {...(reduce ? {} : modalMotion)}
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h2
                 id="add-dept-title"
-                className="text-[16px] font-bold text-[#0F2D4A]"
+                className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground"
               >
                 Add New Department
               </h2>
@@ -144,7 +144,7 @@ export function AddDepartmentModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] transition hover:bg-surface-subtle hover:text-[#0F2D4A]"
+                className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-surface-subtle hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
               >
                 <X size={16} />
               </button>
@@ -156,9 +156,9 @@ export function AddDepartmentModal({
               <div>
                 <label
                   htmlFor="new-dept-name"
-                  className="mb-1 block text-[11.5px] font-semibold text-[#0F2D4A]"
+                  className="mb-1 block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground"
                 >
-                  Department Name <span className="text-[#EF4444]">*</span>
+                  Department Name <span className="text-[#EF4444] dark:text-[#FB7185]">*</span>
                 </label>
                 <input
                   id="new-dept-name"
@@ -170,14 +170,14 @@ export function AddDepartmentModal({
                   }}
                   placeholder="e.g. Cardiology"
                   className={cn(
-                    "h-10 w-full rounded-xl border bg-white px-3.5 text-[12.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:ring-2",
+                    "h-10 w-full rounded-xl border bg-white dark:bg-surface px-3.5 text-[13.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:ring-2",
                     errors.name
                       ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/15"
-                      : "border-line focus:border-[#0A9189] focus:ring-[#0A9189]/15",
+                      : "border-line focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-[#0A9189]/15",
                   )}
                 />
                 {errors.name && (
-                  <p className="mt-1 text-[11px] font-medium text-[#EF4444]">
+                  <p className="mt-1 text-[12px] font-medium text-[#EF4444] dark:text-[#FB7185]">
                     {errors.name}
                   </p>
                 )}
@@ -188,16 +188,16 @@ export function AddDepartmentModal({
                 <div className="mb-1 flex items-center justify-between">
                   <label
                     htmlFor="new-dept-desc"
-                    className="block text-[11.5px] font-semibold text-[#0F2D4A]"
+                    className="block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground"
                   >
-                    Description <span className="text-[#EF4444]">*</span>
+                    Description <span className="text-[#EF4444] dark:text-[#FB7185]">*</span>
                   </label>
                   <span
                     className={cn(
-                      "text-[10.5px]",
+                      "text-[12.5px]",
                       description.length > 200
-                        ? "font-bold text-[#EF4444]"
-                        : "text-[#7A8B9C]",
+                        ? "font-bold text-[#EF4444] dark:text-[#FB7185]"
+                        : "text-[#7A8B9C] dark:text-foreground-muted",
                     )}
                   >
                     {description.length}/200
@@ -214,14 +214,14 @@ export function AddDepartmentModal({
                   }}
                   placeholder="Brief description of the department and its services..."
                   className={cn(
-                    "w-full resize-none rounded-xl border bg-white p-3 text-[12px] leading-relaxed text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:ring-2",
+                    "w-full resize-none rounded-xl border bg-white dark:bg-surface p-3 text-[12px] leading-relaxed text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:ring-2",
                     errors.description
                       ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/15"
-                      : "border-line focus:border-[#0A9189] focus:ring-[#0A9189]/15",
+                      : "border-line focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-[#0A9189]/15",
                   )}
                 />
                 {errors.description && (
-                  <p className="mt-1 text-[11px] font-medium text-[#EF4444]">
+                  <p className="mt-1 text-[12px] font-medium text-[#EF4444] dark:text-[#FB7185]">
                     {errors.description}
                   </p>
                 )}
@@ -229,7 +229,7 @@ export function AddDepartmentModal({
 
               {/* Icon Selector */}
               <div>
-                <label className="mb-1.5 block text-[11.5px] font-semibold text-[#0F2D4A]">
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   Icon
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
@@ -246,8 +246,8 @@ export function AddDepartmentModal({
                         className={cn(
                           "relative grid h-11 w-11 place-items-center rounded-xl border transition",
                           isSelected
-                            ? "border-2 border-[#0A9189] bg-[#E6FAF7] shadow-sm"
-                            : "border-line bg-white hover:border-[#0A9189]/40 hover:bg-[#FAFDFD]",
+                            ? "border-2 border-[#0A9189] dark:border-primary bg-[#E6FAF7] dark:bg-primary/20 shadow-sm"
+                            : "border-line bg-white dark:bg-surface hover:border-[#0A9189] dark:border-primary/40 hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted",
                         )}
                       >
                         <DepartmentIcon
@@ -264,7 +264,7 @@ export function AddDepartmentModal({
                 <button
                   type="button"
                   onClick={() => setShowAllIcons((v) => !v)}
-                  className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#0A9189] hover:underline"
+                  className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark hover:underline"
                 >
                   {showAllIcons ? (
                     <>
@@ -283,13 +283,13 @@ export function AddDepartmentModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+                  className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-9 rounded-xl bg-[#0A9189] px-5 text-[12px] font-semibold text-white shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78]"
+                  className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
                 >
                   Create Department
                 </button>

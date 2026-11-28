@@ -39,7 +39,7 @@ export function AdminComingSoonProvider({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-full bg-navy px-4 py-2 text-[12.5px] font-medium text-white shadow-pop"
+          className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-full bg-navy px-4 py-2 text-[13.5px] font-medium text-white dark:border dark:border-border-strong dark:text-foreground shadow-pop"
         >
           {message}
         </div>

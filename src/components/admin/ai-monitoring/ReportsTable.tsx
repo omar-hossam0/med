@@ -54,19 +54,19 @@ function FilterSelect({
 }) {
   return (
     <label className={cn("block min-w-0", className)}>
-      <span className="mb-1 block text-[9px] text-[#7A8B9C]">{label}</span>
+      <span className="mb-1 block text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">{label}</span>
       <span className="relative block">
         <select
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-8 w-full appearance-none rounded-lg border border-line bg-white pl-2.5 pr-7 text-[10px] text-[#0F2D4A] outline-none transition hover:border-primary/30 focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+          className="h-8 w-full appearance-none rounded-lg border border-line bg-white dark:bg-surface pl-2.5 pr-7 text-[12px] text-[#0F2D4A] dark:text-foreground outline-none transition hover:border-primary/30 focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
         >
           {children}
         </select>
         <ChevronDown
           size={12}
           aria-hidden
-          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#9AA9B8]"
+          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#9AA9B8] dark:text-foreground-muted"
         />
       </span>
     </label>
@@ -287,15 +287,15 @@ export function ReportsTable({
             onClick={() => setTab(item.key)}
             aria-current={tab === item.key ? "page" : undefined}
             className={cn(
-              "relative pb-2 text-[10.5px] font-semibold transition",
-              tab === item.key ? "text-[#0A9189]" : "text-[#7A8B9C] hover:text-[#0F2D4A]",
+              "relative pb-2 text-[12.5px] font-semibold transition",
+              tab === item.key ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7A8B9C] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
             )}
           >
             {item.label} ({item.count.toLocaleString("en-US")})
             {tab === item.key && (
               <motion.span
                 layoutId="ai-report-tab-underline"
-                className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[#0A9189]"
+                className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[#0A9189] dark:bg-primary"
                 transition={reduce ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
               />
             )}
@@ -309,7 +309,7 @@ export function ReportsTable({
           <Search
             size={13}
             aria-hidden
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9AA9B8]"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9AA9B8] dark:text-foreground-muted"
           />
           <input
             type="search"
@@ -317,10 +317,10 @@ export function ReportsTable({
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search report ID, case reference, doctor, department, or status..."
             aria-label="Search nonclinical report fields"
-            className="h-8 w-full rounded-lg border border-line bg-[#FAFDFD] pl-8 pr-3 text-[10.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:bg-white focus:ring-2 focus:ring-[#0A9189]/15"
+            className="h-8 w-full rounded-lg border border-line bg-[#FAFDFD] dark:bg-surface-muted pl-8 pr-3 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:bg-white dark:bg-surface focus:ring-2 focus:ring-[#0A9189]/15"
           />
         </label>
-        <span className="hidden items-center gap-1 rounded-full bg-[#F1FBF9] px-2 py-1 text-[8.5px] font-semibold text-[#0A9189] sm:inline-flex">
+        <span className="hidden items-center gap-1 rounded-full bg-[#F1FBF9] dark:bg-primary/10 px-2 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark sm:inline-flex">
           <ShieldCheck size={10} />
           Restricted fields only
         </span>
@@ -379,16 +379,16 @@ export function ReportsTable({
           onClick={() => setAdvancedOpen((current) => !current)}
           aria-expanded={advancedOpen}
           className={cn(
-            "mt-[19px] inline-flex h-8 items-center justify-center gap-1.5 self-start rounded-lg border px-2.5 text-[10px] font-semibold transition sm:col-span-1",
+            "mt-[19px] inline-flex h-8 items-center justify-center gap-1.5 self-start rounded-lg border px-2.5 text-[12px] font-semibold transition sm:col-span-1",
             advancedOpen || activeFilterCount > 0
-              ? "border-[#0A9189]/30 bg-[#E6FAF7] text-[#0A9189]"
-              : "border-line bg-white text-[#5B6B7C] hover:bg-surface-subtle",
+              ? "border-[#0A9189] dark:border-primary/30 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+              : "border-line bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle",
           )}
         >
           <SlidersHorizontal size={12} />
           Filters
           {activeFilterCount > 0 && (
-            <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#0A9189] px-1 text-[8px] text-white">
+            <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#0A9189] dark:bg-primary px-1 text-[10px] text-white dark:text-primary-foreground">
               {activeFilterCount}
             </span>
           )}
@@ -400,7 +400,7 @@ export function ReportsTable({
           initial={reduce ? false : { opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.16, ease: "easeOut" }}
-          className="mx-3.5 mt-2 grid grid-cols-1 gap-2 rounded-xl border border-line bg-[#FAFDFD] p-2.5 sm:grid-cols-3"
+          className="mx-3.5 mt-2 grid grid-cols-1 gap-2 rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted p-2.5 sm:grid-cols-3"
         >
           <FilterSelect label="Department" value={department} onChange={setDepartment}>
             <option value="all">All Departments</option>
@@ -425,7 +425,7 @@ export function ReportsTable({
           <button
             type="button"
             onClick={resetFilters}
-            className="mt-[19px] inline-flex h-8 items-center justify-center gap-1.5 self-start rounded-lg border border-line bg-white px-2.5 text-[10px] font-semibold text-[#5B6B7C] transition hover:bg-surface-subtle"
+            className="mt-[19px] inline-flex h-8 items-center justify-center gap-1.5 self-start rounded-lg border border-line bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
           >
             <X size={12} />
             Clear all filters
@@ -434,15 +434,15 @@ export function ReportsTable({
       )}
 
       {selected.size > 0 && (
-        <div className="mx-3.5 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CFE9E5] bg-[#F1FBF9] px-2.5 py-1.5">
-          <p className="text-[9.5px] font-medium text-[#0A9189]">
+        <div className="mx-3.5 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CFE9E5] dark:border-primary/30 bg-[#F1FBF9] dark:bg-primary/10 px-2.5 py-1.5">
+          <p className="text-[12px] font-medium text-[#0A9189] dark:text-primary-dark">
             {selected.size} record{selected.size === 1 ? "" : "s"} selected
           </p>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={exportSelected}
-              className="inline-flex h-6 items-center gap-1 rounded-md bg-[#0A9189] px-2 text-[9px] font-semibold text-white transition hover:bg-[#087F78]"
+              className="inline-flex h-6 items-center gap-1 rounded-md bg-[#0A9189] dark:bg-primary px-2 text-[11.5px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
             >
               <Download size={10} />
               Export selected
@@ -450,7 +450,7 @@ export function ReportsTable({
             <button
               type="button"
               onClick={() => setSelected(new Set())}
-              className="inline-flex h-6 items-center gap-1 rounded-md border border-[#CFE9E5] bg-white px-2 text-[9px] font-semibold text-[#5B6B7C] transition hover:bg-surface-subtle"
+              className="inline-flex h-6 items-center gap-1 rounded-md border border-[#CFE9E5] dark:border-border bg-white dark:bg-surface px-2 text-[11.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
             >
               Clear
             </button>
@@ -462,14 +462,14 @@ export function ReportsTable({
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[860px] text-left">
           <thead>
-            <tr className="border-y border-line bg-[#FAFDFD]">
+            <tr className="border-y border-line bg-[#FAFDFD] dark:bg-surface-muted">
               <th className="w-9 py-2 pl-3.5">
                 <input
                   type="checkbox"
                   checked={allOnPageSelected}
                   onChange={toggleAllOnPage}
                   aria-label="Select all reports on this page"
-                  className="h-3.5 w-3.5 rounded border-line accent-[#0A9189]"
+                  className="h-3.5 w-3.5 rounded border-line accent-[#0A9189] dark:accent-primary"
                 />
               </th>
               {[
@@ -483,12 +483,12 @@ export function ReportsTable({
               ].map((heading) => (
                 <th
                   key={heading}
-                  className="px-2 py-2 text-[8.5px] font-semibold uppercase tracking-[0.05em] text-[#9AA9B8]"
+                  className="px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.05em] text-[#9AA9B8] dark:text-foreground-muted"
                 >
                   {heading}
                 </th>
               ))}
-              <th className="sticky right-0 z-10 w-16 bg-[#FAFDFD] px-2 py-2 text-center text-[8.5px] font-semibold uppercase tracking-[0.05em] text-[#9AA9B8] shadow-[-8px_0_12px_-12px_rgba(15,45,74,0.45)]">
+              <th className="sticky right-0 z-10 w-16 bg-[#FAFDFD] dark:bg-surface-muted px-2 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.05em] text-[#9AA9B8] dark:text-foreground-muted shadow-[-8px_0_12px_-12px_rgba(15,45,74,0.45)]">
                 Actions
               </th>
             </tr>
@@ -497,17 +497,17 @@ export function ReportsTable({
             {rows.length === 0 && (
               <tr>
                 <td colSpan={9} className="px-4 py-10 text-center">
-                  <FileSearch size={24} className="mx-auto text-[#B7C2CE]" aria-hidden />
-                  <p className="mt-2 text-[11.5px] font-semibold text-[#0F2D4A]">
+                  <FileSearch size={24} className="mx-auto text-[#B7C2CE] dark:text-foreground-muted" aria-hidden />
+                  <p className="mt-2 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     No reports match your filters
                   </p>
-                  <p className="mt-0.5 text-[10px] text-[#7A8B9C]">
+                  <p className="mt-0.5 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                     Try a different date range, doctor, or operational status.
                   </p>
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="mt-2 text-[10px] font-semibold text-[#0A9189] hover:underline"
+                    className="mt-2 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
                   >
                     Clear all filters
                   </button>
@@ -516,42 +516,42 @@ export function ReportsTable({
             )}
 
             {rows.map((report) => (
-              <tr key={report.id} className="group text-[10px] transition hover:bg-[#FAFDFD]">
+              <tr key={report.id} className="group text-[12px] transition hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted">
                 <td className="py-2 pl-3.5">
                   <input
                     type="checkbox"
                     checked={selected.has(report.id)}
                     onChange={() => toggleRow(report.id)}
                     aria-label={`Select ${report.id}`}
-                    className="h-3.5 w-3.5 rounded border-line accent-[#0A9189]"
+                    className="h-3.5 w-3.5 rounded border-line accent-[#0A9189] dark:accent-primary"
                   />
                 </td>
-                <td className="whitespace-nowrap px-2 py-2 font-semibold text-[#0F2D4A]">
+                <td className="whitespace-nowrap px-2 py-2 font-semibold text-[#0F2D4A] dark:text-foreground">
                   {report.id}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2">
-                  <span className="flex items-center gap-1 font-mono text-[9.5px] text-[#5B6B7C]">
-                    <ShieldCheck size={10} className="text-[#9AA9B8]" aria-hidden />
+                  <span className="flex items-center gap-1 font-mono text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+                    <ShieldCheck size={10} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
                     {report.caseRef}
                   </span>
-                  <span className="block text-[8px] text-[#9AA9B8]">Identity restricted</span>
+                  <span className="block text-[10px] text-[#9AA9B8] dark:text-foreground-muted">Identity restricted</span>
                 </td>
                 <td className="whitespace-nowrap px-2 py-2">
                   <span className="flex items-center gap-1.5">
                     <Avatar name={report.doctorName} size={23} />
                     <span className="min-w-0">
-                      <span className="block font-medium text-[#0F2D4A]">
+                      <span className="block font-medium text-[#0F2D4A] dark:text-foreground">
                         {report.doctorName}
                       </span>
-                      <span className="block text-[8.5px] text-[#9AA9B8]">
+                      <span className="block text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
                         {report.specialty}
                       </span>
                     </span>
                   </span>
                 </td>
-                <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C]">
+                <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
                   <span className="block">{formatDate(new Date(report.createdAt))}</span>
-                  <span className="block text-[8.5px] text-[#9AA9B8]">
+                  <span className="block text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
                     {formatTime(new Date(report.createdAt))}
                   </span>
                 </td>
@@ -561,18 +561,18 @@ export function ReportsTable({
                 <td className="whitespace-nowrap px-2 py-2">
                   <ProcessingBadge status={report.processingStatus} />
                 </td>
-                <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C]">
+                <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
                   {report.processingSeconds !== null
                     ? `${report.processingSeconds} seconds`
                     : "—"}
                 </td>
-                <td className="sticky right-0 z-10 bg-white px-2 py-2 shadow-[-8px_0_12px_-12px_rgba(15,45,74,0.45)] transition group-hover:bg-[#FAFDFD]">
+                <td className="sticky right-0 z-10 bg-white dark:bg-surface px-2 py-2 shadow-[-8px_0_12px_-12px_rgba(15,45,74,0.45)] transition group-hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted">
                   <div className="flex items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => onView(report, "details")}
                       aria-label={`View operational details for ${report.id}`}
-                      className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#0A9189] transition hover:bg-[#E6FAF7]"
+                      className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                     >
                       <Eye size={13} />
                     </button>
@@ -583,7 +583,7 @@ export function ReportsTable({
                       }
                       aria-label={`More actions for ${report.id}`}
                       aria-haspopup="menu"
-                      className="grid h-7 w-6 place-items-center rounded-lg text-[#9AA9B8] transition hover:bg-surface-subtle hover:text-[#0F2D4A]"
+                      className="grid h-7 w-6 place-items-center rounded-lg text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-surface-subtle hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
                     >
                       <MoreHorizontal size={14} />
                     </button>
@@ -597,31 +597,31 @@ export function ReportsTable({
 
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3.5 py-2.5">
-        <p className="text-[9.5px] text-[#7A8B9C]">
+        <p className="text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
           Showing{" "}
-          <span className="font-semibold text-[#0F2D4A]">
+          <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
             {filtered.length === 0 ? 0 : start + 1}
           </span>{" "}
           to{" "}
-          <span className="font-semibold text-[#0F2D4A]">
+          <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
             {Math.min(start + pageSize, filtered.length)}
           </span>{" "}
           of{" "}
-          <span className="font-semibold text-[#0F2D4A]">
+          <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
             {filtered.length.toLocaleString("en-US")}
           </span>{" "}
           results
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[9px] text-[#7A8B9C]">
+          <label className="flex items-center gap-1.5 text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">
             Rows per page
             <span className="relative block">
               <select
                 value={pageSize}
                 onChange={(event) => setPageSize(Number(event.target.value))}
                 aria-label="Rows per page"
-                className="h-7 appearance-none rounded-md border border-line bg-white pl-2 pr-6 text-[9.5px] text-[#0F2D4A] outline-none focus:border-[#0A9189]"
+                className="h-7 appearance-none rounded-md border border-line bg-white dark:bg-surface pl-2 pr-6 text-[12px] text-[#0F2D4A] dark:text-foreground outline-none focus:border-[#0A9189] dark:focus:border-primary dark:border-primary"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>
@@ -630,7 +630,7 @@ export function ReportsTable({
               <ChevronDown
                 size={10}
                 aria-hidden
-                className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[#9AA9B8]"
+                className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[#9AA9B8] dark:text-foreground-muted"
               />
             </span>
           </label>
@@ -641,7 +641,7 @@ export function ReportsTable({
               onClick={() => setPage(Math.max(1, safePage - 1))}
               disabled={safePage <= 1}
               aria-label="Previous page"
-              className="grid h-7 w-7 place-items-center rounded-md border border-line text-[#5B6B7C] transition hover:bg-surface-subtle disabled:opacity-40"
+              className="grid h-7 w-7 place-items-center rounded-md border border-line text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle disabled:opacity-40"
             >
               <ChevronLeft size={13} />
             </button>
@@ -650,7 +650,7 @@ export function ReportsTable({
               item === "ellipsis" ? (
                 <span
                   key={`ellipsis-${index}`}
-                  className="grid h-7 w-5 place-items-center text-[10px] text-[#9AA9B8]"
+                  className="grid h-7 w-5 place-items-center text-[12px] text-[#9AA9B8] dark:text-foreground-muted"
                 >
                   …
                 </span>
@@ -661,10 +661,10 @@ export function ReportsTable({
                   onClick={() => setPage(item)}
                   aria-current={item === safePage ? "page" : undefined}
                   className={cn(
-                    "grid h-7 min-w-7 place-items-center rounded-md px-1.5 text-[10px] font-medium transition",
+                    "grid h-7 min-w-7 place-items-center rounded-md px-1.5 text-[12px] font-medium transition",
                     item === safePage
-                      ? "bg-[#0A9189] text-white"
-                      : "border border-line text-[#5B6B7C] hover:bg-surface-subtle",
+                      ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                      : "border border-line text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle",
                   )}
                 >
                   {item}
@@ -677,7 +677,7 @@ export function ReportsTable({
               onClick={() => setPage(Math.min(totalPages, safePage + 1))}
               disabled={safePage >= totalPages}
               aria-label="Next page"
-              className="grid h-7 w-7 place-items-center rounded-md border border-line text-[#5B6B7C] transition hover:bg-surface-subtle disabled:opacity-40"
+              className="grid h-7 w-7 place-items-center rounded-md border border-line text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle disabled:opacity-40"
             >
               <ChevronRight size={13} />
             </button>
@@ -692,7 +692,7 @@ export function ReportsTable({
           <div
             role="menu"
             aria-label={`Actions for ${menu.report.id}`}
-            className="fixed z-50 w-52 rounded-xl border border-line bg-white py-1 shadow-pop"
+            className="fixed z-50 w-52 rounded-xl border border-line bg-white dark:bg-surface py-1 shadow-pop"
             style={{
               left: Math.min(
                 menu.x,
@@ -711,7 +711,7 @@ export function ReportsTable({
                 onView(menu.report, "details");
                 setMenu(null);
               }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[10.5px] text-[#5B6B7C] transition hover:bg-surface-subtle"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
             >
               <FileSearch size={12} />
               View Processing Details
@@ -723,7 +723,7 @@ export function ReportsTable({
                 onView(menu.report, "timeline");
                 setMenu(null);
               }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[10.5px] text-[#5B6B7C] transition hover:bg-surface-subtle"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
             >
               <ListTree size={12} />
               View Event Timeline
@@ -735,7 +735,7 @@ export function ReportsTable({
                 void copyReportId(menu.report.id);
                 setMenu(null);
               }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[10.5px] text-[#5B6B7C] transition hover:bg-surface-subtle"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
             >
               <Copy size={12} />
               Copy Report ID
@@ -753,7 +753,7 @@ export function ReportsTable({
                 onView(menu.report, "details");
                 setMenu(null);
               }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[10.5px] text-[#5B6B7C] transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ShieldCheck size={12} />
               View Sanitized Error Information

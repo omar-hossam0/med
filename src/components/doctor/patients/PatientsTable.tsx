@@ -36,7 +36,7 @@ export function PatientsTable({
     <>
       {/* Desktop table */}
       <div className="hidden md:block">
-        <div className="grid grid-cols-[34px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.85fr)_minmax(0,0.7fr)_96px] items-center gap-2 border-b border-[#EDF3F3] px-3 py-2.5 text-[10px] font-semibold text-[#33475B]">
+        <div className="grid grid-cols-[34px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.85fr)_minmax(0,0.7fr)_96px] items-center gap-2 border-b border-[#EDF3F3] dark:border-border px-3 py-2.5 text-[12px] font-semibold text-[#33475B] dark:text-foreground">
           <Checkbox checked={allSelected} onChange={onToggleAll} label="Select all patients" />
           <span>Patient</span>
           <span>Age / Gender</span>
@@ -45,7 +45,7 @@ export function PatientsTable({
           <span className="text-right">Actions</span>
         </div>
 
-        <ul className="divide-y divide-[#F2F7F7]">
+        <ul className="divide-y divide-[#F2F7F7] dark:divide-border">
           {records.map((record) => (
             <li
               key={record.patient.id}
@@ -64,24 +64,24 @@ export function PatientsTable({
               >
                 <Avatar name={record.patient.name} size={32} />
                 <span className="min-w-0">
-                  <span className="block truncate text-[11.5px] font-semibold text-[#0F2D4A]">
+                  <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     {record.patient.name}
                   </span>
-                  <span className="block truncate text-[9.5px] text-[#8A9AAA]">
+                  <span className="block truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                     MRN: {record.patient.mrn}
                   </span>
                 </span>
               </button>
 
-              <span className="text-[10.5px] text-[#4A5C6E]">
+              <span className="text-[12.5px] text-[#4A5C6E] dark:text-foreground-secondary">
                 {record.patient.age} y · {record.patient.gender}
               </span>
 
-              <span className="truncate text-[10.5px] text-[#4A5C6E]">
-                {record.primaryCondition ?? <span className="text-[#A8B6C4]">Not recorded</span>}
+              <span className="truncate text-[12.5px] text-[#4A5C6E] dark:text-foreground-secondary">
+                {record.primaryCondition ?? <span className="text-[#A8B6C4] dark:text-foreground-muted">Not recorded</span>}
               </span>
 
-              <span className="text-[10.5px] text-[#4A5C6E]">
+              <span className="text-[12.5px] text-[#4A5C6E] dark:text-foreground-secondary">
                 {record.lastVisit ? formatPortalDate(record.lastVisit) : "—"}
               </span>
 
@@ -89,7 +89,7 @@ export function PatientsTable({
                 <button
                   type="button"
                   onClick={() => onOpen(record.patient.id)}
-                  className="inline-flex h-7 items-center rounded-full border border-[#0A9189] px-3 text-[10px] font-semibold text-[#0A9189] transition hover:bg-[#EAFBF7]"
+                  className="inline-flex h-7 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#EAFBF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                 >
                   View
                 </button>
@@ -115,7 +115,7 @@ export function PatientsTable({
       </div>
 
       {/* Mobile cards */}
-      <ul className="divide-y divide-[#F2F7F7] md:hidden">
+      <ul className="divide-y divide-[#F2F7F7] dark:divide-border md:hidden">
         {records.map((record) => (
           <li key={record.patient.id} className="px-3 py-3">
             <div className="flex items-start gap-2.5">
@@ -125,15 +125,15 @@ export function PatientsTable({
                 onClick={() => onOpen(record.patient.id)}
                 className="min-w-0 flex-1 text-left"
               >
-                <span className="block truncate text-[12px] font-semibold text-[#0F2D4A]">
+                <span className="block truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   {record.patient.name}
                 </span>
-                <span className="block truncate text-[9.5px] text-[#8A9AAA]">
+                <span className="block truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                   MRN: {record.patient.mrn} · {record.patient.age} y · {record.patient.gender}
                 </span>
-                <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[#4A5C6E]">
+                <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#4A5C6E] dark:text-foreground-secondary">
                   <span>{record.primaryCondition ?? "Condition not recorded"}</span>
-                  <span aria-hidden className="text-[#C3CFDA]">·</span>
+                  <span aria-hidden className="text-[#C3CFDA] dark:text-foreground-muted">·</span>
                   <span>{record.lastVisit ? formatPortalDate(record.lastVisit) : "No visit yet"}</span>
                 </span>
               </button>
@@ -141,7 +141,7 @@ export function PatientsTable({
                 type="button"
                 onClick={() => onOpen(record.patient.id)}
                 aria-label={`Open quick profile for ${record.patient.name}`}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E6EFEE] text-[#0A9189]"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#0A9189] dark:text-primary-dark"
               >
                 <ChevronRight size={15} />
               </button>
@@ -169,7 +169,7 @@ function Checkbox({
         aria-hidden
         className={cn(
           "grid h-[15px] w-[15px] place-items-center rounded-[4px] border transition",
-          checked ? "border-[#0A9189] bg-[#0A9189]" : "border-[#D5E3E2] bg-white",
+          checked ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary" : "border-[#D5E3E2] bg-white dark:bg-surface",
         )}
       >
         {checked ? (
@@ -221,7 +221,7 @@ function RowMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="More patient actions"
-        className="grid h-7 w-7 place-items-center rounded-full text-[#5B6B7C] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+        className="grid h-7 w-7 place-items-center rounded-full text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
       >
         <MoreVertical size={14} />
       </button>
@@ -229,24 +229,24 @@ function RowMenu({
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+4px)] z-30 w-[176px] overflow-hidden rounded-xl border border-[#E6EFEE] bg-white p-1 shadow-[0_20px_44px_-24px_rgba(15,45,74,0.45)]"
+          className="absolute right-0 top-[calc(100%+4px)] z-30 w-[176px] overflow-hidden rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-1 shadow-[0_20px_44px_-24px_rgba(15,45,74,0.45)]"
         >
           <button
             type="button"
             role="menuitem"
             onClick={onOpenFull}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[10.5px] text-[#33475B] transition hover:bg-[#F5FAFA]"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
-            <UserRound size={12} aria-hidden className="text-[#0A9189]" />
+            <UserRound size={12} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
             Open full profile
           </button>
           <button
             type="button"
             role="menuitem"
             onClick={onReviewLabs}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[10.5px] text-[#33475B] transition hover:bg-[#F5FAFA]"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
-            <FlaskConical size={12} aria-hidden className="text-[#8B5CF6]" />
+            <FlaskConical size={12} aria-hidden className="text-[#8B5CF6] dark:text-[#DDD6FE]" />
             Review lab results
           </button>
         </div>
@@ -265,15 +265,15 @@ export function PatientsEmptyState({
 }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <span className="grid h-11 w-11 place-items-center rounded-full bg-[#F1F7F6] text-[#7A8CA0]">
+      <span className="grid h-11 w-11 place-items-center rounded-full bg-[#F1F7F6] dark:bg-surface-muted text-[#7A8CA0] dark:text-foreground-muted">
         <Eye size={18} aria-hidden />
       </span>
-      <p className="text-[12px] font-semibold text-[#0F2D4A]">No patients found</p>
-      <p className="max-w-[320px] text-[10.5px] leading-relaxed text-[#7A8CA0]">{message}</p>
+      <p className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">No patients found</p>
+      <p className="max-w-[320px] text-[12.5px] leading-relaxed text-[#7A8CA0] dark:text-foreground-muted">{message}</p>
       <button
         type="button"
         onClick={onReset}
-        className="mt-1 rounded-full border border-[#E6EFEE] px-3 py-1.5 text-[10.5px] font-semibold text-[#0F2D4A] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+        className="mt-1 rounded-full border border-[#E6EFEE] dark:border-border px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
       >
         Clear search and filters
       </button>

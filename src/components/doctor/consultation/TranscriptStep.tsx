@@ -108,33 +108,33 @@ export function TranscriptStep({
 
           <div className="px-4 pb-4 pt-3 sm:px-5">
             {empty ? (
-              <div className="rounded-2xl border border-dashed border-[#DDE9E8] bg-[#FBFDFD] px-4 py-8 text-center">
-                <p className="text-[11.5px] font-semibold text-[#0F2D4A]">No transcript yet</p>
-                <p className="mx-auto mt-1 max-w-[320px] text-[10.5px] leading-relaxed text-[#8A9AAA]">
+              <div className="rounded-2xl border border-dashed border-border/50 dark:border-border/30 bg-surface-muted/50 dark:bg-surface-elevated/30 px-4 py-8 text-center">
+                <p className="text-[12.5px] font-semibold text-foreground">No transcript yet</p>
+                <p className="mx-auto mt-1 max-w-[320px] text-[12.5px] leading-relaxed text-foreground-muted">
                   The patient declined recording, so there is nothing to transcribe. Document the
                   consultation manually in the clinical notes on the recording step.
                 </p>
               </div>
             ) : (
-              <ol className="max-h-[420px] space-y-2 overflow-y-auto rounded-2xl bg-[#F7FCFB] p-3">
+              <ol className="max-h-[420px] space-y-2 overflow-y-auto rounded-2xl bg-surface/50 dark:bg-surface-elevated/30 p-3">
                 {transcript.entries.map((entry) => (
-                  <li key={entry.id} className="rounded-xl bg-white/70 px-3 py-2">
+                  <li key={entry.id} className="rounded-xl bg-white/50 dark:bg-white/5 px-3 py-2">
                     <div className="flex items-start gap-2.5">
-                      <span className="w-[42px] shrink-0 pt-[2px] text-[9.5px] font-semibold tabular-nums text-[#0A9189]">
+                      <span className="w-[42px] shrink-0 pt-[2px] text-[12px] font-semibold tabular-nums text-primary">
                         {entry.time}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10.5px] font-bold text-[#0F2D4A]">{entry.speaker}:</p>
+                        <p className="text-[12.5px] font-bold text-foreground">{entry.speaker}:</p>
                         {editing ? (
                           <textarea
                             value={entry.text}
                             onChange={(event) => onChangeEntry(entry.id, event.target.value)}
                             aria-label={`${entry.speaker} at ${entry.time}`}
                             rows={2}
-                            className="mt-1 w-full resize-y rounded-lg border border-[#E6EFEE] px-2 py-1.5 text-[11px] leading-relaxed text-[#0F2D4A] outline-none focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+                            className="mt-1 w-full resize-y rounded-lg border border-border px-2 py-1.5 text-[12px] leading-relaxed text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                           />
                         ) : (
-                          <p className="mt-0.5 text-[11px] leading-relaxed text-[#33475B]">
+                          <p className="mt-0.5 text-[12px] leading-relaxed text-foreground-secondary">
                             <Highlighted entry={entry} />
                           </p>
                         )}
@@ -146,8 +146,8 @@ export function TranscriptStep({
             )}
 
             {transcript.dirty ? (
-              <p className="mt-2 flex items-center gap-1.5 text-[9.5px] font-semibold text-[#C77A0A]">
-                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#E0A106]" />
+              <p className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#C77A0A] dark:text-[#FCD34D]">
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#E0A106] dark:bg-warning" />
                 Unsaved edits — save the draft before approving.
               </p>
             ) : null}
@@ -185,7 +185,7 @@ export function TranscriptStep({
 
         <div className="space-y-3">
           <StepCard className="p-4">
-            <h3 className="text-[12.5px] font-bold text-[#0F2D4A]">Transcript Status</h3>
+            <h3 className="text-[13.5px] font-bold text-foreground">Transcript Status</h3>
             <div className="mt-2">
               {approved ? (
                 <Chip tone="green">
@@ -205,12 +205,12 @@ export function TranscriptStep({
               <ChecklistItem done={approved}>Approve to generate reports.</ChecklistItem>
             </ul>
 
-            <div className="mt-3.5 rounded-xl bg-[#F7FCFB] px-3 py-2">
-              <p className="flex items-center gap-1.5 text-[9.5px] font-semibold text-[#0F2D4A]">
-                <ShieldCheck size={11} aria-hidden className="text-[#0A9189]" />
+            <div className="mt-3.5 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted/50 dark:bg-surface-elevated/30 px-3 py-2">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
+                <ShieldCheck size={11} aria-hidden className="text-primary" />
                 Version history
               </p>
-              <p className="mt-1 text-[9px] leading-relaxed text-[#8A9AAA]">
+              <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-muted">
                 v{transcript.version} · {approved ? "approved" : "draft"} —{" "}
                 {state.recording.seconds > 0
                   ? `${Math.max(1, Math.round(state.recording.seconds / 60))} min of audio`
@@ -221,8 +221,8 @@ export function TranscriptStep({
 
           {approved ? (
             <StepCard className="p-4">
-              <p className="text-[10px] font-semibold text-[#0F2D4A]">Need to change something?</p>
-              <p className="mt-1 text-[9.5px] leading-relaxed text-[#8A9AAA]">
+              <p className="text-[12px] font-semibold text-foreground">Need to change something?</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-foreground-muted">
                 Editing an approved transcript returns it to draft as a new version. Reports are always
                 linked to the version they were generated from.
               </p>
@@ -232,7 +232,7 @@ export function TranscriptStep({
                   setEditing(true);
                   onNotify("Editing reopens the transcript as a draft when you save.");
                 }}
-                className="mt-2 inline-flex items-center gap-1 text-[9.5px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+                className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-primary transition hover:text-primary-dark"
               >
                 <Undo2 size={10} aria-hidden />
                 Reopen for editing
@@ -268,12 +268,12 @@ export function TranscriptStep({
         }
       >
         <div className="space-y-2.5">
-          <p className="text-[11px] leading-relaxed text-[#4A5C6E]">
-            You are approving <span className="font-semibold text-[#0F2D4A]">v{transcript.version}</span>{" "}
+          <p className="text-[12px] leading-relaxed text-[#4A5C6E] dark:text-foreground-secondary">
+            You are approving <span className="font-semibold text-[#0F2D4A] dark:text-foreground">v{transcript.version}</span>{" "}
             with {transcript.entries.length} entries. Clinical accuracy is your responsibility — the
             transcript was produced with AI assistance.
           </p>
-          <p className="rounded-xl bg-[#F7FCFB] px-3 py-2 text-[9.5px] leading-relaxed text-[#8A9AAA]">
+          <p className="rounded-xl bg-[#F7FCFB] dark:bg-surface-muted px-3 py-2 text-[12px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
             Approving does not publish anything to the patient. Reports are drafted next and each one
             needs its own approval.
           </p>
@@ -289,12 +289,12 @@ function ChecklistItem({ done, children }: { done: boolean; children: React.Reac
       <span
         className={cn(
           "mt-[1px] grid h-4 w-4 shrink-0 place-items-center rounded-full",
-          done ? "bg-[#EAFBF7] text-[#0A9189]" : "border border-[#DDE9E8] text-transparent",
+          done ? "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" : "border border-[#DDE9E8] text-transparent",
         )}
       >
         <Check size={10} strokeWidth={3} aria-hidden />
       </span>
-      <span className={cn("text-[10px] leading-relaxed", done ? "text-[#33475B]" : "text-[#8A9AAA]")}>
+      <span className={cn("text-[12px] leading-relaxed", done ? "text-[#33475B] dark:text-foreground-secondary" : "text-[#8A9AAA] dark:text-foreground-muted")}>
         {children}
       </span>
     </li>
@@ -312,7 +312,7 @@ function Highlighted({ entry }: { entry: TranscriptEntry }) {
     <>
       {parts.map((part, index) =>
         terms.some((term) => term.toLowerCase() === part.toLowerCase()) ? (
-          <mark key={index} className="rounded bg-[#FDF0D5] px-0.5 text-[#8A6A1E]">
+          <mark key={index} className="rounded bg-[#FDF0D5]/50 dark:bg-[#C77A0A]/20 px-0.5 text-[#8A6A1E] dark:text-[#FCD34D]">
             {part}
           </mark>
         ) : (

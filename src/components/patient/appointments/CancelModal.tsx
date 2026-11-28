@@ -54,20 +54,20 @@ export function CancelModal({
       {appointment && doctor ? (
         <>
           <div className="flex flex-col items-center text-center">
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-[#FDECEF] text-[#E5484D]">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]">
               <CalendarX2 size={22} />
             </span>
-            <h2 id="cancel-title" className="mt-3 text-[17px] font-semibold text-[#0F2D4A]">
+            <h2 id="cancel-title" className="mt-3 text-[17px] font-semibold text-[#0F2D4A] dark:text-foreground">
               Cancel Appointment?
             </h2>
-            <p className="mt-1 max-w-sm text-[10.5px] leading-relaxed text-[#5B6B7C]">
+            <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
               Are you sure you want to cancel this appointment? This action cannot be
               undone in this demo.
             </p>
           </div>
 
           {/* Appointment summary */}
-          <div className="mt-4 rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-3">
+          <div className="mt-4 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
             <div className="flex items-center gap-2.5">
               <DoctorPortrait
                 name={doctor.name}
@@ -75,12 +75,12 @@ export function CancelModal({
                 size={36}
               />
               <div className="min-w-0">
-                <p className="truncate text-[11.5px] font-semibold text-[#0F2D4A]">
+                <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   {doctor.name}
                 </p>
-                <p className="truncate text-[9.5px] text-[#8A99A8]">{doctor.specialty}</p>
+                <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor.specialty}</p>
               </div>
-              <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-[#5B6B7C] ring-1 ring-inset ring-[#E6EFEE]">
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white dark:bg-surface px-2 py-0.5 text-[11.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary ring-1 ring-inset ring-[#E6EFEE] dark:ring-border-strong">
                 {appointment.consultationType === "Online" ? (
                   <Video size={10} />
                 ) : (
@@ -90,31 +90,31 @@ export function CancelModal({
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#EEF4F4] pt-2">
-              <p className="flex items-center gap-1 text-[10px] text-[#33475B]">
-                <CalendarDays size={11} className="text-[#9AA9B8]" />
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#EEF4F4] dark:border-border pt-2">
+              <p className="flex items-center gap-1 text-[12px] text-[#33475B] dark:text-foreground">
+                <CalendarDays size={11} className="text-[#9AA9B8] dark:text-foreground-muted" />
                 {formatLongDate(appointment.startsAt)}
               </p>
-              <p className="flex items-center gap-1 text-[10px] text-[#33475B]">
-                <Clock size={11} className="text-[#9AA9B8]" />
+              <p className="flex items-center gap-1 text-[12px] text-[#33475B] dark:text-foreground">
+                <Clock size={11} className="text-[#9AA9B8] dark:text-foreground-muted" />
                 {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
               </p>
             </div>
-            <p className="mt-1 text-[8.5px] text-[#9AA9B8]">
+            <p className="mt-1 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
               Reference: {appointment.reference}
             </p>
           </div>
 
           <div className="mt-3 space-y-2.5">
             <label className="block">
-              <span className="mb-1 block text-[10px] font-semibold text-[#33475B]">
+              <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
                 Reason for Cancellation{" "}
-                <span className="font-normal text-[#9AA9B8]">(optional)</span>
+                <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
               </span>
               <select
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
-                className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[11px] text-[#0F2D4A] outline-none transition focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
               >
                 <option value="">Select a reason</option>
                 {CANCEL_REASONS.map((item) => (
@@ -126,8 +126,8 @@ export function CancelModal({
             </label>
 
             <label className="block">
-              <span className="mb-1 block text-[10px] font-semibold text-[#33475B]">
-                Additional Notes <span className="font-normal text-[#9AA9B8]">(optional)</span>
+              <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+                Additional Notes <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
               </span>
               <textarea
                 value={notes}
@@ -135,7 +135,7 @@ export function CancelModal({
                 rows={2}
                 maxLength={300}
                 placeholder="Anything you'd like the clinic to know..."
-                className="w-full resize-none rounded-lg border border-[#E6EFEE] bg-white px-2.5 py-2 text-[11px] leading-relaxed text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                className="w-full resize-none rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 py-2 text-[12px] leading-relaxed text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
               />
             </label>
           </div>
@@ -144,20 +144,20 @@ export function CancelModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 flex-1 rounded-xl border border-[#E6EFEE] bg-white text-[11px] font-semibold text-[#33475B] transition hover:bg-[#F7FAFA]"
+              className="h-9 flex-1 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
             >
               Keep Appointment
             </button>
             <button
               type="button"
               onClick={() => onConfirm(reason, notes)}
-              className="h-9 flex-1 rounded-xl bg-[#E5484D] text-[11px] font-semibold text-white shadow-[0_10px_20px_-14px_rgba(229,72,77,0.9)] transition hover:bg-[#CF3B40]"
+              className="h-9 flex-1 rounded-xl bg-[#E5484D] text-[12px] font-semibold text-white shadow-[0_10px_20px_-14px_rgba(229,72,77,0.9)] transition hover:bg-[#CF3B40]"
             >
               Confirm Cancellation
             </button>
           </div>
 
-          <p className="mt-2 flex items-start justify-center gap-1 text-center text-[9px] leading-relaxed text-[#9AA9B8]">
+          <p className="mt-2 flex items-start justify-center gap-1 text-center text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
             <ShieldCheck size={11} className="mt-[1px] shrink-0" />
             Demo cancellation. No clinic system or notification is updated.
           </p>

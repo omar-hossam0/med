@@ -104,13 +104,13 @@ export function DocumentsView({
   };
 
   return (
-    <section className="rounded-2xl border border-[#E6EFEE] bg-white shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#EEF4F4] px-3.5 py-3">
+    <section className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#EEF4F4] dark:border-border px-3.5 py-3">
         <div className="min-w-0">
-          <h2 className="text-[13.5px] font-bold tracking-[-0.01em] text-[#0F2D4A]">
+          <h2 className="text-[13.5px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground">
             My Documents
           </h2>
-          <p className="mt-0.5 text-[9.5px] text-[#8A99A8]">
+          <p className="mt-0.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
             {visible.length} of {documents.length} document(s) • Only files shared with
             your account are listed.
           </p>
@@ -120,7 +120,7 @@ export function DocumentsView({
           <button
             type="button"
             onClick={onUpload}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A9189] px-2.5 text-[10px] font-semibold text-white transition hover:bg-[#087F78]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary px-2.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
           >
             <Upload size={12} aria-hidden />
             Upload Document
@@ -150,10 +150,10 @@ export function DocumentsView({
                 onClick={() => onCategoryChange(option.value)}
                 aria-pressed={selected}
                 className={cn(
-                  "shrink-0 rounded-full border px-2.5 py-1 text-[9.5px] font-semibold transition",
+                  "shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition",
                   selected
-                    ? "border-[#BFE8E2] bg-[#F0FCFA] text-[#0A9189]"
-                    : "border-[#E6EFEE] bg-white text-[#5B6B7C] hover:border-[#CFE9E5] hover:text-[#0F2D4A]",
+                    ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark"
+                    : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {option.label}
@@ -182,7 +182,7 @@ export function DocumentsView({
                     onCategoryChange("All");
                     onFiltersChange({ range: "any", status: "all" });
                   }}
-                  className="h-8 rounded-lg border border-[#E6EFEE] px-3 text-[10px] font-semibold text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+                  className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
                 >
                   Clear search and filters
                 </button>
@@ -190,7 +190,7 @@ export function DocumentsView({
                 <button
                   type="button"
                   onClick={onUpload}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A9189] px-3 text-[10px] font-semibold text-white transition hover:bg-[#087F78]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary px-3 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
                 >
                   <Upload size={12} aria-hidden />
                   Upload Document
@@ -206,15 +206,15 @@ export function DocumentsView({
               return (
                 <li
                   key={document.id}
-                  className="flex flex-wrap items-center gap-2.5 px-1 py-2.5 transition hover:bg-[#FBFDFD]"
+                  className="flex flex-wrap items-center gap-2.5 px-1 py-2.5 transition hover:bg-[#FBFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted"
                 >
                   <span
                     aria-hidden
                     className={cn(
                       "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
                       isImage
-                        ? "bg-[#EFF4FF] text-[#2563EB]"
-                        : "bg-[#FFE9EE] text-[#E5486B]",
+                        ? "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]"
+                        : "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]",
                     )}
                   >
                     <Icon size={17} />
@@ -222,12 +222,12 @@ export function DocumentsView({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-[11px] font-semibold text-[#0F2D4A]">
+                      <p className="truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                         {document.name}
                       </p>
                       <RecordStatusBadge status={document.status} />
                     </div>
-                    <p className="mt-0.5 truncate text-[9px] text-[#8A99A8]">
+                    <p className="mt-0.5 truncate text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">
                       {document.category} • {document.fileType} • {document.size} •{" "}
                       {formatRecordDate(document.date)}
                     </p>
@@ -240,7 +240,7 @@ export function DocumentsView({
                       type="button"
                       onClick={() => onPreview(document)}
                       aria-label={`Preview ${document.name}`}
-                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] transition hover:bg-[#F1F7F7] hover:text-[#0A9189]"
+                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
                     >
                       <Eye size={13} aria-hidden />
                     </button>
@@ -248,7 +248,7 @@ export function DocumentsView({
                       type="button"
                       onClick={() => onDownload(document)}
                       aria-label={`Download ${document.name}`}
-                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] transition hover:bg-[#F1F7F7] hover:text-[#0A9189]"
+                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
                     >
                       <Download size={13} aria-hidden />
                     </button>
@@ -257,7 +257,7 @@ export function DocumentsView({
                         type="button"
                         onClick={() => setPendingDelete(document)}
                         aria-label={`Delete ${document.name}`}
-                        className="grid h-7 w-7 place-items-center rounded-lg text-[#A83A4C] transition hover:bg-[#FFF1F3] hover:text-[#E5484D]"
+                        className="grid h-7 w-7 place-items-center rounded-lg text-[#A83A4C] transition hover:bg-[#FFF1F3] dark:bg-[#E5484D]/20 hover:text-[#E5484D] dark:text-[#FFC9D1]"
                       >
                         <Trash2 size={13} aria-hidden />
                       </button>
@@ -277,7 +277,7 @@ export function DocumentsView({
         )}
       </div>
 
-      <p className="border-t border-[#EEF4F4] px-3.5 py-2 text-[8.5px] leading-relaxed text-[#9AA9B8]">
+      <p className="border-t border-[#EEF4F4] dark:border-border px-3.5 py-2 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
         Patient-uploaded documents can be removed with confirmation. Clinician-authored
         records stay part of your medical history and cannot be deleted here.
       </p>
@@ -291,17 +291,17 @@ export function DocumentsView({
       >
         {pendingDelete ? (
           <div>
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#FFF1F3] text-[#E5484D]">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#FFF1F3] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]">
               <Trash2 size={18} aria-hidden />
             </span>
             <h2
               id="delete-document-title"
-              className="mt-2.5 text-[14px] font-bold text-[#0F2D4A]"
+              className="mt-2.5 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground"
             >
               Delete this document?
             </h2>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-[#5B6B7C]">
-              <span className="font-semibold text-[#0F2D4A]">{pendingDelete.name}</span>{" "}
+            <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+              <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{pendingDelete.name}</span>{" "}
               will be removed from this demo list. This action cannot be undone and no
               server copy is deleted because uploads are local-only in this prototype.
             </p>
@@ -310,7 +310,7 @@ export function DocumentsView({
                 type="button"
                 onClick={() => setPendingDelete(null)}
                 disabled={busy}
-                className="h-8 rounded-lg border border-[#E6EFEE] px-3 text-[10px] font-semibold text-[#5B6B7C] transition hover:border-[#CFE9E5] hover:text-[#0F2D4A] disabled:opacity-60"
+                className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -318,7 +318,7 @@ export function DocumentsView({
                 type="button"
                 onClick={confirmDelete}
                 disabled={busy}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#E5484D] px-3 text-[10px] font-semibold text-white transition hover:bg-[#CC3B40] disabled:opacity-70"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#E5484D] px-3 text-[12px] font-semibold text-white transition hover:bg-[#CC3B40] disabled:opacity-70"
               >
                 <Trash2 size={12} aria-hidden />
                 {busy ? "Deleting..." : "Delete document"}

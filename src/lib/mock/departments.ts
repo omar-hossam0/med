@@ -64,99 +64,117 @@ export type IconStyleConfig = {
   label: string;
   bg: string;
   color: string;
+  darkColor?: string;
   border?: string;
 };
 
 export const DEPARTMENT_ICON_CONFIGS: Record<DepartmentIconKey, IconStyleConfig> = {
   heart: {
     label: "Heart (Cardiology)",
-    bg: "bg-[#FDECEF]",
+    bg: "bg-[#FDECEF] dark:bg-[#EF4444]/15",
     color: "#EF4444",
+    darkColor: "#FDA4AF",
   },
   skin: {
     label: "Skin & Hair (Dermatology)",
-    bg: "bg-[#FFF4ED]",
+    bg: "bg-[#FFF4ED] dark:bg-[#F97316]/15",
     color: "#F97316",
+    darkColor: "#FDBA74",
   },
   baby: {
     label: "Pediatrics",
-    bg: "bg-[#EFF6FF]",
+    bg: "bg-[#EFF6FF] dark:bg-[#3B82F6]/15",
     color: "#3B82F6",
+    darkColor: "#93C5FD",
   },
   bone: {
     label: "Orthopedics",
-    bg: "bg-[#E0F2FE]",
+    bg: "bg-[#E0F2FE] dark:bg-[#0EA5E9]/15",
     color: "#0284C7",
+    darkColor: "#67E8F9",
   },
   venus: {
     label: "Gynecology",
-    bg: "bg-[#FDF2F8]",
+    bg: "bg-[#FDF2F8] dark:bg-[#EC4899]/15",
     color: "#EC4899",
+    darkColor: "#F9A8D4",
   },
   ear: {
     label: "ENT",
-    bg: "bg-[#FFF1F2]",
+    bg: "bg-[#FFF1F2] dark:bg-[#F43F5E]/15",
     color: "#F43F5E",
+    darkColor: "#FDA4AF",
   },
   eye: {
     label: "Ophthalmology",
-    bg: "bg-[#EEF2FF]",
+    bg: "bg-[#EEF2FF] dark:bg-[#4F46E5]/15",
     color: "#4F46E5",
+    darkColor: "#C4B5FD",
   },
   brain: {
     label: "Neurology",
-    bg: "bg-[#FAF5FF]",
+    bg: "bg-[#FAF5FF] dark:bg-[#A855F7]/15",
     color: "#A855F7",
+    darkColor: "#C4B5FD",
   },
   stethoscope: {
     label: "General Medicine",
-    bg: "bg-[#F0FDFA]",
+    bg: "bg-[#F0FDFA] dark:bg-[#0D9488]/15",
     color: "#0D9488",
+    darkColor: "#2DD4BF",
   },
   psychiatry: {
     label: "Psychiatry",
-    bg: "bg-[#F3E8FF]",
+    bg: "bg-[#F3E8FF] dark:bg-[#9333EA]/15",
     color: "#9333EA",
+    darkColor: "#C4B5FD",
   },
   radiology: {
     label: "Radiology",
-    bg: "bg-[#E0F2FE]",
+    bg: "bg-[#E0F2FE] dark:bg-[#0EA5E9]/15",
     color: "#0284C7",
+    darkColor: "#67E8F9",
   },
   ribbon: {
     label: "Oncology",
-    bg: "bg-[#FEE2E2]",
+    bg: "bg-[#FEE2E2] dark:bg-[#EF4444]/15",
     color: "#EF4444",
+    darkColor: "#FDA4AF",
   },
   activity: {
     label: "Emergency / Activity",
-    bg: "bg-[#FEF3C7]",
+    bg: "bg-[#FEF3C7] dark:bg-[#D97706]/15",
     color: "#D97706",
+    darkColor: "#FCD34D",
   },
   pill: {
     label: "Pharmacy",
-    bg: "bg-[#ECFDF5]",
+    bg: "bg-[#ECFDF5] dark:bg-[#059669]/15",
     color: "#059669",
+    darkColor: "#6EE7B7",
   },
   microscope: {
     label: "Laboratory",
-    bg: "bg-[#F5F3FF]",
+    bg: "bg-[#F5F3FF] dark:bg-[#7C3AED]/15",
     color: "#7C3AED",
+    darkColor: "#C4B5FD",
   },
   syringe: {
     label: "Anesthesiology",
-    bg: "bg-[#EFF6FF]",
+    bg: "bg-[#EFF6FF] dark:bg-[#3B82F6]/15",
     color: "#2563EB",
   },
   dna: {
     label: "Genetics",
-    bg: "bg-[#FDF4FF]",
+    bg: "bg-[#FDF4FF] dark:bg-[#C026D3]/15",
     color: "#C026D3",
+    darkColor: "#F0ABFC",
   },
   shield: {
     label: "Preventive Medicine",
-    bg: "bg-[#ECFEFF]",
+    bg: "bg-[#ECFEFF] dark:bg-[#0891B2]/15",
     color: "#0891B2",
+    darkColor: "#67E8F9",
   },
 };
 

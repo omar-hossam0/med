@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  Brain,
   CalendarDays,
+  ClipboardList,
+  Clock3,
   ChevronRight,
   Download,
   Droplets,
@@ -23,9 +26,20 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Avatar } from "@/components/patient/ui";
+import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
+import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
+import { useConsultationWorkflow } from "@/components/doctor/consultation/ConsultationWorkflowProvider";
 import { DoctorCard } from "@/components/doctor/overview/OverviewSections";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { formatPortalDate } from "@/lib/mock/doctorPortal";
+import { resumeStep } from "@/lib/consultation/model";
+import { PATIENT_TABS, patientTabUrl, resolveTab } from "@/lib/doctor/navigation";
+import {
+  getPatientFollowUps,
+  getPatientReports,
+  reportReviewStep,
+  type ConsultationEntry,
+} from "@/lib/consultation/selectors";
 import {
   getPatientRecord,
   type PatientDocument,
@@ -39,17 +53,19 @@ const TABS = [
   { key: "overview", label: "Overview" },
   { key: "history", label: "Medical History" },
   { key: "visits", label: "Visits" },
+  { key: "medications", label: "Medications & Prescriptions" },
   { key: "labs", label: "Lab Results" },
-  { key: "medications", label: "Medications" },
+  { key: "reports", label: "Medical Reports" },
+  { key: "follow-ups", label: "Follow-ups" },
   { key: "documents", label: "Documents" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
 
 const LAB_TONE: Record<PatientLab["status"], string> = {
-  Normal: "bg-[#E7FBF8] text-[#0A9189]",
-  High: "bg-[#FFF6E5] text-[#C77A0A]",
-  Low: "bg-[#EFF4FF] text-[#3B6EF6]",
+  Normal: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  High: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  Low: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
 };
 
 const DOC_ICON: Record<PatientDocument["type"], LucideIcon> = {
@@ -68,8 +84,18 @@ export function FullPatientProfile({
   initialTab?: TabKey;
 }) {
   const router = useRouter();
+  const { startConsultation } = useDoctorWorkspace();
   const record = getPatientRecord(patientId);
-  const [tab, setTab] = useState<TabKey>(initialTab);
+  const { entries } = useConsultationWorkflow();
+  const consultationEntries = entries();
+  const [tab, setTabState] = useState<TabKey>(() =>
+    resolveTab(initialTab, PATIENT_TABS, "overview"),
+  );
+
+  const setTab = (next: TabKey) => {
+    setTabState(next);
+    window.history.replaceState(null, "", patientTabUrl(patientId, next));
+  };
   const [consultOpen, setConsultOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -96,14 +122,14 @@ export function FullPatientProfile({
         <button
           type="button"
           onClick={() => router.push("/doctor/patients")}
-          className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189]"
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           <ArrowLeft size={13} aria-hidden />
           Back to Patients
         </button>
         <DoctorCard className="p-8 text-center">
-          <p className="text-[12px] font-semibold text-[#0F2D4A]">Patient not found</p>
-          <p className="mt-1 text-[10.5px] text-[#7A8CA0]">
+          <p className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Patient not found</p>
+          <p className="mt-1 text-[12.5px] text-[#7A8CA0] dark:text-foreground-muted">
             This record is not part of your accessible patient list.
           </p>
         </DoctorCard>
@@ -118,7 +144,7 @@ export function FullPatientProfile({
       <button
         type="button"
         onClick={() => router.push("/doctor/patients")}
-        className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189]"
+        className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
       >
         <ArrowLeft size={13} aria-hidden />
         Back to Patients
@@ -130,26 +156,26 @@ export function FullPatientProfile({
           <div className="flex flex-wrap items-start gap-3">
             <Avatar name={patient.name} size={58} />
             <div className="min-w-0 flex-1">
-              <h1 className="text-[17px] font-bold tracking-[-0.01em] text-[#0F2D4A] sm:text-[19px]">
+              <h1 className="text-[17px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground sm:text-[19px]">
                 {patient.name}
               </h1>
-              <p className="mt-0.5 text-[10.5px] text-[#7187A6]">
+              <p className="mt-0.5 text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
                 MRN: {patient.mrn} · {patient.age} years · {patient.gender}
               </p>
 
               <ul className="mt-2 flex flex-wrap items-center gap-1.5">
                 {record.primaryCondition ? (
-                  <Badge tone="bg-[#FFF1F3] text-[#C0353B]" icon={Heart}>
+                  <Badge tone="bg-[#FFF1F3] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1]" icon={Heart}>
                     {record.primaryCondition}
                   </Badge>
                 ) : null}
                 {record.medications[0] ? (
-                  <Badge tone="bg-[#EFF4FF] text-[#3B6EF6]" icon={Pill}>
+                  <Badge tone="bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]" icon={Pill}>
                     {`${record.medications[0].name} ${record.medications[0].dose} ${record.medications[0].frequency}`.trim()}
                   </Badge>
                 ) : null}
                 {patient.allergies.length > 0 ? (
-                  <Badge tone="bg-[#FFF1F3] text-[#C0353B]" icon={AlertTriangle}>
+                  <Badge tone="bg-[#FFF1F3] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1]" icon={AlertTriangle}>
                     {patient.allergies.join(", ")}
                   </Badge>
                 ) : null}
@@ -160,10 +186,18 @@ export function FullPatientProfile({
               <button
                 type="button"
                 onClick={() => setConsultOpen(true)}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-full bg-[#0A9189] px-4 text-[11px] font-semibold text-white shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] sm:flex-none"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-full bg-[#0A9189] dark:bg-primary px-4 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover sm:flex-none"
               >
                 <Stethoscope size={13} aria-hidden />
                 Start Consultation
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push(`/doctor/medical-ai?patient=${patientId}`)}
+                className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-full border border-[#0A9189]/30 bg-[#E7FBF8] px-3.5 text-[12px] font-semibold text-[#0A9189] transition hover:bg-[#DDF7F2] dark:border-primary/40 dark:bg-primary/15 dark:text-primary-dark dark:hover:bg-primary/25 sm:flex-none"
+              >
+                <Brain size={13} aria-hidden />
+                Ask Medical AI
               </button>
               <div ref={menuRef} className="relative">
                 <button
@@ -171,14 +205,14 @@ export function FullPatientProfile({
                   onClick={() => setMenuOpen((current) => !current)}
                   aria-label="More patient actions"
                   aria-expanded={menuOpen}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-[#E6EFEE] text-[#5B6B7C] transition hover:bg-[#F8FCFB] hover:text-[#0F2D4A]"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
                 >
                   <MoreVertical size={15} />
                 </button>
                 {menuOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 top-[calc(100%+6px)] z-30 w-[180px] overflow-hidden rounded-xl border border-[#E6EFEE] bg-white p-1 shadow-[0_20px_44px_-24px_rgba(15,45,74,0.45)]"
+                    className="absolute right-0 top-[calc(100%+6px)] z-30 w-[180px] overflow-hidden rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-1 shadow-[0_20px_44px_-24px_rgba(15,45,74,0.45)]"
                   >
                     <MenuItem
                       onClick={() => {
@@ -206,7 +240,7 @@ export function FullPatientProfile({
           <div
             role="tablist"
             aria-label="Patient record sections"
-            className="mt-3 flex gap-1 overflow-x-auto rounded-full bg-[#F5FAFA] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="mt-3 flex gap-1 overflow-x-auto rounded-full bg-[#F5FAFA] dark:bg-surface-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {TABS.map((item) => (
               <button
@@ -216,10 +250,10 @@ export function FullPatientProfile({
                 aria-selected={tab === item.key}
                 onClick={() => setTab(item.key)}
                 className={cn(
-                  "shrink-0 rounded-full px-3.5 py-1.5 text-[10.5px] font-semibold transition-colors duration-150",
+                  "shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors duration-150",
                   tab === item.key
-                    ? "bg-[#0A9189] text-white shadow-[0_8px_18px_-12px_rgba(10,145,137,0.9)]"
-                    : "text-[#5B6B7C] hover:bg-white hover:text-[#0F2D4A]",
+                    ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_8px_18px_-12px_rgba(10,145,137,0.9)]"
+                    : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-white dark:hover:bg-surface-hover dark:bg-surface hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item.label}
@@ -232,13 +266,31 @@ export function FullPatientProfile({
       <div key={tab} className="page-enter">
         {tab === "overview" ? <OverviewTab record={record} onOpenTab={setTab} /> : null}
         {tab === "history" ? <HistoryTab record={record} /> : null}
-        {tab === "visits" ? <VisitsTab record={record} /> : null}
-        {tab === "labs" ? <LabsTab record={record} /> : null}
+        {tab === "visits" ? <VisitsTab record={record} entries={consultationEntries} /> : null}
+        {tab === "labs" ? <LabsTab record={record} entries={consultationEntries} /> : null}
         {tab === "medications" ? <MedicationsTab record={record} /> : null}
+        {tab === "reports" ? (
+          <ReportsTab
+            entries={consultationEntries}
+            patientId={patientId}
+            onOpenReview={(appointmentId, step) =>
+              router.push(`/doctor/consultation/${appointmentId}?step=${step}`)
+            }
+          />
+        ) : null}
+        {tab === "follow-ups" ? (
+          <FollowUpsTab
+            entries={consultationEntries}
+            patientId={patientId}
+            onOpenConsultation={(appointmentId) =>
+              router.push(`/doctor/consultation/${appointmentId}`)
+            }
+          />
+        ) : null}
         {tab === "documents" ? <DocumentsTab record={record} /> : null}
       </div>
 
-      <p className="text-[9px] leading-relaxed text-[#9AA9B8]">
+      <p className="text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
         Demo record: clinical data comes from typed fixtures shared with the Overview and My Schedule
         modules. Nothing here is read from or written to PostgreSQL.
       </p>
@@ -250,9 +302,12 @@ export function FullPatientProfile({
           setConsultOpen(false);
           router.push("/doctor/appointments");
         }}
-        onConfirm={() => {
+        onConfirm={(appointmentId) => {
           setConsultOpen(false);
-          router.push("/doctor/patients");
+          if (appointmentId) {
+            startConsultation(appointmentId);
+            router.push(`/doctor/consultation/${appointmentId}`);
+          }
         }}
       />
     </div>
@@ -275,7 +330,7 @@ function OverviewTab({
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       <DoctorCard className="p-3.5">
-        <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Patient Information</h2>
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Patient Information</h2>
         <ul className="mt-2.5 space-y-2">
           <InfoRow icon={CalendarDays} label="Date of Birth" value={`${formatPortalDate(record.dateOfBirth)} (${patient.age} years)`} />
           <InfoRow icon={Users} label="Gender" value={patient.gender} />
@@ -286,7 +341,7 @@ function OverviewTab({
       </DoctorCard>
 
       <DoctorCard className="p-3.5">
-        <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Clinical Summary</h2>
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Clinical Summary</h2>
         <ul className="mt-2.5 space-y-2">
           <InfoRow icon={HeartPulse} label="Primary Condition" value={record.primaryCondition ?? "Not recorded"} />
           <InfoRow
@@ -298,7 +353,7 @@ function OverviewTab({
             icon={AlertTriangle}
             label="Allergies"
             value={patient.allergies.join(", ") || "None recorded"}
-            tone={patient.allergies.length > 0 ? "text-[#C0353B]" : undefined}
+            tone={patient.allergies.length > 0 ? "text-[#C0353B] dark:text-[#FFC9D1]" : undefined}
           />
           <InfoRow
             icon={Pill}
@@ -312,17 +367,17 @@ function OverviewTab({
         <SectionHeader title="Recent Visits" action="View All" onAction={() => onOpenTab("visits")} />
         <ul className="mt-2.5 space-y-2.5">
           {record.visits.length === 0 ? (
-            <li className="text-[10.5px] text-[#9AA9B8]">No visits recorded.</li>
+            <li className="text-[12.5px] text-[#9AA9B8] dark:text-foreground-muted">No visits recorded.</li>
           ) : (
             record.visits.slice(0, 2).map((visit) => (
               <li key={visit.id} className="flex items-start gap-2">
-                <CalendarDays size={12} aria-hidden className="mt-[3px] shrink-0 text-[#9AA9B8]" />
+                <CalendarDays size={12} aria-hidden className="mt-[3px] shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
                 <div className="min-w-0">
-                  <p className="text-[10.5px] font-medium text-[#0F2D4A]">
+                  <p className="text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
                     {formatPortalDate(visit.date)} · {visit.title}
                   </p>
                   {visit.note ? (
-                    <p className="mt-0.5 line-clamp-2 text-[9.5px] leading-relaxed text-[#7A8CA0]">
+                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-[#7A8CA0] dark:text-foreground-muted">
                       {visit.note}
                     </p>
                   ) : null}
@@ -341,15 +396,15 @@ function OverviewTab({
         />
         <ul className="mt-2.5 space-y-2">
           {record.labs.length === 0 ? (
-            <li className="text-[10.5px] text-[#9AA9B8]">No lab results recorded.</li>
+            <li className="text-[12.5px] text-[#9AA9B8] dark:text-foreground-muted">No lab results recorded.</li>
           ) : (
             record.labs.slice(0, 3).map((lab) => (
               <li key={lab.id} className="flex items-center gap-2">
-                <FlaskConical size={12} aria-hidden className="shrink-0 text-[#9AA9B8]" />
-                <span className="min-w-0 flex-1 truncate text-[10.5px] text-[#0F2D4A]">
+                <FlaskConical size={12} aria-hidden className="shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
+                <span className="min-w-0 flex-1 truncate text-[12.5px] text-[#0F2D4A] dark:text-foreground">
                   {lab.name} · {formatPortalDate(lab.date)}
                 </span>
-                <span className={cn("shrink-0 rounded-full px-2 py-[2px] text-[8.5px] font-semibold", LAB_TONE[lab.status])}>
+                <span className={cn("shrink-0 rounded-full px-2 py-[2px] text-[10px] font-semibold", LAB_TONE[lab.status])}>
                   {lab.status}
                 </span>
               </li>
@@ -367,7 +422,7 @@ function HistoryTab({ record }: { record: PatientRecord }) {
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       <DoctorCard className="p-3.5">
-        <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Known Allergies</h2>
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Known Allergies</h2>
         {patient.allergies.length === 0 ? (
           <NotRecorded text="No allergy information has been recorded for this patient." />
         ) : (
@@ -375,7 +430,7 @@ function HistoryTab({ record }: { record: PatientRecord }) {
             {patient.allergies.map((allergy) => (
               <li
                 key={allergy}
-                className="flex items-center gap-2 rounded-xl bg-[#FFF1F3] px-2.5 py-2 text-[10.5px] font-medium text-[#C0353B]"
+                className="flex items-center gap-2 rounded-xl bg-[#FFF1F3] dark:bg-[#E5484D]/20 px-2.5 py-2 text-[12.5px] font-medium text-[#C0353B] dark:text-[#FFC9D1]"
               >
                 <AlertTriangle size={12} aria-hidden />
                 {allergy}
@@ -386,7 +441,7 @@ function HistoryTab({ record }: { record: PatientRecord }) {
       </DoctorCard>
 
       <DoctorCard className="p-3.5">
-        <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Chronic Conditions</h2>
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Chronic Conditions</h2>
         {patient.conditions.length === 0 ? (
           <NotRecorded text="No chronic condition has been recorded for this patient." />
         ) : (
@@ -394,7 +449,7 @@ function HistoryTab({ record }: { record: PatientRecord }) {
             {patient.conditions.map((condition) => (
               <li
                 key={condition}
-                className="flex items-center gap-2 rounded-xl bg-[#FFF8EC] px-2.5 py-2 text-[10.5px] font-medium text-[#A9740A]"
+                className="flex items-center gap-2 rounded-xl bg-[#FFF8EC] dark:bg-[#D98A0B]/20 px-2.5 py-2 text-[12.5px] font-medium text-[#A9740A] dark:text-[#FCD34D]"
               >
                 <HeartPulse size={12} aria-hidden />
                 {condition}
@@ -405,166 +460,546 @@ function HistoryTab({ record }: { record: PatientRecord }) {
       </DoctorCard>
 
       <DoctorCard className="p-3.5 lg:col-span-2">
-        <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Past Diagnoses</h2>
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Past Diagnoses</h2>
         {record.visits.length === 0 ? (
           <NotRecorded text="No past diagnoses recorded in this portal." />
         ) : (
-          <ul className="mt-2 divide-y divide-[#F2F7F7]">
+          <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
             {record.visits.map((visit) => (
               <li key={visit.id} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="w-[92px] shrink-0 text-[10px] text-[#7A8CA0]">
+                <span className="w-[92px] shrink-0 text-[12px] text-[#7A8CA0] dark:text-foreground-muted">
                   {formatPortalDate(visit.date)}
                 </span>
-                <span className="min-w-0 flex-1 text-[10.5px] font-medium text-[#0F2D4A]">
+                <span className="min-w-0 flex-1 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
                   {visit.title}
                 </span>
-                <span className="shrink-0 text-[9.5px] text-[#9AA9B8]">{visit.doctor}</span>
+                <span className="shrink-0 text-[12px] text-[#9AA9B8] dark:text-foreground-muted">{visit.doctor}</span>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-3 text-[9px] leading-relaxed text-[#9AA9B8]">
+        <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
           Medical history is read-only in this phase. Recording new history belongs to the
           Consultation Workspace.
+        </p>
+      </DoctorCard>
+
+      <DoctorCard className="p-3.5 lg:col-span-2">
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+          Clinical Observations
+        </h2>
+        {record.notes.length === 0 ? (
+          <NotRecorded text="No clinician observation has been recorded for this patient." />
+        ) : (
+          <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
+            {record.notes.map((note) => (
+              <li key={note.id} className="py-2">
+                <p className="text-[12.5px] leading-relaxed text-[#33475B] dark:text-foreground">
+                  {note.text}
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
+                  {formatPortalDate(note.date)} · {note.author} · demo patient record
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DoctorCard>
+    </div>
+  );
+}
+
+function VisitsTab({
+  record,
+  entries,
+}: {
+  record: PatientRecord;
+  entries: ConsultationEntry[];
+}) {
+  const router = useRouter();
+  const consultation = entries.find((entry) => entry.patientId === record.patient.id);
+
+  return (
+    <DoctorCard className="p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Visit History</h2>
+        {consultation ? (
+          <button
+            type="button"
+            onClick={() =>
+              router.push(
+                `/doctor/consultation/${consultation.appointmentId}?step=${
+                  consultation.state.completed ? "completed" : resumeStep(consultation.state)
+                }`,
+              )
+            }
+            className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+          >
+            Open Consultation
+          </button>
+        ) : null}
+      </div>
+      {record.visits.length === 0 ? (
+        <NotRecorded text="No visits recorded for this patient." />
+      ) : (
+        <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
+          {record.visits.map((visit) => (
+            <li key={visit.id} className="py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12px] text-[#7A8CA0] dark:text-foreground-muted">
+                  {formatPortalDate(visit.date)}
+                </span>
+                <span className="min-w-0 flex-1 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
+                  {visit.title}
+                </span>
+                <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                  {visit.status}
+                </span>
+              </div>
+              <p className="mt-1 text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+                {visit.doctor} · {visit.location}
+                {visit.note ? ` · ${visit.note}` : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+        Completed visits are shown read-only. Related reports, medications and follow-ups are
+        available in their dedicated tabs.
+      </p>
+    </DoctorCard>
+  );
+}
+
+type LabFilter = "all" | "requested" | "available" | "historical";
+
+function LabsTab({
+  record,
+  entries,
+}: {
+  record: PatientRecord;
+  entries: ConsultationEntry[];
+}) {
+  const [filter, setFilter] = useState<LabFilter>("all");
+
+  const consulted = entries.filter((entry) => entry.patientId === record.patient.id);
+  const requested = consulted.flatMap((entry) =>
+    entry.state.recordUpdates.proposals
+      .filter((proposal) => proposal.category === "test")
+      .map((proposal) => ({
+        id: `${entry.appointmentId}-${proposal.id}`,
+        name: proposal.title,
+        detail: proposal.detail,
+        status: proposal.applied ? "Requested" : "Proposed",
+        source: proposal.source,
+      })),
+  );
+
+  const latestByName = new Map<string, string>();
+  for (const lab of record.labs) {
+    const current = latestByName.get(lab.name);
+    if (!current || lab.date > current) latestByName.set(lab.name, lab.date);
+  }
+  const visibleLabs = record.labs.filter((lab) => {
+    if (filter === "requested") return false;
+    if (filter === "historical") return lab.date !== latestByName.get(lab.name);
+    if (filter === "available") return lab.date === latestByName.get(lab.name);
+    return true;
+  });
+
+  return (
+    <div className="space-y-3">
+      <DoctorCard className="p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            Requested Tests
+          </h2>
+          <span className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
+            From doctor-reviewed consultation proposals
+          </span>
+        </div>
+        {requested.length === 0 ? (
+          <NotRecorded text="No test has been requested in a recorded consultation." />
+        ) : (
+          <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
+            {requested.map((item) => (
+              <li key={item.id} className="py-2">
+                <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                  {item.name}
+                </p>
+                <p className="mt-0.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+                  {item.detail}
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
+                  {item.status} · {item.source}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DoctorCard>
+
+      <DoctorCard className="p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            Available Results
+          </h2>
+          <div className="flex flex-wrap gap-1">
+            {(["all", "requested", "available", "historical"] as LabFilter[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                className={
+                  filter === key
+                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark"
+                    : "rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+                }
+              >
+                {key === "all" ? "All" : key === "requested" ? "Requested Tests" : key === "available" ? "Available Results" : "Historical Results"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filter === "requested" ? (
+          <p className="mt-3 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+            Requested tests are listed above. A test order does not produce a result until one is
+            recorded.
+          </p>
+        ) : visibleLabs.length === 0 ? (
+          <NotRecorded text="No laboratory results have been recorded for this patient." />
+        ) : (
+          <div className="mt-2.5 overflow-x-auto pr-1.5">
+            <table className="w-full min-w-[520px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#EDF3F3] dark:border-border text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#5B6B7C] dark:text-foreground-secondary">
+                  <th className="py-2 pr-2 font-semibold">Test</th>
+                  <th className="py-2 pr-2 font-semibold">Date</th>
+                  <th className="py-2 pr-2 font-semibold">Result</th>
+                  <th className="py-2 pr-2 font-semibold">Reference</th>
+                  <th className="py-2 text-right font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleLabs.map((lab) => (
+                  <tr key={lab.id} className="border-b border-[#F5F9F9] dark:border-border text-[12.5px] text-[#33475B] dark:text-foreground">
+                    <td className="py-2.5 pr-2 font-medium text-[#0F2D4A] dark:text-foreground">{lab.name}</td>
+                    <td className="py-2.5 pr-2">{formatPortalDate(lab.date)}</td>
+                    <td className="py-2.5 pr-2">{lab.value ?? "—"}</td>
+                    <td className="py-2.5 pr-2 text-[#8A9AAA] dark:text-foreground-muted">{lab.reference ?? "—"}</td>
+                    <td className="py-2.5 text-right">
+                      <span className={cn("rounded-full px-2 py-[2px] text-[10px] font-semibold", LAB_TONE[lab.status])}>
+                        {lab.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+          Values are shown as recorded. Flagged results are not a diagnosis. A requested test is
+          never shown as a completed result.
         </p>
       </DoctorCard>
     </div>
   );
 }
 
-function VisitsTab({ record }: { record: PatientRecord }) {
-  return (
-    <DoctorCard className="p-3.5">
-      <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Visit History</h2>
-      {record.visits.length === 0 ? (
-        <NotRecorded text="No visits recorded for this patient." />
-      ) : (
-        <ul className="mt-2.5 space-y-2">
-          {record.visits.map((visit) => (
-            <li key={visit.id} className="rounded-xl border border-[#EDF3F3] p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10.5px] font-semibold text-[#0F2D4A]">
-                  {formatPortalDate(visit.date)}
-                </span>
-                <span className="text-[10.5px] text-[#33475B]">· {visit.title}</span>
-                <span className="ml-auto rounded-full bg-[#E7FBF8] px-2 py-[2px] text-[8.5px] font-semibold text-[#0A9189]">
-                  {visit.status}
-                </span>
-              </div>
-              <p className="mt-1 text-[9.5px] text-[#8A9AAA]">
-                {visit.doctor} · {visit.location}
-              </p>
-              {visit.note ? (
-                <p className="mt-1.5 text-[10px] leading-relaxed text-[#4A5C6E]">{visit.note}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </DoctorCard>
-  );
-}
-
-function LabsTab({ record }: { record: PatientRecord }) {
-  return (
-    <DoctorCard className="p-3.5">
-      <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Lab Results</h2>
-      {record.labs.length === 0 ? (
-        <NotRecorded text="No laboratory results have been recorded for this patient." />
-      ) : (
-        <div className="mt-2.5 overflow-x-auto pr-1.5">
-          <table className="w-full min-w-[520px] border-collapse text-left">
-            <thead>
-              <tr className="border-b border-[#EDF3F3] text-[9px] font-semibold uppercase tracking-[0.04em] text-[#5B6B7C]">
-                <th className="py-2 pr-2 font-semibold">Test</th>
-                <th className="py-2 pr-2 font-semibold">Date</th>
-                <th className="py-2 pr-2 font-semibold">Result</th>
-                <th className="py-2 pr-2 font-semibold">Reference</th>
-                <th className="py-2 text-right font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {record.labs.map((lab) => (
-                <tr key={lab.id} className="border-b border-[#F5F9F9] text-[10.5px] text-[#33475B]">
-                  <td className="py-2.5 pr-2 font-medium text-[#0F2D4A]">{lab.name}</td>
-                  <td className="py-2.5 pr-2">{formatPortalDate(lab.date)}</td>
-                  <td className="py-2.5 pr-2">{lab.value ?? "—"}</td>
-                  <td className="py-2.5 pr-2 text-[#8A9AAA]">{lab.reference ?? "—"}</td>
-                  <td className="py-2.5 text-right">
-                    <span className={cn("rounded-full px-2 py-[2px] text-[8.5px] font-semibold", LAB_TONE[lab.status])}>
-                      {lab.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="mt-3 text-[9px] leading-relaxed text-[#9AA9B8]">
-        Values are shown as recorded. Flagged results are not a diagnosis.
-      </p>
-    </DoctorCard>
-  );
-}
-
 function MedicationsTab({ record }: { record: PatientRecord }) {
+  const [selected, setSelected] = useState<PatientRecord["medications"][number] | null>(null);
+  const current = record.medications.filter((item) => item.status === "Active");
+  const previous = record.medications.filter((item) => item.status !== "Active");
+
+  const list = (items: typeof record.medications, emptyText: string) =>
+    items.length === 0 ? (
+      <NotRecorded text={emptyText} />
+    ) : (
+      <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
+        {items.map((medication) => (
+          <li key={medication.id} className="flex flex-wrap items-center gap-2 py-2.5">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+              <Pill size={13} aria-hidden />
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelected(medication)}
+              className="min-w-0 flex-1 text-left"
+            >
+              <span className="block text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                {medication.name}
+              </span>
+              <span className="block text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
+                {medication.dose} · {medication.frequency} · since{" "}
+                {formatPortalDate(medication.started)}
+              </span>
+            </button>
+            <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-primary-dark">
+              {medication.status}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+
   return (
-    <DoctorCard className="p-3.5">
-      <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Medications</h2>
-      {record.medications.length === 0 ? (
-        <NotRecorded text="No medication has been recorded for this patient." />
-      ) : (
-        <ul className="mt-2.5 divide-y divide-[#F2F7F7]">
-          {record.medications.map((medication) => (
-            <li key={medication.id} className="flex flex-wrap items-center gap-2 py-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#0A9189]">
-                <Pill size={13} aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-semibold text-[#0F2D4A]">
-                  {medication.name}
+    <>
+      <div className="space-y-3">
+        <DoctorCard className="p-3.5">
+          <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            Current Medications
+          </h2>
+          {list(current, "No current medication has been recorded for this patient.")}
+        </DoctorCard>
+        <DoctorCard className="p-3.5">
+          <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            Previous Medications
+          </h2>
+          {list(previous, "No completed, discontinued or historical medication is recorded.")}
+          <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+            Read-only history. Medication and prescription documentation belongs to the
+            Consultation Workspace clinical approval flow.
+          </p>
+        </DoctorCard>
+      </div>
+
+      <DoctorOverlay
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected?.name ?? "Medication"}
+        description="Recorded treatment information"
+        variant="dialog"
+      >
+        {selected ? (
+          <div className="space-y-2 text-[12.5px] text-[#33475B] dark:text-foreground">
+            {[
+              ["Dosage", selected.dose],
+              ["Frequency", selected.frequency],
+              ["Start date", formatPortalDate(selected.started)],
+              ["Status", selected.status],
+            ].map(([label, value]) => (
+              <p key={label} className="flex justify-between gap-3 border-b border-border pb-1.5">
+                <span className="text-[#8A9AAA] dark:text-foreground-muted">{label}</span>
+                <span className="font-medium text-[#0F2D4A] dark:text-foreground">{value}</span>
+              </p>
+            ))}
+            <p className="border-t border-border pt-2 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+              Source: patient record demo fixture. No prescriber or related consultation was
+              recorded in this data source.
+            </p>
+          </div>
+        ) : null}
+      </DoctorOverlay>
+    </>
+  );
+}
+
+type ReportFilter = "all" | "report1" | "report2" | "report3";
+
+function ReportsTab({
+  entries,
+  patientId,
+  onOpenReview,
+}: {
+  entries: ConsultationEntry[];
+  patientId: string;
+  onOpenReview: (appointmentId: string, step: string) => void;
+}) {
+  const [filter, setFilter] = useState<ReportFilter>("all");
+  const [viewing, setViewing] = useState<ReturnType<typeof getPatientReports>[number] | null>(null);
+  const reports = getPatientReports(entries, patientId).filter(
+    (report) => filter === "all" || report.key === filter,
+  );
+
+  const needsReview = (status: string, key: string) =>
+    status === "draft" || status === "rejected" || (key === "report1" && status === "approved");
+
+  return (
+    <>
+      <DoctorCard className="p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            Medical Reports
+          </h2>
+          <div className="flex flex-wrap gap-1">
+            {(["all", "report1", "report2", "report3"] as ReportFilter[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                className={
+                  filter === key
+                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark"
+                    : "rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+                }
+              >
+                {key === "all"
+                  ? "All Reports"
+                  : key === "report1"
+                    ? "Patient-Friendly"
+                    : key === "report2"
+                      ? "Structured Profile"
+                      : "Medical Reports"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {reports.length === 0 ? (
+          <NotRecorded text="No report has been generated for this patient in the current consultation workspace." />
+        ) : (
+          <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
+            {reports.map((report) => (
+              <li key={report.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]">
+                  <ClipboardList size={13} aria-hidden />
                 </span>
-                <span className="block text-[9.5px] text-[#8A9AAA]">
-                  {medication.dose} · {medication.frequency} · since{" "}
-                  {formatPortalDate(medication.started)}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    {report.title}
+                  </span>
+                  <span className="block text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+                    {report.subtitle} · v{report.version}
+                    {report.edited ? " · edited" : ""}
+                  </span>
                 </span>
-              </span>
-              <span className="shrink-0 rounded-full bg-[#E7FBF8] px-2 py-[2px] text-[8.5px] font-semibold text-[#0A9189]">
-                {medication.status}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-3 text-[9px] leading-relaxed text-[#9AA9B8]">
-        Read-only list. Prescribing belongs to the Consultation Workspace and the Prescriptions
-        module.
-      </p>
-    </DoctorCard>
+                <span className="shrink-0 rounded-full bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 px-2 py-[2px] text-[10px] font-semibold text-[#3B6EF6] dark:text-[#BFDBFE]">
+                  {report.status}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setViewing(report)}
+                  className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+                >
+                  View Report
+                </button>
+                {needsReview(report.status, report.key) ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenReview(report.appointmentId, reportReviewStep(report))
+                    }
+                    className="rounded-full bg-[#0A9189] dark:bg-primary px-2.5 py-1 text-[11.5px] font-semibold text-white dark:text-primary-foreground"
+                  >
+                    Open Review
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+          Reports are read from the consultation workspace. Report 2 becomes available to record
+          updates only after doctor approval; Report 3 is doctor-facing and is never published to
+          the patient.
+        </p>
+      </DoctorCard>
+
+      <DoctorOverlay
+        open={Boolean(viewing)}
+        onClose={() => setViewing(null)}
+        title={viewing?.title ?? "Report"}
+        description={viewing?.subtitle}
+        variant="dialog"
+      >
+        <div className="max-h-[60vh] overflow-y-auto whitespace-pre-line text-[12.5px] leading-relaxed text-[#33475B] dark:text-foreground">
+          {viewing?.body}
+        </div>
+      </DoctorOverlay>
+    </>
+  );
+}
+
+function FollowUpsTab({
+  entries,
+  patientId,
+  onOpenConsultation,
+}: {
+  entries: ConsultationEntry[];
+  patientId: string;
+  onOpenConsultation: (appointmentId: string) => void;
+}) {
+  const record = getPatientRecord(patientId);
+  const followUps = getPatientFollowUps(entries, patientId);
+
+  return (
+    <div className="space-y-3">
+      <DoctorCard className="p-3.5">
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+          Follow-up History
+        </h2>
+        {followUps.length === 0 ? (
+          <NotRecorded text="No follow-up recommendation has been recorded for this patient in the consultation workspace." />
+        ) : (
+          <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
+            {followUps.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]">
+                  <Clock3 size={13} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    {item.reason}
+                  </span>
+                  <span className="block text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+                    {item.intervalWeeks} weeks · {item.appointment ?? "No appointment selected"}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 px-2 py-[2px] text-[10px] font-semibold text-[#3B6EF6] dark:text-[#BFDBFE]">
+                  {item.status}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenConsultation(item.appointmentId)}
+                  className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+                >
+                  Open Consultation
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DoctorCard>
+      {record?.followUpDue ? (
+        <DoctorCard className="p-3.5">
+          <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            Follow-up Due
+          </h2>
+          <p className="mt-2 text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+            {formatPortalDate(record.followUpDue)} · demo patient record date
+          </p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+            This date is a fixture value, not a confirmed appointment.
+          </p>
+        </DoctorCard>
+      ) : null}
+    </div>
   );
 }
 
 function DocumentsTab({ record }: { record: PatientRecord }) {
   return (
     <DoctorCard className="p-3.5">
-      <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">Documents</h2>
+      <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Documents</h2>
       {record.documents.length === 0 ? (
         <NotRecorded text="No documents have been attached to this patient record." />
       ) : (
-        <ul className="mt-2.5 divide-y divide-[#F2F7F7]">
+        <ul className="mt-2.5 divide-y divide-[#F2F7F7] dark:divide-border">
           {record.documents.map((document) => {
             const Icon = DOC_ICON[document.type] ?? FileText;
             return (
               <li key={document.id} className="flex items-center gap-2.5 py-2.5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F1F7F6] text-[#0A9189]">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F1F7F6] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark">
                   <Icon size={14} aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] font-medium text-[#0F2D4A]">
+                  <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
                     {document.title}
                   </span>
-                  <span className="block text-[9.5px] text-[#8A9AAA]">
+                  <span className="block text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                     {document.type} · {formatPortalDate(document.date)}
                   </span>
                 </span>
@@ -572,7 +1007,7 @@ function DocumentsTab({ record }: { record: PatientRecord }) {
                   type="button"
                   disabled
                   title="File storage is not connected in this phase"
-                  className="inline-flex h-7 shrink-0 cursor-not-allowed items-center gap-1 rounded-full border border-[#E6EFEE] px-2.5 text-[9.5px] font-semibold text-[#A8B6C4]"
+                  className="inline-flex h-7 shrink-0 cursor-not-allowed items-center gap-1 rounded-full border border-[#E6EFEE] dark:border-border px-2.5 text-[12px] font-semibold text-[#A8B6C4] dark:text-foreground-muted"
                 >
                   <Download size={11} aria-hidden />
                   Download
@@ -582,7 +1017,7 @@ function DocumentsTab({ record }: { record: PatientRecord }) {
           })}
         </ul>
       )}
-      <p className="mt-3 text-[9px] leading-relaxed text-[#9AA9B8]">
+      <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
         Document storage is not connected in this phase, so downloads are disabled. No files are
         fabricated.
       </p>
@@ -606,7 +1041,7 @@ function Badge({
   return (
     <li
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[9.5px] font-semibold",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold",
         tone,
       )}
     >
@@ -629,9 +1064,9 @@ function InfoRow({
 }) {
   return (
     <li className="flex items-start gap-2">
-      <Icon size={12} aria-hidden className="mt-[2px] shrink-0 text-[#9AA9B8]" />
-      <span className="w-[110px] shrink-0 text-[10px] text-[#7A8CA0]">{label}</span>
-      <span className={cn("min-w-0 flex-1 text-[10.5px] font-medium text-[#0F2D4A]", tone)}>
+      <Icon size={12} aria-hidden className="mt-[2px] shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
+      <span className="w-[110px] shrink-0 text-[12px] text-[#7A8CA0] dark:text-foreground-muted">{label}</span>
+      <span className={cn("min-w-0 flex-1 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground", tone)}>
         {value}
       </span>
     </li>
@@ -649,12 +1084,12 @@ function SectionHeader({
 }) {
   return (
     <div className="flex items-center justify-between">
-      <h2 className="text-[12.5px] font-semibold text-[#0F2D4A]">{title}</h2>
+      <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{title}</h2>
       {action && onAction ? (
         <button
           type="button"
           onClick={onAction}
-          className="text-[9.5px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+          className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
         >
           {action}
         </button>
@@ -665,9 +1100,9 @@ function SectionHeader({
 
 function NotRecorded({ text }: { text: string }) {
   return (
-    <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-[#F7FCFB] px-3 py-2.5">
-      <Droplets size={12} aria-hidden className="mt-[1px] shrink-0 text-[#9AA9B8]" />
-      <p className="text-[10px] leading-relaxed text-[#8A9AAA]">{text}</p>
+    <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted px-3 py-2.5">
+      <Droplets size={12} aria-hidden className="mt-[1px] shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
+      <p className="text-[12px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">{text}</p>
     </div>
   );
 }
@@ -686,9 +1121,9 @@ function MenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[10.5px] text-[#33475B] transition hover:bg-[#F5FAFA]"
+      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
     >
-      <Icon size={12} aria-hidden className="text-[#0A9189]" />
+      <Icon size={12} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
       {label}
     </button>
   );

@@ -1,0 +1,157 @@
+"use client";
+
+import { CalendarDays, ClipboardList, FileText, FlaskConical, Loader2, Pill, Sparkles } from "lucide-react";
+import { formatDocDate } from "@/lib/medical-ai/mock-data";
+import type { MedicalAIPatient, PatientSummaryResponse, SummaryLanguage, SummarySectionKey } from "@/lib/medical-ai/types";
+
+const SECTION_ICON: Record<SummarySectionKey, typeof Pill> = {
+  medications: Pill,
+  labs: FlaskConical,
+  reports: FileText,
+  visits: CalendarDays,
+};
+
+export function PatientSummaryView({
+  patient,
+  language,
+  onLanguage,
+  summary,
+  loading,
+  onGenerate,
+  onSourceClick,
+}: {
+  patient: MedicalAIPatient | null;
+  language: SummaryLanguage;
+  onLanguage: (value: SummaryLanguage) => void;
+  summary: PatientSummaryResponse | null;
+  loading: boolean;
+  onGenerate: () => void;
+  onSourceClick: (documentId: string) => void;
+}) {
+  if (!patient) {
+    return (
+      <div className="grid h-full place-items-center px-6 text-center">
+        <p className="text-[12px] text-[#5B6B7C] dark:text-foreground-muted">Select a patient to generate a summary.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl border border-[#E6EFEE] bg-[#FBFEFD] p-3 dark:border-border dark:bg-surface-muted">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">Patient Summary</h3>
+            <p className="mt-0.5 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+              Generate a concise overview of the selected patient&apos;s available medical records.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="sr-only" htmlFor="summary-language">Summary language</label>
+            <select
+              id="summary-language"
+              value={language}
+              onChange={(event) => onLanguage(event.target.value as SummaryLanguage)}
+              className="h-9 rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12px] font-medium text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
+            >
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+            <button
+              type="button"
+              onClick={onGenerate}
+              disabled={loading}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#087F78] px-3.5 text-[12px] font-semibold text-white transition hover:bg-[#00645F] disabled:opacity-60 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+            >
+              {loading ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+              {loading ? "Generating…" : "Generate Summary"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+          Preparing a summary from the selected patient&apos;s records…
+        </div>
+      ) : null}
+
+      {!loading && !summary ? (
+        <div className="rounded-xl border border-dashed border-[#E1EBEA] px-4 py-10 text-center dark:border-border">
+          <p className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">No summary generated yet</p>
+          <p className="mt-1 text-[11.5px] text-[#5B6B7C] dark:text-foreground-muted">
+            Choose a language and generate a summary of {patient.name}&apos;s available records.
+          </p>
+        </div>
+      ) : null}
+
+      {summary && summary.status !== "ok" ? (
+        <div className="rounded-xl border border-[#F3E2BC] bg-[#FFF8EC] px-3 py-2.5 text-[12px] text-[#8A6A1E] dark:border-[#FCD34D]/40 dark:bg-[#D98A0B]/15 dark:text-[#FCD34D]">
+          <p className="font-semibold">
+            {summary.status === "no_records" ? "No records available" : "Verification failed"}
+          </p>
+          <p className="mt-0.5">{summary.message}</p>
+          {summary.sources.length ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {summary.sources.map((source, index) => (
+                <button
+                  key={source.document_id}
+                  type="button"
+                  onClick={() => onSourceClick(source.document_id)}
+                  className="rounded-full border border-current/30 px-2 py-0.5 text-[10.5px] font-semibold"
+                >
+                  [{index + 1}] {formatDocDate(source.doc_date)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {summary?.status === "ok" ? (
+        <div className="grid gap-2.5 lg:grid-cols-2">
+          {summary.sections.map((section) => {
+            const Icon = SECTION_ICON[section.key];
+            return (
+              <section
+                key={section.key}
+                className="rounded-xl border border-[#E6EFEE] bg-white p-3 dark:border-border dark:bg-surface-elevated"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+                    <Icon size={13} aria-hidden />
+                  </span>
+                  <h4 className="text-[12.5px] font-bold text-[#0F2D4A] dark:text-foreground">{section.title}</h4>
+                </div>
+                <p className="mt-2 text-[11.5px] leading-relaxed text-[#33475B] dark:text-foreground-secondary">
+                  {section.content}
+                </p>
+                {section.sources.length ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {section.sources.map((source, index) => (
+                      <button
+                        key={source.document_id}
+                        type="button"
+                        onClick={() => onSourceClick(source.document_id)}
+                        className="rounded-full bg-[#F1F8F7] px-2 py-0.5 text-[10px] font-medium text-[#2F6B6A] hover:bg-[#E7FBF8] dark:bg-surface-muted dark:text-foreground-secondary dark:hover:bg-surface-hover"
+                      >
+                        [{index + 1}] {formatDocDate(source.doc_date)}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">No supporting source recorded.</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <p className="flex items-center gap-1.5 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
+        <ClipboardList size={11} aria-hidden />
+        Demo summary generated from fictional frontend fixtures. Review original records before clinical use.
+      </p>
+    </div>
+  );
+}

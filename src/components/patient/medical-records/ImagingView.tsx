@@ -107,7 +107,7 @@ export function ImagingView({
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "font-bold leading-tight tracking-[-0.015em] text-[#0F2D4A]",
+                "font-bold leading-tight tracking-[-0.015em] text-[#0F2D4A] dark:text-foreground",
                 compact ? "text-[14px]" : "text-[19px]",
               )}
             >
@@ -115,21 +115,21 @@ export function ImagingView({
             </h2>
             <RecordStatusBadge status={imaging.status} />
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[9.5px] text-[#5B6B7C]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
             <span className="inline-flex items-center gap-1">
-              <CalendarDays size={11} className="text-[#9AA9B8]" aria-hidden />
+              <CalendarDays size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {formatRecordDate(imaging.date)}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Hospital size={11} className="text-[#9AA9B8]" aria-hidden />
+              <Hospital size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {imaging.facility}
             </span>
             <span className="inline-flex items-center gap-1">
-              <ScanLine size={11} className="text-[#9AA9B8]" aria-hidden />
+              <ScanLine size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {imaging.modality} · {imaging.bodyPart}
             </span>
             <span className="inline-flex items-center gap-1">
-              <UserRound size={11} className="text-[#9AA9B8]" aria-hidden />
+              <UserRound size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {doctor?.name ?? "Radiology team"}
             </span>
           </div>
@@ -139,8 +139,8 @@ export function ImagingView({
           type="button"
           onClick={download}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E6EFEE] bg-white font-semibold text-[#33475B] transition hover:border-[#BFE8E2] hover:text-[#0A9189]",
-            compact ? "h-7 px-2 text-[9px]" : "h-8 px-2.5 text-[10px]",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+            compact ? "h-7 px-2 text-[11.5px]" : "h-8 px-2.5 text-[12px]",
           )}
         >
           <Download size={12} aria-hidden />
@@ -149,7 +149,7 @@ export function ImagingView({
       </div>
 
       {!compact && (
-        <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[#EDF3F3]">
+        <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[#EDF3F3] dark:border-border">
           {TABS.map((item) => {
             const selected = tab === item;
             return (
@@ -160,13 +160,13 @@ export function ImagingView({
                 aria-selected={selected}
                 onClick={() => setTab(item)}
                 className={cn(
-                  "relative shrink-0 px-2 py-2 text-[10px] font-semibold transition-colors",
-                  selected ? "text-[#0A9189]" : "text-[#7187A6] hover:text-[#0F2D4A]",
+                  "relative shrink-0 px-2 py-2 text-[12px] font-semibold transition-colors",
+                  selected ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item}
                 {selected && (
-                  <span className="absolute inset-x-1 -bottom-[1px] h-[2px] rounded-full bg-[#0A9189]" />
+                  <span className="absolute inset-x-1 -bottom-[1px] h-[2px] rounded-full bg-[#0A9189] dark:bg-primary" />
                 )}
               </button>
             );
@@ -179,10 +179,10 @@ export function ImagingView({
           <div className="space-y-2.5">
             <div className="relative overflow-hidden rounded-xl bg-[#0B1118]">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 px-2.5 py-1.5">
-                <p className="truncate text-[9px] font-semibold text-white/70">
+                <p className="truncate text-[11.5px] font-semibold text-white/70">
                   {imaging.name} · {activeImage?.label ?? "Image"}
                 </p>
-                <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[8px] font-semibold text-white/70">
+                <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">
                   Demo placeholder
                 </span>
               </div>
@@ -202,7 +202,7 @@ export function ImagingView({
                     />
                   </div>
                 ) : (
-                  <p className="text-[10px] text-white/60">Image unavailable</p>
+                  <p className="text-[12px] text-white/60">Image unavailable</p>
                 )}
 
                 {imaging.images.length > 1 && (
@@ -238,7 +238,7 @@ export function ImagingView({
                   >
                     <Minus size={12} aria-hidden />
                   </button>
-                  <span className="w-9 text-center text-[8.5px] font-semibold text-white/70">
+                  <span className="w-9 text-center text-[10px] font-semibold text-white/70">
                     {Math.round(zoom * 100)}%
                   </span>
                   <button
@@ -254,7 +254,7 @@ export function ImagingView({
                     type="button"
                     onClick={() => setZoom(1)}
                     aria-label="Reset zoom and fit image"
-                    className="ml-1 inline-flex h-6 items-center gap-1 rounded-md bg-white/10 px-1.5 text-[8.5px] font-semibold text-white/75 transition hover:bg-white/20 hover:text-white"
+                    className="ml-1 inline-flex h-6 items-center gap-1 rounded-md bg-white/10 px-1.5 text-[10px] font-semibold text-white/75 transition hover:bg-white/20 hover:text-white"
                   >
                     <RotateCcw size={11} aria-hidden />
                     Fit
@@ -263,13 +263,13 @@ export function ImagingView({
                     type="button"
                     onClick={() => setZoom(MAX_ZOOM)}
                     aria-label="Maximise zoom"
-                    className="inline-flex h-6 items-center gap-1 rounded-md bg-white/10 px-1.5 text-[8.5px] font-semibold text-white/75 transition hover:bg-white/20 hover:text-white"
+                    className="inline-flex h-6 items-center gap-1 rounded-md bg-white/10 px-1.5 text-[10px] font-semibold text-white/75 transition hover:bg-white/20 hover:text-white"
                   >
                     <Maximize2 size={11} aria-hidden />
                     Zoom
                   </button>
                 </div>
-                <span className="text-[8.5px] text-white/50">
+                <span className="text-[10px] text-white/50">
                   {activeIndex + 1} / {imaging.images.length}
                 </span>
               </div>
@@ -287,7 +287,7 @@ export function ImagingView({
                     className={cn(
                       "relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition",
                       index === activeIndex
-                        ? "border-[#0A9189]"
+                        ? "border-[#0A9189] dark:border-primary"
                         : "border-transparent opacity-70 hover:opacity-100",
                     )}
                   >
@@ -311,7 +311,7 @@ export function ImagingView({
               <button
                 type="button"
                 onClick={onOpenFull}
-                className="h-8 w-full rounded-lg bg-[#0A9189] text-[10px] font-semibold text-white transition hover:bg-[#087F78]"
+                className="h-8 w-full rounded-lg bg-[#0A9189] dark:bg-primary text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
               >
                 View Full Imaging Result
               </button>
@@ -328,10 +328,10 @@ export function ImagingView({
 
         {!compact && tab === "Report" && (
           <div className="space-y-2.5">
-            <div className="rounded-xl border border-[#E1F1ED] bg-[#F7FCFB] p-3">
+            <div className="rounded-xl border border-[#E1F1ED] bg-[#F7FCFB] dark:bg-surface-muted p-3">
               <div className="flex items-center gap-1.5">
-                <ImageIcon size={13} className="text-[#0A9189]" aria-hidden />
-                <h3 className="text-[11px] font-semibold text-[#0F2D4A]">
+                <ImageIcon size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+                <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   Examination
                 </h3>
               </div>
@@ -346,16 +346,16 @@ export function ImagingView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E6EFEE] bg-white p-3">
-              <h3 className="text-[11px] font-semibold text-[#0F2D4A]">Findings</h3>
-              <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#5B6B7C]">
+            <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
+              <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Findings</h3>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 {imaging.findings}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E6EFEE] bg-white p-3">
-              <h3 className="text-[11px] font-semibold text-[#0F2D4A]">Impression</h3>
-              <p className="mt-1.5 text-[10.5px] font-medium leading-relaxed text-[#0F2D4A]">
+            <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
+              <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Impression</h3>
+              <p className="mt-1.5 text-[12.5px] font-medium leading-relaxed text-[#0F2D4A] dark:text-foreground">
                 {imaging.impression}
               </p>
             </div>
@@ -369,10 +369,10 @@ export function ImagingView({
 
         {!compact && tab === "Details" && (
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-[#E6EFEE] bg-white p-3">
+            <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
               <div className="flex items-center gap-1.5">
-                <ScanLine size={13} className="text-[#0A9189]" aria-hidden />
-                <h3 className="text-[11px] font-semibold text-[#0F2D4A]">Study</h3>
+                <ScanLine size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+                <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Study</h3>
               </div>
               <div className="mt-1.5 divide-y divide-[#F0F5F5]">
                 <DetailField label="Modality" value={imaging.modality} />
@@ -381,10 +381,10 @@ export function ImagingView({
                 <DetailField label="Images" value={`${imaging.images.length} image(s)`} />
               </div>
             </div>
-            <div className="rounded-xl border border-[#E6EFEE] bg-white p-3">
+            <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
               <div className="flex items-center gap-1.5">
-                <Hospital size={13} className="text-[#0A9189]" aria-hidden />
-                <h3 className="text-[11px] font-semibold text-[#0F2D4A]">
+                <Hospital size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+                <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   Facility
                 </h3>
               </div>
@@ -401,13 +401,13 @@ export function ImagingView({
         {!compact && tab === "Related Visit" && (
           <div>
             {relatedVisit ? (
-              <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3 sm:flex-row sm:items-center">
                 <RecordTypeIcon type="visit" size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10.5px] font-semibold text-[#0F2D4A]">
+                  <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     {relatedVisit.title}
                   </p>
-                  <p className="mt-0.5 text-[8.5px] text-[#8A99A8]">
+                  <p className="mt-0.5 text-[10px] text-[#8A99A8] dark:text-foreground-muted">
                     {formatRecordDate(relatedVisit.date)} •{" "}
                     {getMedicalDoctor(relatedVisit.doctorId)?.name ?? ""} •{" "}
                     {relatedVisit.facility}
@@ -416,13 +416,13 @@ export function ImagingView({
                 <button
                   type="button"
                   onClick={() => onOpenVisit(relatedVisit.id)}
-                  className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[9px] font-semibold text-[#0A9189] transition hover:border-[#BFE8E2] hover:bg-[#F0FCFA]"
+                  className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                 >
                   View Visit
                 </button>
               </div>
             ) : (
-              <p className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-4 text-center text-[10.5px] text-[#7187A6]">
+              <p className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-4 text-center text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
                 <Info size={12} aria-hidden />
                 This imaging study is not linked to a visit in your records.
               </p>

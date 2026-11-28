@@ -89,13 +89,13 @@ export function ChangeStatusDialog({
       tone={status && status !== "active" ? "danger" : "default"}
     >
       {allowed.length === 0 ? (
-        <p className="text-[11.5px] text-[#7A8B9C]">
+        <p className="text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">
           No status changes are available for this account.
         </p>
       ) : (
         <div className="space-y-3">
           <div>
-            <p className="mb-1.5 text-[11px] font-medium text-[#0F2D4A]">New status</p>
+            <p className="mb-1.5 text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">New status</p>
             <div className="flex flex-wrap gap-1.5">
               {allowed.map((option) => (
                 <button
@@ -104,10 +104,10 @@ export function ChangeStatusDialog({
                   onClick={() => setStatus(option)}
                   aria-pressed={status === option}
                   className={cn(
-                    "rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition",
+                    "rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition",
                     status === option
-                      ? "border-[#0A9189] bg-[#E6FAF7] text-[#0A9189]"
-                      : "border-line text-[#5B6B7C] hover:bg-surface-subtle",
+                      ? "border-[#0A9189] dark:border-primary bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                      : "border-line text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle",
                   )}
                 >
                   {STATUS_LABEL[option]}
@@ -119,7 +119,7 @@ export function ChangeStatusDialog({
           <div>
             <label
               htmlFor="status-reason"
-              className="mb-1 block text-[11px] font-medium text-[#0F2D4A]"
+              className="mb-1 block text-[12px] font-medium text-[#0F2D4A] dark:text-foreground"
             >
               Reason
             </label>
@@ -130,9 +130,9 @@ export function ChangeStatusDialog({
               rows={3}
               maxLength={500}
               placeholder="Why is this change being made? It is recorded in the audit log."
-              className="w-full resize-none rounded-xl border border-line bg-white px-3 py-2 text-[12px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+              className="w-full resize-none rounded-xl border border-line bg-white dark:bg-surface px-3 py-2 text-[12px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
             />
-            <p className="mt-1 text-right text-[9.5px] text-[#9AA9B8]">
+            <p className="mt-1 text-right text-[12px] text-[#9AA9B8] dark:text-foreground-muted">
               {reason.length}/500
             </p>
           </div>

@@ -16,9 +16,9 @@ import type { Department } from "@/lib/mock/departments";
 import { cn } from "@/lib/cn";
 
 const VERIFICATION_BADGE_STYLE: Record<string, string> = {
-  verified: "bg-[#E6FAF7] text-[#0A9189]",
-  pending: "bg-[#FFF6E5] text-[#C77A0A]",
-  rejected: "bg-[#FDECEF] text-[#E5484D]",
+  verified: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  rejected: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
 };
 
 export function ManageDoctorsModal({
@@ -99,7 +99,7 @@ export function ManageDoctorsModal({
       <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto p-4 sm:p-6">
         {/* Backdrop */}
         <motion.div
-          className="fixed inset-0 bg-[#0F2D4A]/40 backdrop-blur-[2px]"
+          className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -114,7 +114,7 @@ export function ManageDoctorsModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="manage-docs-title"
-          className="relative z-10 flex max-h-[85vh] w-full max-w-[520px] flex-col rounded-2xl border border-line bg-white shadow-pop"
+          className="relative z-10 flex max-h-[85vh] w-full max-w-[520px] flex-col rounded-2xl border border-line bg-white dark:bg-surface shadow-pop"
           {...(reduce ? {} : modalMotion)}
         >
           {/* Header */}
@@ -122,11 +122,11 @@ export function ManageDoctorsModal({
             <div>
               <h2
                 id="manage-docs-title"
-                className="text-[16px] font-bold text-[#0F2D4A]"
+                className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground"
               >
                 Manage Doctors — {department.name}
               </h2>
-              <p className="mt-0.5 text-[11px] text-[#7A8B9C]">
+              <p className="mt-0.5 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 Assign or remove doctors from this department.
               </p>
             </div>
@@ -134,7 +134,7 @@ export function ManageDoctorsModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] transition hover:bg-surface-subtle hover:text-[#0F2D4A]"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-surface-subtle hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
               <X size={16} />
             </button>
@@ -145,17 +145,17 @@ export function ManageDoctorsModal({
             <div className="relative">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#7A8B9C]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#7A8B9C] dark:text-foreground-muted"
               />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search doctors by name or specialty..."
-                className="h-9 w-full rounded-xl border border-line bg-[#FAFDFD] pl-9 pr-3 text-[12px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:bg-white focus:ring-2 focus:ring-[#0A9189]/15"
+                className="h-9 w-full rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted pl-9 pr-3 text-[12px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:bg-white dark:bg-surface focus:ring-2 focus:ring-[#0A9189]/15"
               />
             </div>
-            <div className="mt-2 flex items-center justify-between px-1 text-[11px] text-[#7A8B9C]">
+            <div className="mt-2 flex items-center justify-between px-1 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
               <span>
                 {selectedIds.length} of {allDoctors.length} doctors assigned
               </span>
@@ -163,7 +163,7 @@ export function ManageDoctorsModal({
                 <button
                   type="button"
                   onClick={() => setSelectedIds([])}
-                  className="font-medium text-[#EF4444] hover:underline"
+                  className="font-medium text-[#EF4444] dark:text-[#FB7185] hover:underline"
                 >
                   Clear all
                 </button>
@@ -183,8 +183,8 @@ export function ManageDoctorsModal({
                     className={cn(
                       "flex cursor-pointer items-center justify-between rounded-xl border p-2.5 transition",
                       isAssigned
-                        ? "border-[#0A9189]/40 bg-[#FAFDFD] shadow-sm"
-                        : "border-line bg-white hover:border-[#0A9189]/20 hover:bg-[#FAFDFD]",
+                        ? "border-[#0A9189] dark:border-primary/40 bg-[#FAFDFD] dark:bg-surface-muted shadow-sm"
+                        : "border-line bg-white dark:bg-surface hover:border-[#0A9189] dark:border-primary/20 hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted",
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -205,12 +205,12 @@ export function ManageDoctorsModal({
                       {/* Info */}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="truncate text-[12.5px] font-bold text-[#0F2D4A]">
+                          <p className="truncate text-[13.5px] font-bold text-[#0F2D4A] dark:text-foreground">
                             {doc.name}
                           </p>
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-semibold",
+                              "inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-semibold",
                               VERIFICATION_BADGE_STYLE[doc.verification] ||
                                 "bg-surface-subtle text-ink-secondary",
                             )}
@@ -218,7 +218,7 @@ export function ManageDoctorsModal({
                             • {VERIFICATION_LABEL[doc.verification]}
                           </span>
                         </div>
-                        <p className="truncate text-[11px] text-[#7A8B9C]">
+                        <p className="truncate text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                           {doc.title || doc.specialty}
                         </p>
                       </div>
@@ -229,8 +229,8 @@ export function ManageDoctorsModal({
                       className={cn(
                         "grid h-5 w-5 shrink-0 place-items-center rounded-md border transition",
                         isAssigned
-                          ? "border-[#0A9189] bg-[#0A9189] text-white"
-                          : "border-line bg-white",
+                          ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                          : "border-line bg-white dark:bg-surface",
                       )}
                     >
                       {isAssigned && <Check size={13} strokeWidth={3} />}
@@ -241,7 +241,7 @@ export function ManageDoctorsModal({
             </ul>
 
             {filteredDoctors.length === 0 && (
-              <div className="py-8 text-center text-[12px] text-[#7A8B9C]">
+              <div className="py-8 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 No doctors found matching &ldquo;{search}&rdquo;.
               </div>
             )}
@@ -252,14 +252,14 @@ export function ManageDoctorsModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="h-9 rounded-xl bg-[#0A9189] px-5 text-[12px] font-semibold text-white shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78]"
+              className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
             >
               Update Doctors
             </button>

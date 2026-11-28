@@ -76,14 +76,14 @@ export function RescheduleDialog({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 flex-1 rounded-xl border border-[#E6EFEE] bg-white text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-[#F8FCFB]"
+            className="h-10 flex-1 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={submit}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0A9189] text-[11.5px] font-semibold text-white shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] active:translate-y-px"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0A9189] dark:bg-primary text-[12.5px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover active:translate-y-px"
           >
             <CalendarRange size={15} aria-hidden />
             Reschedule &amp; Notify
@@ -96,9 +96,9 @@ export function RescheduleDialog({
           <div className="flex items-center gap-3">
             <Avatar name={patient.name} size={46} />
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-[#0F2D4A]">{patient.name}</p>
-              <p className="text-[10px] text-[#7187A6]">MRN: {patient.mrn}</p>
-              <p className="mt-0.5 text-[10px] text-[#8A9AAA]">{appointment.visitType}</p>
+              <p className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">{patient.name}</p>
+              <p className="text-[12px] text-[#7187A6] dark:text-foreground-muted">MRN: {patient.mrn}</p>
+              <p className="mt-0.5 text-[12px] text-[#8A9AAA] dark:text-foreground-muted">{appointment.visitType}</p>
             </div>
           </div>
 
@@ -112,7 +112,7 @@ export function RescheduleDialog({
                     setErrors((current) => ({ ...current, date: undefined }));
                   }}
                   aria-label="New date"
-                  className="h-10 w-full appearance-none bg-transparent pl-9 pr-8 text-[11.5px] font-medium text-[#0F2D4A] outline-none"
+                  className="h-10 w-full appearance-none bg-transparent pl-9 pr-8 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground outline-none"
                 >
                   <option value="">Select a date</option>
                   {dateOptions.map((option) => (
@@ -133,7 +133,7 @@ export function RescheduleDialog({
                     setErrors((current) => ({ ...current, time: undefined }));
                   }}
                   aria-label="New time"
-                  className="h-10 w-full appearance-none bg-transparent pl-9 pr-8 text-[11.5px] font-medium text-[#0F2D4A] outline-none"
+                  className="h-10 w-full appearance-none bg-transparent pl-9 pr-8 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground outline-none"
                 >
                   <option value="">Select a time</option>
                   {RESCHEDULE_SLOTS.map((slot) => (
@@ -149,7 +149,7 @@ export function RescheduleDialog({
           <div>
             <label
               htmlFor="reschedule-reason"
-              className="mb-1.5 block text-[10.5px] font-semibold text-[#0F2D4A]"
+              className="mb-1.5 block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground"
             >
               Reason (Optional)
             </label>
@@ -159,11 +159,11 @@ export function RescheduleDialog({
               onChange={(event) => setReason(event.target.value)}
               rows={3}
               placeholder="Patient requested a different time."
-              className="w-full resize-none rounded-xl border border-[#E6EFEE] bg-white px-3 py-2 text-[11.5px] leading-relaxed text-[#0F2D4A] outline-none transition placeholder:text-[#A8B6C4] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+              className="w-full resize-none rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12.5px] leading-relaxed text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#A8B6C4] dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
             />
           </div>
 
-          <p className="rounded-xl bg-[#F7FCFB] px-3 py-2 text-[9.5px] leading-relaxed text-[#8A9AAA]">
+          <p className="rounded-xl bg-[#F7FCFB] dark:bg-surface-muted px-3 py-2 text-[12px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
             Demo availability only — slots are not checked against the clinic calendar, and no
             notification is sent from this phase.
           </p>
@@ -186,12 +186,12 @@ function Field({
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-[10.5px] font-semibold text-[#0F2D4A]">
+      <p className="mb-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
         {label}
-        {required ? <span className="ml-0.5 text-[#E5484D]">*</span> : null}
+        {required ? <span className="ml-0.5 text-[#E5484D] dark:text-[#FFC9D1]">*</span> : null}
       </p>
       {children}
-      {error ? <p className="mt-1 text-[9.5px] text-[#C0353B]">{error}</p> : null}
+      {error ? <p className="mt-1 text-[12px] text-[#C0353B] dark:text-[#FFC9D1]">{error}</p> : null}
     </div>
   );
 }
@@ -208,20 +208,20 @@ function SelectShell({
   return (
     <div
       className={cn(
-        "relative rounded-xl border bg-white transition",
-        error ? "border-[#F3C7CC]" : "border-[#E6EFEE] focus-within:border-[#0A9189]",
+        "relative rounded-xl border bg-white dark:bg-surface transition",
+        error ? "border-[#F3C7CC]" : "border-[#E6EFEE] dark:border-border focus-within:border-[#0A9189] dark:border-primary",
       )}
     >
       <Icon
         size={14}
         aria-hidden
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#0A9189]"
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#0A9189] dark:text-primary-dark"
       />
       {children}
       <ChevronDown
         size={14}
         aria-hidden
-        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A8CA0]"
+        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A8CA0] dark:text-foreground-muted"
       />
     </div>
   );

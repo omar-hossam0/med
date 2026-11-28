@@ -18,6 +18,9 @@ import {
   type PendingTask,
 } from "@/lib/mock/doctorPortal";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
+import { useConsultationWorkflow } from "@/components/doctor/consultation/ConsultationWorkflowProvider";
+import { consultationUrl, scheduleUrl } from "@/lib/doctor/navigation";
+import { getDoctorFollowUps, getPendingConsultations } from "@/lib/consultation/selectors";
 import {
   AppointmentStatusCard,
   DoctorGreeting,
@@ -43,6 +46,8 @@ export function DoctorOverview() {
   const router = useRouter();
   const { user } = useAuth();
   const { appointments, startConsultation } = useDoctorWorkspace();
+  const { entries } = useConsultationWorkflow();
+  const consultationEntries = entries();
 
   const [greeting, setGreeting] = useState("Good morning");
   const [dateLabel, setDateLabel] = useState("");
@@ -78,7 +83,28 @@ export function DoctorOverview() {
   const notify = (message: string) => setToast(message);
   const comingSoon = (label: string) => notify(`${label} is coming in a later phase.`);
 
-  const counts = useMemo(() => getDoctorOverviewCounts(appointments), [appointments]);
+  const pendingReview = useMemo(
+    () => getPendingConsultations(consultationEntries),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [consultationEntries.length],
+  );
+  const followUps = useMemo(
+    () => getDoctorFollowUps(consultationEntries),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [consultationEntries.length],
+  );
+  const fixtureCounts = useMemo(() => getDoctorOverviewCounts(appointments), [appointments]);
+  const usingLiveDemoState = consultationEntries.length > 0;
+  const counts = {
+    ...fixtureCounts,
+    pendingReports: usingLiveDemoState ? pendingReview.length : fixtureCounts.pendingReports,
+    followUps: usingLiveDemoState ? followUps.length : fixtureCounts.followUps,
+  };
+  const tasks = pendingTasks.map((task) => {
+    if (task.id === "task-reports") return { ...task, count: counts.pendingReports };
+    if (task.id === "task-labs") return { ...task, label: `${task.label} (demo)` };
+    return task;
+  });
   const schedule = useMemo(() => {
     const preview = getSchedulePreview(4);
     return preview.map((item) => appointments.find((a) => a.id === item.id) ?? item);
@@ -113,13 +139,19 @@ export function DoctorOverview() {
   };
 
   const handleStat = (key: keyof typeof counts) => {
-    const labels: Record<keyof typeof counts, string> = {
-      todaysAppointments: "My Schedule",
-      waitingPatients: "The patient queue",
-      pendingReports: "Reports review",
-      followUps: "Follow-up tracking",
-    };
-    comingSoon(labels[key]);
+    if (key === "pendingReports") {
+      router.push(consultationUrl("pending-review"));
+      return;
+    }
+    if (key === "followUps") {
+      router.push(scheduleUrl("follow-ups"));
+      return;
+    }
+    if (key === "waitingPatients") {
+      router.push(consultationUrl("today"));
+      return;
+    }
+    router.push(scheduleUrl("day"));
   };
 
   const handleQuickAction = (key: QuickActionKey) => {
@@ -130,27 +162,30 @@ export function DoctorOverview() {
         setPickerOpen(true);
         break;
       case "record":
-        setPickerOpen(true);
+        router.push("/doctor/patients");
         break;
-      case "prescription":
-        comingSoon("Prescription writing");
+      case "pending-reports":
+        router.push(consultationUrl("pending-review"));
         break;
       case "labs":
-        comingSoon("The Doctor Lab Results module");
+        router.push("/doctor/patients");
         break;
-      case "report":
-        comingSoon("Report writing");
+      case "follow-ups":
+        router.push(scheduleUrl("follow-ups"));
         break;
     }
   };
 
   const handleTask = (task: PendingTask) => {
-    const labels: Record<string, string> = {
-      "task-labs": "The Doctor Lab Results module",
-      "task-reports": "Reports review",
-      "task-followups": "Follow-up tracking",
-    };
-    comingSoon(labels[task.id] ?? "This section");
+    if (task.id === "task-reports") {
+      router.push(consultationUrl("pending-review"));
+      return;
+    }
+    if (task.id === "task-followups") {
+      router.push(scheduleUrl("follow-ups"));
+      return;
+    }
+    router.push("/doctor/patients");
   };
 
   return (
@@ -184,11 +219,11 @@ export function DoctorOverview() {
 
         <div className="min-w-0 space-y-3">
           <QuickActionsCard onAction={handleQuickAction} />
-          <PendingTasksCard tasks={pendingTasks} onSelect={handleTask} />
+          <PendingTasksCard tasks={tasks} onSelect={handleTask} />
         </div>
       </RevealOnScroll>
 
-      <p className="text-[9px] text-[#9AA9B8]">
+      <p className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
         Counts and patient records in this phase come from typed demo fixtures. Status changes are
         kept in the browser session only and are not saved to the database.
       </p>
@@ -234,7 +269,7 @@ export function DoctorOverview() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-full bg-navy px-4 py-2 text-[12.5px] font-medium text-white shadow-pop"
+          className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-full bg-navy px-4 py-2 text-[13.5px] font-medium text-white dark:border dark:border-border-strong dark:text-foreground shadow-pop"
         >
           {toast}
         </div>
@@ -269,11 +304,11 @@ function ConsultationPicker({
       description="A consultation must be linked to a specific appointment. Choose who you are seeing now."
     >
       {eligible.length === 0 ? (
-        <p className="py-6 text-center text-[10.5px] text-[#7187A6]">
+        <p className="py-6 text-center text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
           No eligible appointments are waiting right now.
         </p>
       ) : (
-        <ul className="divide-y divide-[#F2F7F7] overflow-hidden rounded-xl border border-[#EDF3F3]">
+        <ul className="divide-y divide-[#F2F7F7] dark:divide-border overflow-hidden rounded-xl border border-[#EDF3F3] dark:border-border">
           {eligible.map((appointment) => {
             const patient = getPortalPatient(appointment.patientId);
             if (!patient) return null;
@@ -282,21 +317,21 @@ function ConsultationPicker({
                 <button
                   type="button"
                   onClick={() => onPick(appointment)}
-                  className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-[#F8FCFB]"
+                  className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
                 >
                   <Avatar name={patient.name} size={32} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11.5px] font-semibold text-[#0F2D4A]">
+                    <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                       {patient.name}
                     </span>
-                    <span className="mt-0.5 block truncate text-[9.5px] text-[#8A9AAA]">
+                    <span className="mt-0.5 block truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                       {formatClock(appointment.time)} · {appointment.reason}
                     </span>
                   </span>
-                  <span className="shrink-0 rounded-full bg-[#F1F6F6] px-2 py-[3px] text-[9.5px] font-semibold text-[#5B6B7C]">
+                  <span className="shrink-0 rounded-full bg-[#F1F6F6] dark:bg-surface-muted px-2 py-[3px] text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">
                     {appointment.status}
                   </span>
-                  <Stethoscope size={13} aria-hidden className="shrink-0 text-[#0A9189]" />
+                  <Stethoscope size={13} aria-hidden className="shrink-0 text-[#0A9189] dark:text-primary-dark" />
                 </button>
               </li>
             );

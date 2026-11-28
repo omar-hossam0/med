@@ -19,7 +19,7 @@ export function StepCard({
   return (
     <Tag
       className={cn(
-        "rounded-2xl border border-[#E6EFEE] bg-white shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]",
+        "rounded-2xl border border-border bg-surface shadow-shadow",
         className,
       )}
     >
@@ -43,13 +43,13 @@ export function StepHeading({
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#0F2D4A] sm:text-[16px]">
+          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-foreground sm:text-[16px]">
             {title}
           </h2>
           {badge}
         </div>
         {description ? (
-          <p className="mt-1 max-w-[640px] text-[11.5px] leading-relaxed text-[#5B6B7C]">
+          <p className="mt-1 max-w-[640px] text-[12.5px] leading-relaxed text-foreground-secondary">
             {description}
           </p>
         ) : null}
@@ -64,12 +64,12 @@ export function StepHeading({
 /* ------------------------------------------------------------------ */
 
 const BASE =
-  "inline-flex items-center justify-center gap-1.5 rounded-full font-semibold transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189] disabled:cursor-not-allowed active:translate-y-px disabled:active:translate-y-0";
+  "inline-flex items-center justify-center gap-1.5 rounded-full font-semibold transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed active:translate-y-px disabled:active:translate-y-0";
 
 const SIZES = {
-  sm: "h-8 px-3 text-[10.5px]",
-  md: "h-9 px-4 text-[11px]",
-  lg: "h-10 px-5 text-[11.5px]",
+  sm: "h-8 px-3 text-[12.5px]",
+  md: "h-9 px-4 text-[12px]",
+  lg: "h-10 px-5 text-[12.5px]",
 } as const;
 
 export function PrimaryButton({
@@ -89,7 +89,7 @@ export function PrimaryButton({
       className={cn(
         BASE,
         SIZES[size],
-        "bg-[#0A9189] text-white shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78] disabled:bg-[#C3CFDA] disabled:text-white disabled:shadow-none",
+        "bg-primary text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-primary-hover disabled:bg-surface-muted disabled:text-foreground-muted disabled:shadow-none",
         className,
       )}
     >
@@ -112,7 +112,7 @@ export function SecondaryButton({
       className={cn(
         BASE,
         SIZES[size],
-        "bg-[#EAFBF7] text-[#0A9189] hover:bg-[#DDF7F2] disabled:bg-[#F1F6F6] disabled:text-[#A8B6C4]",
+        "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 disabled:bg-[#F1F6F6] dark:bg-surface-muted disabled:text-[#A8B6C4] dark:text-foreground-muted dark:bg-primary-50 dark:text-primary-dark dark:hover:bg-primary-100 dark:disabled:bg-surface-muted dark:disabled:text-foreground-muted",
         className,
       )}
     >
@@ -134,7 +134,7 @@ export function OutlineButton({
       className={cn(
         BASE,
         SIZES[size],
-        "border border-[#E6EFEE] bg-white text-[#0F2D4A] hover:border-[#BFE8E2] hover:bg-[#F8FCFB] hover:text-[#0A9189] disabled:text-[#A8B6C4]",
+        "border border-border bg-surface text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-primary disabled:text-[#A8B6C4] dark:text-foreground-muted dark:hover:border-primary/50 dark:hover:bg-surface-hover dark:hover:text-primary-dark dark:disabled:text-foreground-muted",
         className,
       )}
     >
@@ -156,7 +156,7 @@ export function DangerButton({
       className={cn(
         BASE,
         SIZES[size],
-        "bg-[#FDEEF1] text-[#C0353B] hover:bg-[#FBDDE2] disabled:bg-[#F7F9FB] disabled:text-[#C3CFDA]",
+        "bg-[#FDEEF1] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1] hover:bg-[#FBDDE2] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20 disabled:bg-[#F7F9FB] dark:bg-surface-muted disabled:text-[#C3CFDA] dark:text-foreground-muted dark:bg-danger/15 dark:text-[#FFC9D1] dark:hover:bg-[#FB7185]/25 dark:disabled:bg-surface-muted dark:disabled:text-foreground-muted",
         className,
       )}
     >
@@ -172,23 +172,23 @@ export function DangerButton({
 export type Tone = "teal" | "green" | "amber" | "red" | "blue" | "purple" | "gray";
 
 const TONES: Record<Tone, string> = {
-  teal: "bg-[#EAFBF7] text-[#0A9189]",
-  green: "bg-[#E7FBF8] text-[#0A9189]",
-  amber: "bg-[#FFF6E5] text-[#C77A0A]",
-  red: "bg-[#FDEEF1] text-[#C0353B]",
-  blue: "bg-[#EAF1FF] text-[#3B6EF6]",
-  purple: "bg-[#F3ECFF] text-[#8B5CF6]",
-  gray: "bg-[#F1F6F6] text-[#5B6B7C]",
+  teal: "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark dark:bg-primary dark:bg-primary/20 dark:text-primary-dark",
+  green: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark dark:bg-[#10B981]/20 dark:text-[#A7F3D0]",
+  amber: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
+  red: "bg-[#FDEEF1] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1] dark:bg-danger/20 dark:text-[#FFC9D1]",
+  blue: "bg-[#EAF1FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-info/20 dark:text-[#CFFAFE]",
+  purple: "bg-[#F3ECFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE] dark:bg-[#A78BFA]/20 dark:text-[#DDD6FE]",
+  gray: "bg-[#F1F6F6] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary dark:bg-surface-muted dark:text-foreground-secondary",
 };
 
 const DOTS: Record<Tone, string> = {
-  teal: "bg-[#0A9189]",
-  green: "bg-[#0A9189]",
-  amber: "bg-[#E0A106]",
-  red: "bg-[#C0353B]",
-  blue: "bg-[#3B6EF6]",
-  purple: "bg-[#8B5CF6]",
-  gray: "bg-[#9AA9B8]",
+  teal: "bg-[#0A9189] dark:bg-primary-dark",
+  green: "bg-[#0A9189] dark:bg-success",
+  amber: "bg-[#E0A106] dark:bg-warning",
+  red: "bg-[#C0353B] dark:bg-danger",
+  blue: "bg-[#3B6EF6] dark:bg-info",
+  purple: "bg-[#8B5CF6] dark:bg-[#C4B5FD]",
+  gray: "bg-[#9AA9B8] dark:bg-foreground-muted",
 };
 
 export function Chip({
@@ -205,7 +205,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9.5px] font-semibold",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold",
         TONES[tone],
         className,
       )}
@@ -230,7 +230,7 @@ export function ActionBar({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-end gap-2 border-t border-[#F2F7F7] px-4 py-3",
+        "flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3",
         className,
       )}
     >
@@ -241,7 +241,7 @@ export function ActionBar({
 
 export function DemoNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-start gap-1.5 text-[9.5px] leading-relaxed text-[#9AA9B8]">
+    <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-foreground-muted">
       <Info size={10} aria-hidden className="mt-[1px] shrink-0" />
       <span>{children}</span>
     </p>
@@ -287,17 +287,17 @@ export function ConsentCheckbox({
       <span
         aria-hidden
         className={cn(
-          "mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0A9189]",
-          checked ? "border-[#0A9189] bg-[#0A9189]" : "border-[#C3CFDA] bg-white",
+          "mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border border-border transition peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--focus-ring)]",
+          checked ? "border-primary bg-primary" : "border-[#C3CFDA] dark:border-border bg-surface dark:border-border-strong dark:bg-input-background",
         )}
       >
         {checked ? (
           <svg viewBox="0 0 10 8" className="h-[8px] w-[10px]" fill="none" aria-hidden>
-            <path d="M1 4l2.5 2.5L9 1" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M1 4l2.5 2.5L9 1" className="stroke-white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         ) : null}
       </span>
-      <span className="text-[11.5px] font-medium leading-relaxed text-[#0F2D4A]">{children}</span>
+      <span className="text-[12.5px] font-medium leading-relaxed text-foreground">{children}</span>
     </label>
   );
 }

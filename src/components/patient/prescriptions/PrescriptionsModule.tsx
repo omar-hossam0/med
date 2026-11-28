@@ -287,7 +287,7 @@ export function PrescriptionsModule() {
           <button
             type="button"
             onClick={() => setDialog({ type: "add-medication" })}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A9189] px-3 py-2 text-[10.5px] font-semibold text-white shadow-[0_10px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#088078]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3 py-2 text-[12.5px] font-semibold text-white dark:text-primary-foreground shadow-[0_10px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#088078] dark:hover:bg-primary-hover"
           >
             <Plus size={13} aria-hidden />
             Add Medication
@@ -297,8 +297,8 @@ export function PrescriptionsModule() {
 
       <PrescriptionStats counts={counts} />
 
-      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_286px]">
-        <section className="rounded-2xl border border-[#E6EFEE] bg-white p-3 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
+      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_286px]">
+        <section className="min-w-0 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
           <PrescriptionTabs active={tab} counts={counts} onChange={changeTab} />
 
           <div
@@ -365,7 +365,7 @@ export function PrescriptionsModule() {
             </div>
 
             {tab === "history" && filteredPrescriptions.length > 0 ? (
-              <p className="mt-2 text-[9px] leading-relaxed text-[#9AA9B8]">
+              <p className="mt-2 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
                 Completed and expired prescriptions are kept for your records. They are not current
                 treatment instructions — talk to your doctor before restarting any medication.
               </p>
@@ -388,7 +388,7 @@ export function PrescriptionsModule() {
         </div>
       </div>
 
-      <p className="text-[9px] text-[#9AA9B8]">
+      <p className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
         Showing {activeTabLabel.toLowerCase()} from your Medora records. Prescriptions are written by
         your care team and cannot be edited here.
       </p>
@@ -460,14 +460,14 @@ function ListSkeleton() {
       {[0, 1, 2, 3].map((row) => (
         <div
           key={row}
-          className="flex items-center gap-2.5 rounded-xl border border-[#F0F5F5] bg-white px-3 py-3"
+          className="flex items-center gap-2.5 rounded-xl border border-[#F0F5F5] bg-white dark:bg-surface px-3 py-3"
         >
-          <span className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-[#F1F6F6]" />
+          <span className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-[#F1F6F6] dark:bg-surface-muted" />
           <span className="flex-1 space-y-1.5">
-            <span className="block h-2.5 w-1/3 animate-pulse rounded bg-[#F1F6F6]" />
-            <span className="block h-2 w-1/2 animate-pulse rounded bg-[#F6FAFA]" />
+            <span className="block h-2.5 w-1/3 animate-pulse rounded bg-[#F1F6F6] dark:bg-surface-muted" />
+            <span className="block h-2 w-1/2 animate-pulse rounded bg-[#F6FAFA] dark:bg-surface-muted" />
           </span>
-          <span className="h-4 w-12 animate-pulse rounded-full bg-[#F1F6F6]" />
+          <span className="h-4 w-12 animate-pulse rounded-full bg-[#F1F6F6] dark:bg-surface-muted" />
         </div>
       ))}
     </div>

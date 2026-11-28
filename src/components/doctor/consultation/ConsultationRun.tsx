@@ -83,14 +83,14 @@ export function ConsultationRun({
       <div className="space-y-3">
         <Link
           href="/doctor/consultation"
-          className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189]"
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           <ArrowLeft size={13} aria-hidden />
           Back to Consultation Workspace
         </Link>
-        <section className="rounded-2xl border border-[#E6EFEE] bg-white p-8 text-center">
-          <h1 className="text-[14px] font-semibold text-[#0F2D4A]">Consultation not found</h1>
-          <p className="mt-1 text-[10.5px] text-[#7187A6]">
+        <section className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-8 text-center">
+          <h1 className="text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">Consultation not found</h1>
+          <p className="mt-1 text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
             No appointment matches “{appointmentId}”. Start a consultation from the workspace list.
           </p>
         </section>
@@ -105,12 +105,12 @@ export function ConsultationRun({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/doctor/consultation"
-          className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189]"
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           <ArrowLeft size={13} aria-hidden />
           Consultation Workspace
         </Link>
-        <p className="text-[9.5px] text-[#9AA9B8]">
+        <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">
           Demo session — consent, transcript and reports stay in this browser tab.
         </p>
       </div>
@@ -120,7 +120,7 @@ export function ConsultationRun({
       <ConsultationStepper state={state} current={step} onNavigate={(next) => go(next)} />
 
       {blocked ? (
-        <p className="flex items-start gap-1.5 rounded-xl border border-[#F7E4BF] bg-[#FFF8EC] px-3 py-2 text-[10px] leading-relaxed text-[#8A6A1E]">
+        <p className="flex items-start gap-1.5 rounded-xl border border-[#F7E4BF] dark:border-[#FBBF24]/35 bg-[#FFF8EC] dark:bg-[#D98A0B]/20 px-3 py-2 text-[12px] leading-relaxed text-[#8A6A1E] dark:text-[#FCD34D]">
           <Info size={12} aria-hidden className="mt-[1px] shrink-0" />
           That step is not available yet — the required approval has not been completed. You were moved
           to the next step you can work on.
@@ -150,7 +150,7 @@ export function ConsultationRun({
           onPause={() => workflow.pauseRecording(id)}
           onResume={() => workflow.resumeRecording(id)}
           onStop={() => workflow.stopRecording(id)}
-          onRetry={() => workflow.retryProcessing(id)}
+          onRetry={() => workflow.seedDemoTranscript(id)}
           onContinue={() => go("transcript")}
           onBack={() => go("consent")}
           onNotes={(value) => workflow.setNotes(id, value)}
@@ -283,7 +283,7 @@ export function ConsultationRun({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[90] w-[calc(100%-32px)] max-w-[440px] -translate-x-1/2 rounded-xl bg-navy px-4 py-2.5 text-center text-[11.5px] font-medium text-white shadow-pop"
+          className="fixed bottom-6 left-1/2 z-[90] w-[calc(100%-32px)] max-w-[440px] -translate-x-1/2 rounded-xl bg-navy px-4 py-2.5 text-center text-[12.5px] font-medium text-white dark:border dark:border-border-strong dark:text-foreground shadow-pop"
         >
           {toast}
         </div>

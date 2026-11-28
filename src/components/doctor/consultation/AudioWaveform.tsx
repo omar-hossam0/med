@@ -82,7 +82,7 @@ export function AudioWaveform({
             barRefs.current[index] = element;
           }}
           aria-hidden
-          className="w-[3px] shrink-0 rounded-full bg-[#0A9189]"
+          className="w-[3px] shrink-0 rounded-full bg-[#0A9189] dark:bg-primary-dark"
           style={{ height: MIN_HEIGHT, opacity: 0.3 }}
         />
       ))}

@@ -117,7 +117,7 @@ export function EditDepartmentModal({
       <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto p-4 sm:p-6">
         {/* Backdrop */}
         <motion.div
-          className="fixed inset-0 bg-[#0F2D4A]/40 backdrop-blur-[2px]"
+          className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -132,7 +132,7 @@ export function EditDepartmentModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-dept-title"
-          className="relative z-10 w-full max-w-[500px] rounded-2xl border border-line bg-white p-6 shadow-pop"
+          className="relative z-10 w-full max-w-[500px] rounded-2xl border border-line bg-white dark:bg-surface p-6 shadow-pop"
           {...(reduce ? {} : modalMotion)}
         >
           {/* Header */}
@@ -140,7 +140,7 @@ export function EditDepartmentModal({
             <div>
               <h2
                 id="edit-dept-title"
-                className="text-[16px] font-bold text-[#0F2D4A]"
+                className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground"
               >
                 Edit Department
               </h2>
@@ -149,7 +149,7 @@ export function EditDepartmentModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] transition hover:bg-surface-subtle hover:text-[#0F2D4A]"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-surface-subtle hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
               <X size={16} />
             </button>
@@ -161,9 +161,9 @@ export function EditDepartmentModal({
             <div>
               <label
                 htmlFor="edit-dept-name"
-                className="mb-1 block text-[11.5px] font-semibold text-[#0F2D4A]"
+                className="mb-1 block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground"
               >
-                Department Name <span className="text-[#EF4444]">*</span>
+                Department Name <span className="text-[#EF4444] dark:text-[#FB7185]">*</span>
               </label>
               <div className="flex items-center gap-2.5">
                 <div className="shrink-0">
@@ -183,15 +183,15 @@ export function EditDepartmentModal({
                       setErrors((prev) => ({ ...prev, name: undefined }));
                   }}
                   className={cn(
-                    "h-10 flex-1 rounded-xl border bg-white px-3.5 text-[12.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:ring-2",
+                    "h-10 flex-1 rounded-xl border bg-white dark:bg-surface px-3.5 text-[13.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:ring-2",
                     errors.name
                       ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/15"
-                      : "border-line focus:border-[#0A9189] focus:ring-[#0A9189]/15",
+                      : "border-line focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-[#0A9189]/15",
                   )}
                 />
               </div>
               {errors.name && (
-                <p className="mt-1 text-[11px] font-medium text-[#EF4444]">
+                <p className="mt-1 text-[12px] font-medium text-[#EF4444] dark:text-[#FB7185]">
                   {errors.name}
                 </p>
               )}
@@ -202,16 +202,16 @@ export function EditDepartmentModal({
               <div className="mb-1 flex items-center justify-between">
                 <label
                   htmlFor="edit-dept-desc"
-                  className="block text-[11.5px] font-semibold text-[#0F2D4A]"
+                  className="block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground"
                 >
-                  Description <span className="text-[#EF4444]">*</span>
+                  Description <span className="text-[#EF4444] dark:text-[#FB7185]">*</span>
                 </label>
                 <span
                   className={cn(
-                    "text-[10.5px]",
+                    "text-[12.5px]",
                     description.length > 200
-                      ? "font-bold text-[#EF4444]"
-                      : "text-[#7A8B9C]",
+                      ? "font-bold text-[#EF4444] dark:text-[#FB7185]"
+                      : "text-[#7A8B9C] dark:text-foreground-muted",
                   )}
                 >
                   {description.length}/200
@@ -227,14 +227,14 @@ export function EditDepartmentModal({
                     setErrors((prev) => ({ ...prev, description: undefined }));
                 }}
                 className={cn(
-                  "w-full resize-none rounded-xl border bg-white p-3 text-[12px] leading-relaxed text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:ring-2",
+                  "w-full resize-none rounded-xl border bg-white dark:bg-surface p-3 text-[12px] leading-relaxed text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:ring-2",
                   errors.description
                     ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/15"
-                    : "border-line focus:border-[#0A9189] focus:ring-[#0A9189]/15",
+                    : "border-line focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-[#0A9189]/15",
                 )}
               />
               {errors.description && (
-                <p className="mt-1 text-[11px] font-medium text-[#EF4444]">
+                <p className="mt-1 text-[12px] font-medium text-[#EF4444] dark:text-[#FB7185]">
                   {errors.description}
                 </p>
               )}
@@ -242,7 +242,7 @@ export function EditDepartmentModal({
 
             {/* Icon Selector */}
             <div>
-              <label className="mb-1.5 block text-[11.5px] font-semibold text-[#0F2D4A]">
+              <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                 Icon
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -259,8 +259,8 @@ export function EditDepartmentModal({
                       className={cn(
                         "relative grid h-11 w-11 place-items-center rounded-xl border transition",
                         isSelected
-                          ? "border-2 border-[#0A9189] bg-[#E6FAF7] shadow-sm"
-                          : "border-line bg-white hover:border-[#0A9189]/40 hover:bg-[#FAFDFD]",
+                          ? "border-2 border-[#0A9189] dark:border-primary bg-[#E6FAF7] dark:bg-primary/20 shadow-sm"
+                          : "border-line bg-white dark:bg-surface hover:border-[#0A9189] dark:border-primary/40 hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted",
                       )}
                     >
                       <DepartmentIcon
@@ -277,7 +277,7 @@ export function EditDepartmentModal({
               <button
                 type="button"
                 onClick={() => setShowAllIcons((v) => !v)}
-                className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#0A9189] hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark hover:underline"
               >
                 {showAllIcons ? (
                   <>
@@ -292,13 +292,13 @@ export function EditDepartmentModal({
             </div>
 
             {/* Status Toggle (Reference Image 2 Panel 04) */}
-            <div className="rounded-xl border border-line bg-[#FAFDFD] p-3">
+            <div className="rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted p-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[12px] font-semibold text-[#0F2D4A]">
+                  <span className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     Status
                   </span>
-                  <p className="text-[10.5px] text-[#7A8B9C]">
+                  <p className="text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">
                     {status === "active"
                       ? "Active (Visible to patients)"
                       : "Inactive (Hidden from patient booking)"}
@@ -313,18 +313,18 @@ export function EditDepartmentModal({
                   }
                   className={cn(
                     "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0A9189]/20",
-                    status === "active" ? "bg-[#0A9189]" : "bg-[#CBD5E1]",
+                    status === "active" ? "bg-[#0A9189] dark:bg-primary" : "bg-[#CBD5E1]",
                   )}
                 >
                   <span
                     className={cn(
-                      "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out",
+                      "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-surface shadow-md ring-0 transition duration-200 ease-in-out",
                       status === "active" ? "translate-x-5" : "translate-x-0",
                     )}
                   />
                 </button>
               </div>
-              <p className="mt-1 text-[10px] text-[#7A8B9C]">
+              <p className="mt-1 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 Inactive departments will be hidden from patient booking.
               </p>
             </div>
@@ -333,7 +333,7 @@ export function EditDepartmentModal({
             <div>
               <label
                 htmlFor="edit-display-order"
-                className="mb-1 block text-[11.5px] font-semibold text-[#0F2D4A]"
+                className="mb-1 block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground"
               >
                 Display Order
               </label>
@@ -343,9 +343,9 @@ export function EditDepartmentModal({
                 min={1}
                 value={displayOrder}
                 onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 1)}
-                className="h-10 w-full rounded-xl border border-line bg-white px-3.5 text-[12.5px] text-[#0F2D4A] outline-none transition focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+                className="h-10 w-full rounded-xl border border-line bg-white dark:bg-surface px-3.5 text-[13.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
               />
-              <p className="mt-1 text-[10px] text-[#7A8B9C]">
+              <p className="mt-1 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 Lower numbers appear first in patient booking.
               </p>
             </div>
@@ -355,13 +355,13 @@ export function EditDepartmentModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+                className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-9 rounded-xl bg-[#0A9189] px-5 text-[12px] font-semibold text-white shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78]"
+                className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
               >
                 Save Changes
               </button>

@@ -52,7 +52,7 @@ export function SideDrawer({
       {open && (
         <div className="fixed inset-0 z-[150]">
           <motion.div
-            className="absolute inset-0 bg-[#0F2D4A]/35"
+            className="absolute inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/35"
             initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reduce ? undefined : { opacity: 0 }}
@@ -64,7 +64,7 @@ export function SideDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="absolute inset-y-0 right-0 flex w-full flex-col border-l border-line bg-white shadow-pop"
+            className="absolute inset-y-0 right-0 flex w-full flex-col border-l border-line bg-white dark:bg-surface shadow-pop"
             style={{ maxWidth: width }}
             initial={reduce ? false : { x: "100%" }}
             animate={{ x: 0 }}
@@ -75,12 +75,12 @@ export function SideDrawer({
               <div className="min-w-0 flex-1">
                 <h2
                   id={titleId}
-                  className="truncate text-[14px] font-semibold text-[#0F2D4A]"
+                  className="truncate text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground"
                 >
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="mt-0.5 truncate text-[10.5px] text-[#7A8B9C]">{subtitle}</p>
+                  <p className="mt-0.5 truncate text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">{subtitle}</p>
                 )}
               </div>
               <button
@@ -88,7 +88,7 @@ export function SideDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Close panel"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#5B6B7C] transition hover:bg-surface-subtle hover:text-[#0F2D4A]"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
               >
                 <X size={17} />
               </button>

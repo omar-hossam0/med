@@ -96,12 +96,12 @@ export function RecordingStep({
     return (
       <StepCard className="p-6 sm:p-10">
         <div className="mx-auto flex max-w-[420px] flex-col items-center text-center">
-          <span className="relative grid h-[76px] w-[76px] place-items-center rounded-full bg-[#EAFBF7] text-[#0A9189]">
-            <span className="absolute inset-0 animate-pulseRing rounded-full border border-[#0A9189]/30" />
+          <span className="relative grid h-[76px] w-[76px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
+            <span className="absolute inset-0 animate-pulseRing rounded-full border border-[#0A9189] dark:border-primary/30" />
             <Loader2 size={30} aria-hidden className="animate-spin" />
           </span>
-          <h2 className="mt-4 text-[16px] font-bold text-[#0F2D4A]">Transcribing audio…</h2>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[#5B6B7C]">
+          <h2 className="mt-4 text-[16px] font-bold text-foreground">Transcribing audio…</h2>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-foreground-secondary">
             The recording is being converted into a draft transcript. This usually takes a few
             seconds — the result still needs your review and approval.
           </p>
@@ -109,7 +109,7 @@ export function RecordingStep({
             {[0, 1, 2].map((index) => (
               <span
                 key={index}
-                className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#0A9189]"
+                className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary"
                 style={{ animationDelay: `${index * 180}ms` }}
               />
             ))}
@@ -120,7 +120,7 @@ export function RecordingStep({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-2 text-[10px] font-semibold text-[#8A9AAA] transition hover:text-[#0A9189]"
+            className="mt-2 text-[12px] font-semibold text-foreground-muted transition hover:text-primary"
           >
             Stuck? Retry transcription
           </button>
@@ -154,27 +154,27 @@ export function RecordingStep({
         <div className="px-4 pb-4 pt-3.5 sm:px-5">
           <div
             className={cn(
-              "rounded-2xl bg-[#F2FBF9] px-4 py-4 transition-colors duration-200",
+              "rounded-2xl bg-[#F2FBF9] dark:bg-surface-muted/50 dark:bg-primary dark:bg-primary/10 px-4 py-4 transition-colors duration-200",
               active && "cw-wave-active",
             )}
           >
             <div className="flex items-center justify-between gap-2">
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 text-[11.5px] font-semibold",
-                  active ? "text-[#C0353B]" : paused ? "text-[#A9740A]" : "text-[#0A9189]",
+                  "inline-flex items-center gap-1.5 text-[12.5px] font-semibold",
+                  active ? "text-[#E5484D] dark:text-[#FFC9D1]" : paused ? "text-[#C77A0A] dark:text-[#FCD34D]" : "text-primary",
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
                     "h-2 w-2 rounded-full",
-                    active ? "animate-pulse bg-[#E5484D]" : paused ? "bg-[#E0A106]" : "bg-[#0A9189]",
+                    active ? "animate-pulse bg-[#E5484D]" : paused ? "bg-[#C77A0A]" : "bg-primary",
                   )}
                 />
                 {active ? "Recording…" : paused ? "Paused" : stopped ? "Recording complete" : "Ready to record"}
               </span>
-              <span className="text-[9.5px] text-[#8A9AAA]">
+              <span className="text-[12px] text-foreground-muted">
                 {active || paused ? "Demo pacing — no microphone is captured" : "Consent recorded"}
               </span>
             </div>
@@ -183,7 +183,7 @@ export function RecordingStep({
               {HEIGHTS.map((height, index) => (
                 <span
                   key={index}
-                  className="cw-wave-bar w-[3px] shrink-0 rounded-full bg-[#0A9189]"
+                  className="cw-wave-bar w-[3px] shrink-0 rounded-full bg-[#0A9189] dark:bg-primary-dark"
                   style={{
                     height,
                     opacity: active ? 0.9 : paused ? 0.45 : 0.28,
@@ -194,7 +194,7 @@ export function RecordingStep({
               ))}
             </div>
 
-            <p className="mt-3 text-center text-[19px] font-bold tabular-nums tracking-[0.04em] text-[#0F2D4A]">
+            <p className="mt-3 text-center text-[19px] font-bold tabular-nums tracking-[0.04em] text-foreground">
               {formatDuration(recording.seconds)}
             </p>
           </div>
@@ -233,16 +233,16 @@ export function RecordingStep({
           </div>
 
           {recording.status === "idle" ? (
-            <p className="mt-3 text-center text-[10px] text-[#8A9AAA]">
+            <p className="mt-3 text-center text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
               Keep the microphone within reach and confirm the patient is comfortable before starting.
             </p>
           ) : null}
         </div>
 
-        <div className="border-t border-[#F2F7F7] px-4 py-3 sm:px-5">
+        <div className="border-t border-border px-4 py-3 sm:px-5">
           <label
             htmlFor="consultation-notes"
-            className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]"
+            className="text-[12px] font-semibold uppercase tracking-[0.06em] text-foreground-muted"
           >
             Clinical notes (optional)
           </label>
@@ -252,9 +252,9 @@ export function RecordingStep({
             onChange={(event) => onNotes(event.target.value)}
             rows={2}
             placeholder="Jot down anything you want to remember. Notes stay separate from the generated transcript."
-            className="mt-1.5 w-full resize-y rounded-xl border border-[#E6EFEE] px-3 py-2 text-[11px] leading-relaxed text-[#0F2D4A] outline-none transition placeholder:text-[#A8B6C4] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+            className="mt-1.5 w-full resize-y rounded-xl border border-border bg-input-background px-3 py-2 text-[12px] leading-relaxed text-foreground outline-none transition placeholder:text-foreground-muted focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
-          <p className="mt-1.5 text-[9px] text-[#9AA9B8]">
+          <p className="mt-1.5 text-[11.5px] text-foreground-muted">
             Manual notes are not approved clinical reports and are not sent to the AI.
           </p>
         </div>
@@ -272,11 +272,11 @@ export function RecordingStep({
 
       <StepCard className="h-fit p-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-[12.5px] font-bold text-[#0F2D4A]">Patient Snapshot</h3>
+          <h3 className="text-[13.5px] font-bold text-foreground">Patient Snapshot</h3>
           <button
             type="button"
             onClick={onViewProfile}
-            className="text-[9.5px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+            className="text-[12px] font-semibold text-primary transition hover:text-primary-dark"
           >
             View profile
           </button>
@@ -305,8 +305,8 @@ export function RecordingStep({
           />
         </ul>
 
-        <div className="mt-3 rounded-xl bg-[#F7FCFB] px-3 py-2">
-          <p className="text-[9px] leading-relaxed text-[#8A9AAA]">
+        <div className="mt-3 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted/50 dark:bg-surface-elevated/30 px-3 py-2">
+          <p className="text-[11.5px] leading-relaxed text-foreground-muted">
             Read-only snapshot from the patient record. Opening the full profile does not change this
             consultation.
           </p>
@@ -315,7 +315,7 @@ export function RecordingStep({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-2 inline-flex items-center gap-1 text-[9px] text-[#B6C2CE] transition hover:text-[#8A9AAA]"
+          className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-foreground-muted transition hover:text-foreground-secondary"
         >
           <RotateCcw size={9} aria-hidden />
           Reset demo transcription
@@ -336,12 +336,12 @@ function SnapshotRow({
 }) {
   return (
     <li className="flex items-start gap-2.5">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF7] text-[#0A9189]">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
         <Icon size={13} aria-hidden />
       </span>
       <span className="min-w-0">
-        <span className="block text-[10px] font-semibold text-[#0F2D4A]">{label}</span>
-        <span className="mt-0.5 block text-[10px] leading-snug text-[#7187A6]">{value}</span>
+        <span className="block text-[12px] font-semibold text-foreground">{label}</span>
+        <span className="mt-0.5 block text-[12px] leading-snug text-foreground-secondary">{value}</span>
       </span>
     </li>
   );

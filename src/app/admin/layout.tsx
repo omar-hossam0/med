@@ -53,7 +53,7 @@ export default function AdminLayout({
           <ReferenceDataProvider>
             <div
               style={sidebarLayoutVars(collapsed)}
-              className="min-h-screen bg-[#F3F8F8] text-[#0F2D4A]"
+              className="min-h-screen bg-[#F3F8F8] dark:bg-transparent text-[#0F2D4A] dark:text-foreground"
             >
               <AdminSidebar
                 open={open}

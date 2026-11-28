@@ -102,13 +102,13 @@ export function RecordUpdatesStep({
 
         <div className="space-y-2 px-4 pb-4 pt-3.5 sm:px-5">
           {appliedState ? (
-            <div className="flex items-start gap-2 rounded-xl border border-[#C9EEE7] bg-[#F2FBF9] px-3 py-2.5">
-              <ShieldCheck size={14} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189]" />
+            <div className="flex items-start gap-2 rounded-xl border border-[#C9EEE7]/50 dark:border-[#0A9189] dark:border-primary/30 bg-[#F2FBF9] dark:bg-surface-muted/50 dark:bg-primary dark:bg-primary/10 px-3 py-2.5">
+              <ShieldCheck size={14} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark" />
               <div>
-                <p className="text-[10.5px] font-semibold text-[#0A9189]">
+                <p className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark">
                   {applied.length} update{applied.length === 1 ? "" : "s"} applied to the demo record
                 </p>
-                <p className="mt-0.5 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+                <p className="mt-0.5 text-[12px] leading-relaxed text-foreground-secondary">
                   Previous values are kept in the history rather than overwritten. Nothing was written
                   to PostgreSQL in this phase.
                 </p>
@@ -128,7 +128,7 @@ export function RecordUpdatesStep({
           ))}
 
           {proposals.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-[#DDE9E8] px-4 py-8 text-center text-[10.5px] text-[#8A9AAA]">
+            <p className="rounded-xl border border-dashed border-border/50 dark:border-border/30 px-4 py-8 text-center text-[12.5px] text-foreground-muted">
               No record updates were proposed for this consultation.
             </p>
           ) : null}
@@ -157,7 +157,7 @@ export function RecordUpdatesStep({
               <button
                 type="button"
                 onClick={onRejectAll}
-                className="h-9 rounded-full px-3 text-[10.5px] font-semibold text-[#8A9AAA] transition hover:text-[#C0353B]"
+                className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-foreground-muted transition hover:text-[#C0353B] dark:text-[#FFC9D1]"
               >
                 Reject All
               </button>
@@ -172,7 +172,7 @@ export function RecordUpdatesStep({
       </StepCard>
 
       <StepCard className="h-fit p-4">
-        <h3 className="text-[12.5px] font-bold text-[#0F2D4A]">Update Summary</h3>
+        <h3 className="text-[13.5px] font-bold text-foreground">Update Summary</h3>
         <ul className="mt-2.5 space-y-2">
           <SummaryRow label="Proposed changes" value={counts.total} />
           <SummaryRow label="New records" value={counts.new} />
@@ -182,17 +182,17 @@ export function RecordUpdatesStep({
           <SummaryRow label="Conflicts" value={counts.conflicts} tone={counts.conflicts > 0 ? "amber" : undefined} />
         </ul>
 
-        <div className="mt-3 rounded-xl bg-[#F7FCFB] px-3 py-2">
-          <p className="text-[9.5px] font-semibold text-[#0F2D4A]">
+        <div className="mt-3 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted/50 dark:bg-surface-elevated/30 px-3 py-2">
+          <p className="text-[12px] font-semibold text-foreground">
             {counts.selected} of {counts.total} selected
           </p>
-          <p className="mt-0.5 text-[9px] leading-relaxed text-[#8A9AAA]">
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-foreground-muted">
             Only selected proposals are applied. Unselected ones stay pending for a later review.
           </p>
         </div>
 
-        <p className="mt-2.5 flex items-start gap-1.5 text-[9px] leading-relaxed text-[#9AA9B8]">
-          <ShieldCheck size={10} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189]" />
+        <p className="mt-2.5 flex items-start gap-1.5 text-[11.5px] leading-relaxed text-foreground-muted">
+          <ShieldCheck size={10} aria-hidden className="mt-[1px] shrink-0 text-primary" />
           Applying a proposal never deletes prior values; each change keeps its source report version.
         </p>
       </StepCard>
@@ -219,8 +219,8 @@ function ProposalCard({
   return (
     <article
       className={cn(
-        "rounded-xl border bg-white transition-colors duration-150",
-        proposal.selected && !disabled ? "border-[#BFE8E2]" : "border-[#EDF3F3]",
+        "rounded-xl border border-border bg-surface transition-colors duration-150",
+        proposal.selected && !disabled ? "border-primary/50" : "border-border/50 dark:border-border/30",
       )}
     >
       <div className="flex items-start gap-2.5 px-3 py-2.5">
@@ -236,10 +236,10 @@ function ProposalCard({
           <span
             aria-hidden
             className={cn(
-              "grid h-[17px] w-[17px] place-items-center rounded-[4px] border transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0A9189]",
+              "grid h-[17px] w-[17px] place-items-center rounded-[4px] border transition peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--focus-ring)]",
               proposal.selected
-                ? "border-[#0A9189] bg-[#0A9189] text-white"
-                : "border-[#D5E3E2] text-transparent",
+                ? "border-primary bg-primary text-white"
+                : "border-border/50 dark:border-border/30 text-transparent",
               disabled && "opacity-60",
             )}
           >
@@ -247,13 +247,13 @@ function ProposalCard({
           </span>
         </label>
 
-        <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#F1F6F6] text-[#5B6B7C]">
+        <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-md bg-surface-elevated text-foreground-secondary">
           <Icon size={12} aria-hidden />
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold text-[#0F2D4A]">{proposal.title}</p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-[#7187A6]">{proposal.detail}</p>
+          <p className="text-[12px] font-bold text-foreground">{proposal.title}</p>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-foreground-secondary">{proposal.detail}</p>
         </div>
 
         <div className="flex shrink-0 flex-col items-end gap-1">
@@ -262,7 +262,7 @@ function ProposalCard({
             type="button"
             onClick={onToggleExpand}
             aria-expanded={expanded}
-            className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-[#8A9AAA] transition hover:text-[#0A9189]"
+            className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-foreground-muted transition hover:text-primary"
           >
             Details
             <ChevronDown size={10} aria-hidden className={cn("transition-transform", expanded && "rotate-180")} />
@@ -271,31 +271,31 @@ function ProposalCard({
       </div>
 
       {expanded ? (
-        <div className="border-t border-[#F2F7F7] px-3 py-2.5">
+        <div className="border-t border-border/50 dark:border-border/30 px-3 py-2.5">
           <dl className="grid gap-2 sm:grid-cols-2">
             {proposal.current ? (
               <div>
-                <dt className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">Current</dt>
-                <dd className="mt-0.5 text-[10px] text-[#5B6B7C]">{proposal.current}</dd>
+                <dt className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">Current</dt>
+                <dd className="mt-0.5 text-[12px] text-foreground-secondary">{proposal.current}</dd>
               </div>
             ) : null}
             <div>
-              <dt className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">Proposed</dt>
-              <dd className="mt-0.5 text-[10px] font-medium text-[#0F2D4A]">{proposal.proposed}</dd>
+              <dt className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">Proposed</dt>
+              <dd className="mt-0.5 text-[12px] font-medium text-foreground">{proposal.proposed}</dd>
             </div>
             <div>
-              <dt className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">Source</dt>
-              <dd className="mt-0.5 text-[10px] text-[#5B6B7C]">{proposal.source}</dd>
+              <dt className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">Source</dt>
+              <dd className="mt-0.5 text-[12px] text-foreground-secondary">{proposal.source}</dd>
             </div>
             <div>
-              <dt className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">Change type</dt>
-              <dd className="mt-0.5 text-[10px] text-[#5B6B7C]">
+              <dt className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">Change type</dt>
+              <dd className="mt-0.5 text-[12px] text-foreground-secondary">
                 {proposal.action === "new" ? "New record" : "Update to existing record"}
               </dd>
             </div>
           </dl>
           {proposal.conflict ? (
-            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#FFF8EC] px-2.5 py-1.5 text-[9.5px] leading-relaxed text-[#8A6A1E]">
+            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#FFF8EC] dark:bg-[#D98A0B]/20 dark:bg-[#C77A0A]/10 px-2.5 py-1.5 text-[12px] leading-relaxed text-[#8A6A1E] dark:text-[#FCD34D]/80">
               <AlertTriangle size={10} aria-hidden className="mt-[1px] shrink-0" />
               {proposal.conflict}
             </p>
@@ -309,11 +309,11 @@ function ProposalCard({
 function SummaryRow({ label, value, tone }: { label: string; value: number; tone?: "amber" }) {
   return (
     <li className="flex items-center justify-between gap-2">
-      <span className="text-[10px] text-[#5B6B7C]">{label}</span>
+      <span className="text-[12px] text-foreground-secondary">{label}</span>
       <span
         className={cn(
-          "text-[10.5px] font-bold",
-          tone === "amber" && value > 0 ? "text-[#C77A0A]" : "text-[#0F2D4A]",
+          "text-[12.5px] font-bold",
+          tone === "amber" && value > 0 ? "text-[#C77A0A] dark:text-[#FCD34D]" : "text-foreground",
         )}
       >
         {value}

@@ -67,18 +67,18 @@ export function Calendar({
           onClick={() => onMonthChange(addMonths(month, -1))}
           disabled={!canGoBack}
           aria-label="Previous month"
-          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:bg-[#F1FBFA] hover:text-[#0A9189] disabled:cursor-not-allowed disabled:opacity-35"
+          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark disabled:cursor-not-allowed disabled:opacity-35"
         >
           <ChevronLeft size={14} />
         </button>
-        <p aria-live="polite" className="text-[12px] font-semibold text-[#0F2D4A]">
+        <p aria-live="polite" className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
           {month.toLocaleString("en-US", { month: "long" })} {month.getFullYear()}
         </p>
         <button
           type="button"
           onClick={() => onMonthChange(addMonths(month, 1))}
           aria-label="Next month"
-          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:bg-[#F1FBFA] hover:text-[#0A9189]"
+          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           <ChevronRight size={14} />
         </button>
@@ -93,7 +93,7 @@ export function Calendar({
           <div
             key={weekday}
             role="columnheader"
-            className="pb-1 text-center text-[9px] font-semibold uppercase tracking-[0.06em] text-[#9AA9B8]"
+            className="pb-1 text-center text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#9AA9B8] dark:text-foreground-muted"
           >
             {weekday.slice(0, 3)}
           </div>
@@ -125,12 +125,12 @@ export function Calendar({
                 aria-current={isToday ? "date" : undefined}
                 className={cn(
                   "relative grid place-items-center rounded-full font-medium transition",
-                  compact ? "h-8 w-8 text-[11px]" : "h-8 w-8 text-[11px] sm:h-9 sm:w-9 sm:text-[11.5px]",
+                  compact ? "h-8 w-8 text-[12px]" : "h-8 w-8 text-[12px] sm:h-9 sm:w-9 sm:text-[12.5px]",
                   disabled
                     ? "cursor-not-allowed text-[#C4D0D6]"
                     : isSelected
-                      ? "bg-[#0A9189] font-semibold text-white shadow-[0_6px_14px_-6px_rgba(10,145,137,0.7)]"
-                      : "text-[#33475B] hover:bg-[#EAFBF8] hover:text-[#0A9189]",
+                      ? "bg-[#0A9189] dark:bg-primary font-semibold text-white dark:text-primary-foreground shadow-[0_6px_14px_-6px_rgba(10,145,137,0.7)]"
+                      : "text-[#33475B] dark:text-foreground hover:bg-[#EAFBF8] dark:bg-primary/20 hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
                   !isSelected && isToday && !disabled && "ring-1 ring-inset ring-[#0A9189]/45",
                 )}
               >

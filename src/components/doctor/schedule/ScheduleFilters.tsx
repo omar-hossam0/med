@@ -45,21 +45,21 @@ export function ScheduleToolbar({
         <Search
           size={15}
           aria-hidden
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A8CA0]"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A8CA0] dark:text-foreground-muted"
         />
         <input
           value={search}
           onChange={(event) => onSearch(event.target.value)}
           placeholder="Search for patients, MRN, or appointment notes..."
           aria-label="Search appointments"
-          className="h-10 w-full rounded-full border border-[#E6EFEE] bg-white pl-10 pr-9 text-[11.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#A8B6C4] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+          className="h-10 w-full rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface pl-10 pr-9 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#A8B6C4] dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
         />
         {search ? (
           <button
             type="button"
             onClick={() => onSearch("")}
             aria-label="Clear search"
-            className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-[#7A8CA0] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+            className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
             <X size={13} />
           </button>
@@ -71,10 +71,10 @@ export function ScheduleToolbar({
         onClick={onTogglePanel}
         aria-expanded={open}
         className={cn(
-          "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[11.5px] font-semibold transition",
+          "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[12.5px] font-semibold transition",
           open || count > 0
-            ? "bg-[#0A9189] text-white shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78]"
-            : "border border-[#E6EFEE] bg-white text-[#0F2D4A] hover:border-[#BFE8E2] hover:text-[#0A9189]",
+            ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78] dark:hover:bg-primary-hover"
+            : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
         )}
       >
         <SlidersHorizontal size={14} aria-hidden />
@@ -122,7 +122,7 @@ export function ActiveFilterChips({
       <button
         type="button"
         onClick={onClearAll}
-        className="ml-auto rounded-full border border-[#E6EFEE] px-3 py-1.5 text-[10.5px] font-semibold text-[#0F2D4A] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+        className="ml-auto rounded-full border border-[#E6EFEE] dark:border-border px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
       >
         Clear All
       </button>
@@ -140,7 +140,7 @@ function Chip({
   onRemove: () => void;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] px-2.5 py-1.5 text-[10.5px] font-medium text-[#0A9189]">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1.5 text-[12.5px] font-medium text-[#0A9189] dark:text-primary-dark">
       {icon}
       {label}
       <button
@@ -221,30 +221,30 @@ export function FilterPanel({
       ref={panelRef}
       role="dialog"
       aria-label="Filter appointments"
-      className="absolute right-0 top-[calc(100%+8px)] z-30 w-[320px] rounded-2xl border border-[#E6EFEE] bg-white p-3.5 shadow-[0_24px_60px_-30px_rgba(15,45,74,0.45)]"
+      className="absolute right-0 top-[calc(100%+8px)] z-30 w-[320px] rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3.5 shadow-[0_24px_60px_-30px_rgba(15,45,74,0.45)]"
     >
       <div className="flex items-center justify-between">
-        <p className="text-[11.5px] font-semibold text-[#0F2D4A]">Filters</p>
+        <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Filters</p>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close filters"
-          className="grid h-6 w-6 place-items-center rounded-lg text-[#7A8CA0] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+          className="grid h-6 w-6 place-items-center rounded-lg text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
         >
           <X size={13} />
         </button>
       </div>
 
       <div className="mt-3">
-        <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">Date</p>
-        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#E6EFEE] px-2.5 py-1.5 text-[10.5px] font-medium text-[#33475B]">
-          <CalendarDays size={12} aria-hidden className="text-[#0A9189]" />
+        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA] dark:text-foreground-muted">Date</p>
+        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#E6EFEE] dark:border-border px-2.5 py-1.5 text-[12.5px] font-medium text-[#33475B] dark:text-foreground">
+          <CalendarDays size={12} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
           {formatShortDate(selectedDate)}
         </div>
       </div>
 
       <div className="mt-3">
-        <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA] dark:text-foreground-muted">
           Visit Type
         </p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ export function FilterPanel({
       </div>
 
       <div className="mt-3">
-        <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA] dark:text-foreground-muted">
           Status
         </p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -283,7 +283,7 @@ export function FilterPanel({
             setDraft(EMPTY_FILTERS);
             onClearAll();
           }}
-          className="h-9 flex-1 rounded-xl border border-[#E6EFEE] bg-white text-[10.5px] font-semibold text-[#0F2D4A] transition hover:bg-[#F8FCFB]"
+          className="h-9 flex-1 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
         >
           Clear All
         </button>
@@ -293,7 +293,7 @@ export function FilterPanel({
             onApply(draft);
             onClose();
           }}
-          className="h-9 flex-1 rounded-xl bg-[#0A9189] text-[10.5px] font-semibold text-white transition hover:bg-[#087F78]"
+          className="h-9 flex-1 rounded-xl bg-[#0A9189] dark:bg-primary text-[12.5px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
         >
           Apply Filters
         </button>
@@ -319,10 +319,10 @@ function Toggle({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-full border px-2.5 py-1.5 text-[10.5px] font-medium transition",
+        "rounded-full border px-2.5 py-1.5 text-[12.5px] font-medium transition",
         active
-          ? "border-[#0A9189] bg-[#EAFBF7] text-[#0A9189]"
-          : "border-[#E6EFEE] bg-white text-[#5B6B7C] hover:border-[#BFE8E2] hover:text-[#0F2D4A]",
+          ? "border-[#0A9189] dark:border-primary bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+          : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
       )}
     >
       {badge ?? label}

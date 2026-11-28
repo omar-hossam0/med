@@ -1,44 +1,90 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    /* Class strings also live in shared data/config modules (e.g. the
+       department icon palette). Without these globs Tailwind never emits
+       those utilities, so their dark-mode variants silently disappear. */
+    "./src/lib/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/data/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#007F74",
-          dark: "#00645F",
-          light: "#16B8AA",
-          50: "#EAF8F8",
-          100: "#D5F1EE",
-          200: "#A6E3DC",
+          DEFAULT: "rgb(var(--primary-rgb) / <alpha-value>)",
+          dark: "rgb(var(--primary-dark-rgb) / <alpha-value>)",
+          light: "rgb(var(--primary-light-rgb) / <alpha-value>)",
+          hover: "rgb(var(--primary-hover-rgb) / <alpha-value>)",
+          foreground: "rgb(var(--primary-foreground-rgb) / <alpha-value>)",
+          50: "rgb(var(--primary-50-rgb) / <alpha-value>)",
+          100: "rgb(var(--primary-100-rgb) / <alpha-value>)",
+          200: "rgb(var(--primary-200-rgb) / <alpha-value>)",
         },
         navy: {
-          DEFAULT: "#0F172A",
-          900: "#0F172A",
+          DEFAULT: "rgb(var(--navy-rgb) / <alpha-value>)",
+          900: "rgb(var(--navy-rgb) / <alpha-value>)",
           800: "#1E293B",
         },
         ink: {
-          primary: "#0F172A",
-          secondary: "#475569",
-          muted: "#94A3B8",
+          primary: "rgb(var(--text-primary-rgb) / <alpha-value>)",
+          secondary: "rgb(var(--text-secondary-rgb) / <alpha-value>)",
+          muted: "rgb(var(--text-muted-rgb) / <alpha-value>)",
         },
         surface: {
-          DEFAULT: "#FFFFFF",
-          subtle: "#F8FAFC",
-          cyan: "#EAF8F8",
-          cyanDeep: "#F0FBFA",
-          cyanDark: "#E5F5F8",
+          DEFAULT: "rgb(var(--surface-rgb) / <alpha-value>)",
+          subtle: "rgb(var(--surface-subtle-rgb) / <alpha-value>)",
+          elevated: "rgb(var(--surface-elevated-rgb) / <alpha-value>)",
+          muted: "rgb(var(--surface-muted-rgb) / <alpha-value>)",
+          hover: "rgb(var(--surface-hover-rgb) / <alpha-value>)",
+          active: "rgb(var(--surface-active-rgb) / <alpha-value>)",
+          cyan: "rgb(var(--surface-cyan-rgb) / <alpha-value>)",
+          cyanDeep: "rgb(var(--surface-cyan-deep-rgb) / <alpha-value>)",
+          cyanDark: "rgb(var(--surface-cyan-dark-rgb) / <alpha-value>)",
         },
         line: {
-          DEFAULT: "#E2E8F0",
-          soft: "#EEF2F7",
+          DEFAULT: "rgb(var(--border-rgb) / <alpha-value>)",
+          soft: "rgb(var(--border-soft-rgb) / <alpha-value>)",
         },
-        success: "#10B981",
+        success: "var(--success)",
+        warning: "var(--warning)",
+        danger: "var(--danger)",
+        info: "var(--info)",
+
+        /* Semantic theme tokens — reference CSS variables for dark mode support. */
+        background: "rgb(var(--background-rgb) / <alpha-value>)",
+        "surface-elevated": "rgb(var(--surface-elevated-rgb) / <alpha-value>)",
+        "surface-muted": "rgb(var(--surface-muted-rgb) / <alpha-value>)",
+        "surface-hover": "rgb(var(--surface-hover-rgb) / <alpha-value>)",
+        "surface-active": "rgb(var(--surface-active-rgb) / <alpha-value>)",
+
+        foreground: "rgb(var(--text-primary-rgb) / <alpha-value>)",
+        "foreground-secondary": "rgb(var(--text-secondary-rgb) / <alpha-value>)",
+        "foreground-muted": "rgb(var(--text-muted-rgb) / <alpha-value>)",
+
+        border: "rgb(var(--border-rgb) / <alpha-value>)",
+        "border-strong": "rgb(var(--border-strong-rgb) / <alpha-value>)",
+
+        sidebar: {
+          DEFAULT: "var(--sidebar-bg)",
+        },
+        topbar: {
+          DEFAULT: "var(--topbar-bg)",
+        },
+
+        input: {
+          background: "rgb(var(--input-background-rgb) / <alpha-value>)",
+          border: "rgb(var(--input-border-rgb) / <alpha-value>)",
+          placeholder: "rgb(var(--input-placeholder-rgb) / <alpha-value>)",
+        },
+
+        focus: {
+          ring: "rgb(var(--focus-ring-rgb) / <alpha-value>)",
+        },
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
@@ -58,12 +104,13 @@ const config: Config = {
         "3xl": "40px",
       },
       boxShadow: {
-        soft: "0 6px 24px -8px rgba(15, 23, 42, 0.08)",
-        card: "0 8px 32px -10px rgba(15, 23, 42, 0.10)",
-        cardHover: "0 16px 48px -12px rgba(15, 23, 42, 0.16)",
-        pop: "0 20px 60px -18px rgba(0, 127, 116, 0.22)",
-        insetCyan: "inset 0 0 0 1px rgba(15, 118, 110, 0.06)",
-        tealGlow: "0 14px 30px -10px rgba(0, 127, 116, 0.45)",
+        soft: "var(--shadow-soft)",
+        card: "var(--shadow-card)",
+        cardHover: "var(--shadow-card-hover)",
+        pop: "var(--shadow-pop)",
+        insetCyan: "var(--shadow-inset-cyan)",
+        tealGlow: "var(--shadow-teal-glow)",
+        theme: "var(--shadow)",
       },
       keyframes: {
         floatY: {
@@ -97,16 +144,12 @@ const config: Config = {
         blob: "blobDrift 18s ease-in-out infinite",
       },
       backgroundImage: {
-        "hero-fade":
-          "linear-gradient(135deg, #ffffff 0%, #f0fbfa 55%, #e5f5f8 100%)",
-        "teal-grad":
-          "linear-gradient(135deg, #00645F 0%, #007F74 55%, #16B8AA 100%)",
+        "hero-fade": "var(--hero-fade-bg)",
+        "teal-grad": "var(--teal-grad-bg)",
         "teal-grad-soft":
           "linear-gradient(135deg, #007F74 0%, #16B8AA 100%)",
-        "card-soft":
-          "linear-gradient(180deg, #ffffff 0%, #f5fbfa 100%)",
-        "dot-grid":
-          "radial-gradient(rgba(15,118,110,0.18) 1px, transparent 1px)",
+        "card-soft": "var(--card-soft-bg)",
+        "dot-grid": "var(--dot-grid-bg)",
       },
       fontSize: {
         hero: ["clamp(2.4rem, 4.6vw, 4.2rem)", { lineHeight: "1.06", letterSpacing: "-0.02em" }],

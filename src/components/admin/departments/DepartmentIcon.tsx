@@ -86,21 +86,26 @@ export function DepartmentIcon({
   const config =
     DEPARTMENT_ICON_CONFIGS[iconKey as DepartmentIconKey] || {
       label: "Department",
-      bg: "bg-[#E6FAF7]",
+      bg: "bg-[#E6FAF7] dark:bg-primary/20",
       color: "#0A9189",
+      darkColor: "#2DD4BF",
     };
 
   const IconComp = ICON_COMPONENTS[iconKey as DepartmentIconKey] || Building2;
 
   return (
     <div
-      style={{
-        width: size,
-        height: size,
-        color: config.color,
-      }}
+      style={
+        {
+          width: size,
+          height: size,
+          "--dept-icon": config.color,
+          "--dept-icon-dark": config.darkColor ?? config.color,
+        } as React.CSSProperties
+      }
       className={cn(
         "grid shrink-0 place-items-center rounded-full transition-transform",
+        "text-[color:var(--dept-icon)] dark:text-[color:var(--dept-icon-dark)]",
         config.bg,
         className,
       )}

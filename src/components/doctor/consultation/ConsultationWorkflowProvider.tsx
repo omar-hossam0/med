@@ -36,6 +36,9 @@ type Store = Record<string, ConsultationState>;
 
 type Context = {
   stateFor: (appointmentId: string) => ConsultationState;
+  /** All started consultations, as one stable read-only view for shared selectors. */
+  entries: () => { appointmentId: string; patientId: string; state: ConsultationState }[];
+  retryProcessing: (id: string) => void;
   hasStarted: (appointmentId: string) => boolean;
   ensure: (appointmentId: string, patientId: string, reason: string) => void;
   setConsent: (id: string, patch: Partial<ConsultationState["consent"]>) => void;
@@ -155,6 +158,13 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
 
     return {
       stateFor,
+      entries: () =>
+        Object.entries(store).map(([appointmentId, state]) => ({
+          appointmentId,
+          patientId: state.patientId,
+          state,
+        })),
+      retryProcessing: (id) => startGeneration(id),
       hasStarted: (appointmentId) => Boolean(store[appointmentId]),
       ensure,
       setConsent: (id, next) =>

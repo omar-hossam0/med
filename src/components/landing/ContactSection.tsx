@@ -17,7 +17,7 @@ export function ContactSection() {
   return (
     <section
       id="contact"
-      className="relative scroll-mt-24 overflow-hidden bg-white py-16 lg:py-24"
+      className="relative scroll-mt-24 overflow-hidden bg-background py-16 dark:bg-[#142E28] lg:py-24"
     >
       {/* soft teal glow behind the image */}
       <div
@@ -81,13 +81,13 @@ export function ContactSection() {
 
           {/* ---------- RIGHT: contact form ---------- */}
           <Reveal x={25} y={0} delay={0.1} amount={0.3}>
-            <div className="rounded-[30px] bg-white p-6 shadow-[0_22px_60px_-48px_rgba(15,23,42,0.26)] ring-1 ring-line/40 sm:p-7">
+            <div className="rounded-[30px] bg-surface p-6 shadow-[0_22px_60px_-48px_rgba(15,23,42,0.26)] ring-1 ring-line/40 dark:ring-border sm:p-7">
               <span className="eyebrow">
                 <span className="eyebrow-dot" />
                 Contact Us
               </span>
 
-              <h2 className="mt-4 text-[26px] font-bold leading-[1.15] text-navy sm:text-[28px] lg:text-[30px]">
+              <h2 className="mt-4 text-[26px] font-bold leading-[1.15] text-foreground sm:text-[28px] lg:text-[30px]">
                 Let&apos;s Build a Smarter Healthcare Experience Together
               </h2>
 

@@ -23,7 +23,7 @@ export function ActivityDrawer({
       subtitle="Nonclinical workflow events — demo feed"
       width={420}
       footer={
-        <p className="flex items-start gap-1.5 text-[9.5px] leading-relaxed text-[#7A8B9C]">
+        <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">
           <LockKeyhole size={12} className="mt-px shrink-0" aria-hidden />
           Administrative event feed. Report content, diagnoses, and patient identity are
           intentionally excluded.
@@ -31,7 +31,7 @@ export function ActivityDrawer({
       }
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-[10px] text-[#7A8B9C]">
+        <p className="text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
           {activities.length} recent workflow events
         </p>
         <DemoChip label="Simulated feed" />

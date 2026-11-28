@@ -47,15 +47,15 @@ export function DetailCard({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl border border-line bg-white p-3.5 shadow-soft", className)}>
+    <section className={cn("rounded-2xl border border-line bg-white dark:bg-surface p-3.5 shadow-soft", className)}>
       {title && (
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-[12.5px] font-semibold text-[#0F2D4A]">{title}</h3>
+          <h3 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{title}</h3>
           {onEdit && (
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#0A9189] transition hover:underline"
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#0A9189] dark:text-primary-dark transition hover:underline"
             >
               <Pencil size={11} />
               Edit
@@ -69,11 +69,11 @@ export function DetailCard({
 }
 
 const ROW_TONES = {
-  teal: { bg: "bg-[#E6FAF7]", fg: "text-[#0A9189]" },
-  blue: { bg: "bg-[#EFF4FF]", fg: "text-[#3B6EF6]" },
-  violet: { bg: "bg-[#F3EEFF]", fg: "text-[#8B5CF6]" },
-  amber: { bg: "bg-[#FFF6E5]", fg: "text-[#E09A1B]" },
-  mint: { bg: "bg-[#E9F9EF]", fg: "text-[#1E9E56]" },
+  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-primary-dark" },
+  blue: { bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
+  violet: { bg: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20", fg: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
+  amber: { bg: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20", fg: "text-[#E09A1B]" },
+  mint: { bg: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20", fg: "text-[#1E9E56] dark:text-[#A7F3D0]" },
 } as const;
 
 export function InfoRow({
@@ -94,8 +94,8 @@ export function InfoRow({
         <Icon size={13} />
       </span>
       <div className="min-w-0">
-        <p className="text-[9.5px] text-[#9AA9B8]">{label}</p>
-        <p className="truncate text-[11.5px] font-medium text-[#0F2D4A]">{value || "—"}</p>
+        <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">{label}</p>
+        <p className="truncate text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">{value || "—"}</p>
       </div>
     </div>
   );
@@ -108,23 +108,23 @@ export function InfoGrid({ children }: { children: React.ReactNode }) {
 /* ---------------- status pills ---------------- */
 
 const VERIFICATION_PILL: Record<VerificationStatus, string> = {
-  verified: "bg-[#E6FAF7] text-[#0A9189]",
-  pending: "bg-[#FFF6E5] text-[#C77A0A]",
-  rejected: "bg-[#FDECEF] text-[#E5484D]",
+  verified: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  rejected: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
 };
 
 const ACCOUNT_PILL: Record<AccountStatus, string> = {
-  active: "bg-[#E9F9EF] text-[#1E9E56]",
-  inactive: "bg-[#FDECEF] text-[#E5484D]",
-  pending: "bg-[#FFF6E5] text-[#C77A0A]",
-  suspended: "bg-[#F1F5F9] text-[#64748B]",
+  active: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  inactive: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
+  pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  suspended: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
 };
 
 export function VerificationPill({ status }: { status: VerificationStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold",
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold",
         VERIFICATION_PILL[status],
       )}
     >
@@ -138,7 +138,7 @@ export function AccountPill({ status }: { status: AccountStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold",
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold",
         ACCOUNT_PILL[status],
       )}
     >
@@ -178,15 +178,15 @@ export function StatusCard({
 }) {
   const t = ROW_TONES[tone];
   return (
-    <section className="rounded-2xl border border-line bg-white p-3.5 shadow-soft">
+    <section className="rounded-2xl border border-line bg-white dark:bg-surface p-3.5 shadow-soft">
       <div className="flex items-center gap-2">
         <span className={cn("grid h-7 w-7 place-items-center rounded-lg", t.bg, t.fg)}>
           <Icon size={14} />
         </span>
-        <h3 className="text-[12px] font-semibold text-[#0F2D4A]">{title}</h3>
+        <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{title}</h3>
       </div>
       <div className="mt-2.5">{pill}</div>
-      <p className="mt-2 text-[10px] leading-relaxed text-[#7A8B9C]">{note}</p>
+      <p className="mt-2 text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">{note}</p>
       {actions && <div className="mt-2.5">{actions}</div>}
     </section>
   );
@@ -206,22 +206,22 @@ export function QuickActionsCard({
     { label: "Resend Invitation Email", icon: Mail },
   ];
   return (
-    <section className="rounded-2xl border border-line bg-white p-3.5 shadow-soft">
-      <h3 className="text-[12px] font-semibold text-[#0F2D4A]">Quick Actions</h3>
+    <section className="rounded-2xl border border-line bg-white dark:bg-surface p-3.5 shadow-soft">
+      <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Quick Actions</h3>
       <div className="mt-2.5 space-y-2">
         {actions.map((a) => (
           <button
             key={a.label}
             type="button"
             onClick={() => (onAction ? onAction(a.label) : comingSoon(a.label))}
-            className="flex w-full items-center gap-2 rounded-lg border border-line px-2.5 py-2 text-left text-[11px] font-medium text-[#5B6B7C] transition hover:border-[#0A9189]/30 hover:bg-[#F4FCFA] hover:text-[#0F2D4A]"
+            className="flex w-full items-center gap-2 rounded-lg border border-line px-2.5 py-2 text-left text-[12px] font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#0A9189] dark:border-primary/30 hover:bg-[#F4FCFA] dark:bg-primary/10 hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
-            <a.icon size={13} className="text-[#0A9189]" />
+            <a.icon size={13} className="text-[#0A9189] dark:text-primary-dark" />
             {a.label}
           </button>
         ))}
       </div>
-      <p className="mt-2.5 text-[9.5px] leading-relaxed text-[#9AA9B8]">
+      <p className="mt-2.5 text-[12px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
         Password resets and invitations are recorded in the audit log.
       </p>
     </section>
@@ -231,25 +231,25 @@ export function QuickActionsCard({
 export function WorkLocationCard({ member }: { member: DirectoryMember }) {
   const hasLocation = member.location && member.location !== "—";
   return (
-    <section className="rounded-2xl border border-line bg-white p-3.5 shadow-soft">
-      <h3 className="text-[12px] font-semibold text-[#0F2D4A]">Work Location</h3>
+    <section className="rounded-2xl border border-line bg-white dark:bg-surface p-3.5 shadow-soft">
+      <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Work Location</h3>
       {hasLocation ? (
         <>
           <div className="mt-2 flex items-center gap-2">
-            <MapPin size={14} className="text-[#3B6EF6]" />
-            <p className="text-[12px] font-semibold text-[#0F2D4A]">{member.location}</p>
+            <MapPin size={14} className="text-[#3B6EF6] dark:text-[#BFDBFE]" />
+            <p className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{member.location}</p>
             {member.locationBadge && (
-              <span className="rounded-full bg-[#E6FAF7] px-2 py-0.5 text-[9.5px] font-semibold text-[#0A9189]">
+              <span className="rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
                 {member.locationBadge}
               </span>
             )}
           </div>
           {"address" in member && member.address && (
-            <p className="mt-1.5 text-[10px] leading-relaxed text-[#7A8B9C]">{member.address}</p>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">{member.address}</p>
           )}
         </>
       ) : (
-        <p className="mt-2 text-[10px] text-[#9AA9B8]">No work location assigned yet.</p>
+        <p className="mt-2 text-[12px] text-[#9AA9B8] dark:text-foreground-muted">No work location assigned yet.</p>
       )}
     </section>
   );
@@ -257,21 +257,21 @@ export function WorkLocationCard({ member }: { member: DirectoryMember }) {
 
 export function NextShiftCard({ member }: { member: DirectoryMember }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-3.5 shadow-soft">
-      <h3 className="text-[12px] font-semibold text-[#0F2D4A]">Next Shift</h3>
+    <section className="rounded-2xl border border-line bg-white dark:bg-surface p-3.5 shadow-soft">
+      <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Next Shift</h3>
       {member.nextShift ? (
         <div className="mt-2 flex items-start gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] text-[#0A9189]">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
             <Clock size={14} />
           </span>
           <div className="min-w-0">
-            <p className="text-[11.5px] font-semibold text-[#0F2D4A]">{member.nextShift.day}</p>
-            <p className="text-[11px] text-[#5B6B7C]">{member.nextShift.time}</p>
-            <p className="mt-0.5 text-[10px] text-[#9AA9B8]">{member.nextShift.location}</p>
+            <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{member.nextShift.day}</p>
+            <p className="text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">{member.nextShift.time}</p>
+            <p className="mt-0.5 text-[12px] text-[#9AA9B8] dark:text-foreground-muted">{member.nextShift.location}</p>
           </div>
         </div>
       ) : (
-        <p className="mt-2 text-[10px] text-[#9AA9B8]">No upcoming shift scheduled.</p>
+        <p className="mt-2 text-[12px] text-[#9AA9B8] dark:text-foreground-muted">No upcoming shift scheduled.</p>
       )}
     </section>
   );
@@ -283,10 +283,10 @@ export function Chip({ children, tone = "plain" }: { children: React.ReactNode; 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 text-[10.5px] font-medium",
+        "inline-flex items-center rounded-full px-2.5 py-1 text-[12.5px] font-medium",
         tone === "teal"
-          ? "border border-[#0A9189]/25 bg-[#E6FAF7] text-[#0A9189]"
-          : "border border-line text-[#5B6B7C]",
+          ? "border border-[#0A9189] dark:border-primary/25 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+          : "border border-line text-[#5B6B7C] dark:text-foreground-secondary",
       )}
     >
       {children}
@@ -296,7 +296,7 @@ export function Chip({ children, tone = "plain" }: { children: React.ReactNode; 
 
 export function AvailabilityGrid({ availability }: { availability: DoctorMember["availability"] }) {
   if (availability.length === 0) {
-    return <p className="text-[10.5px] text-[#9AA9B8]">No availability set for this member yet.</p>;
+    return <p className="text-[12.5px] text-[#9AA9B8] dark:text-foreground-muted">No availability set for this member yet.</p>;
   }
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
@@ -305,11 +305,11 @@ export function AvailabilityGrid({ availability }: { availability: DoctorMember[
           key={d.day}
           className={cn(
             "rounded-xl border px-2 py-1.5 text-center",
-            d.time ? "border-[#0A9189]/20 bg-[#E6FAF7]" : "border-line bg-[#F6F8F9]",
+            d.time ? "border-[#0A9189] dark:border-primary/20 bg-[#E6FAF7] dark:bg-primary/20" : "border-line bg-[#F6F8F9]",
           )}
         >
-          <p className={cn("text-[9.5px] font-semibold", d.time ? "text-[#0A9189]" : "text-[#9AA9B8]")}>{d.day}</p>
-          <p className={cn("mt-0.5 text-[9.5px]", d.time ? "text-[#0F2D4A]" : "text-[#9AA9B8]")}>
+          <p className={cn("text-[12px] font-semibold", d.time ? "text-[#0A9189] dark:text-primary-dark" : "text-[#9AA9B8] dark:text-foreground-muted")}>{d.day}</p>
+          <p className={cn("mt-0.5 text-[12px]", d.time ? "text-[#0F2D4A] dark:text-foreground" : "text-[#9AA9B8] dark:text-foreground-muted")}>
             {d.time ?? "Unavailable"}
           </p>
         </div>
@@ -348,8 +348,8 @@ export function HeaderBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold",
-        tone === "teal" ? "bg-[#E6FAF7] text-[#0A9189]" : "border border-line text-[#5B6B7C]",
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold",
+        tone === "teal" ? "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" : "border border-line text-[#5B6B7C] dark:text-foreground-secondary",
       )}
     >
       {Icon && <Icon size={11} />}
@@ -376,7 +376,7 @@ export function HeaderMenu({
         onClick={() => setOpen((v) => !v)}
         aria-label={`Actions for ${member.name}`}
         aria-expanded={open}
-        className="grid h-9 w-9 place-items-center rounded-xl border border-line text-[#5B6B7C] transition hover:bg-surface-subtle"
+        className="grid h-9 w-9 place-items-center rounded-xl border border-line text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
       >
         <MoreVertical size={16} />
       </button>
@@ -390,7 +390,7 @@ export function HeaderMenu({
               if (onAction) onAction(label);
               else comingSoon(label);
             }}
-            className="block w-full px-3 py-1.5 text-left text-[11.5px] text-[#5B6B7C] transition hover:bg-surface-subtle"
+            className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
           >
             {label}
           </button>
@@ -403,7 +403,7 @@ export function HeaderMenu({
 /* ---------------- helpers ---------------- */
 
 export function dutyTone(duty: DirectoryMember["duty"]) {
-  return duty === "on-duty" ? "text-[#1E9E56]" : duty === "on-leave" ? "text-[#C77A0A]" : "text-[#94A3B8]";
+  return duty === "on-duty" ? "text-[#1E9E56] dark:text-[#A7F3D0]" : duty === "on-leave" ? "text-[#C77A0A] dark:text-[#FCD34D]" : "text-[#94A3B8]";
 }
 
 export function memberTitle(member: DirectoryMember) {

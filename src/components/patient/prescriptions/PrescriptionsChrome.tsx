@@ -35,16 +35,16 @@ export function PrescriptionsHeader({
           <button
             type="button"
             onClick={back.onClick}
-            className="mb-1 inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189]"
+            className="mb-1 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
           >
             <ArrowLeft size={13} aria-hidden />
             {back.label}
           </button>
         ) : null}
-        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-[#0F2D4A] sm:text-[29px]">
+        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-[#0F2D4A] dark:text-foreground sm:text-[29px]">
           {title}
         </h1>
-        <p className="mt-1 text-[11.5px] leading-relaxed text-[#5B6B7C] sm:text-[12.5px]">
+        <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary sm:text-[13.5px]">
           {subtitle}
         </p>
       </div>
@@ -58,9 +58,9 @@ export function PrescriptionsHeader({
 /* ------------------------------------------------------------------ */
 
 const STATUS_TONE: Record<PrescriptionStatus | MedicationStatus, string> = {
-  Active: "bg-[#E7FBF8] text-[#0A9189] border-[#C6EFE7]",
-  Completed: "bg-[#EFF4FF] text-[#2563EB] border-[#D8E3FF]",
-  Expired: "bg-[#FFE9EE] text-[#E5486B] border-[#FFD3DC]",
+  Active: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark border-[#C6EFE7]",
+  Completed: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE] border-[#D8E3FF]",
+  Expired: "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1] border-[#FFD3DC]",
 };
 
 export function StatusBadge({
@@ -73,7 +73,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-[2px] text-[9.5px] font-semibold",
+        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-[2px] text-[12px] font-semibold",
         STATUS_TONE[status],
         className,
       )}
@@ -102,28 +102,28 @@ const STAT_ITEMS: {
     label: "Active Prescriptions",
     hint: "Currently in use",
     icon: ClipboardList,
-    iconTone: "bg-[#E7FBF8] text-[#0A9189]",
+    iconTone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
   },
   {
     key: "totalPrescriptions",
     label: "Total Prescriptions",
     hint: "All time",
     icon: Pill,
-    iconTone: "bg-[#EFF4FF] text-[#2563EB]",
+    iconTone: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]",
   },
   {
     key: "currentMedications",
     label: "Current Medications",
     hint: "From active prescriptions",
     icon: CalendarClock,
-    iconTone: "bg-[#F3EEFF] text-[#8B5CF6]",
+    iconTone: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]",
   },
   {
     key: "refillsSoon",
     label: "Refills Soon",
     hint: "Need refill soon",
     icon: RefreshCw,
-    iconTone: "bg-[#FFF6E5] text-[#D98A0B]",
+    iconTone: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#D98A0B] dark:text-[#FCD34D]",
   },
 ];
 
@@ -135,18 +135,18 @@ export function PrescriptionStats({ counts }: { counts: PrescriptionCounts }) {
         return (
           <article
             key={item.key}
-            className="rounded-2xl border border-[#E6EFEE] bg-white p-3 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]"
+            className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]"
           >
             <span className={cn("grid h-8 w-8 place-items-center rounded-lg", item.iconTone)}>
               <Icon size={15} aria-hidden />
             </span>
-            <p className="mt-2 text-[21px] font-bold leading-none text-[#0F2D4A]">
+            <p className="mt-2 text-[21px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
               {counts[item.key]}
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold leading-tight text-[#0F2D4A]">
+            <p className="mt-1 text-[12.5px] font-semibold leading-tight text-[#0F2D4A] dark:text-foreground">
               {item.label}
             </p>
-            <p className="mt-[2px] text-[9.5px] leading-tight text-[#8A9AAA]">{item.hint}</p>
+            <p className="mt-[2px] text-[12px] leading-tight text-[#8A9AAA] dark:text-foreground-muted">{item.hint}</p>
           </article>
         );
       })}
@@ -193,17 +193,19 @@ export function PrescriptionTabs({
             aria-controls={`prescription-panel-${tab.key}`}
             onClick={() => onChange(tab.key)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition",
+              "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-semibold transition",
               selected
-                ? "border-[#0A9189] bg-[#0A9189] text-white shadow-[0_8px_20px_-14px_rgba(10,145,137,0.9)]"
-                : "border-[#E6EFEE] bg-white text-[#5B6B7C] hover:border-[#BFE6E1] hover:text-[#0F2D4A]",
+                ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_8px_20px_-14px_rgba(10,145,137,0.9)]"
+                : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE6E1] hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
             )}
           >
             {tab.label}
             <span
               className={cn(
-                "rounded-full px-1.5 py-[1px] text-[9px] font-bold",
-                selected ? "bg-white/25 text-white" : "bg-[#F1F6F6] text-[#5B6B7C]",
+                "rounded-full px-1.5 py-[1px] text-[11.5px] font-bold",
+                selected
+                  ? "bg-white text-[#0A9189] dark:bg-[#10241F]/55 dark:text-white"
+                  : "bg-[#F1F6F6] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
               )}
             >
               {counts[tab.countKey]}

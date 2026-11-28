@@ -36,10 +36,10 @@ export function ContactFormField({
   autoComplete,
 }: Props) {
   const fieldClasses = cn(
-    "w-full rounded-2xl border bg-white pl-10 pr-3.5 text-[14px] text-navy outline-none transition-all placeholder:text-[13px] placeholder:text-ink-muted/80",
+    "w-full rounded-2xl border bg-input-background pl-10 pr-3.5 text-[14px] text-foreground outline-none transition-all placeholder:text-[13px] placeholder:text-input-placeholder",
     error
-      ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100"
-      : "border-line focus:border-primary focus:ring-4 focus:ring-primary/10",
+      ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100 dark:border-[#FB7185]/60 dark:focus:border-[#FB7185] dark:focus:ring-[#FB7185]/20"
+      : "border-input-border focus:border-primary focus:ring-4 focus:ring-primary/10",
   );
 
   return (

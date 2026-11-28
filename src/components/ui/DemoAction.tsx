@@ -41,7 +41,7 @@ export function DemoAction({ children, message, className }: Props) {
         role="status"
         aria-live="polite"
         className={cn(
-          "pointer-events-none absolute left-1/2 top-full z-20 mt-2 w-[240px] -translate-x-1/2 rounded-xl bg-navy px-3 py-2 text-center text-[12px] font-medium leading-snug text-white shadow-pop transition-all duration-200",
+          "pointer-events-none absolute left-1/2 top-full z-20 mt-2 w-[240px] -translate-x-1/2 rounded-xl bg-navy px-3 py-2 text-center text-[12px] font-medium leading-snug text-white shadow-pop transition-all duration-200 dark:border dark:border-border-strong dark:text-foreground",
           show
             ? "translate-y-0 opacity-100"
             : "invisible -translate-y-1 opacity-0",

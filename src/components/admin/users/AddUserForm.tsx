@@ -47,21 +47,21 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type AccountType = "doctor" | "staff";
 
 /* icon accent colours from the approved design */
-const TEAL = "text-[#0A9189]";
-const BLUE = "text-[#3B6EF6]";
-const VIOLET = "text-[#8B5CF6]";
+const TEAL = "text-[#0A9189] dark:text-primary-dark";
+const BLUE = "text-[#3B6EF6] dark:text-[#BFDBFE]";
+const VIOLET = "text-[#8B5CF6] dark:text-[#DDD6FE]";
 const AMBER = "text-[#E09A1B]";
 
 const inputCls = (error?: string) =>
   cn(
-    "h-10 w-full rounded-xl border bg-white pl-9 pr-3 text-[12.5px] text-navy outline-none transition placeholder:text-ink-muted",
+    "h-10 w-full rounded-xl border bg-white dark:bg-surface pl-9 pr-3 text-[13.5px] text-navy dark:text-foreground outline-none transition placeholder:text-ink-muted",
     error
       ? "border-[#E5484D]/50 focus:border-[#E5484D] focus:ring-4 focus:ring-[#E5484D]/10"
       : "border-line focus:border-primary focus:ring-4 focus:ring-primary/10",
   );
 
 const areaCls =
-  "min-h-[56px] w-full resize-none rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-[12.5px] text-navy outline-none transition placeholder:text-ink-muted focus:border-primary focus:ring-4 focus:ring-primary/10";
+  "min-h-[56px] w-full resize-none rounded-xl border border-line bg-white dark:bg-surface py-2 pl-9 pr-3 text-[13.5px] text-navy dark:text-foreground outline-none transition placeholder:text-ink-muted focus:border-primary focus:ring-4 focus:ring-primary/10";
 
 export function AddUserForm() {
   const { users, addUser } = useUsers();
@@ -266,17 +266,17 @@ export function AddUserForm() {
       {/* Header + stepper */}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2.5">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-[21px] font-bold tracking-[-0.01em] text-[#0F2D4A]">
+          <h1 className="flex items-center gap-2 text-[21px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground">
             <Link
               href="/admin/users"
               aria-label="Back to Users"
-              className="grid h-7 w-7 place-items-center rounded-lg text-[#0A9189] transition hover:bg-[#E6FAF7]"
+              className="grid h-7 w-7 place-items-center rounded-lg text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
             >
               <ArrowLeft size={18} />
             </Link>
             Add New User
           </h1>
-          <p className="mt-1 pl-9 text-[12px] text-[#5B6B7C]">Create a new doctor or staff account.</p>
+          <p className="mt-1 pl-9 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">Create a new doctor or staff account.</p>
         </div>
 
         <ol className="flex w-full items-center gap-1 pt-1 lg:w-auto">
@@ -294,25 +294,25 @@ export function AddUserForm() {
                 >
                   <span
                     className={cn(
-                      "grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full text-[10px] font-semibold transition",
-                      completed && "bg-[#0A9189] text-white",
-                      current && "bg-[#0A9189] text-white ring-4 ring-[#0A9189]/12",
-                      !completed && !current && "border border-[#DCE6EA] bg-white text-[#9AA9B8]",
+                      "grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full text-[12px] font-semibold transition",
+                      completed && "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground",
+                      current && "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground ring-4 ring-[#0A9189]/12",
+                      !completed && !current && "border border-[#DCE6EA] bg-white dark:bg-surface text-[#9AA9B8] dark:text-foreground-muted",
                     )}
                   >
                     {completed ? <Check size={11} /> : i + 1}
                   </span>
                   <span
                     className={cn(
-                      "hidden whitespace-nowrap text-[10.5px] md:inline",
-                      current ? "font-semibold text-[#0F2D4A]" : completed ? "text-[#0A9189]" : "text-[#9AA9B8]",
+                      "hidden whitespace-nowrap text-[12.5px] md:inline",
+                      current ? "font-semibold text-[#0F2D4A] dark:text-foreground" : completed ? "text-[#0A9189] dark:text-primary-dark" : "text-[#9AA9B8] dark:text-foreground-muted",
                     )}
                   >
                     {label}
                   </span>
                 </button>
                 {i < STEPS.length - 1 && (
-                  <span className={cn("mx-2 h-px flex-1 lg:w-6 lg:flex-none", completed ? "bg-[#0A9189]/45" : "bg-[#E4ECEF]")} />
+                  <span className={cn("mx-2 h-px flex-1 lg:w-6 lg:flex-none", completed ? "bg-[#0A9189] dark:bg-primary/45" : "bg-[#E4ECEF]")} />
                 )}
               </li>
             );
@@ -322,14 +322,14 @@ export function AddUserForm() {
 
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_288px]">
         {/* Main form card */}
-        <div className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-line bg-white dark:bg-surface p-4 shadow-soft">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={step} {...stepMotion(dir)}>
               {step === 0 && (
                 <div className="space-y-4">
                   {/* User Type */}
                   <div>
-                    <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A]">User Type</h3>
+                    <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">User Type</h3>
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <TypeCard
                         active={type === "doctor"}
@@ -352,7 +352,7 @@ export function AddUserForm() {
 
                   {/* Personal Information */}
                   <div>
-                    <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A]">Personal Information</h3>
+                    <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Personal Information</h3>
                     <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
                       <Field id="nu-name" label="Full Name" required error={errors.fullName}>
                         <IconInput icon={User} iconClassName={TEAL}>
@@ -367,20 +367,20 @@ export function AddUserForm() {
                       <Field id="nu-phone" label="Phone Number" error={errors.phone}>
                         <div
                           className={cn(
-                            "flex h-10 items-center rounded-xl border bg-white transition",
+                            "flex h-10 items-center rounded-xl border bg-white dark:bg-surface transition",
                             errors.phone
                               ? "border-[#E5484D]/50"
                               : "border-line focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10",
                           )}
                         >
-                          <span className="flex h-full shrink-0 items-center gap-1.5 border-r border-line pl-3 pr-2 text-[11.5px] font-medium text-[#5B6B7C]">
+                          <span className="flex h-full shrink-0 items-center gap-1.5 border-r border-line pl-3 pr-2 text-[12.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary">
                             <span aria-hidden className="relative inline-block h-3 w-[18px] overflow-hidden rounded-[2px] ring-1 ring-black/5">
                               <span className="absolute inset-x-0 top-0 h-1/3 bg-[#CE1126]" />
-                              <span className="absolute inset-x-0 top-1/3 h-1/3 bg-white" />
+                              <span className="absolute inset-x-0 top-1/3 h-1/3 bg-white dark:bg-surface" />
                               <span className="absolute inset-x-0 bottom-0 h-1/3 bg-black" />
                             </span>
                             +20
-                            <ChevronDown size={12} className="text-[#9AA9B8]" />
+                            <ChevronDown size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
                           </span>
                           <Phone size={14} className={cn("ml-2.5 shrink-0", TEAL)} />
                           <input
@@ -388,10 +388,10 @@ export function AddUserForm() {
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
                             placeholder="Enter phone number"
-                            className="h-full w-full min-w-0 bg-transparent pl-2 pr-3 text-[12.5px] text-navy outline-none placeholder:text-ink-muted"
+                            className="h-full w-full min-w-0 bg-transparent pl-2 pr-3 text-[13.5px] text-navy dark:text-foreground outline-none placeholder:text-ink-muted"
                           />
                         </div>
-                        {errors.phone && <p className="mt-1 text-[10px] font-medium text-[#E5484D]">{errors.phone}</p>}
+                        {errors.phone && <p className="mt-1 text-[12px] font-medium text-[#E5484D] dark:text-[#FFC9D1]">{errors.phone}</p>}
                       </Field>
                       <Field id="nu-dob" label="Date of Birth">
                         <DateField id="nu-dob" label="Date of Birth" placeholder="Select date" value={dob} onChange={setDob} height={40} iconClassName={BLUE} />
@@ -403,7 +403,7 @@ export function AddUserForm() {
                       fields live in Step 2 "Role & Details") */}
                   {type === "staff" && (
                     <div>
-                      <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A]">Employment Information</h3>
+                      <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Employment Information</h3>
                       <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
                         <Field id="nu-title" label="Job Title" required>
                           <SelectField
@@ -429,7 +429,7 @@ export function AddUserForm() {
                             <IconArea icon={AlignLeft} iconClassName={TEAL}>
                               <textarea id="nu-notes" value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} placeholder="Short note about this staff member..." className={areaCls} />
                             </IconArea>
-                            <p className="mt-1 text-right text-[9.5px] text-[#9AA9B8]">{notes.length}/300</p>
+                            <p className="mt-1 text-right text-[12px] text-[#9AA9B8] dark:text-foreground-muted">{notes.length}/300</p>
                           </Field>
                         </div>
                       </div>
@@ -441,7 +441,7 @@ export function AddUserForm() {
               {step === 1 && (
                 <div className="space-y-4">
                   <div>
-                    <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A]">Role &amp; Details</h3>
+                    <h3 className="mb-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Role &amp; Details</h3>
                     {type === "doctor" ? (
                       <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
                         <Field id="nu-photo" label="Profile Photo (Optional)">
@@ -539,7 +539,7 @@ export function AddUserForm() {
                     )}
                   </div>
                   {type === "doctor" && (
-                    <div className="flex items-start gap-2 rounded-xl bg-[#FFF9EC] px-3 py-2 text-[10.5px] leading-relaxed text-[#8A6420]">
+                    <div className="flex items-start gap-2 rounded-xl bg-[#FFF9EC] dark:bg-[#D98A0B]/10 px-3 py-2 text-[12.5px] leading-relaxed text-[#8A6420] dark:text-[#FCD34D]">
                       <Info size={14} className="mt-0.5 shrink-0" />
                       Clinical access requires credential verification before activation.
                     </div>
@@ -550,8 +550,8 @@ export function AddUserForm() {
               {step === 2 && (
                 <div className="space-y-3">
                   <div>
-                    <h3 className="text-[12px] font-semibold text-[#0F2D4A]">Permissions</h3>
-                    <p className="mt-0.5 text-[10.5px] text-[#7A8B9C]">
+                    <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Permissions</h3>
+                    <p className="mt-0.5 text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">
                       Proposed access for this {roleLabel.toLowerCase()} account. Minimum necessary by default.
                     </p>
                   </div>
@@ -563,7 +563,7 @@ export function AddUserForm() {
                           key={p.id}
                           className={cn(
                             "flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition",
-                            checked ? "border-[#0A9189]/40 bg-[#F4FCFA]" : "border-line hover:bg-surface-subtle",
+                            checked ? "border-[#0A9189] dark:border-primary/40 bg-[#F4FCFA] dark:bg-primary/10" : "border-line hover:bg-surface-subtle",
                           )}
                         >
                           <input
@@ -577,18 +577,18 @@ export function AddUserForm() {
                                 return nextSet;
                               })
                             }
-                            className="mt-0.5 h-3.5 w-3.5 rounded border-line accent-[#0A9189]"
+                            className="mt-0.5 h-3.5 w-3.5 rounded border-line accent-[#0A9189] dark:accent-primary"
                           />
                           <span className="min-w-0">
-                            <span className="block text-[11.5px] font-medium text-[#0F2D4A]">{p.label}</span>
-                            <span className="block text-[10px] text-[#7A8B9C]">{p.desc}</span>
+                            <span className="block text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">{p.label}</span>
+                            <span className="block text-[12px] text-[#7A8B9C] dark:text-foreground-muted">{p.desc}</span>
                           </span>
                         </label>
                       );
                     })}
                   </div>
-                  {errors.permissions && <p className="text-[10.5px] font-medium text-[#E5484D]">{errors.permissions}</p>}
-                  <p className="rounded-lg bg-[#F6FAFB] px-3 py-2 text-[10px] text-[#7A8B9C]">
+                  {errors.permissions && <p className="text-[12.5px] font-medium text-[#E5484D] dark:text-[#FFC9D1]">{errors.permissions}</p>}
+                  <p className="rounded-lg bg-[#F6FAFB] dark:bg-surface-muted px-3 py-2 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                     Frontend-only preview. These permissions are not enforced until the backend RBAC is implemented.
                   </p>
                 </div>
@@ -596,9 +596,9 @@ export function AddUserForm() {
 
               {step === 3 && (
                 <div className="space-y-3">
-                  <h3 className="text-[12px] font-semibold text-[#0F2D4A]">Review &amp; Create</h3>
+                  <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Review &amp; Create</h3>
                   <ReviewSection title="Account Type" onEdit={() => goTo(0)}>
-                    <p className="text-[11.5px] font-medium text-[#0F2D4A]">{roleLabel}</p>
+                    <p className="text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">{roleLabel}</p>
                   </ReviewSection>
                   <ReviewSection title="Personal Information" onEdit={() => goTo(0)}>
                     <Grid rows={[["Full name", fullName], ["Email", email], ["Phone", phone || "—"], ["Date of birth", dob || "—"]]} />
@@ -622,17 +622,17 @@ export function AddUserForm() {
                       ]}
                     />
                     {type === "doctor" && (
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px]">
-                        <span className="text-[#7A8B9C]">Profile photo</span>
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[12.5px]">
+                        <span className="text-[#7A8B9C] dark:text-foreground-muted">Profile photo</span>
                         {photoUrl ? (
-                          <span className="flex items-center gap-1.5 font-medium text-[#0F2D4A]">
+                          <span className="flex items-center gap-1.5 font-medium text-[#0F2D4A] dark:text-foreground">
                             {/* blob preview — next/image cannot optimize object URLs */}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={photoUrl} alt="" className="h-6 w-6 rounded-full object-cover ring-1 ring-line" />
                             Selected
                           </span>
                         ) : (
-                          <span className="font-medium text-[#0F2D4A]">Not provided</span>
+                          <span className="font-medium text-[#0F2D4A] dark:text-foreground">Not provided</span>
                         )}
                       </div>
                     )}
@@ -640,13 +640,13 @@ export function AddUserForm() {
                   <ReviewSection title="Permissions" onEdit={() => goTo(2)}>
                     <ul className="space-y-1">
                       {permissionLabels.map((l) => (
-                        <li key={l} className="flex items-center gap-1.5 text-[11px] text-[#5B6B7C]">
-                          <Check size={11} className="text-[#0A9189]" /> {l}
+                        <li key={l} className="flex items-center gap-1.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+                          <Check size={11} className="text-[#0A9189] dark:text-primary-dark" /> {l}
                         </li>
                       ))}
                     </ul>
                   </ReviewSection>
-                  <div className="flex items-start gap-2 rounded-xl bg-[#EEF4FF] px-3 py-2 text-[10.5px] leading-relaxed text-[#3D4A63]">
+                  <div className="flex items-start gap-2 rounded-xl bg-[#EEF4FF] dark:bg-[#3B6EF6]/10 px-3 py-2 text-[12.5px] leading-relaxed text-[#3D4A63] dark:text-foreground-secondary">
                     <Info size={14} className="mt-0.5 shrink-0" />
                     The account is created as pending activation. Share the one-time link shown
                     after creation so the user can set a password.
@@ -660,7 +660,7 @@ export function AddUserForm() {
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
             <Link
               href="/admin/users"
-              className="inline-flex h-9 items-center rounded-xl border border-line bg-white px-4 text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+              className="inline-flex h-9 items-center rounded-xl border border-line bg-white dark:bg-surface px-4 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
             >
               Cancel
             </Link>
@@ -669,7 +669,7 @@ export function AddUserForm() {
                 <button
                   type="button"
                   onClick={prev}
-                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-line px-3 text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-line px-3 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
                 >
                   <ChevronLeft size={14} /> Previous
                 </button>
@@ -678,7 +678,7 @@ export function AddUserForm() {
                 <button
                   type="button"
                   onClick={next}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[11.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
                 >
                   Next Step <ArrowRight size={14} />
                 </button>
@@ -686,7 +686,7 @@ export function AddUserForm() {
                 <button
                   type="button"
                   onClick={startCreate}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[11.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
                 >
                   <Sparkles size={13} /> Create User
                 </button>
@@ -696,19 +696,19 @@ export function AddUserForm() {
         </div>
 
         {/* Right info card */}
-        <aside className="relative min-w-0 self-start overflow-hidden rounded-2xl border border-line bg-[linear-gradient(180deg,#FFFFFF_0%,#F4FCFA_55%,#E7F9F4_100%)] p-4 pb-14 shadow-soft">
+        <aside className="relative min-w-0 self-start overflow-hidden rounded-2xl border border-line bg-[linear-gradient(180deg,#FFFFFF_0%,#F4FCFA_55%,#E7F9F4_100%)] p-4 pb-14 shadow-soft dark:bg-[linear-gradient(180deg,#2E5B4D_0%,#1F4238_55%,#19372E_100%)] dark:shadow-card">
           <div className="relative z-10">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-[#E6FAF7] text-[#0A9189]">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
               <Users size={18} />
             </span>
-            <h3 className="mt-2.5 text-[14px] font-bold text-[#0F2D4A]">{roleLabel} Account</h3>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-[#5B6B7C]">{roleDesc}</p>
+            <h3 className="mt-2.5 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">{roleLabel} Account</h3>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">{roleDesc}</p>
 
-            <p className="mt-4 text-[11.5px] font-semibold text-[#0F2D4A]">{roleLabel} Permissions</p>
+            <p className="mt-4 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{roleLabel} Permissions</p>
             <ul className="mt-2 space-y-2">
               {rolePerms.map((p) => (
-                <li key={p.id} className="flex items-start gap-2 text-[10px] leading-snug text-[#5B6B7C]">
-                  <span className="mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#E9F9EF] text-[#1E9E56]">
+                <li key={p.id} className="flex items-start gap-2 text-[12px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
+                  <span className="mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]">
                     <Check size={9} strokeWidth={3} />
                   </span>
                   {p.label}
@@ -716,8 +716,8 @@ export function AddUserForm() {
               ))}
             </ul>
 
-            <div className="mt-4 flex items-start gap-2 rounded-lg bg-[#EEF4FF] px-2.5 py-2 text-[9.5px] leading-relaxed text-[#3D4A63]">
-              <Info size={13} className="mt-0.5 shrink-0 text-[#3B6EF6]" />
+            <div className="mt-4 flex items-start gap-2 rounded-lg bg-[#EEF4FF] dark:bg-[#3B6EF6]/10 px-2.5 py-2 text-[12px] leading-relaxed text-[#3D4A63] dark:text-foreground-secondary">
+              <Info size={13} className="mt-0.5 shrink-0 text-[#3B6EF6] dark:text-[#BFDBFE]" />
               Activation uses a one-time link. Email delivery is not configured yet, so share the
               link directly.
             </div>
@@ -725,9 +725,9 @@ export function AddUserForm() {
 
           {/* decorative aqua wave */}
           <svg aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-20 w-full" viewBox="0 0 288 96" preserveAspectRatio="none">
-            <path d="M0,44 C52,16 104,74 156,44 C204,16 250,44 288,28 L288,96 L0,96 Z" fill="#D6F3EC" />
-            <path d="M0,62 C60,38 120,86 180,60 C228,40 262,54 288,46 L288,96 L0,96 Z" fill="#C2EBE1" fillOpacity="0.9" />
-            <path d="M0,80 C66,60 132,96 198,78 C236,68 266,76 288,70 L288,96 L0,96 Z" fill="#B3E5D9" fillOpacity="0.8" />
+            <path d="M0,44 C52,16 104,74 156,44 C204,16 250,44 288,28 L288,96 L0,96 Z" className="fill-[#D6F3EC] dark:fill-[#25483E]" />
+            <path d="M0,62 C60,38 120,86 180,60 C228,40 262,54 288,46 L288,96 L0,96 Z" className="fill-[#C2EBE1] dark:fill-[#2E5B4D]" fillOpacity="0.9" />
+            <path d="M0,80 C66,60 132,96 198,78 C236,68 266,76 288,70 L288,96 L0,96 Z" className="fill-[#B3E5D9] dark:fill-[#366C5C]" fillOpacity="0.8" />
           </svg>
         </aside>
       </div>
@@ -743,20 +743,20 @@ export function AddUserForm() {
       />
 
       {createError && (
-        <div className="fixed bottom-6 left-1/2 z-[90] w-[min(92vw,460px)] -translate-x-1/2 rounded-xl border border-[#E5484D]/30 bg-white px-4 py-3 shadow-pop">
+        <div className="fixed bottom-6 left-1/2 z-[90] w-[min(92vw,460px)] -translate-x-1/2 rounded-xl border border-[#E5484D]/30 bg-white dark:bg-surface px-4 py-3 shadow-pop">
           <div className="flex items-start gap-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FDECEF] text-[#E5484D]">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]">
               <Info size={16} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[11.5px] font-semibold text-[#0F2D4A]">Account not created</p>
-              <p className="mt-0.5 text-[10px] leading-relaxed text-[#5B6B7C]">{createError}</p>
+              <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Account not created</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">{createError}</p>
             </div>
             <button
               type="button"
               onClick={() => setCreateError(null)}
               aria-label="Dismiss"
-              className="text-[#9AA9B8] transition hover:text-navy"
+              className="text-[#9AA9B8] dark:text-foreground-muted transition hover:text-navy dark:hover:text-foreground"
             >
               <X size={14} />
             </button>
@@ -765,22 +765,22 @@ export function AddUserForm() {
       )}
 
       {success && (
-        <div className="fixed bottom-6 left-1/2 z-[90] w-[min(92vw,520px)] -translate-x-1/2 rounded-xl border border-[#0A9189]/30 bg-white p-4 shadow-pop">
+        <div className="fixed bottom-6 left-1/2 z-[90] w-[min(92vw,520px)] -translate-x-1/2 rounded-xl border border-[#0A9189] dark:border-primary/30 bg-white dark:bg-surface p-4 shadow-pop">
           <div className="flex items-start gap-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E6FAF7] text-[#0A9189]">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
               <Check size={16} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[11.5px] font-semibold text-[#0F2D4A]">
+              <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                 Account created — pending activation
               </p>
-              <p className="mt-0.5 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+              <p className="mt-0.5 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 The record is saved. Share this one-time link so the user can set a password. It
                 cannot be shown again.
               </p>
               {activationPath && (
                 <div className="mt-2 flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate rounded-lg bg-[#F6FAFB] px-2 py-1.5 text-[10px] text-[#0F2D4A]">
+                  <code className="min-w-0 flex-1 truncate rounded-lg bg-[#F6FAFB] dark:bg-surface-muted px-2 py-1.5 text-[12px] text-[#0F2D4A] dark:text-foreground">
                     {activationPath}
                   </code>
                   <button
@@ -791,7 +791,7 @@ export function AddUserForm() {
                       );
                       setCopied(true);
                     }}
-                    className="inline-flex h-7 shrink-0 items-center rounded-lg border border-line px-2 text-[10px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+                    className="inline-flex h-7 shrink-0 items-center rounded-lg border border-line px-2 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
                   >
                     {copied ? "Copied" : "Copy link"}
                   </button>
@@ -799,7 +799,7 @@ export function AddUserForm() {
               )}
               <Link
                 href="/admin/users"
-                className="mt-2 inline-block text-[10.5px] font-semibold text-[#0A9189] hover:underline"
+                className="mt-2 inline-block text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
               >
                 Go to Users
               </Link>
@@ -823,7 +823,7 @@ function IconInput({
 }) {
   return (
     <div className="relative">
-      <Icon size={14} className={cn("pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2", iconClassName ?? "text-[#9AA9B8]")} />
+      <Icon size={14} className={cn("pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2", iconClassName ?? "text-[#9AA9B8] dark:text-foreground-muted")} />
       {children}
     </div>
   );
@@ -840,7 +840,7 @@ function IconArea({
 }) {
   return (
     <div className="relative">
-      <Icon size={14} className={cn("pointer-events-none absolute left-3 top-3 z-[1]", iconClassName ?? "text-[#9AA9B8]")} />
+      <Icon size={14} className={cn("pointer-events-none absolute left-3 top-3 z-[1]", iconClassName ?? "text-[#9AA9B8] dark:text-foreground-muted")} />
       {children}
     </div>
   );
@@ -861,18 +861,18 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-[10.5px] font-medium text-[#0F2D4A]">
-        {label} {required && <span className="text-[#E5484D]">*</span>}
+      <label htmlFor={id} className="mb-1 block text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
+        {label} {required && <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>}
       </label>
       {children}
-      {error && <p className="mt-1 text-[10px] font-medium text-[#E5484D]">{error}</p>}
+      {error && <p className="mt-1 text-[12px] font-medium text-[#E5484D] dark:text-[#FFC9D1]">{error}</p>}
     </div>
   );
 }
 
 const TYPE_TONE = {
-  teal: { box: "bg-white border border-[#0A9189]/45 text-[#0A9189]", active: "bg-[#0A9189] text-white border-transparent" },
-  violet: { box: "bg-[#F3EEFF] text-[#8B5CF6] border-transparent", active: "bg-[#8B5CF6] text-white border-transparent" },
+  teal: { box: "bg-white dark:bg-surface border border-[#0A9189] dark:border-primary/45 text-[#0A9189] dark:text-primary-dark", active: "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground border-transparent" },
+  violet: { box: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE] border-transparent", active: "bg-[#8B5CF6] text-white border-transparent" },
 } as const;
 
 function TypeCard({
@@ -899,16 +899,16 @@ function TypeCard({
       className={cn(
         "relative flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition",
         active
-          ? "border-[#0A9189]/60 bg-[#F4FCFA] ring-2 ring-[#0A9189]/10"
-          : "border-line hover:border-[#0A9189]/30 hover:bg-surface-subtle",
+          ? "border-[#0A9189] dark:border-primary/60 bg-[#F4FCFA] dark:bg-primary/10 ring-2 ring-[#0A9189]/10"
+          : "border-line hover:border-[#0A9189] dark:border-primary/30 hover:bg-surface-subtle",
       )}
     >
       <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", t.box)}>
         <Icon size={15} />
       </span>
       <span className="min-w-0 pr-4">
-        <span className="block text-[12px] font-semibold text-[#0F2D4A]">{title}</span>
-        <span className="block text-[10px] leading-snug text-[#7A8B9C]">{desc}</span>
+        <span className="block text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{title}</span>
+        <span className="block text-[12px] leading-snug text-[#7A8B9C] dark:text-foreground-muted">{desc}</span>
       </span>
       <span
         className={cn(
@@ -934,8 +934,8 @@ function ReviewSection({
   return (
     <div className="rounded-xl border border-line p-3">
       <div className="mb-1.5 flex items-center justify-between">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#9AA9B8]">{title}</p>
-        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1 text-[10px] font-medium text-[#0A9189] hover:underline">
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted">{title}</p>
+        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark hover:underline">
           <Pencil size={10} /> Edit
         </button>
       </div>
@@ -948,9 +948,9 @@ function Grid({ rows }: { rows: string[][] }) {
   return (
     <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex items-center justify-between gap-2 text-[10.5px]">
-          <dt className="text-[#7A8B9C]">{k}</dt>
-          <dd className="truncate font-medium text-[#0F2D4A]">{v || "—"}</dd>
+        <div key={k} className="flex items-center justify-between gap-2 text-[12.5px]">
+          <dt className="text-[#7A8B9C] dark:text-foreground-muted">{k}</dt>
+          <dd className="truncate font-medium text-[#0F2D4A] dark:text-foreground">{v || "—"}</dd>
         </div>
       ))}
     </dl>

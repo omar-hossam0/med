@@ -110,8 +110,8 @@ export function ReportsOverviewChart({
     <Panel className="min-w-0 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-[13px] font-semibold text-[#0F2D4A]">Reports Overview</h2>
-          <p className="mt-0.5 text-[10.5px] text-[#7A8B9C]">
+          <h2 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Reports Overview</h2>
+          <p className="mt-0.5 text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">
             Total reports, approvals, and failures over time.
           </p>
         </div>
@@ -135,8 +135,8 @@ export function ReportsOverviewChart({
               onClick={() => toggleSeries(series.key)}
               aria-pressed={!isHidden}
               className={cn(
-                "flex items-center gap-1.5 text-[9.5px] transition",
-                isHidden ? "text-[#B7C2CE]" : "text-[#5B6B7C] hover:text-[#0F2D4A]",
+                "flex items-center gap-1.5 text-[12px] transition",
+                isHidden ? "text-[#B7C2CE] dark:text-foreground-muted" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
               )}
             >
               <span
@@ -194,14 +194,14 @@ export function ReportsOverviewChart({
                 x2={W - PAD_R}
                 y1={yFor(tick)}
                 y2={yFor(tick)}
-                stroke="#EDF2F4"
+                className="stroke-[#EDF2F4] dark:stroke-[#2E5B4D]"
                 strokeWidth="1"
               />
               <text
                 x={PAD_L - 8}
                 y={yFor(tick) + 3}
                 textAnchor="end"
-                className="fill-[#9AA9B8]"
+                className="fill-[#9AA9B8] dark:fill-[#BFD0C7]"
                 style={{ fontSize: 8.5 }}
               >
                 {tick}
@@ -217,7 +217,7 @@ export function ReportsOverviewChart({
               textAnchor={
                 index === 0 ? "start" : index === daily.length - 1 ? "end" : "middle"
               }
-              className="fill-[#9AA9B8]"
+              className="fill-[#9AA9B8] dark:fill-[#BFD0C7]"
               style={{ fontSize: 8.5 }}
             >
               {daily[index].label}
@@ -230,7 +230,7 @@ export function ReportsOverviewChart({
               x2={activeX}
               y1={PAD_T}
               y2={PAD_T + PLOT_H}
-              stroke="#CBD5E1"
+              className="stroke-[#CBD5E1] dark:stroke-[#467063]"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -269,7 +269,7 @@ export function ReportsOverviewChart({
                     cx={points[safeActive].x}
                     cy={points[safeActive].y}
                     r="3.2"
-                    fill="#fff"
+                    className="fill-white dark:fill-[#1F4238]"
                     stroke={series.color}
                     strokeWidth="1.8"
                   />
@@ -281,23 +281,23 @@ export function ReportsOverviewChart({
 
         {activePoint && (
           <div
-            className="pointer-events-none absolute top-1 z-10 min-w-[128px] -translate-x-1/2 rounded-lg border border-line bg-white px-2.5 py-2 shadow-pop"
+            className="pointer-events-none absolute top-1 z-10 min-w-[128px] -translate-x-1/2 rounded-lg border border-line bg-surface-elevated px-2.5 py-2 shadow-pop"
             style={{ left: `${tooltipLeft}%` }}
             role="status"
           >
-            <p className="text-[9px] font-semibold text-[#0F2D4A]">{activePoint.fullLabel}</p>
+            <p className="text-[11.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{activePoint.fullLabel}</p>
             <div className="mt-1 space-y-0.5">
               {visibleSeries.map((series) => (
                 <div
                   key={series.key}
-                  className="flex items-center gap-1.5 text-[8.5px] text-[#5B6B7C]"
+                  className="flex items-center gap-1.5 text-[10px] text-[#5B6B7C] dark:text-foreground-secondary"
                 >
                   <span
                     className="h-1.5 w-1.5 rounded-full"
                     style={{ background: series.color }}
                   />
                   {series.label}
-                  <span className="ml-auto font-semibold text-[#0F2D4A]">
+                  <span className="ml-auto font-semibold text-[#0F2D4A] dark:text-foreground">
                     {activePoint[series.key]}
                   </span>
                 </div>

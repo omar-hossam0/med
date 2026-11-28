@@ -2,17 +2,205 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Existing Medora Light Mode design tokens (preserved exactly). */
   --primary: #007f74;
+  --primary-rgb: 0 127 116;
   --primary-dark: #00645f;
+  --primary-dark-rgb: 0 100 95;
   --primary-light: #16b8aa;
+  --primary-light-rgb: 22 184 170;
+  --primary-hover: #00645f;
+  --primary-hover-rgb: 0 100 95;
+  --primary-foreground: #ffffff;
+  --primary-foreground-rgb: 255 255 255;
+  --primary-50: #eaf8f8;
+  --primary-50-rgb: 234 248 248;
+  --primary-100: #d5f1ee;
+  --primary-100-rgb: 213 241 238;
+  --primary-200: #a6e3dc;
+  --primary-200-rgb: 166 227 220;
+
   --navy: #0f172a;
+  --navy-rgb: 15 23 42;
   --ink-secondary: #475569;
   --ink-muted: #94a3b8;
   --surface-subtle: #f8fafc;
   --surface-cyan: #eaf8f8;
   --border-line: #e2e8f0;
   --success: #10b981;
+
+  /* Semantic theme tokens — Light Mode. */
+  --background: #ffffff;
+  --background-rgb: 255 255 255;
+  --surface: #ffffff;
+  --surface-rgb: 255 255 255;
+  --surface-elevated: #ffffff;
+  --surface-elevated-rgb: 255 255 255;
+  --surface-subtle-rgb: 248 250 252;
+  --surface-muted: #f8fafc;
+  --surface-muted-rgb: 248 250 252;
+  --surface-hover: #f1f5f9;
+  --surface-hover-rgb: 241 245 249;
+  --surface-active: #e7fbf8;
+  --surface-active-rgb: 231 251 248;
+  --surface-cyan-rgb: 234 248 248;
+  --surface-cyan-deep-rgb: 240 251 250;
+  --surface-cyan-dark-rgb: 229 245 248;
+
+  --sidebar-bg: #ffffff;
+  --topbar-bg: #ffffff;
+
+  --text-primary: #0f172a;
+  --text-primary-rgb: 15 23 42;
+  --text-secondary: #475569;
+  --text-secondary-rgb: 71 85 105;
+  --text-muted: #94a3b8;
+  --text-muted-rgb: 148 163 184;
+
+  --border: #e2e8f0;
+  --border-rgb: 226 232 240;
+  --border-soft-rgb: 238 242 247;
+  --border-strong: #cbd5e1;
+  --border-strong-rgb: 203 213 225;
+
+  --input-background: #ffffff;
+  --input-background-rgb: 255 255 255;
+  --input-border: #e2e8f0;
+  --input-border-rgb: 226 232 240;
+  --input-placeholder: #94a3b8;
+  --input-placeholder-rgb: 148 163 184;
+
+  --focus-ring: #007f74;
+  --focus-ring-rgb: 0 127 116;
+
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #06b6d4;
+
+  --overlay-background: rgba(15, 23, 42, 0.35);
+  --shadow: 0 10px 30px -26px rgba(15, 45, 74, 0.35);
+  --shadow-soft: 0 6px 24px -8px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 8px 32px -10px rgba(15, 23, 42, 0.10);
+  --shadow-card-hover: 0 16px 48px -12px rgba(15, 23, 42, 0.16);
+  --shadow-pop: 0 20px 60px -18px rgba(0, 127, 116, 0.22);
+  --shadow-inset-cyan: inset 0 0 0 1px rgba(15, 118, 110, 0.06);
+  --shadow-teal-glow: 0 14px 30px -10px rgba(0, 127, 116, 0.45);
+
+  --hero-fade-bg: linear-gradient(135deg, #ffffff 0%, #f0fbfa 55%, #e5f5f8 100%);
+  --card-soft-bg: linear-gradient(180deg, #ffffff 0%, #f5fbfa 100%);
+  --teal-grad-bg: linear-gradient(135deg, #00645F 0%, #007F74 55%, #16B8AA 100%);
+  --dot-grid-bg: radial-gradient(rgba(15, 118, 110, 0.18) 1px, transparent 1px);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Emerald Night Edition — centralized semantic tokens.
+     Level 0 background → Level 1 cards → Level 2 nested → Level 3 elevated
+     → Level 4 interactive. Every consumer inherits these from one place.
+
+     Reference palette (Design Assets — Dark Mode):
+       Core backgrounds  #142E28 #19372E #25483E #30594C #367D64
+       Surfaces & cards  #1F4238 #25483E #2E5B4D #366C5C #417E68
+       Accents           #10B981 #3B82F6 #F59E0B #F43F5E #A855F7
+       Neutrals          #FFFFFF #F4F8F5 #DFEDE6 #BFD0C7 #467063
+     Text tokens are chosen so every foreground stays light (no dark/black
+     text) while clearing WCAG AA on the surface it sits on. */
+  --background: #142e28;
+  --background-rgb: 20 46 40;
+  --background-deep: #10241f;
+  --background-deep-rgb: 16 36 31;
+  --background-highlight: #25483e;
+  --background-highlight-rgb: 37 72 62;
+
+  --surface: #1f4238;
+  --surface-rgb: 31 66 56;
+  --surface-elevated: #2e5b4d;
+  --surface-elevated-rgb: 46 91 77;
+  --surface-subtle: #19372e;
+  --surface-subtle-rgb: 25 55 46;
+  --surface-muted: #25483e;
+  --surface-muted-rgb: 37 72 62;
+  --surface-hover: #30594c;
+  --surface-hover-rgb: 48 89 76;
+  --surface-active: #367d64;
+  --surface-active-rgb: 54 125 100;
+  --surface-cyan: #25483e;
+  --surface-cyan-rgb: 37 72 62;
+  --surface-cyan-deep-rgb: 31 66 56;
+  --surface-cyan-dark-rgb: 42 79 68;
+
+  --sidebar-bg: #112822;
+  --topbar-bg: #19372e;
+
+  --navy: #25483e;
+  --navy-rgb: 37 72 62;
+  --text-primary: #ffffff;
+  --text-primary-rgb: 255 255 255;
+  --text-secondary: #dfede6;
+  --text-secondary-rgb: 223 237 230;
+  --text-muted: #bfd0c7;
+  --text-muted-rgb: 191 208 199;
+
+  --border: #467063;
+  --border-rgb: 70 112 99;
+  --border-soft-rgb: 58 95 82;
+  --border-strong: #5c8a78;
+  --border-strong-rgb: 92 138 120;
+
+  /* Solid action green: white labels clear AA (5.3:1) on this value. */
+  --primary: #0b7a5b;
+  --primary-rgb: 11 122 91;
+  --primary-hover: #096b4f;
+  --primary-hover-rgb: 9 107 79;
+  /* Light emerald tints for icons/labels that sit on tinted surfaces. */
+  --primary-dark: #34d399;
+  --primary-dark-rgb: 52 211 153;
+  --primary-light: #6ee7b7;
+  --primary-light-rgb: 110 231 183;
+  --primary-foreground: #ffffff;
+  --primary-foreground-rgb: 255 255 255;
+  --primary-50: #163c31;
+  --primary-50-rgb: 22 60 49;
+  --primary-100: #1c4c3e;
+  --primary-100-rgb: 28 76 62;
+  --primary-200: #256452;
+  --primary-200-rgb: 37 100 82;
+
+  --input-background: #19372e;
+  --input-background-rgb: 25 55 46;
+  --input-border: #467063;
+  --input-border-rgb: 70 112 99;
+  --input-placeholder: #a9c4b8;
+  --input-placeholder-rgb: 169 196 184;
+
+  --focus-ring: #6ee7b7;
+  --focus-ring-rgb: 110 231 183;
+
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #f43f5e;
+  --info: #3b82f6;
+
+  --overlay-background: rgba(8, 24, 20, 0.74);
+  --shadow: 0 18px 44px -28px rgba(4, 18, 14, 0.66);
+  --shadow-soft: 0 8px 28px -12px rgba(4, 18, 14, 0.46);
+  --shadow-card: 0 10px 34px -16px rgba(4, 18, 14, 0.52);
+  --shadow-card-hover: 0 18px 48px -18px rgba(4, 18, 14, 0.62);
+  --shadow-pop: 0 24px 64px -24px rgba(4, 18, 14, 0.7);
+  --shadow-inset-cyan: inset 0 0 0 1px rgba(110, 231, 183, 0.12);
+  --shadow-teal-glow: 0 14px 30px -12px rgba(16, 185, 129, 0.24);
+
+  --hero-fade-bg:
+    radial-gradient(ellipse at 85% 15%, rgba(16, 185, 129, 0.16) 0%, transparent 50%),
+    linear-gradient(135deg, #10241f 0%, #142e28 45%, #25483e 100%);
+  --card-soft-bg: linear-gradient(180deg, #1f4238 0%, #19372e 100%);
+  --teal-grad-bg: linear-gradient(135deg, #096b4f 0%, #0b7a5b 55%, #0c8361 100%);
+  --dot-grid-bg: radial-gradient(rgba(110, 231, 183, 0.16) 1px, transparent 1px);
 }
 
 * {
@@ -23,15 +211,33 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 80px;
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 body {
   font-family: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  background: #ffffff;
-  color: var(--navy);
+  background-color: var(--background);
+  color: var(--text-primary);
   font-size: 16px;
   line-height: 1.6;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+/* Global Dark Mode background — deep emerald with controlled atmospheric
+   gradients and a subtle decorative wave layer at the bottom. The wave is a
+   CSS background (no DOM node) so every route inherits it automatically. */
+[data-theme="dark"] body {
+  background-color: var(--background);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1440' height='720' viewBox='0 0 1440 720'%3E%3Cpath d='M0 520C220 440 380 610 720 520S1220 420 1440 500V720H0Z' fill='%2310b981' fill-opacity='0.05'/%3E%3Cpath d='M0 600C260 520 420 690 760 600S1240 500 1440 580V720H0Z' fill='%236ee7b7' fill-opacity='0.04'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 82% 6%, rgba(16, 185, 129, 0.16) 0%, transparent 50%),
+    radial-gradient(ellipse at 0% 38%, rgba(37, 72, 62, 0.55) 0%, transparent 45%),
+    linear-gradient(150deg, #10241f 0%, #142e28 45%, #19372e 100%);
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  background-position: center bottom, center, center, center;
+  background-size: 1440px 720px, auto, auto, auto;
+  background-attachment: fixed, fixed, fixed, fixed;
 }
 
 /* Custom scrollbar — minimal teal accent */
@@ -50,15 +256,29 @@ body {
   background: #94a3b8;
 }
 
+[data-theme="dark"] ::-webkit-scrollbar-track {
+  background: #10241f;
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #2e5b4d;
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #367d64;
+}
+
 /* Selection */
 ::selection {
   background: rgba(0, 127, 116, 0.18);
   color: var(--primary-dark);
 }
+[data-theme="dark"] ::selection {
+  background: rgba(16, 185, 129, 0.32);
+  color: #ffffff;
+}
 
 /* Accessible focus outline */
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -72,8 +292,21 @@ body {
     background: linear-gradient(135deg, #ffffff 0%, #f0fbfa 55%, #e5f5f8 100%);
   }
 
+  [data-theme="dark"] .surface-cyan-grad {
+    background:
+      radial-gradient(ellipse at 85% 0%, rgba(16, 185, 129, 0.18) 0%, transparent 52%),
+      linear-gradient(135deg, #10241f 0%, #142e28 55%, #1f4238 100%);
+  }
+
   .teal-grad-text {
     background: linear-gradient(135deg, #007f74 0%, #16b8aa 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  [data-theme="dark"] .teal-grad-text {
+    background: linear-gradient(135deg, #20d4c4 0%, #5eead4 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -88,7 +321,7 @@ body {
   }
 
   .h-section {
-    @apply font-bold text-navy;
+    @apply font-bold text-foreground;
     font-size: clamp(1.8rem, 2.6vw, 2.5rem);
     line-height: 1.12;
     letter-spacing: -0.02em;
@@ -98,7 +331,7 @@ body {
     font-size: clamp(2.3rem, 4.1vw, 3.65rem);
     line-height: 1.08;
     letter-spacing: -0.025em;
-    @apply font-bold text-navy;
+    @apply font-bold text-foreground;
   }
 
   .p-lead {
@@ -108,7 +341,49 @@ body {
   }
 
   .card-base {
-    @apply rounded-2xl bg-white shadow-soft;
+    @apply rounded-2xl bg-surface shadow-soft dark:border dark:border-border;
+  }
+
+  /* Doctor Dashboard hero surface — deep green/teal identity in Dark Mode,
+     pale mint in Light Mode. Only the surface changes; the layered composition
+     (patient scene, waves, doctor cutout, copy) is identical in both themes. */
+  .doctor-hero-surface {
+    background: linear-gradient(
+      115deg,
+      #fbfffe 0%,
+      #f5fcfa 42%,
+      #e8f8f4 76%,
+      #ddf2ec 100%
+    );
+  }
+
+  [data-theme="dark"] .doctor-hero-surface {
+    background:
+      radial-gradient(
+        ellipse at 85% 10%,
+        rgba(16, 185, 129, 0.22) 0%,
+        transparent 50%
+      ),
+      linear-gradient(115deg, #10241f 0%, #142e28 55%, #25483e 100%);
+  }
+
+  /* Consultation scene dissolves into the dark content area with a single
+     controlled horizontal gradient — no circular mask or vertical seam. */
+  .doctor-hero-scene {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 6%,
+      rgba(0, 0, 0, 0.85) 13%,
+      #000 22%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 6%,
+      rgba(0, 0, 0, 0.85) 13%,
+      #000 22%
+    );
   }
 
   .grid-pattern {
@@ -116,9 +391,17 @@ body {
     background-size: 18px 18px;
   }
 
+  [data-theme="dark"] .grid-pattern {
+    background-image: radial-gradient(rgba(50, 213, 196, 0.12) 1px, transparent 1px);
+  }
+
   .dot-pattern {
     background-image: radial-gradient(rgba(15, 118, 110, 0.18) 1px, transparent 1px);
     background-size: 14px 14px;
+  }
+
+  [data-theme="dark"] .dot-pattern {
+    background-image: radial-gradient(rgba(50, 213, 196, 0.16) 1px, transparent 1px);
   }
 }
 

@@ -55,8 +55,8 @@ export function PhotoUpload({ id, value, onChange }: Props) {
     <div>
       <div
         className={cn(
-          "flex items-center gap-3 rounded-xl border bg-[#F1FAF7] p-2.5 transition",
-          error ? "border-[#E5484D]/50" : "border-[#0A9189]/25 hover:border-[#0A9189]/45",
+          "flex items-center gap-3 rounded-xl border bg-[#F1FAF7] dark:bg-primary/10 p-2.5 transition",
+          error ? "border-[#E5484D]/50" : "border-[#0A9189] dark:border-primary/25 hover:border-[#0A9189] dark:border-primary/45",
         )}
       >
         {/* Circular avatar / picker trigger */}
@@ -64,7 +64,7 @@ export function PhotoUpload({ id, value, onChange }: Props) {
           type="button"
           onClick={openPicker}
           aria-label={value ? "Replace profile photo" : "Upload profile photo"}
-          className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[#0A9189]/25 bg-white text-[#7A8B9C] transition hover:border-[#0A9189]/55 hover:text-[#0A9189]"
+          className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[#0A9189] dark:border-primary/25 bg-white dark:bg-surface text-[#7A8B9C] dark:text-foreground-muted transition hover:border-[#0A9189] dark:border-primary/55 hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           {value ? (
             <motion.img
@@ -86,17 +86,17 @@ export function PhotoUpload({ id, value, onChange }: Props) {
           <button
             type="button"
             onClick={openPicker}
-            className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0A9189] transition hover:opacity-80"
+            className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:opacity-80"
           >
             <ImageUp size={14} aria-hidden />
             {value ? "Replace Profile Photo" : "Upload Profile Photo"}
           </button>
-          <p className="mt-0.5 text-[9.5px] text-[#7A8B9C]">JPG, PNG up to 5MB</p>
+          <p className="mt-0.5 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">JPG, PNG up to 5MB</p>
           {value && (
             <button
               type="button"
               onClick={remove}
-              className="mt-1 inline-flex items-center gap-1 text-[9.5px] font-medium text-[#E5484D] transition hover:underline"
+              className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-[#E5484D] dark:text-[#FFC9D1] transition hover:underline"
             >
               <X size={10} strokeWidth={2.5} aria-hidden />
               Remove
@@ -106,7 +106,7 @@ export function PhotoUpload({ id, value, onChange }: Props) {
       </div>
 
       {error && (
-        <p role="alert" className="mt-1 text-[10px] font-medium text-[#E5484D]">
+        <p role="alert" className="mt-1 text-[12px] font-medium text-[#E5484D] dark:text-[#FFC9D1]">
           {error}
         </p>
       )}

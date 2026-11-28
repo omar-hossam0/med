@@ -80,13 +80,13 @@ export function FollowUpStep({
         </div>
 
         <div className="grid gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-2">
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#EDF3F3] px-4 py-5 text-center">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#EAFBF7] text-[#0A9189]">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-border/50 dark:border-border/30 px-4 py-5 text-center">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
               <CalendarDays size={20} aria-hidden />
             </span>
-            <p className="mt-2.5 text-[11.5px] font-bold text-[#0F2D4A]">Recommended Follow-up</p>
-            <p className="mt-1 text-[20px] font-bold text-[#0F2D4A]">{followUp.weeks} weeks</p>
-            <p className="mt-0.5 text-[10px] text-[#7187A6]">({followUp.reason})</p>
+            <p className="mt-2.5 text-[12.5px] font-bold text-foreground">Recommended Follow-up</p>
+            <p className="mt-1 text-[20px] font-bold text-foreground">{followUp.weeks} weeks</p>
+            <p className="mt-0.5 text-[12px] text-foreground-secondary">({followUp.reason})</p>
 
             {!settled ? (
               <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
@@ -97,10 +97,10 @@ export function FollowUpStep({
                     onClick={() => onSetWeeks(weeks)}
                     aria-pressed={followUp.weeks === weeks}
                     className={cn(
-                      "h-7 rounded-full px-2.5 text-[10px] font-semibold transition",
+                      "h-7 rounded-full px-2.5 text-[12px] font-semibold transition",
                       followUp.weeks === weeks
-                        ? "bg-[#0A9189] text-white"
-                        : "border border-[#E6EFEE] text-[#5B6B7C] hover:border-[#BFE8E2] hover:text-[#0A9189]",
+                        ? "bg-primary text-primary-foreground"
+                        : "border border-border/50 dark:border-border/30 text-foreground-secondary hover:border-primary/50 hover:text-primary",
                     )}
                   >
                     {weeks}w
@@ -110,9 +110,9 @@ export function FollowUpStep({
             ) : null}
           </div>
 
-          <div className="rounded-2xl border border-[#EDF3F3] px-4 py-3.5">
+          <div className="rounded-2xl border border-border/50 dark:border-border/30 px-4 py-3.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11.5px] font-bold text-[#0F2D4A]">Proposed Appointment Slots (Agent 3)</p>
+              <p className="text-[12.5px] font-bold text-foreground">Proposed Appointment Slots (Agent 3)</p>
               <Chip tone="purple">Demo</Chip>
             </div>
 
@@ -124,10 +124,10 @@ export function FollowUpStep({
                     <li key={slot.id}>
                       <label
                         className={cn(
-                          "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[10.5px] transition",
+                          "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[12.5px] transition",
                           active
-                            ? "border-[#BFE8E2] bg-[#F2FBF9] font-semibold text-[#0F2D4A]"
-                            : "border-transparent text-[#33475B] hover:bg-[#F9FDFC]",
+                            ? "border-primary/50 bg-primary/10 font-semibold text-foreground"
+                            : "border-transparent text-foreground-secondary hover:bg-surface-hover",
                         )}
                       >
                         <input
@@ -142,7 +142,7 @@ export function FollowUpStep({
                           aria-hidden
                           className={cn(
                             "grid h-[15px] w-[15px] place-items-center rounded-full border transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0A9189]",
-                            active ? "border-[#0A9189] bg-[#0A9189] text-white" : "border-[#C3CFDA] text-transparent",
+                            active ? "border-primary bg-primary text-white" : "border-border/50 dark:border-border/30 text-transparent",
                           )}
                         >
                           <Check size={9} strokeWidth={4} aria-hidden />
@@ -155,13 +155,13 @@ export function FollowUpStep({
               </ul>
             ) : (
               <div className="mt-2.5 rounded-xl border border-dashed border-[#DDE9E8] px-3 py-4 text-center">
-                <p className="text-[10px] leading-relaxed text-[#8A9AAA]">
+                <p className="text-[12px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
                   No slots proposed yet. Agent 3 suggests options; it does not check real availability.
                 </p>
                 <button
                   type="button"
                   onClick={onPropose}
-                  className="mt-2 inline-flex h-7 items-center gap-1 rounded-full bg-[#EAFBF7] px-3 text-[10px] font-semibold text-[#0A9189] transition hover:bg-[#DDF7F2]"
+                  className="mt-2 inline-flex h-7 items-center gap-1 rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                 >
                   <Sparkles size={11} aria-hidden />
                   Propose Appointment Slots
@@ -170,7 +170,7 @@ export function FollowUpStep({
             )}
 
             {sent ? (
-              <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#EAF1FF] px-2.5 py-1.5 text-[9.5px] leading-relaxed text-[#3B6EF6]">
+              <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#EAF1FF] dark:bg-[#3B6EF6]/20 px-2.5 py-1.5 text-[12px] leading-relaxed text-[#3B6EF6] dark:text-[#BFDBFE]">
                 <Send size={10} aria-hidden className="mt-[1px] shrink-0" />
                 Slots were sent to the patient in this demo session. The appointment is not booked
                 until the patient chooses and reception confirms.
@@ -190,14 +190,14 @@ export function FollowUpStep({
               <button
                 type="button"
                 onClick={onNoFollowUp}
-                className="h-9 rounded-full px-3 text-[10.5px] font-semibold text-[#8A9AAA] transition hover:text-[#0F2D4A]"
+                className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#8A9AAA] dark:text-foreground-muted transition hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
               >
                 No follow-up required
               </button>
               <button
                 type="button"
                 onClick={onDecline}
-                className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-[10.5px] font-semibold text-[#8A9AAA] transition hover:text-[#C0353B]"
+                className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold text-[#8A9AAA] dark:text-foreground-muted transition hover:text-[#C0353B] dark:text-[#FFC9D1]"
               >
                 <XCircle size={12} aria-hidden />
                 Decline

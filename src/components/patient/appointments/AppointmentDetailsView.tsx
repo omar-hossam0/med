@@ -115,7 +115,7 @@ export function AppointmentDetailsView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[11.5px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+        className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
       >
         <ArrowLeft size={14} /> Back to Appointments
       </button>
@@ -124,11 +124,11 @@ export function AppointmentDetailsView({
         <div className="min-w-0">
           <h1
             id="details-heading"
-            className="text-[23px] font-bold tracking-[-0.02em] text-[#0F2D4A] sm:text-[25px]"
+            className="text-[23px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground sm:text-[25px]"
           >
             Appointment Details
           </h1>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-[#5B6B7C] sm:text-[12px]">
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary sm:text-[12px]">
             Review your appointment information and manage this visit.
           </p>
         </div>
@@ -142,21 +142,21 @@ export function AppointmentDetailsView({
             <button
               type="button"
               onClick={onReschedule}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189]/40 bg-white px-3 text-[11px] font-semibold text-[#0A9189] transition hover:bg-[#F1FBFA]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
             >
               <CalendarDays size={13} /> Reschedule
             </button>
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#F3C9CE] bg-white px-3 text-[11px] font-semibold text-[#E5484D] transition hover:bg-[#FDECEF]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#F3C9CE] bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#E5484D] dark:text-[#FFC9D1] transition hover:bg-[#FDECEF] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20"
             >
               <CalendarX2 size={13} /> Cancel Appointment
             </button>
             <button
               type="button"
               onClick={handleCalendarDownload}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189]/40 bg-white px-3 text-[11px] font-semibold text-[#0A9189] transition hover:bg-[#F1FBFA]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
             >
               <Download size={13} /> Add to Calendar
             </button>
@@ -167,7 +167,7 @@ export function AppointmentDetailsView({
           <button
             type="button"
             onClick={() => onBookAgain(appointment.doctorId)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A9189] px-3.5 text-[11px] font-semibold text-white shadow-[0_10px_20px_-14px_rgba(10,145,137,0.8)] transition hover:bg-[#087F78]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_10px_20px_-14px_rgba(10,145,137,0.8)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
           >
             <RotateCcw size={13} /> Book Again
           </button>
@@ -175,13 +175,13 @@ export function AppointmentDetailsView({
       </div>
 
       {/* Summary card */}
-      <div className="mt-3 grid gap-4 rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)] md:grid-cols-[96px_minmax(0,1fr)_220px] md:items-center">
-        <div className="grid w-[84px] place-items-center rounded-xl bg-[#F4FCFA] px-2 py-3">
-          <span className="text-[28px] font-bold leading-none text-[#0A9189]">{parts.day}</span>
-          <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#0A9189]">
+      <div className="mt-3 grid gap-4 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)] md:grid-cols-[96px_minmax(0,1fr)_220px] md:items-center">
+        <div className="grid w-[84px] place-items-center rounded-xl bg-[#F4FCFA] dark:bg-primary/10 px-2 py-3">
+          <span className="text-[28px] font-bold leading-none text-[#0A9189] dark:text-primary-dark">{parts.day}</span>
+          <span className="mt-1 text-[12px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-primary-dark">
             {parts.month}
           </span>
-          <span className="text-[9px] text-[#8A99A8]">{parts.year}</span>
+          <span className="text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">{parts.year}</span>
         </div>
 
         <div className="min-w-0">
@@ -192,14 +192,14 @@ export function AppointmentDetailsView({
               size={52}
             />
             <div className="min-w-0">
-              <p className="truncate text-[14px] font-semibold text-[#0F2D4A]">
+              <p className="truncate text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">
                 {doctor?.name ?? "Unknown doctor"}
               </p>
-              <p className="truncate text-[10.5px] text-[#8A99A8]">{doctor?.specialty}</p>
-              <p className="mt-0.5 flex items-center gap-1 text-[9.5px] text-[#5B6B7C]">
-                <Star size={10} className="fill-[#0A9189] text-[#0A9189]" />
-                <span className="font-semibold text-[#0F2D4A]">{doctor?.rating}</span>
-                <span className="text-[#9AA9B8]">({doctor?.reviews} reviews)</span>
+              <p className="truncate text-[12.5px] text-[#8A99A8] dark:text-foreground-muted">{doctor?.specialty}</p>
+              <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+                <Star size={10} className="fill-[#0A9189] text-[#0A9189] dark:text-primary-dark" />
+                <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{doctor?.rating}</span>
+                <span className="text-[#9AA9B8] dark:text-foreground-muted">({doctor?.reviews} reviews)</span>
               </p>
             </div>
           </div>
@@ -208,7 +208,7 @@ export function AppointmentDetailsView({
             {(doctor?.tags ?? []).slice(0, 4).map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-[#F4F9F9] px-2 py-0.5 text-[8.5px] font-medium text-[#5B6B7C]"
+                className="rounded-full bg-[#F4F9F9] dark:bg-surface-muted px-2 py-0.5 text-[10px] font-medium text-[#5B6B7C] dark:text-foreground-secondary"
               >
                 {tag}
               </span>
@@ -219,13 +219,13 @@ export function AppointmentDetailsView({
         {isOnline ? (
           <div className="grid h-[104px] place-items-center rounded-xl bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1]">
             <div className="text-center">
-              <span className="mx-auto grid h-9 w-9 place-items-center rounded-full bg-white text-[#3B6EF6]">
+              <span className="mx-auto grid h-9 w-9 place-items-center rounded-full bg-white dark:bg-surface text-[#3B6EF6] dark:text-[#BFDBFE]">
                 <Video size={17} />
               </span>
-              <p className="mt-1.5 text-[9.5px] font-semibold text-[#0F2D4A]">
+              <p className="mt-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                 Online Consultation
               </p>
-              <p className="text-[8.5px] text-[#5B6B7C]">Secure video visit</p>
+              <p className="text-[10px] text-[#5B6B7C] dark:text-foreground-secondary">Secure video visit</p>
             </div>
           </div>
         ) : (
@@ -258,11 +258,11 @@ export function AppointmentDetailsView({
       </div>
 
       {/* Tabs */}
-      <div className="mt-3 rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]">
+      <div className="mt-3 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]">
         <div
           role="tablist"
           aria-label="Appointment details"
-          className="flex gap-1 overflow-x-auto border-b border-[#EEF4F4] hide-scrollbar"
+          className="flex gap-1 overflow-x-auto border-b border-[#EEF4F4] dark:border-border hide-scrollbar"
         >
           {DETAIL_TABS.map((item) => {
             const active = tab === item;
@@ -274,15 +274,15 @@ export function AppointmentDetailsView({
                 aria-selected={active}
                 onClick={() => setTab(item)}
                 className={cn(
-                  "relative shrink-0 px-3 pb-2.5 pt-1 text-[11.5px] font-medium transition-colors",
-                  active ? "text-[#0A9189]" : "text-[#5B6B7C] hover:text-[#0F2D4A]",
+                  "relative shrink-0 px-3 pb-2.5 pt-1 text-[12.5px] font-medium transition-colors",
+                  active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item}
                 {active && (
                   <motion.span
                     layoutId="appointment-details-tab"
-                    className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189]"
+                    className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189] dark:bg-primary"
                     transition={reduce ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
                   />
                 )}
@@ -301,15 +301,15 @@ export function AppointmentDetailsView({
           {tab === "Overview" && (
             <div className="space-y-3">
               <div>
-                <h3 className="text-[12.5px] font-semibold text-[#0F2D4A]">About Your Doctor</h3>
-                <p className="mt-1 max-w-3xl text-[10.5px] leading-relaxed text-[#5B6B7C]">
+                <h3 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">About Your Doctor</h3>
+                <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                   {doctor?.bio}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {(doctor?.tags ?? []).map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-md bg-[#F4FCFA] px-2 py-0.5 text-[8.5px] font-medium text-[#0A9189]"
+                      className="rounded-md bg-[#F4FCFA] dark:bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-[#0A9189] dark:text-primary-dark"
                     >
                       {tag}
                     </span>
@@ -318,22 +318,22 @@ export function AppointmentDetailsView({
               </div>
 
               <div className="grid gap-2 md:grid-cols-2">
-                <div className="rounded-xl border border-[#EEF4F4] bg-[#FBFDFD] p-3">
-                  <p className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#0F2D4A]">
-                    <FileText size={12} className="text-[#8A99A8]" /> Appointment Notes
+                <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    <FileText size={12} className="text-[#8A99A8] dark:text-foreground-muted" /> Appointment Notes
                   </p>
-                  <p className="mt-1 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+                  <p className="mt-1 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                     {appointment.reason || appointment.notes ? (
                       <>
                         {appointment.reason && (
                           <span className="block">
-                            <strong className="font-semibold text-[#33475B]">Reason:</strong>{" "}
+                            <strong className="font-semibold text-[#33475B] dark:text-foreground">Reason:</strong>{" "}
                             {appointment.reason}
                           </span>
                         )}
                         {appointment.notes && (
                           <span className="mt-0.5 block">
-                            <strong className="font-semibold text-[#33475B]">Notes:</strong>{" "}
+                            <strong className="font-semibold text-[#33475B] dark:text-foreground">Notes:</strong>{" "}
                             {appointment.notes}
                           </span>
                         )}
@@ -342,20 +342,20 @@ export function AppointmentDetailsView({
                       "No additional notes."
                     )}
                   </p>
-                  <p className="mt-1.5 text-[8.5px] text-[#9AA9B8]">
+                  <p className="mt-1.5 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
                     Reference: {appointment.reference}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#EEF4F4] bg-[#FBFDFD] p-3">
-                  <p className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#0F2D4A]">
-                    <ShieldCheck size={12} className="text-[#8A99A8]" /> Cancellation Policy
+                <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    <ShieldCheck size={12} className="text-[#8A99A8] dark:text-foreground-muted" /> Cancellation Policy
                   </p>
-                  <p className="mt-1 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+                  <p className="mt-1 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                     You can reschedule or cancel up to 12 hours before your appointment.
                     {appointment.status === "Cancelled" && appointment.cancellationReason && (
                       <span className="mt-1 block">
-                        <strong className="font-semibold text-[#33475B]">Cancelled:</strong>{" "}
+                        <strong className="font-semibold text-[#33475B] dark:text-foreground">Cancelled:</strong>{" "}
                         {appointment.cancellationReason}
                       </span>
                     )}
@@ -368,28 +368,28 @@ export function AppointmentDetailsView({
           {tab === "Location" && (
             <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_240px] md:items-start">
               <div>
-                <h3 className="text-[12.5px] font-semibold text-[#0F2D4A]">
+                <h3 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   {isOnline ? "Online consultation" : "Clinic location"}
                 </h3>
-                <p className="mt-1 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-[#5B6B7C]">
-                  <MapPin size={13} className="mt-0.5 shrink-0 text-[#0A9189]" />
+                <p className="mt-1 flex items-start gap-1.5 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+                  <MapPin size={13} className="mt-0.5 shrink-0 text-[#0A9189] dark:text-primary-dark" />
                   {address}
                 </p>
                 {!isOnline && (
                   <>
-                    <p className="mt-1.5 text-[9.5px] text-[#8A99A8]">Opening hours: {CLINIC.hours}</p>
+                    <p className="mt-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">Opening hours: {CLINIC.hours}</p>
                     <a
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0A9189]/40 bg-white px-2.5 text-[10px] font-semibold text-[#0A9189] transition hover:bg-[#F1FBFA]"
+                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
                     >
                       <MapPin size={12} /> View on Map
                     </a>
                   </>
                 )}
                 {isOnline && (
-                  <p className="mt-2 rounded-lg bg-[#F3FAFD] px-2.5 py-2 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+                  <p className="mt-2 rounded-lg bg-[#F3FAFD] dark:bg-[#3B6EF6]/10 px-2.5 py-2 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                     No meeting link is generated in this demo. In production, Medora would
                     send a secure link after confirmation.
                   </p>
@@ -408,7 +408,7 @@ export function AppointmentDetailsView({
                 </div>
               ) : (
                 <div className="grid h-[130px] place-items-center rounded-xl bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1]">
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#3B6EF6]">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-white dark:bg-surface text-[#3B6EF6] dark:text-[#BFDBFE]">
                     <Video size={18} />
                   </span>
                 </div>
@@ -418,19 +418,19 @@ export function AppointmentDetailsView({
 
           {tab === "Preparation" && (
             <div>
-              <h3 className="text-[12.5px] font-semibold text-[#0F2D4A]">How to prepare</h3>
+              <h3 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">How to prepare</h3>
               <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
                 {PREPARATION_TIPS[appointment.consultationType].map((tip) => (
                   <li
                     key={tip}
-                    className="flex items-start gap-2 rounded-lg border border-[#EEF4F4] bg-[#FBFDFD] px-2.5 py-2 text-[10px] leading-relaxed text-[#5B6B7C]"
+                    className="flex items-start gap-2 rounded-lg border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted px-2.5 py-2 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary"
                   >
-                    <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-[#0A9189]" />
+                    <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-[#0A9189] dark:text-primary-dark" />
                     {tip}
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[9.5px] leading-relaxed text-[#8A99A8]">
+              <p className="mt-2 text-[12px] leading-relaxed text-[#8A99A8] dark:text-foreground-muted">
                 Bring a list of any medications, allergies, and recent test results. Do not
                 share sensitive information you are not comfortable discussing.
               </p>
@@ -438,29 +438,29 @@ export function AppointmentDetailsView({
           )}
 
           {tab === "Policy" && (
-            <div className="space-y-2.5 text-[10px] leading-relaxed text-[#5B6B7C]">
-              <div className="rounded-xl border border-[#EEF4F4] bg-[#FBFDFD] p-3">
-                <p className="text-[10.5px] font-semibold text-[#0F2D4A]">Rescheduling</p>
+            <div className="space-y-2.5 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+              <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
+                <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Rescheduling</p>
                 <p className="mt-0.5">
                   You can reschedule up to 12 hours before your appointment from this page.
                   The new time is subject to availability.
                 </p>
               </div>
-              <div className="rounded-xl border border-[#EEF4F4] bg-[#FBFDFD] p-3">
-                <p className="text-[10.5px] font-semibold text-[#0F2D4A]">Cancellation</p>
+              <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
+                <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Cancellation</p>
                 <p className="mt-0.5">
                   Cancellations made less than 12 hours before the visit may be recorded as
                   a missed appointment. No fee is charged in this demo.
                 </p>
               </div>
-              <div className="rounded-xl border border-[#EEF4F4] bg-[#FBFDFD] p-3">
-                <p className="text-[10.5px] font-semibold text-[#0F2D4A]">Late arrivals</p>
+              <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
+                <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Late arrivals</p>
                 <p className="mt-0.5">
                   Please arrive within 15 minutes of your scheduled time. Your doctor may
                   need to shorten the visit if you arrive later.
                 </p>
               </div>
-              <p className="text-[9px] text-[#9AA9B8]">
+              <p className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
                 Policy text is demo content for this frontend phase.
               </p>
             </div>
@@ -468,15 +468,15 @@ export function AppointmentDetailsView({
         </motion.div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#E6EFEE] bg-white px-3 py-2">
-        <p className="flex items-center gap-1.5 text-[9.5px] text-[#8A99A8]">
-          <Stethoscope size={12} className="text-[#0A9189]" />
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2">
+        <p className="flex items-center gap-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
+          <Stethoscope size={12} className="text-[#0A9189] dark:text-primary-dark" />
           Need to change something else? Contact the clinic and quote {appointment.reference}.
         </p>
         <button
           type="button"
           onClick={onBack}
-          className="shrink-0 rounded-lg border border-[#E6EFEE] px-2.5 py-1 text-[10px] font-semibold text-[#33475B] transition hover:bg-[#F7FAFA]"
+          className="shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 py-1 text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
         >
           Back to list
         </button>
@@ -495,15 +495,15 @@ function InfoTile({
   value: string;
 }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-[#E6EFEE] bg-white p-2.5">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF8] text-[#0A9189]">
+    <div className="flex items-start gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-2.5">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
         <Icon size={13} />
       </span>
       <div className="min-w-0">
-        <p className="text-[8.5px] font-semibold uppercase tracking-[0.06em] text-[#9AA9B8]">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#9AA9B8] dark:text-foreground-muted">
           {label}
         </p>
-        <p className="mt-0.5 text-[10px] font-medium leading-snug text-[#33475B]">{value}</p>
+        <p className="mt-0.5 text-[12px] font-medium leading-snug text-[#33475B] dark:text-foreground">{value}</p>
       </div>
     </div>
   );

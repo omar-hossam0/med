@@ -46,7 +46,7 @@ export function AboutSection() {
                   as="li"
                   key={label}
                   y={16}
-                  className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2 text-sm font-medium text-navy shadow-soft"
+                  className="flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2 text-sm font-medium text-foreground shadow-soft"
                 >
                   <span className="text-primary-dark">
                     <Icon size={16} />
@@ -79,19 +79,19 @@ export function AboutSection() {
                 </div>
 
                 {/* floating caption card */}
-                <div className="absolute -bottom-6 left-4 flex items-center gap-3 rounded-2xl bg-white p-3.5 shadow-card ring-1 ring-line sm:-left-6">
+                <div className="absolute -bottom-6 left-4 flex items-center gap-3 rounded-2xl bg-surface p-3.5 shadow-card ring-1 ring-line sm:-left-6">
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-50 text-primary-dark">
                     <Building2 size={18} />
                   </span>
                   <div className="leading-tight">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                    <p className="text-[12px] font-medium uppercase tracking-wider text-ink-muted">
                       Medora Clinic
                     </p>
-                    <p className="text-sm font-semibold text-navy">
+                    <p className="text-sm font-semibold text-foreground">
                       Connected Care Environment
                     </p>
                   </div>
-                  <span className="ml-2 rounded-full bg-success/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-success">
+                  <span className="ml-2 rounded-full bg-success/10 px-2.5 py-1 text-[12px] font-semibold uppercase tracking-wider text-success dark:bg-emerald-500/20 dark:text-[#6EE7B7]">
                     Live
                   </span>
                 </div>

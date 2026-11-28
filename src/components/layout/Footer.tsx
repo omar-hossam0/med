@@ -95,7 +95,7 @@ export function Footer() {
         className="pointer-events-none absolute bottom-24 left-6 h-32 w-32 opacity-25 [background-image:radial-gradient(rgba(19,196,180,0.5)_1.5px,transparent_1.5px)] [background-size:18px_18px]"
       />
 
-      {/* White top wave transition (paints over the wave tops) */}
+      {/* Top wave transition matching the section background above */}
       <svg
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[64px] w-full"
@@ -104,6 +104,7 @@ export function Footer() {
       >
         <path
           fill="#ffffff"
+          className="dark:fill-[#10241F]"
           d="M0,0 L1440,0 L1440,14 C1180,58 900,6 700,30 C500,54 240,4 0,36 Z"
         />
       </svg>
@@ -113,7 +114,7 @@ export function Footer() {
           {/* Brand column */}
           <Reveal className="lg:col-span-4">
             <MedoraLogo variant="primary" height={40} />
-            <p className="mt-5 max-w-[360px] text-[15px] leading-relaxed text-white/70">
+            <p className="mt-5 max-w-[360px] text-[15px] leading-relaxed text-white/80">
               Smarter Healthcare for Healthier Lives. An AI-driven healthcare
               platform built for connected clinical workflows.
             </p>
@@ -150,7 +151,7 @@ export function Footer() {
                     <StaggerItem as="li" key={it.label} y={12}>
                       {it.unavailable ? (
                         <span
-                          className="inline-flex cursor-default items-center gap-1.5 text-[15px] text-white/45"
+                          className="inline-flex cursor-default items-center gap-1.5 text-[15px] text-white/65"
                           title="Not available yet"
                         >
                           {it.label}
@@ -172,7 +173,7 @@ export function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-[13px] text-white/55 sm:flex-row">
+        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-[13px] text-white/70 sm:flex-row">
           <p>© {year} Medora. All rights reserved.</p>
           <div className="flex items-center gap-3">
             <span className="cursor-default" title="Not available yet">

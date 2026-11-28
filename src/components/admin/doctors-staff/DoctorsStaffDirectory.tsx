@@ -141,10 +141,10 @@ export function DoctorsStaffDirectory() {
     <div className="space-y-4">
       {/* Page Header (Reference Image 1: title + subtitle on left, clean spacing) */}
       <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] text-[#0F2D4A]">
+        <h1 className="text-[22px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground">
           Doctors &amp; Staff
         </h1>
-        <p className="mt-0.5 text-[12.5px] text-[#5B6B7C]">
+        <p className="mt-0.5 text-[13.5px] text-[#5B6B7C] dark:text-foreground-secondary">
           Manage medical professionals and staff members.
         </p>
       </div>
@@ -192,7 +192,7 @@ export function DoctorsStaffDirectory() {
         className="grid grid-cols-1 items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_224px]"
       >
         {/* Large White Directory Container */}
-        <section className="min-w-0 rounded-2xl border border-[#E5ECEC] bg-white shadow-soft">
+        <section className="min-w-0 rounded-2xl border border-[#E5ECEC] dark:border-border bg-white dark:bg-surface shadow-soft">
           {/* Tabs + Add Doctor / Staff Button Header Bar (Reference Image 1) */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 pt-1">
             <div className="flex items-center gap-6">
@@ -205,17 +205,17 @@ export function DoctorsStaffDirectory() {
                     onClick={() => setTab(t.key)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative -mb-px flex items-center gap-1.5 pb-3 pt-3 text-[12.5px] transition",
+                      "relative -mb-px flex items-center gap-1.5 pb-3 pt-3 text-[13.5px] transition",
                       active
-                        ? "border-b-2 border-[#0A9189] font-bold text-[#0A9189]"
-                        : "border-b-2 border-transparent font-medium text-[#5B6B7C] hover:text-[#0F2D4A]",
+                        ? "border-b-2 border-[#0A9189] dark:border-primary font-bold text-[#0A9189] dark:text-primary-dark"
+                        : "border-b-2 border-transparent font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                     )}
                   >
                     <span>{t.label}</span>
                     <span
                       className={cn(
-                        "text-[11px]",
-                        active ? "font-semibold text-[#0A9189]" : "text-[#7A8B9C]",
+                        "text-[12px]",
+                        active ? "font-semibold text-[#0A9189] dark:text-primary-dark" : "text-[#7A8B9C] dark:text-foreground-muted",
                       )}
                     >
                       ({tabCount(t.key)})
@@ -228,7 +228,7 @@ export function DoctorsStaffDirectory() {
             {/* Primary Action Button (Right of Tabs, Reference Image 1) */}
             <Link
               href="/admin/users/new"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0A9189] px-4 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#087F78]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-4 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-sm transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
             >
               <Plus size={15} strokeWidth={2.5} />
               Add Doctor / Staff
@@ -241,7 +241,7 @@ export function DoctorsStaffDirectory() {
             <div className="relative min-w-[220px] flex-1">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#7A8B9C]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#7A8B9C] dark:text-foreground-muted"
               />
               <input
                 type="search"
@@ -249,13 +249,13 @@ export function DoctorsStaffDirectory() {
                 onChange={(e) => setFilter("search", e.target.value)}
                 placeholder="Search by name, email, specialty, or department..."
                 aria-label="Search members"
-                className="h-9 w-full rounded-xl border border-line bg-white pl-9 pr-3 text-[11.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+                className="h-9 w-full rounded-xl border border-line bg-white dark:bg-surface pl-9 pr-3 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
               />
             </div>
 
             {/* Department Dropdown */}
             <div className="w-[145px]">
-              <label className="mb-1 block text-[10px] font-medium text-[#7A8B9C]">
+              <label className="mb-1 block text-[12px] font-medium text-[#7A8B9C] dark:text-foreground-muted">
                 Department
               </label>
               <SelectField
@@ -274,7 +274,7 @@ export function DoctorsStaffDirectory() {
 
             {/* Role Dropdown */}
             <div className="w-[120px]">
-              <label className="mb-1 block text-[10px] font-medium text-[#7A8B9C]">Role</label>
+              <label className="mb-1 block text-[12px] font-medium text-[#7A8B9C] dark:text-foreground-muted">Role</label>
               <SelectField
                 id="ds-role"
                 label="Role"
@@ -288,7 +288,7 @@ export function DoctorsStaffDirectory() {
 
             {/* Verification Status Dropdown */}
             <div className="w-[148px]">
-              <label className="mb-1 block text-[10px] font-medium text-[#7A8B9C]">
+              <label className="mb-1 block text-[12px] font-medium text-[#7A8B9C] dark:text-foreground-muted">
                 Verification Status
               </label>
               <SelectField
@@ -315,8 +315,8 @@ export function DoctorsStaffDirectory() {
                 className={cn(
                   "grid h-8 w-8 place-items-center rounded-lg transition",
                   view === "grid"
-                    ? "bg-[#0A9189] text-white shadow-sm"
-                    : "text-[#7A8B9C] hover:bg-surface-subtle",
+                    ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-sm"
+                    : "text-[#7A8B9C] dark:text-foreground-muted hover:bg-surface-subtle",
                 )}
               >
                 <LayoutGrid size={15} />
@@ -329,8 +329,8 @@ export function DoctorsStaffDirectory() {
                 className={cn(
                   "grid h-8 w-8 place-items-center rounded-lg transition",
                   view === "list"
-                    ? "bg-[#0A9189] text-white shadow-sm"
-                    : "text-[#7A8B9C] hover:bg-surface-subtle",
+                    ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-sm"
+                    : "text-[#7A8B9C] dark:text-foreground-muted hover:bg-surface-subtle",
                 )}
               >
                 <List size={15} />
@@ -340,23 +340,23 @@ export function DoctorsStaffDirectory() {
 
           {/* Member Content: Grid Mode (Reference Image 1: 4 columns x 2 rows = 8 cards) */}
           {loading ? (
-            <div className="mx-4 mb-4 rounded-xl border border-dashed border-line bg-[#FAFDFD] px-4 py-12 text-center">
-              <p className="text-[12.5px] font-medium text-[#0F2D4A]">Loading members…</p>
-              <p className="mt-1 text-[11px] text-[#7A8B9C]">
+            <div className="mx-4 mb-4 rounded-xl border border-dashed border-line bg-[#FAFDFD] dark:bg-surface-muted px-4 py-12 text-center">
+              <p className="text-[13.5px] font-medium text-[#0F2D4A] dark:text-foreground">Loading members…</p>
+              <p className="mt-1 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 Reading the clinic directory from the database.
               </p>
             </div>
           ) : loadError ? (
-            <div className="mx-4 mb-4 rounded-xl border border-[#E5484D]/30 bg-[#FDECEF] px-4 py-10 text-center">
-              <p className="text-[12.5px] font-semibold text-[#B42318]">
+            <div className="mx-4 mb-4 rounded-xl border border-[#E5484D]/30 bg-[#FDECEF] dark:bg-[#E5484D]/20 px-4 py-10 text-center">
+              <p className="text-[13.5px] font-semibold text-[#B42318] dark:text-[#FFC9D1]">
                 Could not load the directory
               </p>
-              <p className="mt-1 text-[11px] text-[#B42318]/80">{loadError}</p>
+              <p className="mt-1 text-[12px] text-[#B42318] dark:text-[#FFC9D1]">{loadError}</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="mx-4 mb-4 rounded-xl border border-dashed border-line bg-[#FAFDFD] px-4 py-12 text-center">
-              <p className="text-[12.5px] font-medium text-[#0F2D4A]">No members match your filters</p>
-              <p className="mt-1 text-[11px] text-[#7A8B9C]">
+            <div className="mx-4 mb-4 rounded-xl border border-dashed border-line bg-[#FAFDFD] dark:bg-surface-muted px-4 py-12 text-center">
+              <p className="text-[13.5px] font-medium text-[#0F2D4A] dark:text-foreground">No members match your filters</p>
+              <p className="mt-1 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 {members.length === 0
                   ? "No doctors or staff have been added yet."
                   : "Try adjusting your search query or clearing the selected filters."}
@@ -373,7 +373,7 @@ export function DoctorsStaffDirectory() {
             <div className="overflow-x-auto px-4 pb-4">
               <table className="w-full min-w-[700px] text-left">
                 <thead>
-                  <tr className="border-b border-line text-[10px] font-semibold uppercase tracking-wider text-[#7A8B9C]">
+                  <tr className="border-b border-line text-[12px] font-semibold uppercase tracking-wider text-[#7A8B9C] dark:text-foreground-muted">
                     <th className="pb-2.5 pl-2">Member</th>
                     <th className="pb-2.5">Department</th>
                     <th className="pb-2.5">Location</th>
@@ -384,7 +384,7 @@ export function DoctorsStaffDirectory() {
                 </thead>
                 <tbody className="divide-y divide-line/60">
                   {paged.map((m) => (
-                    <tr key={m.id} className="text-[11.5px] transition hover:bg-[#F8FCFC]">
+                    <tr key={m.id} className="text-[12.5px] transition hover:bg-[#F8FCFC]">
                       <td className="py-2.5 pl-2">
                         <div className="flex items-center gap-2.5">
                           {m.photoUrl ? (
@@ -398,23 +398,23 @@ export function DoctorsStaffDirectory() {
                             <Avatar name={m.name} size={32} />
                           )}
                           <div>
-                            <p className="font-bold text-[#0F2D4A]">{m.name}</p>
-                            <p className="text-[10px] text-[#7A8B9C]">
+                            <p className="font-bold text-[#0F2D4A] dark:text-foreground">{m.name}</p>
+                            <p className="text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                               {m.kind === "doctor" ? m.title : m.jobTitle}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-2.5 text-[#5B6B7C]">
+                      <td className="py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">
                         {m.kind === "doctor" ? m.specialty : m.area || m.department}
                       </td>
-                      <td className="py-2.5 text-[#5B6B7C]">{m.location}</td>
+                      <td className="py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{m.location}</td>
                       <td className="py-2.5">
-                        <p className="text-[#5B6B7C]">{m.phone}</p>
-                        <p className="text-[10px] text-[#9AA9B8]">{m.email}</p>
+                        <p className="text-[#5B6B7C] dark:text-foreground-secondary">{m.phone}</p>
+                        <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">{m.email}</p>
                       </td>
                       <td className="py-2.5">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E6FAF7] px-2 py-0.5 text-[10px] font-semibold text-[#0A9189]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
                           {m.kind === "doctor"
                             ? VERIFICATION_LABEL[m.verification]
@@ -425,7 +425,7 @@ export function DoctorsStaffDirectory() {
                         <div className="inline-flex items-center gap-1.5">
                           <Link
                             href={memberDetailHref(m)}
-                            className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E6FAF7] px-2 text-[10.5px] font-semibold text-[#0A9189] transition hover:bg-[#D5F5EF]"
+                            className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
                           >
                             <Eye size={12} />
                             View
@@ -433,7 +433,7 @@ export function DoctorsStaffDirectory() {
                           <button
                             type="button"
                             onClick={() => comingSoon(`Edit ${m.name}`)}
-                            className="inline-flex h-7 items-center gap-1 rounded-lg border border-line px-2 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:bg-surface-subtle"
+                            className="inline-flex h-7 items-center gap-1 rounded-lg border border-line px-2 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
                           >
                             <Pencil size={11} />
                             Edit
@@ -449,13 +449,13 @@ export function DoctorsStaffDirectory() {
 
           {/* Pagination (Reference Image 1: Showing 1-8 of 241 members, numbered buttons) */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-            <p className="text-[11.5px] text-[#7A8B9C]">
-              Showing <span className="font-semibold text-[#0F2D4A]">{filtered.length === 0 ? 0 : start + 1}</span>
+            <p className="text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">
+              Showing <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{filtered.length === 0 ? 0 : start + 1}</span>
               –
-              <span className="font-semibold text-[#0F2D4A]">
+              <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
                 {Math.min(start + PAGE_SIZE, filtered.length)}
               </span>{" "}
-              of <span className="font-semibold text-[#0F2D4A]">{filtered.length}</span> members
+              of <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{filtered.length}</span> members
             </p>
 
             <div className="flex items-center gap-1">
@@ -464,13 +464,13 @@ export function DoctorsStaffDirectory() {
                 onClick={() => setPage(Math.max(1, safePage - 1))}
                 disabled={safePage <= 1}
                 aria-label="Previous page"
-                className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#5B6B7C] transition hover:bg-surface-subtle disabled:opacity-40"
+                className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle disabled:opacity-40"
               >
                 <ChevronLeft size={14} />
               </button>
               {pageNumbers.map((p, i) =>
                 p === "gap" ? (
-                  <span key={`gap-${i}`} className="px-1 text-[11px] text-[#9AA9B8]">
+                  <span key={`gap-${i}`} className="px-1 text-[12px] text-[#9AA9B8] dark:text-foreground-muted">
                     …
                   </span>
                 ) : (
@@ -480,10 +480,10 @@ export function DoctorsStaffDirectory() {
                     onClick={() => setPage(p)}
                     aria-current={p === safePage ? "page" : undefined}
                     className={cn(
-                      "grid h-7 min-w-7 place-items-center rounded-lg px-2 text-[11px] font-semibold transition",
+                      "grid h-7 min-w-7 place-items-center rounded-lg px-2 text-[12px] font-semibold transition",
                       p === safePage
-                        ? "bg-[#0A9189] text-white shadow-sm"
-                        : "border border-line text-[#5B6B7C] hover:bg-surface-subtle",
+                        ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-sm"
+                        : "border border-line text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle",
                     )}
                   >
                     {p}
@@ -495,7 +495,7 @@ export function DoctorsStaffDirectory() {
                 onClick={() => setPage(Math.min(totalPages, safePage + 1))}
                 disabled={safePage >= totalPages}
                 aria-label="Next page"
-                className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#5B6B7C] transition hover:bg-surface-subtle disabled:opacity-40"
+                className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle disabled:opacity-40"
               >
                 <ChevronRight size={14} />
               </button>
@@ -513,20 +513,20 @@ export function DoctorsStaffDirectory() {
 /* ---------------- Stat card matching Reference Image 1 ---------------- */
 const TONES = {
   teal: {
-    bg: "bg-[#E6FAF7]",
-    fg: "text-[#0A9189]",
+    bg: "bg-[#E6FAF7] dark:bg-primary/20",
+    fg: "text-[#0A9189] dark:text-primary-dark",
   },
   blue: {
-    bg: "bg-[#EFF4FF]",
-    fg: "text-[#3B6EF6]",
+    bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20",
+    fg: "text-[#3B6EF6] dark:text-[#BFDBFE]",
   },
   amber: {
-    bg: "bg-[#FFF6E5]",
+    bg: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20",
     fg: "text-[#E09A1B]",
   },
   mint: {
-    bg: "bg-[#E9F9EF]",
-    fg: "text-[#1E9E56]",
+    bg: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20",
+    fg: "text-[#1E9E56] dark:text-[#A7F3D0]",
   },
 } as const;
 
@@ -545,16 +545,16 @@ function StatCard({
 }) {
   const t = TONES[tone];
   return (
-    <div className="flex items-center gap-3.5 rounded-2xl border border-[#E5ECEC] bg-white p-4 shadow-soft">
+    <div className="flex items-center gap-3.5 rounded-2xl border border-[#E5ECEC] dark:border-border bg-white dark:bg-surface p-4 shadow-soft">
       {/* Circular Icon Container on Left */}
       <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", t.bg, t.fg)}>
         <Icon size={20} />
       </span>
       {/* Text Stack on Right */}
       <div className="min-w-0">
-        <p className="text-[11.5px] font-medium text-[#5B6B7C] leading-none">{label}</p>
-        <p className="my-1 text-[24px] font-bold text-[#0F2D4A] leading-tight">{value}</p>
-        <p className="text-[11px] text-[#9AA9B8] leading-none">{caption}</p>
+        <p className="text-[12.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary leading-none">{label}</p>
+        <p className="my-1 text-[24px] font-bold text-[#0F2D4A] dark:text-foreground leading-tight">{value}</p>
+        <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted leading-none">{caption}</p>
       </div>
     </div>
   );

@@ -143,19 +143,19 @@ export function MyDoctorsModule() {
 function MyDoctorsSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading doctors" className="animate-pulse">
-      <div className="h-7 w-44 rounded-lg bg-[#E9F1F0]" />
-      <div className="mt-2 h-3 w-80 max-w-full rounded bg-[#EEF4F4]" />
-      <div className="mt-5 h-11 rounded-2xl bg-white" />
+      <div className="h-7 w-44 rounded-lg bg-[#E9F1F0] dark:bg-surface-muted" />
+      <div className="mt-2 h-3 w-80 max-w-full rounded bg-[#EEF4F4] dark:bg-surface-muted" />
+      <div className="mt-5 h-11 rounded-2xl bg-white dark:bg-surface" />
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {[0, 1, 2, 3, 4].map((item) => (
-          <div key={item} className="h-[96px] rounded-2xl border border-[#E6EFEE] bg-white" />
+          <div key={item} className="h-[96px] rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface" />
         ))}
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2].map((item) => (
           <div
             key={item}
-            className="h-[320px] rounded-2xl border border-[#E6EFEE] bg-white"
+            className="h-[320px] rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface"
           />
         ))}
       </div>

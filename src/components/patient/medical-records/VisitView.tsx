@@ -132,7 +132,7 @@ export function VisitView({
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "font-bold leading-tight tracking-[-0.015em] text-[#0F2D4A]",
+                "font-bold leading-tight tracking-[-0.015em] text-[#0F2D4A] dark:text-foreground",
                 compact ? "text-[14px]" : "text-[19px]",
               )}
             >
@@ -140,21 +140,21 @@ export function VisitView({
             </h2>
             <RecordStatusBadge status={visit.status} />
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[9.5px] text-[#5B6B7C]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
             <span className="inline-flex items-center gap-1">
-              <CalendarDays size={11} className="text-[#9AA9B8]" aria-hidden />
+              <CalendarDays size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {formatRecordDateTime(visit.date, visit.time)}
             </span>
             <span className="inline-flex items-center gap-1">
-              <UserRound size={11} className="text-[#9AA9B8]" aria-hidden />
+              <UserRound size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {doctor?.name ?? "Medora care team"}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Hospital size={11} className="text-[#9AA9B8]" aria-hidden />
+              <Hospital size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {visit.facility}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Stethoscope size={11} className="text-[#9AA9B8]" aria-hidden />
+              <Stethoscope size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {visit.specialty}
             </span>
           </div>
@@ -166,8 +166,8 @@ export function VisitView({
               type="button"
               onClick={() => onViewReport(visit.reportId!)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border border-[#BFE8E2] bg-white font-semibold text-[#0A9189] transition hover:bg-[#F0FCFA]",
-                compact ? "h-7 px-2 text-[9px]" : "h-8 px-2.5 text-[10px]",
+                "inline-flex items-center gap-1.5 rounded-lg border border-[#BFE8E2] dark:border-border bg-white dark:bg-surface font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
+                compact ? "h-7 px-2 text-[11.5px]" : "h-8 px-2.5 text-[12px]",
               )}
             >
               <FileText size={12} aria-hidden />
@@ -195,7 +195,7 @@ export function VisitView({
       </div>
 
       {/* Tabs */}
-      <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[#EDF3F3]">
+      <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[#EDF3F3] dark:border-border">
         {TAB_ORDER.map((item) => {
           const selected = tab === item;
           return (
@@ -206,16 +206,16 @@ export function VisitView({
               aria-selected={selected}
               role="tab"
               className={cn(
-                "relative shrink-0 px-2 py-2 text-[10px] font-semibold transition-colors",
-                selected ? "text-[#0A9189]" : "text-[#7187A6] hover:text-[#0F2D4A]",
+                "relative shrink-0 px-2 py-2 text-[12px] font-semibold transition-colors",
+                selected ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
               )}
             >
               {item}
               {counts[item] > 0 ? (
-                <span className="ml-1 text-[8.5px] text-[#9AA9B8]">({counts[item]})</span>
+                <span className="ml-1 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">({counts[item]})</span>
               ) : null}
               {selected && (
-                <span className="absolute inset-x-1 -bottom-[1px] h-[2px] rounded-full bg-[#0A9189]" />
+                <span className="absolute inset-x-1 -bottom-[1px] h-[2px] rounded-full bg-[#0A9189] dark:bg-primary" />
               )}
             </button>
           );
@@ -234,19 +234,19 @@ export function VisitView({
 
         {tab === "Diagnosis" && (
           <div className="space-y-2.5">
-            <div className="rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-3">
+            <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-[#EFF4FF] px-2 py-0.5 text-[9px] font-bold tracking-wide text-[#2563EB]">
+                  <span className="rounded-md bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 px-2 py-0.5 text-[11.5px] font-bold tracking-wide text-[#2563EB] dark:text-[#BFDBFE]">
                     {visit.diagnosis.code}
                   </span>
-                  <h3 className="text-[12px] font-semibold text-[#0F2D4A]">
+                  <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     {visit.diagnosis.name}
                   </h3>
                 </div>
                 <RecordStatusBadge status={visit.diagnosis.status} />
               </div>
-              <p className="mt-2 text-[10.5px] leading-relaxed text-[#5B6B7C]">
+              <p className="mt-2 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 {visit.diagnosis.description}
               </p>
             </div>
@@ -269,14 +269,14 @@ export function VisitView({
               medications.map((prescription) => (
                 <div
                   key={prescription.id}
-                  className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E6EFEE] p-2.5"
+                  className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E6EFEE] dark:border-border p-2.5"
                 >
                   <RecordTypeIcon type="prescription" size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[10.5px] font-semibold text-[#0F2D4A]">
+                    <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                       {prescription.medication}
                     </p>
-                    <p className="mt-0.5 truncate text-[8.5px] text-[#8A99A8]">
+                    <p className="mt-0.5 truncate text-[10px] text-[#8A99A8] dark:text-foreground-muted">
                       {prescription.dosage} · {prescription.frequency}
                     </p>
                   </div>
@@ -284,7 +284,7 @@ export function VisitView({
                   <button
                     type="button"
                     onClick={() => onOpenPrescription(prescription.id)}
-                    className="h-7 rounded-lg border border-[#E6EFEE] px-2.5 text-[9px] font-semibold text-[#0A9189] transition hover:border-[#BFE8E2] hover:bg-[#F0FCFA]"
+                    className="h-7 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     View Prescription
                   </button>
@@ -306,14 +306,14 @@ export function VisitView({
               labs.map((lab) => (
                 <div
                   key={lab.id}
-                  className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E6EFEE] p-2.5"
+                  className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E6EFEE] dark:border-border p-2.5"
                 >
                   <RecordTypeIcon type="lab" size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[10.5px] font-semibold text-[#0F2D4A]">
+                    <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                       {lab.name}
                     </p>
-                    <p className="mt-0.5 truncate text-[8.5px] text-[#8A99A8]">
+                    <p className="mt-0.5 truncate text-[10px] text-[#8A99A8] dark:text-foreground-muted">
                       {formatRecordDate(lab.date)} · {lab.facility}
                     </p>
                   </div>
@@ -321,7 +321,7 @@ export function VisitView({
                   <button
                     type="button"
                     onClick={() => onOpenLab(lab.id)}
-                    className="h-7 rounded-lg border border-[#E6EFEE] px-2.5 text-[9px] font-semibold text-[#0A9189] transition hover:border-[#BFE8E2] hover:bg-[#F0FCFA]"
+                    className="h-7 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     View Result
                   </button>
@@ -382,18 +382,18 @@ function VisitSummary({
 }) {
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-[#E1F1ED] bg-[#F7FCFB] p-3">
+      <div className="rounded-xl border border-[#E1F1ED] bg-[#F7FCFB] dark:bg-surface-muted p-3">
         <div className="flex items-center gap-1.5">
-          <FileText size={13} className="text-[#0A9189]" aria-hidden />
-          <h3 className="text-[11px] font-semibold text-[#0F2D4A]">Visit Summary</h3>
+          <FileText size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Visit Summary</h3>
         </div>
-        <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#5B6B7C]">
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
           {visit.summary}
         </p>
       </div>
 
       <div>
-        <h3 className="text-[10.5px] font-semibold text-[#33475B]">Vitals</h3>
+        <h3 className="text-[12.5px] font-semibold text-[#33475B] dark:text-foreground">Vitals</h3>
         <div
           className={cn(
             "mt-1.5 grid gap-1.5",
@@ -406,49 +406,49 @@ function VisitSummary({
             icon={Ruler}
             label="Height"
             value={visit.vitals.height}
-            tone="bg-[#EFF4FF] text-[#2563EB]"
+            tone="bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]"
           />
           <VitalCard
             icon={Weight}
             label="Weight"
             value={visit.vitals.weight}
-            tone="bg-[#E7FBF8] text-[#0A9189]"
+            tone="bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
           />
           <VitalCard
             icon={Heart}
             label="Blood Pressure"
             value={visit.vitals.bloodPressure}
-            tone="bg-[#FFE9EE] text-[#E5486B]"
+            tone="bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]"
           />
           <VitalCard
             icon={Activity}
             label="Heart Rate"
             value={visit.vitals.heartRate}
-            tone="bg-[#FFE9EE] text-[#E5486B]"
+            tone="bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]"
           />
           <VitalCard
             icon={Thermometer}
             label="Temperature"
             value={visit.vitals.temperature}
-            tone="bg-[#FFF6E5] text-[#C77A0A]"
+            tone="bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]"
           />
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] p-3 sm:flex-row sm:items-center">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] text-[#0A9189]">
+      <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] dark:border-border p-3 sm:flex-row sm:items-center">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
           <CalendarClock size={15} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-[10.5px] font-semibold text-[#0F2D4A]">Follow-up Plan</h3>
-          <p className="mt-0.5 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+          <h3 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Follow-up Plan</h3>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             {visit.followUp.recommendation} {visit.followUp.note}
           </p>
         </div>
         <button
           type="button"
           onClick={onBookFollowUp}
-          className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-[#BFE8E2] px-2.5 text-[9px] font-semibold text-[#0A9189] transition hover:bg-[#F0FCFA]"
+          className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-[#BFE8E2] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
         >
           Book Follow-up
         </button>
@@ -469,13 +469,13 @@ function VitalCard({
   tone: string;
 }) {
   return (
-    <div className="flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] bg-white p-1.5">
+    <div className="flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-1.5">
       <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md", tone)}>
         <Icon size={12} aria-hidden />
       </span>
       <div className="min-w-0">
-        <p className="truncate text-[7.5px] leading-tight text-[#8A99A8]">{label}</p>
-        <p className="truncate text-[9px] font-bold leading-tight text-[#0F2D4A]">
+        <p className="truncate text-[7.5px] leading-tight text-[#8A99A8] dark:text-foreground-muted">{label}</p>
+        <p className="truncate text-[11.5px] font-bold leading-tight text-[#0F2D4A] dark:text-foreground">
           {value}
         </p>
       </div>

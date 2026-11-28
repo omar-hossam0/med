@@ -39,11 +39,11 @@ export function HealthAccessSection() {
                   className="h-auto w-full"
                 />
                 {/* small floating chips */}
-                <div className="absolute left-5 top-5 inline-flex items-center rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-primary-dark shadow-soft ring-1 ring-line">
+                <div className="absolute left-5 top-5 inline-flex items-center rounded-full bg-surface/95 px-3 py-1.5 text-[12px] font-semibold text-primary-dark shadow-soft ring-1 ring-line">
                   <Smartphone size={12} className="mr-1.5" />
                   Web App
                 </div>
-                <div className="absolute bottom-5 right-5 inline-flex items-center rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-primary-dark shadow-soft ring-1 ring-line">
+                <div className="absolute bottom-5 right-5 inline-flex items-center rounded-full bg-surface/95 px-3 py-1.5 text-[12px] font-semibold text-primary-dark shadow-soft ring-1 ring-line">
                   <Globe size={12} className="mr-1.5" />
                   Responsive
                 </div>
@@ -64,7 +64,7 @@ export function HealthAccessSection() {
                 </span>
               </StaggerItem>
               <StaggerItem y={26} className="mt-5">
-                <h2 className="text-3xl font-bold leading-tight text-navy sm:text-4xl lg:text-[40px]">
+                <h2 className="text-3xl font-bold leading-tight text-foreground sm:text-4xl lg:text-[40px]">
                   Your Health in Your Hands
                 </h2>
               </StaggerItem>
@@ -88,12 +88,12 @@ export function HealthAccessSection() {
                   as="li"
                   key={label}
                   y={16}
-                  className="flex items-center gap-3 rounded-xl border border-line bg-white p-3.5 shadow-soft"
+                  className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3.5 shadow-soft"
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-dark">
                     <Icon size={16} />
                   </span>
-                  <span className="text-sm font-medium text-navy">{label}</span>
+                  <span className="text-sm font-medium text-foreground">{label}</span>
                 </StaggerItem>
               ))}
             </Stagger>

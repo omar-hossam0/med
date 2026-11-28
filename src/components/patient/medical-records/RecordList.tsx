@@ -80,27 +80,27 @@ export function RecordListItem({
       {selected && (
         <span
           aria-hidden
-          className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-[#0A9189]"
+          className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-[#0A9189] dark:bg-primary"
         />
       )}
       <RecordTypeIcon type={entry.type} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[11.5px] font-semibold leading-snug text-[#0F2D4A]">
+        <span className="block truncate text-[12.5px] font-semibold leading-snug text-[#0F2D4A] dark:text-foreground">
           {entry.title}
         </span>
-        <span className="mt-0.5 block truncate text-[9.5px] leading-snug text-[#7187A6]">
+        <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#7187A6] dark:text-foreground-muted">
           {entry.subtitle}
         </span>
       </span>
       <CategoryBadge type={entry.type} className="hidden min-[420px]:inline-flex" />
-      <span className="hidden w-[76px] shrink-0 text-right text-[9.5px] text-[#8A99A8] sm:block">
+      <span className="hidden w-[76px] shrink-0 text-right text-[12px] text-[#8A99A8] dark:text-foreground-muted sm:block">
         {formatRecordDate(entry.date)}
       </span>
       {mode === "navigate" && (
         <ChevronRight
           size={14}
           aria-hidden
-          className="shrink-0 text-[#B3C0CC] transition group-hover:translate-x-0.5 group-hover:text-[#0A9189]"
+          className="shrink-0 text-[#B3C0CC] transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
         />
       )}
     </>
@@ -109,8 +109,8 @@ export function RecordListItem({
   const base = cn(
     "group relative flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors",
     selected
-      ? "border-[#CFE9E5] bg-[#F0FCFA]"
-      : "border-transparent hover:border-[#E6EFEE] hover:bg-[#FBFDFD]",
+      ? "border-[#CFE9E5] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted"
+      : "border-transparent hover:border-[#E6EFEE] dark:border-border hover:bg-[#FBFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted",
   );
 
   if (mode === "navigate") {
@@ -144,7 +144,7 @@ export function RecordListItem({
         }}
         onKeyDown={(event) => event.stopPropagation()}
         aria-label={`Open ${entry.title}`}
-        className="absolute right-1.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-[#9AA9B8] transition hover:bg-white hover:text-[#0A9189]"
+        className="absolute right-1.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-white dark:hover:bg-surface-hover dark:bg-surface hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
       >
         <ChevronRight size={14} aria-hidden />
       </button>
@@ -196,16 +196,16 @@ export function RecordListCard({
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col rounded-2xl border border-[#E6EFEE] bg-white shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]",
+        "flex min-w-0 flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[#EEF4F4] px-3.5 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[#EEF4F4] dark:border-border px-3.5 py-3">
         <div className="min-w-0">
-          <h2 className="truncate text-[13px] font-bold tracking-[-0.01em] text-[#0F2D4A]">
+          <h2 className="truncate text-[13px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground">
             {title}
           </h2>
-          <p className="mt-0.5 text-[9px] text-[#8A99A8]">
+          <p className="mt-0.5 text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">
             {entries.length} {entries.length === 1 ? "record" : "records"}
           </p>
         </div>

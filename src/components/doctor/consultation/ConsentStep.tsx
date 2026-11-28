@@ -66,9 +66,9 @@ export function ConsentStep({
           </ConsentCheckbox>
 
           {consent.declined ? (
-            <div className="rounded-xl border border-[#F7E4BF] bg-[#FFF8EC] px-3 py-2.5">
-              <p className="text-[10.5px] font-semibold text-[#A9740A]">Recording declined</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-[#8A6A1E]">
+            <div className="rounded-xl border border-[#F7E4BF] dark:border-[#FBBF24]/35 bg-[#FFF8EC] dark:bg-[#D98A0B]/20 dark:border-[#C77A0A]/30 dark:bg-[#C77A0A]/10 px-3 py-2.5">
+              <p className="text-[12.5px] font-semibold text-[#A9740A] dark:text-[#FCD34D]">Recording declined</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-[#8A6A1E] dark:text-[#FCD34D]/80">
                 The patient declined audio recording. No audio will be captured and no transcript will
                 be produced automatically — you can document this consultation manually.
               </p>
@@ -76,7 +76,7 @@ export function ConsentStep({
           ) : null}
 
           {recorded && !consent.declined && !consent.ai ? (
-            <p className="rounded-xl bg-[#F7FCFB] px-3 py-2 text-[10px] leading-relaxed text-[#8A9AAA]">
+            <p className="rounded-xl bg-[#F7FCFB] dark:bg-surface-muted/50 dark:bg-surface-elevated/30 px-3 py-2 text-[12px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
               AI report generation stays disabled until the patient consents to AI-assisted
               documentation. You can still record and review the transcript.
             </p>
@@ -89,17 +89,17 @@ export function ConsentStep({
         </div>
 
         <div className="hidden place-items-center lg:grid">
-          <div className="relative grid h-[132px] w-[132px] place-items-center rounded-full bg-[#EAFBF7]">
-            <div className="grid h-[86px] w-[86px] place-items-center rounded-full border border-[#CFEFE9] bg-white/70 text-[#0A9189]">
+          <div className="relative grid h-[132px] w-[132px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10">
+            <div className="grid h-[86px] w-[86px] place-items-center rounded-full border border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30 bg-surface/60 text-[#0A9189] dark:text-primary-dark">
               <FileText size={34} aria-hidden />
             </div>
-            <span className="absolute bottom-2 right-2 grid h-8 w-8 place-items-center rounded-full bg-[#0A9189] text-white ring-4 ring-white">
+            <span className="absolute bottom-2 right-2 grid h-8 w-8 place-items-center rounded-full bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground ring-4 ring-[var(--background)]">
               <Check size={16} strokeWidth={3} aria-hidden />
             </span>
             <ShieldCheck
               size={15}
               aria-hidden
-              className="absolute -left-1 top-3 text-[#0A9189]/40"
+              className="absolute -left-1 top-3 text-[#0A9189] dark:text-primary-dark/40"
             />
           </div>
         </div>
@@ -114,7 +114,7 @@ export function ConsentStep({
           <button
             type="button"
             onClick={onDecline}
-            className="h-9 rounded-full px-3 text-[10.5px] font-semibold text-[#8A9AAA] transition hover:text-[#C0353B]"
+            className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#8A9AAA] dark:text-foreground-muted transition hover:text-[#C0353B] dark:text-[#FFC9D1]"
           >
             Record declined consent
           </button>

@@ -1,0 +1,144 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Search, UserRound, X } from "lucide-react";
+import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
+import { Avatar } from "@/components/patient/ui";
+import { MEDICAL_AI_PATIENTS } from "@/lib/medical-ai/mock-data";
+import type { MedicalAIPatient } from "@/lib/medical-ai/types";
+
+export function PatientSelectionDialog({
+  open,
+  onClose,
+  onSelect,
+  currentPatientId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSelect: (patient: MedicalAIPatient) => void;
+  currentPatientId: string | null;
+}) {
+  const [search, setSearch] = useState("");
+  const [department, setDepartment] = useState("all");
+  const [condition, setCondition] = useState("all");
+
+  const departments = useMemo(
+    () => Array.from(new Set(MEDICAL_AI_PATIENTS.map((patient) => patient.department))).sort(),
+    [],
+  );
+  const conditions = useMemo(
+    () => Array.from(new Set(MEDICAL_AI_PATIENTS.map((patient) => patient.condition).filter(Boolean))).sort() as string[],
+    [],
+  );
+
+  const results = MEDICAL_AI_PATIENTS.filter((patient) => {
+    if (department !== "all" && patient.department !== department) return false;
+    if (condition !== "all" && patient.condition !== condition) return false;
+    if (search.trim() && !patient.name.toLowerCase().includes(search.trim().toLowerCase())) return false;
+    return true;
+  });
+
+  const reset = () => {
+    setSearch("");
+    setDepartment("all");
+    setCondition("all");
+  };
+
+  return (
+    <DoctorOverlay
+      open={open}
+      onClose={onClose}
+      title="Select Patient"
+      description="Choose the patient whose records the assistant may use."
+      variant="dialog"
+      size="xl"
+    >
+      <div className="space-y-3">
+        <label className="relative block">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B7C] dark:text-foreground-muted" aria-hidden />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search patients by name..."
+            aria-label="Search patients by name"
+            className="h-10 w-full rounded-xl border border-[#E1EBEA] bg-white pl-9 pr-3 text-[13px] text-[#0F2D4A] placeholder:text-[#94A3B8] outline-none transition focus:border-[#087F78] focus:ring-2 focus:ring-[#0A9189]/15 dark:border-border dark:bg-input-background dark:text-foreground dark:placeholder:text-input-placeholder"
+          />
+        </label>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block">
+            <span className="block text-[11px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">Department</span>
+            <select
+              value={department}
+              onChange={(event) => setDepartment(event.target.value)}
+              className="mt-1 h-9 w-full rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12.5px] text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
+            >
+              <option value="all">All Departments</option>
+              {departments.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">Recorded condition</span>
+            <select
+              value={condition}
+              onChange={(event) => setCondition(event.target.value)}
+              className="mt-1 h-9 w-full rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12.5px] text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
+            >
+              <option value="all">All Conditions</option>
+              {conditions.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {(search || department !== "all" || condition !== "all") && (
+          <button type="button" onClick={reset} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#087F78] dark:text-primary-dark">
+            <X size={12} aria-hidden /> Reset search and filters
+          </button>
+        )}
+
+        <ul className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-1">
+          {results.length === 0 ? (
+            <li className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-[12px] text-[#5B6B7C] dark:text-foreground-muted">
+              No patients match the current search and filters.
+            </li>
+          ) : (
+            results.map((patient) => {
+              const active = patient.id === currentPatientId;
+              return (
+                <li
+                  key={patient.id}
+                  className={
+                    active
+                      ? "flex flex-wrap items-center gap-3 rounded-xl border border-[#087F78]/40 bg-[#F1FBF9] px-3 py-2.5 dark:border-primary/50 dark:bg-primary/15"
+                      : "flex flex-wrap items-center gap-3 rounded-xl border border-[#EDF3F3] bg-white px-3 py-2.5 dark:border-border dark:bg-surface"
+                  }
+                >
+                  <Avatar name={patient.name} size={34} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{patient.name}</p>
+                    <p className="mt-0.5 text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">
+                      {patient.gender} · {patient.age} years · {patient.department}
+                      {patient.condition ? ` · ${patient.condition}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(patient)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#087F78] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#00645F] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+                  >
+                    <UserRound size={12} aria-hidden />
+                    {active ? "Selected" : "Select Patient"}
+                  </button>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      </div>
+    </DoctorOverlay>
+  );
+}

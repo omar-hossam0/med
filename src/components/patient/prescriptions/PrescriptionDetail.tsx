@@ -112,10 +112,10 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                     )
               }
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[10.5px] font-semibold transition",
+                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[12.5px] font-semibold transition",
                 hasFiles
-                  ? "border-[#0A9189] bg-white text-[#0A9189] hover:bg-[#E7FBF8]"
-                  : "cursor-not-allowed border-[#E6EFEE] bg-white text-[#A8B6C4]",
+                  ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                  : "cursor-not-allowed border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#A8B6C4] dark:text-foreground-muted",
               )}
               aria-disabled={!hasFiles}
             >
@@ -151,18 +151,18 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                   aria-selected={selected}
                   onClick={() => setTab(item.key)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10.5px] font-semibold transition",
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold transition",
                     selected
-                      ? "bg-[#E7FBF8] text-[#0A9189]"
-                      : "text-[#5B6B7C] hover:bg-[#F5FAFA] hover:text-[#0F2D4A]",
+                      ? "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                      : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                   )}
                 >
                   {item.label}
                   {typeof item.count === "number" ? (
                     <span
                       className={cn(
-                        "rounded-full px-1.5 py-[1px] text-[8.5px] font-bold",
-                        selected ? "bg-white text-[#0A9189]" : "bg-[#F1F6F6] text-[#5B6B7C]",
+                        "rounded-full px-1.5 py-[1px] text-[10px] font-bold",
+                        selected ? "bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark" : "bg-[#F1F6F6] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
                       )}
                     >
                       {item.count}
@@ -203,25 +203,25 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                   description="Your care team did not add written instructions to this prescription."
                 />
               ) : (
-                <div className="rounded-xl border border-[#D9EEF8] bg-[#F3FAFD] p-3">
-                  <h3 className="text-[10.5px] font-semibold text-[#0F2D4A]">
+                <div className="rounded-xl border border-[#D9EEF8] bg-[#F3FAFD] dark:bg-[#3B6EF6]/10 p-3">
+                  <h3 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     Important Instructions
                   </h3>
                   <ul className="mt-1.5 space-y-1">
                     {prescription.instructions.map((instruction) => (
                       <li
                         key={instruction}
-                        className="flex gap-1.5 text-[10px] leading-relaxed text-[#4A5C6E]"
+                        className="flex gap-1.5 text-[12px] leading-relaxed text-[#4A5C6E] dark:text-foreground-secondary"
                       >
                         <span
                           aria-hidden
-                          className="mt-[5px] h-[3px] w-[3px] shrink-0 rounded-full bg-[#0A9189]"
+                          className="mt-[5px] h-[3px] w-[3px] shrink-0 rounded-full bg-[#0A9189] dark:bg-primary"
                         />
                         {instruction}
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-2 border-t border-[#D9EEF8] pt-2 text-[9px] leading-relaxed text-[#7187A6]">
+                  <p className="mt-2 border-t border-[#D9EEF8] pt-2 text-[11.5px] leading-relaxed text-[#7187A6] dark:text-foreground-muted">
                     These instructions were written by your care team. Medora never generates or
                     changes medication instructions.
                   </p>
@@ -231,19 +231,19 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
 
             {tab === "visit" ? (
               visit ? (
-                <div className="rounded-xl border border-[#EDF3F3] bg-white p-3">
+                <div className="rounded-xl border border-[#EDF3F3] dark:border-border bg-white dark:bg-surface p-3">
                   <div className="flex items-start gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EFF4FF] text-[#2563EB]">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]">
                       <Stethoscope size={14} aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[11px] font-semibold text-[#0F2D4A]">
+                      <p className="truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                         {visit.title}
                       </p>
-                      <p className="truncate text-[9.5px] text-[#7187A6]">
+                      <p className="truncate text-[12px] text-[#7187A6] dark:text-foreground-muted">
                         {formatPrescriptionDate(visit.date)} · {visit.time} · {visit.specialty}
                       </p>
-                      <p className="mt-1 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+                      <p className="mt-1 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                         {visit.summary}
                       </p>
                     </div>
@@ -251,7 +251,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                   <button
                     type="button"
                     onClick={openVisit}
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] bg-white px-2.5 py-1.5 text-[9.5px] font-semibold text-[#0A9189] transition hover:border-[#BFE8E2] hover:bg-[#F7FCFB]"
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     Open in Medical Records
                   </button>
@@ -277,8 +277,8 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
 
         <aside className="space-y-3">
           <SectionCard className="p-3">
-            <h2 className="text-[11px] font-semibold text-[#0F2D4A]">Prescription Information</h2>
-            <dl className="mt-1.5 divide-y divide-[#F2F7F7]">
+            <h2 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Prescription Information</h2>
+            <dl className="mt-1.5 divide-y divide-[#F2F7F7] dark:divide-border">
               <InfoRow label="Prescription ID" value={prescription.id} mono />
               <InfoRow label="Issue Date" value={formatPrescriptionDate(prescription.date)} />
               <InfoRow label="Status" value={<StatusBadge status={prescription.status} />} />
@@ -286,7 +286,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                 label="Doctor"
                 value={
                   <span className="inline-flex items-center gap-1">
-                    <UserRound size={11} aria-hidden className="text-[#9AA9B8]" />
+                    <UserRound size={11} aria-hidden className="text-[#9AA9B8] dark:text-foreground-muted" />
                     {doctor?.name ?? "Medora care team"}
                   </span>
                 }
@@ -295,7 +295,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                 label="Medical Center"
                 value={
                   <span className="inline-flex items-center gap-1">
-                    <Hospital size={11} aria-hidden className="text-[#9AA9B8]" />
+                    <Hospital size={11} aria-hidden className="text-[#9AA9B8] dark:text-foreground-muted" />
                     {facility}
                   </span>
                 }
@@ -307,7 +307,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                     <button
                       type="button"
                       onClick={openVisit}
-                      className="text-[10.5px] font-semibold text-[#0A9189] hover:underline"
+                      className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
                     >
                       {visit.title}
                     </button>
@@ -318,8 +318,8 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
               />
               <InfoRow label="Notes" value={prescription.notes ?? "—"} />
             </dl>
-            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#F7FCFB] p-2 text-[9px] leading-relaxed text-[#7187A6]">
-              <Stethoscope size={11} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189]" />
+            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#F7FCFB] dark:bg-surface-muted p-2 text-[11.5px] leading-relaxed text-[#7187A6] dark:text-foreground-muted">
+              <Stethoscope size={11} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark" />
               Prescriptions are written by your care team and are read-only for patients.
             </p>
           </SectionCard>
@@ -348,30 +348,30 @@ function MedicationCard({
   onViewDetails: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-[#EDF3F3] bg-white p-3">
+    <div className="rounded-xl border border-[#EDF3F3] dark:border-border bg-white dark:bg-surface p-3">
       <div className="flex items-start gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F3EEFF] text-[#8B5CF6]">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]">
           <Pill size={14} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-[11.5px] font-semibold text-[#0F2D4A]">{medication.name}</h3>
+            <h3 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{medication.name}</h3>
             <StatusBadge status={medication.status} />
           </div>
-          <p className="mt-0.5 text-[9.5px] text-[#7187A6]">
+          <p className="mt-0.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">
             {medication.frequency} · {medication.duration}
           </p>
         </div>
         <button
           type="button"
           onClick={onViewDetails}
-          className="shrink-0 rounded-lg border border-[#E6EFEE] bg-white px-2 py-1 text-[9.5px] font-semibold text-[#0A9189] transition hover:border-[#BFE8E2] hover:bg-[#F7FCFB]"
+          className="shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
         >
           View Details
         </button>
       </div>
 
-      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-[#F2F7F7] pt-2 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-[#F2F7F7] dark:border-border pt-2 sm:grid-cols-3 lg:grid-cols-5">
         <Cell label="Dosage" value={medication.dosage} />
         <Cell label="Frequency" value={medication.frequency} />
         <Cell label="Duration" value={medication.duration} />
@@ -385,8 +385,8 @@ function MedicationCard({
 function Cell({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[8.5px] uppercase tracking-[0.08em] text-[#9AA9B8]">{label}</dt>
-      <dd className="mt-[1px] text-[10px] font-semibold leading-snug text-[#0F2D4A]">{value}</dd>
+      <dt className="text-[10px] uppercase tracking-[0.08em] text-[#9AA9B8] dark:text-foreground-muted">{label}</dt>
+      <dd className="mt-[1px] text-[12px] font-semibold leading-snug text-[#0F2D4A] dark:text-foreground">{value}</dd>
     </div>
   );
 }
@@ -402,11 +402,11 @@ function InfoRow({
 }) {
   return (
     <div className="flex items-start justify-between gap-3 py-1.5">
-      <dt className="text-[9.5px] text-[#7187A6]">{label}</dt>
+      <dt className="text-[12px] text-[#7187A6] dark:text-foreground-muted">{label}</dt>
       <dd
         className={cn(
-          "max-w-[62%] text-right text-[10px] font-semibold leading-snug text-[#0F2D4A]",
-          mono && "font-mono text-[9.5px]",
+          "max-w-[62%] text-right text-[12px] font-semibold leading-snug text-[#0F2D4A] dark:text-foreground",
+          mono && "font-mono text-[12px]",
         )}
       >
         {value}

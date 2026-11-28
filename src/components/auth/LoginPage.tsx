@@ -16,6 +16,7 @@ import {
 import { MedoraLogo } from "@/components/ui/MedoraLogo";
 import { TransitionLink } from "@/components/transitions/TransitionLink";
 import { LoginWave } from "./LoginWave";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ASSETS } from "@/lib/constants";
 import { homeForRoles } from "@/lib/role-home";
 import { cn } from "@/lib/cn";
@@ -114,10 +115,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-surface-subtle xl:h-screen xl:overflow-hidden xl:p-4">
-      <div className="relative mx-auto min-h-screen w-full max-w-[1440px] overflow-hidden bg-white shadow-soft xl:h-full xl:min-h-0 xl:rounded-[28px] xl:shadow-pop">
+    <div className="min-h-screen w-full overflow-x-hidden bg-surface-subtle dark:bg-transparent xl:h-screen xl:overflow-hidden xl:p-4">
+      <div className="relative mx-auto min-h-screen w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border xl:h-full xl:min-h-0 xl:rounded-[28px] xl:shadow-pop">
       {/* ---------- Right: clinic image (wider panel = less zoom) ---------- */}
-      <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] xl:block">
+      <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_100%)] xl:block">
         <Image
           src={ASSETS.loginBg}
           alt="Modern Medora healthcare clinic interior with daylight, teal seating, plants and reception"
@@ -128,6 +129,7 @@ export function LoginPage() {
           placeholder="blur"
           className="object-cover object-right"
         />
+        <div aria-hidden className="pointer-events-none absolute inset-0 hidden bg-[#081814]/35 dark:block" />
       </div>
 
       {/* ---------- Wave divider ---------- */}
@@ -138,17 +140,20 @@ export function LoginPage() {
         <div className="flex w-full xl:h-full xl:w-[44%]">
           <div className="w-full px-5 py-8 sm:px-8 sm:py-10 xl:my-auto xl:py-4">
             <div className="mx-auto w-full max-w-[500px]">
-              {/* Back to Home */}
-              <div className="login-reveal mb-4" style={delay(0)}>
+              {/* Back to Home + Theme Toggle */}
+              <div className="login-reveal mb-4 flex items-center justify-between gap-2" style={delay(0)}>
                 <TransitionLink
                   href="/"
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
                 >
-                  <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-white">
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
                     <ArrowLeft size={12} />
                   </span>
                   Back to Home
                 </TransitionLink>
+                <div className="rounded-full border border-border bg-surface-subtle p-0.5">
+                  <ThemeToggle size="sm" />
+                </div>
               </div>
 
               {/* Header: logo + sign up */}
@@ -170,10 +175,10 @@ export function LoginPage() {
                   </span>
                   <TransitionLink
                     href="/signup"
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-white px-4 py-2 text-[13px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-4 py-2 text-[13px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
                   >
                     Sign Up
-                    <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-white">
+                    <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
                       <ArrowRight size={12} />
                     </span>
                   </TransitionLink>
@@ -190,7 +195,7 @@ export function LoginPage() {
 
               {/* Heading */}
               <h1
-                className="login-reveal mt-5 text-[30px] font-bold leading-[1.1] tracking-[-0.02em] text-navy sm:text-[36px] xl:text-[40px]"
+                className="login-reveal mt-5 text-[30px] font-bold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-[36px] xl:text-[40px]"
                 style={delay(3)}
               >
                 Sign in to your account
@@ -265,8 +270,8 @@ export function LoginPage() {
                       className={cn(
                         "grid h-[18px] w-[18px] place-items-center rounded-[5px] border transition peer-focus-visible:ring-2 peer-focus-visible:ring-primary/30",
                         remember
-                          ? "border-primary bg-primary text-white"
-                          : "border-line bg-white",
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-input-border bg-input-background",
                       )}
                     >
                       {remember && <Check size={12} strokeWidth={3} />}
@@ -287,7 +292,7 @@ export function LoginPage() {
 
                 {/* Server Error Alert */}
                 {serverError && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-center text-[13.5px] font-medium text-red-700">
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-center text-[13.5px] font-medium text-red-700 dark:border-[#FB7185]/35 dark:bg-danger/15 dark:text-[#FFC9D1]">
                     {serverError}
                   </div>
                 )}
@@ -296,7 +301,7 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="group mt-2 inline-flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-6 text-[17px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
+                  className="group mt-2 inline-flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-6 text-[17px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
                 >
                   {isSubmitting ? "Signing In..." : "Sign In"}
                   <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20 transition-transform group-hover:translate-x-0.5">
@@ -319,7 +324,7 @@ export function LoginPage() {
                   onClick={() =>
                     showNotice("Google sign-in is coming in a future phase.")
                   }
-                  className="inline-flex h-[56px] w-full items-center justify-center gap-3 rounded-full border border-line bg-white text-[16px] font-semibold text-navy transition hover:border-primary/30 hover:bg-surface-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="inline-flex h-[56px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[16px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <GoogleIcon />
                   Continue with Google
@@ -354,7 +359,7 @@ export function LoginPage() {
       >
         <div
           className={cn(
-            "max-w-md rounded-xl bg-navy px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-pop transition-all duration-300",
+            "max-w-md rounded-xl bg-navy px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-pop transition-all duration-300 dark:border dark:border-border-strong dark:text-foreground",
             notice ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0",
           )}
           role="status"
@@ -413,11 +418,11 @@ function AuthField({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={cn(
-            "h-[56px] w-full rounded-[18px] border bg-white pl-12 text-[15px] text-navy outline-none transition-all placeholder:text-ink-muted/80",
+            "h-[56px] w-full rounded-[18px] border bg-input-background pl-12 text-[15px] text-foreground outline-none transition-all placeholder:text-input-placeholder",
             trailing ? "pr-12" : "pr-4",
             error
-              ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100"
-              : "border-line focus:border-primary focus:ring-4 focus:ring-primary/10",
+              ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100 dark:border-[#FB7185]/60 dark:focus:ring-[#FB7185]/20"
+              : "border-input-border focus:border-primary focus:ring-4 focus:ring-primary/10",
           )}
         />
         {trailing && (

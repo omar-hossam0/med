@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { DoctorConsultationWorkspace } from "@/components/doctor/consultation/DoctorConsultationWorkspace";
 
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function DoctorConsultationWorkspacePage() {
-  return <DoctorConsultationWorkspace />;
+  return (
+    <Suspense fallback={null}>
+      <DoctorConsultationWorkspace />
+    </Suspense>
+  );
 }

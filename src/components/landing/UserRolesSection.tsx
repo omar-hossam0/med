@@ -9,7 +9,7 @@ export function UserRolesSection() {
   return (
     <section
       id="roles"
-      className="relative scroll-mt-24 overflow-hidden bg-teal-grad py-20 text-white lg:py-24"
+      className="relative scroll-mt-24 overflow-hidden bg-teal-grad py-20 text-white dark:bg-[linear-gradient(135deg,#10241F_0%,#142E28_55%,#1F4238_100%)] lg:py-24"
     >
       <Decor />
 
@@ -63,7 +63,7 @@ export function UserRolesSection() {
                           className="object-cover"
                         />
                       </div>
-                      <span className="absolute -bottom-2 left-1/2 grid h-8 w-8 -translate-x-1/2 place-items-center rounded-full bg-primary-light text-white shadow-tealGlow">
+                      <span className="absolute -bottom-2 left-1/2 grid h-8 w-8 -translate-x-1/2 place-items-center rounded-full bg-primary-light text-white shadow-tealGlow dark:bg-primary">
                         <role.Icon size={15} />
                       </span>
                     </div>
@@ -72,7 +72,7 @@ export function UserRolesSection() {
                       {role.title}
                     </h3>
 
-                    <ul className="w-full space-y-1.5 text-left text-[12.5px] leading-snug text-white/80">
+                    <ul className="w-full space-y-1.5 text-left text-[13.5px] leading-snug text-white/80">
                       {role.features.map((f) => (
                         <li key={f} className="flex items-start gap-2">
                           <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/15">

@@ -77,7 +77,7 @@ export function RecordPreview({
     <button
       type="button"
       onClick={() => handlers.onOpenFull(entry)}
-      className="h-8 w-full rounded-lg bg-[#0A9189] text-[10px] font-semibold text-white transition hover:bg-[#087F78]"
+      className="h-8 w-full rounded-lg bg-[#0A9189] dark:bg-primary text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
     >
       Open Full Record
     </button>
@@ -207,23 +207,23 @@ function DocumentPreview({
           aria-hidden
           className={
             isImage
-              ? "grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#EFF4FF] text-[#2563EB]"
-              : "grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#FFE9EE] text-[#E5486B]"
+              ? "grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]"
+              : "grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]"
           }
         >
           {isImage ? <ImageIcon size={22} /> : <FileText size={22} />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-bold leading-tight text-[#0F2D4A]">
+            <h2 className="text-[15px] font-bold leading-tight text-[#0F2D4A] dark:text-foreground">
               {document.name}
             </h2>
             <RecordStatusBadge status={document.status} />
           </div>
-          <p className="mt-1 text-[9.5px] text-[#5B6B7C]">
+          <p className="mt-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
             {document.category} · {document.fileType} · {document.size}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-[#8A99A8]">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">
             <span className="inline-flex items-center gap-1">
               <CalendarDays size={10} aria-hidden />
               {formatRecordDate(document.date)}
@@ -236,7 +236,7 @@ function DocumentPreview({
         </div>
       </div>
 
-      <div className="mt-2.5 divide-y divide-[#F0F5F5] rounded-xl border border-[#E6EFEE] px-3">
+      <div className="mt-2.5 divide-y divide-[#F0F5F5] rounded-xl border border-[#E6EFEE] dark:border-border px-3">
         <DetailField label="Category" value={document.category} />
         <DetailField label="File type" value={document.fileType} />
         <DetailField label="Size" value={document.size} />
@@ -247,7 +247,7 @@ function DocumentPreview({
         <button
           type="button"
           onClick={onPreview}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] text-[10px] font-semibold text-[#33475B] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           <Eye size={12} aria-hidden />
           Preview
@@ -255,7 +255,7 @@ function DocumentPreview({
         <button
           type="button"
           onClick={onDownload}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] text-[10px] font-semibold text-[#33475B] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           <Download size={12} aria-hidden />
           Download
@@ -289,18 +289,18 @@ function ReportPreview({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <span
           aria-hidden
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#EFF4FF] text-[#2563EB]"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]"
         >
           <ClipboardList size={22} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-bold leading-tight text-[#0F2D4A]">
+            <h2 className="text-[15px] font-bold leading-tight text-[#0F2D4A] dark:text-foreground">
               {report.title}
             </h2>
             <RecordStatusBadge status={report.status} />
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-[#8A99A8]">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">
             <span className="inline-flex items-center gap-1">
               <CalendarDays size={10} aria-hidden />
               {formatRecordDate(report.date)}
@@ -317,17 +317,17 @@ function ReportPreview({
         </div>
       </div>
 
-      <p className="mt-2.5 rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-3 text-[10px] leading-relaxed text-[#5B6B7C]">
+      <p className="mt-2.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
         {report.description}
       </p>
 
       <div className="mt-2.5 space-y-2">
         {report.sections.slice(0, 2).map((section) => (
           <div key={section.heading}>
-            <h3 className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#8A99A8]">
+            <h3 className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#8A99A8] dark:text-foreground-muted">
               {section.heading}
             </h3>
-            <p className="mt-0.5 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+            <p className="mt-0.5 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
               {section.body}
             </p>
           </div>
@@ -335,7 +335,7 @@ function ReportPreview({
       </div>
 
       {visit ? (
-        <p className="mt-2 text-[8.5px] text-[#9AA9B8]">
+        <p className="mt-2 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
           Related visit: {visit.title} · {formatRecordDate(visit.date)}
         </p>
       ) : null}
@@ -344,7 +344,7 @@ function ReportPreview({
         <button
           type="button"
           onClick={onView}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0A9189] text-[10px] font-semibold text-white transition hover:bg-[#087F78]"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
         >
           <Eye size={12} aria-hidden />
           View Report
@@ -352,7 +352,7 @@ function ReportPreview({
         <button
           type="button"
           onClick={onDownload}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] text-[10px] font-semibold text-[#33475B] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
         >
           <Download size={12} aria-hidden />
           Download

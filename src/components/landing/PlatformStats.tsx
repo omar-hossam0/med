@@ -14,7 +14,7 @@ export function PlatformStats() {
         <Stagger
           stagger={0.09}
           amount={0.3}
-          className="overflow-hidden rounded-2xl border border-line bg-white shadow-card"
+          className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
         >
           <ul className="grid grid-cols-2 divide-line lg:grid-cols-4 lg:divide-x">
             {STATS.map((s, i) => (
@@ -32,7 +32,7 @@ export function PlatformStats() {
                   <s.Icon size={22} />
                 </span>
                 <div className="flex flex-col leading-tight">
-                  <span className="text-2xl font-bold text-navy lg:text-[28px]">
+                  <span className="text-2xl font-bold text-foreground lg:text-[28px]">
                     {s.value}
                   </span>
                   <span className="text-[13px] font-medium text-ink-secondary lg:text-sm">

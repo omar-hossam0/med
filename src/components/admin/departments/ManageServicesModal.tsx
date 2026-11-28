@@ -117,7 +117,7 @@ export function ManageServicesModal({
       <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto p-4 sm:p-6">
         {/* Backdrop */}
         <motion.div
-          className="fixed inset-0 bg-[#0F2D4A]/40 backdrop-blur-[2px]"
+          className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -132,7 +132,7 @@ export function ManageServicesModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="manage-services-title"
-          className="relative z-10 flex max-h-[85vh] w-full max-w-[500px] flex-col rounded-2xl border border-line bg-white shadow-pop"
+          className="relative z-10 flex max-h-[85vh] w-full max-w-[500px] flex-col rounded-2xl border border-line bg-white dark:bg-surface shadow-pop"
           {...(reduce ? {} : modalMotion)}
         >
           {/* Header */}
@@ -140,11 +140,11 @@ export function ManageServicesModal({
             <div>
               <h2
                 id="manage-services-title"
-                className="text-[16px] font-bold text-[#0F2D4A]"
+                className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground"
               >
                 Manage Services — {department.name}
               </h2>
-              <p className="mt-0.5 text-[11px] text-[#7A8B9C]">
+              <p className="mt-0.5 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 Manage department services and specialties.
               </p>
             </div>
@@ -152,7 +152,7 @@ export function ManageServicesModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] transition hover:bg-surface-subtle hover:text-[#0F2D4A]"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-surface-subtle hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
               <X size={16} />
             </button>
@@ -169,18 +169,18 @@ export function ManageServicesModal({
                   if (error) setError(null);
                 }}
                 placeholder="Add a new service or specialty..."
-                className="h-9 flex-1 rounded-xl border border-line bg-[#FAFDFD] px-3.5 text-[12px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:bg-white focus:ring-2 focus:ring-[#0A9189]/15"
+                className="h-9 flex-1 rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted px-3.5 text-[12px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:bg-white dark:bg-surface focus:ring-2 focus:ring-[#0A9189]/15"
               />
               <button
                 type="submit"
-                className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#E6FAF7] px-3.5 text-[12px] font-semibold text-[#0A9189] transition hover:bg-[#D5F5EF]"
+                className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#E6FAF7] dark:bg-primary/20 px-3.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
               >
                 <Plus size={14} />
                 Add
               </button>
             </form>
             {error && (
-              <p className="mt-2 text-[11px] font-medium text-[#EF4444]">{error}</p>
+              <p className="mt-2 text-[12px] font-medium text-[#EF4444] dark:text-[#FB7185]">{error}</p>
             )}
           </div>
 
@@ -192,10 +192,10 @@ export function ManageServicesModal({
                 return (
                   <li
                     key={index}
-                    className="flex items-center justify-between rounded-xl border border-line bg-[#FAFDFD] px-3 py-2 text-[12px] transition hover:border-[#0A9189]/30"
+                    className="flex items-center justify-between rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted px-3 py-2 text-[12px] transition hover:border-[#0A9189] dark:border-primary/30"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
-                      <span className="text-[#9AA9B8] cursor-grab">
+                      <span className="text-[#9AA9B8] dark:text-foreground-muted cursor-grab">
                         <GripVertical size={14} />
                       </span>
 
@@ -210,19 +210,19 @@ export function ManageServicesModal({
                               if (e.key === "Escape") setEditingIndex(null);
                             }}
                             autoFocus
-                            className="h-7 flex-1 rounded-lg border border-[#0A9189] bg-white px-2 text-[11.5px] text-[#0F2D4A] outline-none"
+                            className="h-7 flex-1 rounded-lg border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-2 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none"
                           />
                           <button
                             type="button"
                             onClick={() => handleSaveEdit(index)}
-                            className="grid h-7 w-7 place-items-center rounded-lg bg-[#0A9189] text-white hover:bg-[#087F78]"
+                            className="grid h-7 w-7 place-items-center rounded-lg bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground hover:bg-[#087F78] dark:hover:bg-primary-hover"
                             title="Save"
                           >
                             <Check size={13} />
                           </button>
                         </div>
                       ) : (
-                        <span className="truncate font-medium text-[#0F2D4A]">
+                        <span className="truncate font-medium text-[#0F2D4A] dark:text-foreground">
                           {svc}
                         </span>
                       )}
@@ -233,7 +233,7 @@ export function ManageServicesModal({
                         <button
                           type="button"
                           onClick={() => handleStartEdit(index)}
-                          className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8B9C] transition hover:bg-white hover:text-[#0A9189]"
+                          className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-white dark:hover:bg-surface-hover dark:bg-surface hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
                           title="Edit service"
                         >
                           <Pencil size={13} />
@@ -241,7 +241,7 @@ export function ManageServicesModal({
                         <button
                           type="button"
                           onClick={() => handleRemove(index)}
-                          className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8B9C] transition hover:bg-[#FDECEF] hover:text-[#EF4444]"
+                          className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-[#FDECEF] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20 hover:text-[#EF4444] dark:text-[#FB7185]"
                           title="Remove service"
                         >
                           <Trash2 size={13} />
@@ -254,7 +254,7 @@ export function ManageServicesModal({
             </ul>
 
             {services.length === 0 && (
-              <div className="py-8 text-center text-[12px] text-[#7A8B9C]">
+              <div className="py-8 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
                 No services added yet. Type a service above and click Add.
               </div>
             )}
@@ -265,14 +265,14 @@ export function ManageServicesModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSaveAll}
-              className="h-9 rounded-xl bg-[#0A9189] px-5 text-[12px] font-semibold text-white shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78]"
+              className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
             >
               Save Services
             </button>

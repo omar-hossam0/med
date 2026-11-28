@@ -95,10 +95,10 @@ export function SelectField({
         aria-label={label}
         style={{ height }}
         className={cn(
-          "relative flex w-full items-center rounded-xl border bg-white pl-9 pr-9 text-left text-[12.5px] outline-none transition-all",
+          "relative flex w-full items-center rounded-xl border bg-input-background pl-9 pr-9 text-left text-[13.5px] outline-none transition-all",
           error
             ? "border-[#E5484D]/50 focus-visible:border-[#E5484D] focus-visible:ring-4 focus-visible:ring-[#E5484D]/10"
-            : "border-line hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/10",
+            : "border-input-border hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/10",
         )}
       >
         {Icon && (
@@ -108,7 +108,7 @@ export function SelectField({
             className={cn("pointer-events-none absolute left-3 top-1/2 -translate-y-1/2", iconClassName)}
           />
         )}
-        <span className={cn("truncate", value ? "text-navy" : "text-ink-muted/80")}>
+        <span className={cn("truncate", value ? "text-foreground" : "text-input-placeholder")}>
           {value ? selectedLabel : placeholder}
         </span>
         <ChevronDown
@@ -121,7 +121,7 @@ export function SelectField({
         />
       </button>
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-[10px] font-medium text-[#E5484D]">
+        <p id={`${id}-error`} className="mt-1 text-[12px] font-medium text-[#E5484D] dark:text-[#FDA4AF]">
           {error}
         </p>
       )}
@@ -153,8 +153,8 @@ export function SelectField({
                 onClick={() => choose(o.value)}
                 onMouseEnter={() => setActive(i)}
                 className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] transition",
-                  i === active ? "bg-primary-50 text-primary-dark" : "text-navy",
+                  "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] transition",
+                  i === active ? "bg-primary-50 text-primary-dark" : "text-foreground",
                   isSel && "font-semibold",
                 )}
               >

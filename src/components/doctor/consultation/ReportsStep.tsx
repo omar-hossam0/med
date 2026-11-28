@@ -117,7 +117,7 @@ export function ReportsStep({
                 type="button"
                 onClick={() => setSelected(allSelected ? [] : selectable)}
                 disabled={selectable.length === 0}
-                className="text-[9.5px] font-semibold text-[#0A9189] transition hover:text-[#087F78] disabled:text-[#B6C2CE]"
+                className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark disabled:text-[#B6C2CE] dark:text-foreground-muted"
               >
                 {allSelected ? "Clear selection" : "Select all drafts"}
               </button>
@@ -136,8 +136,10 @@ export function ReportsStep({
               <article
                 key={report.key}
                 className={cn(
-                  "flex flex-col rounded-2xl border bg-white p-3.5 transition-colors duration-150",
-                  isSelected ? "border-[#0A9189] ring-1 ring-[#0A9189]/20" : "border-[#EDF3F3] hover:border-[#BFE8E2]",
+                  "flex flex-col rounded-2xl border border-border bg-surface p-3.5 transition-colors duration-150",
+                  isSelected
+                    ? "border-primary ring-1 ring-primary/20"
+                    : "border-border/50 dark:border-border/30 hover:border-primary/50",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -148,7 +150,7 @@ export function ReportsStep({
                     <Icon size={19} aria-hidden />
                   </span>
                   {report.status === "draft" ? (
-                    <label className="flex cursor-pointer items-center gap-1.5 text-[9px] font-semibold text-[#8A9AAA]">
+                    <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] font-semibold text-foreground-muted">
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -159,8 +161,8 @@ export function ReportsStep({
                       <span
                         aria-hidden
                         className={cn(
-                          "grid h-4 w-4 place-items-center rounded-[4px] border transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0A9189]",
-                          isSelected ? "border-[#0A9189] bg-[#0A9189] text-white" : "border-[#D5E3E2] text-transparent",
+                          "grid h-4 w-4 place-items-center rounded-[4px] border transition peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--focus-ring)]",
+                          isSelected ? "border-primary bg-primary text-white" : "border-border/50 dark:border-border/30 text-transparent",
                         )}
                       >
                         <Check size={10} strokeWidth={3} aria-hidden />
@@ -174,13 +176,13 @@ export function ReportsStep({
                   )}
                 </div>
 
-                <h3 className="mt-2.5 text-[13px] font-bold text-[#0F2D4A]">{meta.title}</h3>
-                <p className="text-[10.5px] font-semibold text-[#33475B]">{meta.subtitle}</p>
-                <p className="mt-1.5 flex-1 text-[10px] leading-relaxed text-[#7A8CA0]">
+                <h3 className="mt-2.5 text-[13px] font-bold text-foreground">{meta.title}</h3>
+                <p className="text-[12.5px] font-semibold text-foreground-secondary">{meta.subtitle}</p>
+                <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-foreground-muted">
                   {meta.description}
                 </p>
 
-                <div className="mt-2 flex items-center gap-1.5 text-[9px] text-[#9AA9B8]">
+                <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-foreground-muted">
                   <span>v{report.version}</span>
                   {report.edited ? <span>· edited</span> : null}
                   {report.status === "draft" ? <span>· awaiting review</span> : null}
@@ -189,7 +191,7 @@ export function ReportsStep({
                 <button
                   type="button"
                   onClick={() => onOpenReview(report.key)}
-                  className="mt-2.5 h-8 rounded-full bg-[#0A9189] text-[10.5px] font-semibold text-white transition hover:bg-[#087F78]"
+                  className="mt-2.5 h-8 rounded-full bg-primary text-[12.5px] font-semibold text-primary-foreground transition hover:bg-primary-hover"
                 >
                   Review
                 </button>
@@ -198,7 +200,7 @@ export function ReportsStep({
                   <button
                     type="button"
                     onClick={onPublishReport1}
-                    className="mt-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#BFE8E2] bg-[#EAFBF7] text-[10px] font-semibold text-[#0A9189] transition hover:bg-[#DDF7F2]"
+                    className="mt-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 text-[12px] font-semibold text-primary transition hover:bg-primary/20"
                   >
                     <UploadCloud size={12} aria-hidden />
                     Publish to Patient
@@ -210,7 +212,7 @@ export function ReportsStep({
         </div>
 
         {!canContinue ? (
-          <p className="mx-4 mb-3 rounded-xl bg-[#FFF8EC] px-3 py-2 text-[10px] leading-relaxed text-[#8A6A1E] sm:mx-5">
+          <p className="mx-4 mb-3 rounded-xl bg-[#FFF8EC] dark:bg-[#D98A0B]/20 dark:bg-[#C77A0A]/10 px-3 py-2 text-[12px] leading-relaxed text-[#8A6A1E] dark:text-[#FCD34D]/80 sm:mx-5">
             Report 2 must be approved before Agent 2 can prepare medical-record updates. Report 1 and
             Report 3 can be reviewed in any order.
           </p>

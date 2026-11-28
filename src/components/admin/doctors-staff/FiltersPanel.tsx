@@ -32,12 +32,12 @@ export function FiltersPanel() {
   ).length;
 
   return (
-    <aside className="w-full rounded-2xl border border-[#E5ECEC] bg-white p-4 shadow-soft xl:sticky xl:top-3">
+    <aside className="w-full rounded-2xl border border-[#E5ECEC] dark:border-border bg-white dark:bg-surface p-4 shadow-soft xl:sticky xl:top-3">
       {/* Header matching Reference Image 1 */}
       <div className="mb-3.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {/* Teal accent bar */}
-          <span className="h-4 w-1 rounded-full bg-[#0A9189]" />
+          <span className="h-4 w-1 rounded-full bg-[#0A9189] dark:bg-primary" />
           <svg
             width="15"
             height="15"
@@ -50,10 +50,10 @@ export function FiltersPanel() {
           >
             <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
           </svg>
-          <h2 className="text-[13px] font-bold text-[#0F2D4A]">Filters</h2>
+          <h2 className="text-[13px] font-bold text-[#0F2D4A] dark:text-foreground">Filters</h2>
         </div>
         {activeCount > 0 && (
-          <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-[#0A9189] px-1 text-[9.5px] font-bold text-white">
+          <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-[#0A9189] dark:bg-primary px-1 text-[12px] font-bold text-white dark:text-primary-foreground">
             {activeCount}
           </span>
         )}
@@ -103,8 +103,8 @@ export function FiltersPanel() {
         type="button"
         onClick={clearFilters}
         className={cn(
-          "mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-line py-2 text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle",
-          activeCount > 0 && "border-[#0A9189]/40 text-[#0A9189] hover:bg-[#E6FAF7]",
+          "mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-line py-2 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle",
+          activeCount > 0 && "border-[#0A9189] dark:border-primary/40 text-[#0A9189] dark:text-primary-dark hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20",
         )}
       >
         <RotateCcw size={13} />
@@ -129,7 +129,7 @@ function FilterSelect({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-[10.5px] font-medium text-[#7A8B9C]">
+      <label htmlFor={id} className="mb-1 block text-[12.5px] font-medium text-[#7A8B9C] dark:text-foreground-muted">
         {label}
       </label>
       <SelectField

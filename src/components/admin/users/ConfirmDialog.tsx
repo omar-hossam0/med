@@ -75,7 +75,7 @@ export function ConfirmDialog({
       {open && (
         <div className="fixed inset-0 z-[80] grid place-items-center p-4">
           <motion.div
-            className="absolute inset-0 bg-[#0F2D4A]/40"
+            className="absolute inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -89,31 +89,31 @@ export function ConfirmDialog({
             aria-modal="true"
             aria-labelledby="confirm-title"
             aria-describedby="confirm-desc"
-            className="relative w-full max-w-[430px] rounded-2xl bg-white p-5 shadow-pop"
+            className="relative w-full max-w-[430px] rounded-2xl bg-white dark:bg-surface p-5 shadow-pop"
             {...modalMotion}
           >
             <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#E6FAF7] text-[#0A9189]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
                 <ShieldCheck size={20} />
               </span>
               <div className="min-w-0">
-                <h2 id="confirm-title" className="text-[15px] font-bold text-[#0F2D4A]">
+                <h2 id="confirm-title" className="text-[15px] font-bold text-[#0F2D4A] dark:text-foreground">
                   Confirm User Creation
                 </h2>
-                <p id="confirm-desc" className="mt-0.5 text-[11.5px] leading-relaxed text-[#5B6B7C]">
+                <p id="confirm-desc" className="mt-0.5 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                   Are you sure you want to add this {roleLabel.toLowerCase()} account to Medora?
                 </p>
               </div>
             </div>
 
-            <dl className="mt-4 space-y-2 rounded-xl border border-line bg-[#FAFDFD] p-3">
+            <dl className="mt-4 space-y-2 rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted p-3">
               <Row label="Name" value={name || "—"} />
               <Row label="Email" value={email || "—"} />
               <Row label="Role" value={roleLabel} />
               <Row label="Initial status" value="Pending Invitation" />
             </dl>
 
-            <p className="mt-3 rounded-lg bg-[#F6FAFB] px-3 py-2 text-[10px] leading-relaxed text-[#5B6B7C]">
+            <p className="mt-3 rounded-lg bg-[#F6FAFB] dark:bg-surface-muted px-3 py-2 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
               The account is created in the database as pending activation. After creation you get a
               one-time link to hand to the user; email delivery is not configured yet.
             </p>
@@ -123,7 +123,7 @@ export function ConfirmDialog({
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="h-9 rounded-xl border border-line px-3.5 text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle disabled:opacity-50"
+                className="h-9 rounded-xl border border-line px-3.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle disabled:opacity-50"
               >
                 Back to Review
               </button>
@@ -132,7 +132,7 @@ export function ConfirmDialog({
                 data-autofocus
                 onClick={onConfirm}
                 disabled={submitting}
-                className="h-9 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-3.5 text-[11.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 disabled:opacity-60"
+                className="h-9 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-3.5 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 disabled:opacity-60 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
               >
                 {submitting ? "Creating…" : "Confirm & Create"}
               </button>
@@ -146,9 +146,9 @@ export function ConfirmDialog({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-[11px]">
-      <dt className="text-[#7A8B9C]">{label}</dt>
-      <dd className="truncate font-medium text-[#0F2D4A]">{value}</dd>
+    <div className="flex items-center justify-between gap-3 text-[12px]">
+      <dt className="text-[#7A8B9C] dark:text-foreground-muted">{label}</dt>
+      <dd className="truncate font-medium text-[#0F2D4A] dark:text-foreground">{value}</dd>
     </div>
   );
 }

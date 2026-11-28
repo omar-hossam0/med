@@ -74,24 +74,24 @@ export function GenerationStep({
       <div className="grid gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
         <div className="flex flex-col items-center text-center">
           <div className="relative grid h-[190px] w-[190px] place-items-center">
-            <span aria-hidden className="absolute inset-0 rounded-full border border-dashed border-[#CFEFE9]" />
-            <span aria-hidden className="absolute inset-5 rounded-full border border-[#E3F6F2]" />
+            <span aria-hidden className="absolute inset-0 rounded-full border border-dashed border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30" />
+            <span aria-hidden className="absolute inset-5 rounded-full border border-[#E3F6F2]/50 dark:border-[#0A9189] dark:border-primary/20" />
             <span
               aria-hidden
               className={cn(
-                "absolute inset-10 rounded-full bg-[#F2FBF9] transition-opacity duration-700",
+                "absolute inset-10 rounded-full bg-[#F2FBF9] dark:bg-surface-muted/50 dark:bg-primary dark:bg-primary/10 transition-opacity duration-700",
                 running && pulse ? "opacity-60" : "opacity-100",
               )}
             />
-            <span className="relative grid h-[76px] w-[76px] place-items-center rounded-2xl border border-[#CFEFE9] bg-white text-[#0A9189] shadow-[0_10px_30px_-20px_rgba(10,145,137,0.6)]">
+            <span className="relative grid h-[76px] w-[76px] place-items-center rounded-2xl border border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30 bg-surface text-[#0A9189] dark:text-primary-dark shadow-[0_10px_30px_-20px_rgba(10,145,137,0.6)]">
               <Cpu size={30} aria-hidden />
             </span>
           </div>
 
-          <h2 className="mt-3 text-[17px] font-bold text-[#0F2D4A] sm:text-[18px]">
+          <h2 className="mt-3 text-[17px] font-bold text-foreground sm:text-[18px]">
             {failed ? "Report generation failed" : done ? "Reports ready for review" : "Generating Reports…"}
           </h2>
-          <p className="mt-1.5 max-w-[280px] text-[11px] leading-relaxed text-[#5B6B7C]">
+          <p className="mt-1.5 max-w-[280px] text-[12px] leading-relaxed text-foreground-secondary">
             {failed
               ? "Agent 1 could not finish. Your approved transcript is untouched — retry, or return to the transcript."
               : done
@@ -117,7 +117,7 @@ export function GenerationStep({
 
         <div className="min-w-0">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A9AAA]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">
               Agent 1 · Report drafting
             </p>
             <Chip tone={failed ? "red" : done ? "green" : "teal"} dot>
@@ -135,10 +135,10 @@ export function GenerationStep({
                     className={cn(
                       "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full",
                       complete
-                        ? "bg-[#EAFBF7] text-[#0A9189]"
+                        ? "bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark"
                         : active
-                          ? "text-[#0A9189]"
-                          : "border border-[#DDE9E8] text-transparent",
+                          ? "text-primary"
+                          : "border border-border/50 dark:border-border/30 text-transparent",
                     )}
                   >
                     {active ? (
@@ -149,8 +149,8 @@ export function GenerationStep({
                   </span>
                   <span
                     className={cn(
-                      "text-[11.5px]",
-                      complete || active ? "font-semibold text-[#0F2D4A]" : "text-[#8A9AAA]",
+                      "text-[12.5px]",
+                      complete || active ? "font-semibold text-foreground" : "text-foreground-muted",
                     )}
                   >
                     {stage}
@@ -161,25 +161,25 @@ export function GenerationStep({
           </ol>
 
           <div className="mt-5">
-            <div className="h-2 overflow-hidden rounded-full bg-[#EDF3F3]">
+            <div className="h-2 overflow-hidden rounded-full bg-border/50 dark:bg-border/30">
               <div
                 className={cn(
                   "h-full rounded-full transition-[width] duration-300",
-                  failed ? "bg-[#E5484D]" : "bg-[#0A9189]",
+                  failed ? "bg-[#E5484D]" : "bg-primary",
                 )}
                 style={{ width: `${failed ? generation.progress : generation.progress}%` }}
               />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[9.5px] text-[#8A9AAA]">
+            <div className="mt-1.5 flex items-center justify-between text-[12px] text-foreground-muted">
               <span>{failed ? "Stopped before completion" : "Simulated progress"}</span>
-              <span className="font-semibold text-[#0F2D4A]">{generation.progress}%</span>
+              <span className="font-semibold text-foreground">{generation.progress}%</span>
             </div>
           </div>
 
           {failed ? (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#FBD9DD] bg-[#FFF5F6] px-3 py-2.5">
-              <AlertTriangle size={13} aria-hidden className="mt-[1px] shrink-0 text-[#C0353B]" />
-              <p className="text-[10px] leading-relaxed text-[#8A3A3F]">
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#FBD9DD] dark:border-[#FB7185]/35 dark:border-[#E5484D]/30 bg-[#FFF5F6] dark:bg-[#E5484D]/20 dark:bg-[#E5484D]/10 px-3 py-2.5">
+              <AlertTriangle size={13} aria-hidden className="mt-[1px] shrink-0 text-[#C0353B] dark:text-[#FFC9D1]" />
+              <p className="text-[12.5px] leading-relaxed text-[#8A3A3F] dark:text-[#FFC9D1]">
                 No reports were created. Approved transcript v{state.transcript.version} is preserved
                 and can be regenerated.
               </p>
@@ -195,7 +195,7 @@ export function GenerationStep({
               <button
                 type="button"
                 onClick={onFail}
-                className="shrink-0 text-[9px] font-semibold text-[#B6C2CE] underline-offset-2 transition hover:text-[#C0353B] hover:underline"
+                className="shrink-0 text-[11.5px] font-semibold text-[#B6C2CE] dark:text-foreground-muted underline-offset-2 transition hover:text-[#C0353B] dark:text-[#FFC9D1] hover:underline"
               >
                 Simulate failure
               </button>
@@ -203,7 +203,7 @@ export function GenerationStep({
           </div>
 
           {done ? (
-            <p className="mt-2 flex items-center gap-1.5 text-[9.5px] text-[#0A9189]">
+            <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[#0A9189] dark:text-primary-dark">
               <Sparkles size={11} aria-hidden />
               Each draft needs its own review before it can be used.
               <ArrowRight size={10} aria-hidden />

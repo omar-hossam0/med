@@ -58,7 +58,7 @@ export function DeactivateConfirmDialog({
       <div className="fixed inset-0 z-[110] grid place-items-center p-4">
         {/* Backdrop */}
         <motion.div
-          className="fixed inset-0 bg-[#0F2D4A]/40 backdrop-blur-[2px]"
+          className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -73,7 +73,7 @@ export function DeactivateConfirmDialog({
           role="dialog"
           aria-modal="true"
           aria-labelledby="status-dialog-title"
-          className="relative z-10 w-full max-w-[430px] rounded-2xl bg-white p-5 shadow-pop"
+          className="relative z-10 w-full max-w-[430px] rounded-2xl bg-white dark:bg-surface p-5 shadow-pop"
           {...(reduce ? {} : modalMotion)}
         >
           <div className="flex items-start gap-3.5">
@@ -81,8 +81,8 @@ export function DeactivateConfirmDialog({
               className={cn(
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full",
                 isDeactivating
-                  ? "bg-[#FDECEF] text-[#EF4444]"
-                  : "bg-[#E6FAF7] text-[#0A9189]",
+                  ? "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#EF4444] dark:text-[#FB7185]"
+                  : "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
               )}
             >
               {isDeactivating ? <AlertCircle size={20} /> : <CheckCircle2 size={20} />}
@@ -90,13 +90,13 @@ export function DeactivateConfirmDialog({
             <div className="min-w-0">
               <h2
                 id="status-dialog-title"
-                className="text-[15px] font-bold text-[#0F2D4A]"
+                className="text-[15px] font-bold text-[#0F2D4A] dark:text-foreground"
               >
                 {isDeactivating
                   ? `Deactivate ${department.name}?`
                   : `Activate ${department.name}?`}
               </h2>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-[#5B6B7C]">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 {isDeactivating
                   ? `Inactive departments are excluded from patient booking and doctor searches. Associated doctors, past appointments, and department settings remain preserved.`
                   : `Activating ${department.name} will make it immediately visible to patients for bookings and doctor searches.`}
@@ -104,19 +104,19 @@ export function DeactivateConfirmDialog({
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl border border-line bg-[#FAFDFD] p-3 text-[11px] text-[#5B6B7C]">
+          <div className="mt-4 rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted p-3 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
             <p>
-              <strong className="font-semibold text-[#0F2D4A]">Department:</strong>{" "}
+              <strong className="font-semibold text-[#0F2D4A] dark:text-foreground">Department:</strong>{" "}
               {department.name}
             </p>
             <p className="mt-1">
-              <strong className="font-semibold text-[#0F2D4A]">
+              <strong className="font-semibold text-[#0F2D4A] dark:text-foreground">
                 Assigned Doctors:
               </strong>{" "}
               {department.assignedDoctorIds.length} doctors
             </p>
             <p className="mt-1">
-              <strong className="font-semibold text-[#0F2D4A]">
+              <strong className="font-semibold text-[#0F2D4A] dark:text-foreground">
                 Total Appointments:
               </strong>{" "}
               {department.stats.totalAppointments} records
@@ -127,7 +127,7 @@ export function DeactivateConfirmDialog({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-xl border border-line px-3.5 text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+              className="h-9 rounded-xl border border-line px-3.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
             >
               Cancel
             </button>
@@ -135,10 +135,10 @@ export function DeactivateConfirmDialog({
               type="button"
               onClick={handleConfirm}
               className={cn(
-                "h-9 rounded-xl px-4 text-[11.5px] font-semibold text-white shadow-sm transition",
+                "h-9 rounded-xl px-4 text-[12.5px] font-semibold text-white shadow-sm transition",
                 isDeactivating
                   ? "bg-[#EF4444] hover:bg-[#DC2626]"
-                  : "bg-[#0A9189] hover:bg-[#087F78]",
+                  : "bg-[#0A9189] dark:bg-primary hover:bg-[#087F78] dark:hover:bg-primary-hover",
               )}
             >
               {isDeactivating ? "Deactivate Department" : "Activate Department"}

@@ -210,11 +210,11 @@ export function AppointmentsList({
         <div className="min-w-0">
           <h1
             id="appointments-heading"
-            className="text-[23px] font-bold tracking-[-0.02em] text-[#0F2D4A] sm:text-[25px]"
+            className="text-[23px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground sm:text-[25px]"
           >
             Appointments
           </h1>
-          <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-[#5B6B7C] sm:text-[12px]">
+          <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary sm:text-[12px]">
             Manage your appointments, book new ones, and stay on top of your healthcare
             journey.
           </p>
@@ -222,7 +222,7 @@ export function AppointmentsList({
         <button
           type="button"
           onClick={onBook}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#0A9189] px-4 text-[12px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(10,145,137,0.75)] transition hover:bg-[#087F78] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#0A9189] dark:bg-primary px-4 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_24px_-14px_rgba(10,145,137,0.75)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
         >
           <CalendarPlus size={15} />
           Book New Appointment
@@ -233,7 +233,7 @@ export function AppointmentsList({
       <div
         role="tablist"
         aria-label="Filter appointments by status"
-        className="mt-4 flex gap-1 overflow-x-auto border-b border-[#E6EFEE] hide-scrollbar"
+        className="mt-4 flex gap-1 overflow-x-auto border-b border-[#E6EFEE] dark:border-border hide-scrollbar"
       >
         {TABS.map((item) => {
           const active = tab === item;
@@ -246,17 +246,17 @@ export function AppointmentsList({
               onClick={() => setTab(item)}
               className={cn(
                 "relative shrink-0 px-3 pb-2.5 pt-2 text-[12px] font-medium transition-colors",
-                active ? "text-[#0A9189]" : "text-[#5B6B7C] hover:text-[#0F2D4A]",
+                active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
               )}
             >
               {item}{" "}
-              <span className={cn("text-[10.5px]", active ? "text-[#0A9189]" : "text-[#9AA9B8]")}>
+              <span className={cn("text-[12.5px]", active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#9AA9B8] dark:text-foreground-muted")}>
                 ({counts[item]})
               </span>
               {active && (
                 <motion.span
                   layoutId="appointments-tab-underline"
-                  className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189]"
+                  className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189] dark:bg-primary"
                   transition={reduce ? { duration: 0 } : TAB_TRANSITION}
                 />
               )}
@@ -271,7 +271,7 @@ export function AppointmentsList({
           <Search
             size={15}
             aria-hidden
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9AA9B8]"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9AA9B8] dark:text-foreground-muted"
           />
           <input
             type="search"
@@ -279,7 +279,7 @@ export function AppointmentsList({
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by doctor name, specialty, or location..."
             aria-label="Search appointments"
-            className="h-10 w-full rounded-xl border border-[#E6EFEE] bg-white pl-10 pr-3 text-[12px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+            className="h-10 w-full rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface pl-10 pr-3 text-[12px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
           />
         </div>
 
@@ -290,16 +290,16 @@ export function AppointmentsList({
             aria-expanded={panel === "filters"}
             aria-haspopup="dialog"
             className={cn(
-              "inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[11.5px] font-semibold transition",
+              "inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[12.5px] font-semibold transition",
               activeFilterCount > 0
-                ? "border-[#0A9189]/40 bg-[#EAFBF8] text-[#0A9189]"
-                : "border-[#E6EFEE] bg-white text-[#33475B] hover:bg-[#F7FAFA]",
+                ? "border-[#0A9189] dark:border-primary/40 bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
             )}
           >
             <SlidersHorizontal size={14} />
             Filters
             {activeFilterCount > 0 && (
-              <span className="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[#0A9189] px-1 text-[9px] font-bold text-white">
+              <span className="grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[#0A9189] dark:bg-primary px-1 text-[11.5px] font-bold text-white dark:text-primary-foreground">
                 {activeFilterCount}
               </span>
             )}
@@ -310,7 +310,7 @@ export function AppointmentsList({
             onClick={() => setPanel((value) => (value === "sort" ? null : "sort"))}
             aria-expanded={panel === "sort"}
             aria-haspopup="menu"
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#E6EFEE] bg-white px-3.5 text-[11.5px] font-semibold text-[#33475B] transition hover:bg-[#F7FAFA]"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3.5 text-[12.5px] font-semibold text-[#33475B] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
             <ArrowUpDown size={14} />
             <span className="hidden sm:inline">Sort By</span>
@@ -330,17 +330,17 @@ export function AppointmentsList({
               <div
                 role={panel === "filters" ? "dialog" : "menu"}
                 aria-label={panel === "filters" ? "Filter appointments" : "Sort appointments"}
-                className="absolute left-0 right-auto top-full z-20 mt-2 w-[282px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#E6EFEE] bg-white p-3.5 shadow-pop sm:left-auto sm:right-0"
+                className="absolute left-0 right-auto top-full z-20 mt-2 w-[282px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3.5 shadow-pop sm:left-auto sm:right-0"
               >
                 {panel === "filters" ? (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-[12px] font-semibold text-[#0F2D4A]">Filters</p>
+                      <p className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Filters</p>
                       {activeFilterCount > 0 && (
                         <button
                           type="button"
                           onClick={() => setFilters(EMPTY_FILTERS)}
-                          className="text-[10.5px] font-semibold text-[#0A9189] hover:underline"
+                          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
                         >
                           Reset
                         </button>
@@ -348,7 +348,7 @@ export function AppointmentsList({
                     </div>
 
                     <label className="block">
-                      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8]">
+                      <span className="mb-1 block text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8] dark:text-foreground-muted">
                         Specialty
                       </span>
                       <select
@@ -356,7 +356,7 @@ export function AppointmentsList({
                         onChange={(event) =>
                           setFilters((current) => ({ ...current, specialty: event.target.value }))
                         }
-                        className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[11.5px] text-[#0F2D4A] outline-none focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                        className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
                       >
                         <option value="all">All specialties</option>
                         {specialties.map((specialty) => (
@@ -368,7 +368,7 @@ export function AppointmentsList({
                     </label>
 
                     <label className="block">
-                      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8]">
+                      <span className="mb-1 block text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8] dark:text-foreground-muted">
                         Consultation type
                       </span>
                       <select
@@ -379,7 +379,7 @@ export function AppointmentsList({
                             type: event.target.value as Filters["type"],
                           }))
                         }
-                        className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[11.5px] text-[#0F2D4A] outline-none focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                        className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
                       >
                         <option value="all">All types</option>
                         <option value="In-Person">In-Person Visit</option>
@@ -388,7 +388,7 @@ export function AppointmentsList({
                     </label>
 
                     <label className="block">
-                      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8]">
+                      <span className="mb-1 block text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8] dark:text-foreground-muted">
                         Date range
                       </span>
                       <select
@@ -399,7 +399,7 @@ export function AppointmentsList({
                             range: event.target.value as RangeFilter,
                           }))
                         }
-                        className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[11.5px] text-[#0F2D4A] outline-none focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                        className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
                       >
                         {(Object.keys(RANGE_LABELS) as RangeFilter[]).map((value) => (
                           <option key={value} value={value}>
@@ -412,14 +412,14 @@ export function AppointmentsList({
                     <button
                       type="button"
                       onClick={() => setPanel(null)}
-                      className="h-9 w-full rounded-lg bg-[#0A9189] text-[11.5px] font-semibold text-white transition hover:bg-[#087F78]"
+                      className="h-9 w-full rounded-lg bg-[#0A9189] dark:bg-primary text-[12.5px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
                     >
                       Show results
                     </button>
                   </div>
                 ) : (
                   <div role="none">
-                    <p className="px-1 pb-1.5 text-[12px] font-semibold text-[#0F2D4A]">
+                    <p className="px-1 pb-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                       Sort By
                     </p>
                     {(Object.keys(SORT_LABELS) as SortOption[]).map((value) => (
@@ -433,10 +433,10 @@ export function AppointmentsList({
                           setPanel(null);
                         }}
                         className={cn(
-                          "flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-[11.5px] transition",
+                          "flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-[12.5px] transition",
                           sort === value
-                            ? "bg-[#EAFBF8] font-semibold text-[#0A9189]"
-                            : "text-[#33475B] hover:bg-[#F7FAFA]",
+                            ? "bg-[#EAFBF8] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-primary-dark"
+                            : "text-[#33475B] dark:text-foreground hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
                         )}
                       >
                         {SORT_LABELS[value]}
@@ -454,21 +454,21 @@ export function AppointmentsList({
       {/* Rows */}
       <RevealOnScroll y={14} className="mt-3 space-y-2.5">
         {visible.length === 0 ? (
-          <div className="rounded-2xl border border-[#E6EFEE] bg-white px-5 py-12 text-center shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] text-[#0A9189]">
+          <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-5 py-12 text-center shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
               <CalendarX2 size={22} />
             </span>
-            <p className="mt-3 text-[13.5px] font-semibold text-[#0F2D4A]">
+            <p className="mt-3 text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
               No appointments found
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-[#5B6B7C]">
+            <p className="mx-auto mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
               Try a different search term or clear the active filters to see all of your
               appointments.
             </p>
             <button
               type="button"
               onClick={resetFilters}
-              className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E6EFEE] bg-white px-3.5 text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-[#F7FAFA]"
+              className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
             >
               <RotateCcw size={13} /> Clear filters
             </button>
@@ -483,19 +483,19 @@ export function AppointmentsList({
             return (
               <article
                 key={appointment.id}
-                className="rounded-2xl border border-[#E6EFEE] bg-white p-3 shadow-[0_8px_26px_-24px_rgba(15,45,74,0.3)] transition hover:border-[#CBE9E4] sm:p-4"
+                className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_8px_26px_-24px_rgba(15,45,74,0.3)] transition hover:border-[#CBE9E4] sm:p-4"
               >
                 <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[54px_minmax(0,1.35fr)_150px_minmax(0,1fr)_auto_auto] xl:items-center xl:gap-4">
                   {/* Date + doctor */}
                   <div className="flex items-start gap-3 xl:contents">
-                    <div className="grid w-[52px] shrink-0 place-items-center rounded-xl border border-[#E9F1F0] bg-[#FBFDFD] py-1.5">
-                      <span className="text-[18px] font-bold leading-none text-[#0F2D4A]">
+                    <div className="grid w-[52px] shrink-0 place-items-center rounded-xl border border-[#E9F1F0] bg-[#FBFDFD] dark:bg-surface-muted py-1.5">
+                      <span className="text-[18px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
                         {parts.day}
                       </span>
-                      <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#0A9189]">
+                      <span className="mt-0.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-primary-dark">
                         {parts.month}
                       </span>
-                      <span className="text-[8px] text-[#9AA9B8]">{parts.year}</span>
+                      <span className="text-[10px] text-[#9AA9B8] dark:text-foreground-muted">{parts.year}</span>
                     </div>
 
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -505,15 +505,15 @@ export function AppointmentsList({
                         size={38}
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A]">
+                        <p className="truncate text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                           {doctor?.name ?? "Unknown doctor"}
                         </p>
-                        <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[#5B6B7C]">
-                          <Star size={10} className="fill-[#0A9189] text-[#0A9189]" />
-                          <span className="font-semibold text-[#0F2D4A]">{doctor?.rating}</span>
-                          <span className="text-[#9AA9B8]">({doctor?.reviews})</span>
+                        <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+                          <Star size={10} className="fill-[#0A9189] text-[#0A9189] dark:text-primary-dark" />
+                          <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{doctor?.rating}</span>
+                          <span className="text-[#9AA9B8] dark:text-foreground-muted">({doctor?.reviews})</span>
                         </p>
-                        <p className="truncate text-[9.5px] text-[#8A99A8]">
+                        <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                           {doctor?.specialty}
                         </p>
                       </div>
@@ -527,17 +527,17 @@ export function AppointmentsList({
                   {/* Time + type/location */}
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:contents">
                     <div className="flex items-start gap-1.5">
-                      <Clock size={13} className="mt-0.5 shrink-0 text-[#9AA9B8]" />
+                      <Clock size={13} className="mt-0.5 shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
                       <div className="min-w-0">
-                        <p className="text-[10.5px] font-medium leading-snug text-[#33475B]">
+                        <p className="text-[12.5px] font-medium leading-snug text-[#33475B] dark:text-foreground">
                           {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
                         </p>
-                        <p className="mt-0.5 text-[9px] text-[#9AA9B8]">Local clinic time</p>
+                        <p className="mt-0.5 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">Local clinic time</p>
                       </div>
                     </div>
 
                     <div className="min-w-0 sm:col-span-2 xl:col-span-1">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] px-2 py-0.5 text-[9.5px] font-semibold text-[#0A9189]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
                         {appointment.consultationType === "Online" ? (
                           <Video size={10} />
                         ) : (
@@ -545,7 +545,7 @@ export function AppointmentsList({
                         )}
                         {appointment.consultationType}
                       </span>
-                      <p className="mt-1 flex items-center gap-1 truncate text-[9.5px] text-[#8A99A8]">
+                      <p className="mt-1 flex items-center gap-1 truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                         <MapPin size={10} className="shrink-0" />
                         <span className="truncate">
                           {appointment.consultationType === "Online"
@@ -567,14 +567,14 @@ export function AppointmentsList({
                         <button
                           type="button"
                           onClick={() => onReschedule(appointment.id)}
-                          className="hidden h-8 items-center rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[10.5px] font-semibold text-[#33475B] transition hover:border-[#BFE8E2] hover:bg-[#F7FCFB] min-[420px]:inline-flex"
+                          className="hidden h-8 items-center rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted min-[420px]:inline-flex"
                         >
                           Reschedule
                         </button>
                         <button
                           type="button"
                           onClick={() => onView(appointment.id)}
-                          className="inline-flex h-8 items-center rounded-lg border border-[#0A9189]/35 bg-[#F2FBFA] px-2.5 text-[10.5px] font-semibold text-[#0A9189] transition hover:bg-[#E3F8F5]"
+                          className="inline-flex h-8 items-center rounded-lg border border-[#0A9189] dark:border-primary/40 bg-[#F2FBFA] dark:bg-primary/10 px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E3F8F5] dark:hover:bg-primary/20"
                         >
                           View Details
                         </button>
@@ -583,7 +583,7 @@ export function AppointmentsList({
                       <button
                         type="button"
                         onClick={() => onView(appointment.id)}
-                        className="inline-flex h-8 items-center rounded-lg border border-[#0A9189]/35 bg-[#F2FBFA] px-2.5 text-[10.5px] font-semibold text-[#0A9189] transition hover:bg-[#E3F8F5]"
+                        className="inline-flex h-8 items-center rounded-lg border border-[#0A9189] dark:border-primary/40 bg-[#F2FBFA] dark:bg-primary/10 px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E3F8F5] dark:hover:bg-primary/20"
                       >
                         View Details
                       </button>
@@ -596,7 +596,7 @@ export function AppointmentsList({
                         aria-haspopup="menu"
                         aria-expanded={menuOpen}
                         aria-label={`More actions for ${doctor?.name ?? "appointment"}`}
-                        className="grid h-8 w-8 place-items-center rounded-lg text-[#8A99A8] transition hover:bg-[#F1F7F7] hover:text-[#0F2D4A]"
+                        className="grid h-8 w-8 place-items-center rounded-lg text-[#8A99A8] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
                       >
                         <MoreHorizontal size={16} />
                       </button>
@@ -610,7 +610,7 @@ export function AppointmentsList({
                           />
                           <div
                             role="menu"
-                            className="absolute bottom-full right-0 z-20 mb-1 w-48 overflow-hidden rounded-xl border border-[#E6EFEE] bg-white py-1 shadow-pop"
+                            className="absolute bottom-full right-0 z-20 mb-1 w-48 overflow-hidden rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface py-1 shadow-pop"
                           >
                             <button
                               type="button"
@@ -619,9 +619,9 @@ export function AppointmentsList({
                                 setMenuId(null);
                                 onView(appointment.id);
                               }}
-                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11.5px] text-[#33475B] transition hover:bg-[#F7FAFA]"
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                             >
-                              <CalendarDays size={13} className="text-[#8A99A8]" />
+                              <CalendarDays size={13} className="text-[#8A99A8] dark:text-foreground-muted" />
                               View Details
                             </button>
 
@@ -633,9 +633,9 @@ export function AppointmentsList({
                                   setMenuId(null);
                                   onBookAgain(appointment.doctorId);
                                 }}
-                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11.5px] text-[#33475B] transition hover:bg-[#F7FAFA]"
+                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                               >
-                                <RotateCcw size={13} className="text-[#8A99A8]" />
+                                <RotateCcw size={13} className="text-[#8A99A8] dark:text-foreground-muted" />
                                 Book Again
                               </button>
                             )}
@@ -649,12 +649,12 @@ export function AppointmentsList({
                                     setMenuId(null);
                                     onReschedule(appointment.id);
                                   }}
-                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11.5px] text-[#33475B] transition hover:bg-[#F7FAFA]"
+                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                                 >
-                                  <RotateCcw size={13} className="text-[#8A99A8]" />
+                                  <RotateCcw size={13} className="text-[#8A99A8] dark:text-foreground-muted" />
                                   Reschedule
                                 </button>
-                                <div className="my-1 border-t border-[#EEF4F4]" />
+                                <div className="my-1 border-t border-[#EEF4F4] dark:border-border" />
                                 <button
                                   type="button"
                                   role="menuitem"
@@ -662,7 +662,7 @@ export function AppointmentsList({
                                     setMenuId(null);
                                     onCancel(appointment.id);
                                   }}
-                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11.5px] font-medium text-[#E5484D] transition hover:bg-[#FDECEF]"
+                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] font-medium text-[#E5484D] dark:text-[#FFC9D1] transition hover:bg-[#FDECEF] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20"
                                 >
                                   <X size={13} />
                                   Cancel Appointment
@@ -682,8 +682,8 @@ export function AppointmentsList({
       </RevealOnScroll>
 
       {/* Pagination */}
-      <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[#E6EFEE] bg-white px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[10.5px] text-[#8A99A8]">
+      <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[12.5px] text-[#8A99A8] dark:text-foreground-muted">
           Showing {start} to {end} of {filtered.length} appointment
           {filtered.length === 1 ? "" : "s"}
         </p>
@@ -694,7 +694,7 @@ export function AppointmentsList({
             onClick={() => setPage((value) => Math.max(1, value - 1))}
             disabled={currentPage === 1}
             aria-label="Previous page"
-            className="grid h-7 w-7 place-items-center rounded-lg border border-[#E6EFEE] text-[#5B6B7C] transition hover:bg-[#F7FAFA] disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid h-7 w-7 place-items-center rounded-lg border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft size={13} />
           </button>
@@ -707,10 +707,10 @@ export function AppointmentsList({
               aria-label={`Page ${pageNumber}`}
               aria-current={currentPage === pageNumber ? "page" : undefined}
               className={cn(
-                "grid h-7 w-7 place-items-center rounded-lg text-[10.5px] font-semibold transition",
+                "grid h-7 w-7 place-items-center rounded-lg text-[12.5px] font-semibold transition",
                 currentPage === pageNumber
-                  ? "bg-[#0A9189] text-white"
-                  : "border border-[#E6EFEE] text-[#5B6B7C] hover:bg-[#F7FAFA]",
+                  ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                  : "border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
               )}
             >
               {pageNumber}
@@ -722,7 +722,7 @@ export function AppointmentsList({
             onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
             disabled={currentPage === totalPages}
             aria-label="Next page"
-            className="grid h-7 w-7 place-items-center rounded-lg border border-[#E6EFEE] text-[#5B6B7C] transition hover:bg-[#F7FAFA] disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid h-7 w-7 place-items-center rounded-lg border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight size={13} />
           </button>

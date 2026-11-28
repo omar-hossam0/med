@@ -64,13 +64,13 @@ export function WhyMedoraSection() {
                   as="li"
                   key={title}
                   y={20}
-                  className="flex items-start gap-3 rounded-xl border border-line bg-white/70 p-3.5 backdrop-blur-sm"
+                  className="flex items-start gap-3 rounded-xl border border-line bg-surface/80 p-3.5 backdrop-blur-sm"
                 >
                   <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-dark">
                     <Icon size={16} />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-navy">{title}</p>
+                    <p className="text-sm font-semibold text-foreground">{title}</p>
                     <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">
                       {text}
                     </p>

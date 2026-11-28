@@ -53,7 +53,7 @@ export function HeroSection() {
                 size="lg"
                 title="Jump to the How It Works section (demo video coming soon)"
               >
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-white">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground">
                   <Play
                     size={11}
                     className="translate-x-[1px]"
@@ -135,7 +135,7 @@ function DecorBackdrop() {
           strokeDasharray="2 6"
         />
       </svg>
-      <div className="pointer-events-none absolute inset-0 -z-10 opacity-50 [background-image:radial-gradient(rgba(0,127,116,0.08)_1px,transparent_1px)] [background-size:18px_18px]" />
+      <div className="pointer-events-none absolute inset-0 -z-10 opacity-50 [background-image:radial-gradient(rgba(0,127,116,0.08)_1px,transparent_1px)] [background-size:18px_18px] dark:[background-image:radial-gradient(rgba(50,213,196,0.12)_1px,transparent_1px)]" />
     </>
   );
 }

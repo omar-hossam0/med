@@ -57,18 +57,18 @@ export function AppointmentsTrendCard() {
   const leftPct = (xFor(active, n) / W) * 100;
 
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-white p-4">
+    <div className="min-w-0 rounded-2xl border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-[13px] font-semibold text-[#0F2D4A]">Appointments Overview</h3>
-          <p className="mt-0.5 text-[10.5px] text-[#7A8B9C]">
+          <h3 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Appointments Overview</h3>
+          <p className="mt-0.5 text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">
             Track appointment trends and clinic activity over time.
           </p>
         </div>
         <button
           type="button"
           onClick={() => comingSoon("Date range")}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-2 py-1 text-[10px] text-[#5B6B7C] transition hover:bg-surface-subtle"
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-2 py-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-hover dark:text-foreground-secondary"
         >
           Last 7 Days <ChevronDown size={11} />
         </button>
@@ -91,14 +91,14 @@ export function AppointmentsTrendCard() {
                 x2={W - PAD_R}
                 y1={yFor(t)}
                 y2={yFor(t)}
-                stroke="#EDF2F4"
+                className="stroke-[#EDF2F4] dark:stroke-[#2E5B4D]"
                 strokeWidth="1"
               />
               <text
                 x={PAD_L - 6}
                 y={yFor(t) + 3}
                 textAnchor="end"
-                className="fill-[#9AA9B8]"
+                className="fill-[#9AA9B8] dark:fill-[#BFD0C7]"
                 style={{ fontSize: 8 }}
               >
                 {t}
@@ -113,7 +113,7 @@ export function AppointmentsTrendCard() {
               x={xFor(i, n)}
               y={H - 6}
               textAnchor="middle"
-              className="fill-[#9AA9B8]"
+              className="fill-[#9AA9B8] dark:fill-[#BFD0C7]"
               style={{ fontSize: 8 }}
             >
               {d}
@@ -126,7 +126,7 @@ export function AppointmentsTrendCard() {
             x2={xFor(active, n)}
             y1={PAD_T}
             y2={PAD_T + PLOT_H}
-            stroke="#CBD5E1"
+            className="stroke-[#CBD5E1] dark:stroke-[#467063]"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -143,7 +143,7 @@ export function AppointmentsTrendCard() {
                     cx={p.x}
                     cy={p.y}
                     r={i === active ? 3.4 : 2.2}
-                    fill="#fff"
+                    className="fill-white dark:fill-[#1F4238]"
                     stroke={s.color}
                     strokeWidth="1.8"
                   />
@@ -155,16 +155,16 @@ export function AppointmentsTrendCard() {
 
         {/* tooltip */}
         <div
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-line bg-white px-2.5 py-1.5 shadow-pop"
+          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 shadow-pop"
           style={{ left: `${Math.min(84, Math.max(16, leftPct))}%` }}
         >
-          <p className="text-[9px] font-semibold text-[#0F2D4A]">{trendDays[active]}, 2026</p>
+          <p className="text-[11.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{trendDays[active]}, 2026</p>
           <div className="mt-1 space-y-0.5">
             {trendSeries.map((s) => (
-              <div key={s.key} className="flex items-center gap-1 text-[8.5px] text-[#5B6B7C]">
+              <div key={s.key} className="flex items-center gap-1 text-[10px] text-[#5B6B7C] dark:text-foreground-secondary">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.color }} />
                 {s.label}
-                <span className="ml-auto font-semibold text-[#0F2D4A]">{s.data[active]}</span>
+                <span className="ml-auto font-semibold text-[#0F2D4A] dark:text-foreground">{s.data[active]}</span>
               </div>
             ))}
           </div>
@@ -174,7 +174,7 @@ export function AppointmentsTrendCard() {
       {/* legend */}
       <div className="mt-2 flex flex-wrap items-center gap-3">
         {trendSeries.map((s) => (
-          <span key={s.key} className="flex items-center gap-1.5 text-[10px] text-[#5B6B7C]">
+          <span key={s.key} className="flex items-center gap-1.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
             <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
             {s.label}
           </span>
@@ -200,16 +200,16 @@ export function DepartmentDonutCard() {
   });
 
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-white p-4">
+    <div className="min-w-0 rounded-2xl border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-[13px] font-semibold text-[#0F2D4A]">Appointments by Department</h3>
-          <p className="mt-0.5 text-[10.5px] text-[#7A8B9C]">Distribution of today&apos;s appointments.</p>
+          <h3 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Appointments by Department</h3>
+          <p className="mt-0.5 text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">Distribution of today&apos;s appointments.</p>
         </div>
         <button
           type="button"
           onClick={() => comingSoon("Department filter")}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-2 py-1 text-[10px] text-[#5B6B7C] transition hover:bg-surface-subtle"
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-2 py-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-hover dark:text-foreground-secondary"
         >
           Today <ChevronDown size={11} />
         </button>
@@ -241,19 +241,19 @@ export function DepartmentDonutCard() {
             </g>
           </svg>
           <div className="absolute inset-0 grid place-content-center text-center">
-            <span className="text-[19px] font-bold leading-none text-[#0F2D4A]">
+            <span className="text-[19px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
               {departmentTotal}
             </span>
-            <span className="mt-0.5 text-[9px] text-[#7A8B9C]">Total</span>
+            <span className="mt-0.5 text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">Total</span>
           </div>
         </div>
 
         <ul className="min-w-0 flex-1 space-y-1">
           {departments.map((d) => (
-            <li key={d.label} className="flex items-center gap-1.5 text-[9.5px]">
+            <li key={d.label} className="flex items-center gap-1.5 text-[12px]">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: d.color }} />
-              <span className="truncate text-[#5B6B7C]">{d.label}</span>
-              <span className="ml-auto font-semibold text-[#0F2D4A]">{d.percent}%</span>
+              <span className="truncate text-[#5B6B7C] dark:text-foreground-secondary">{d.label}</span>
+              <span className="ml-auto font-semibold text-[#0F2D4A] dark:text-foreground">{d.percent}%</span>
             </li>
           ))}
         </ul>

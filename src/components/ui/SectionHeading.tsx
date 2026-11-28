@@ -47,7 +47,7 @@ export function SectionHeading({
       )}
       {title && (
         <StaggerItem y={26}>
-          <h2 className={cn("h-section font-bold text-navy", titleClassName)}>
+          <h2 className={cn("h-section font-bold text-foreground", titleClassName)}>
             {title}
           </h2>
         </StaggerItem>

@@ -74,7 +74,7 @@ function Modal({
         tabIndex={-1}
         aria-label="Close dialog"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-[#0F2D4A]/35"
+        className="absolute inset-0 cursor-default bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/35"
       />
       <div
         ref={panelRef}
@@ -82,17 +82,17 @@ function Modal({
         aria-modal="true"
         aria-labelledby="rx-dialog-title"
         className={cn(
-          "relative flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)] sm:rounded-2xl",
+          "relative flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-surface shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)] sm:rounded-2xl",
           width,
         )}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-[#EDF3F3] px-4 py-3">
+        <header className="flex items-start justify-between gap-3 border-b border-[#EDF3F3] dark:border-border px-4 py-3">
           <div className="min-w-0">
-            <h2 id="rx-dialog-title" className="text-[12.5px] font-semibold text-[#0F2D4A]">
+            <h2 id="rx-dialog-title" className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 text-[9.5px] leading-relaxed text-[#7187A6]">{description}</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-[#7187A6] dark:text-foreground-muted">{description}</p>
             ) : null}
           </div>
           <button
@@ -100,7 +100,7 @@ function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[#5B6B7C] transition hover:bg-[#F1F6F6] hover:text-[#0F2D4A]"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[#F1F6F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
             <X size={15} aria-hidden />
           </button>
@@ -109,7 +109,7 @@ function Modal({
         <div className="flex-1 overflow-y-auto px-4 py-3">{children}</div>
 
         {footer ? (
-          <footer className="flex items-center justify-end gap-2 border-t border-[#EDF3F3] px-4 py-3">
+          <footer className="flex items-center justify-end gap-2 border-t border-[#EDF3F3] dark:border-border px-4 py-3">
             {footer}
           </footer>
         ) : null}
@@ -158,7 +158,7 @@ export function PrescriptionPickerDialog({
   return (
     <Modal title={title} description={description} onClose={onClose}>
       {prescriptions.length === 0 ? (
-        <p className="py-6 text-center text-[10.5px] text-[#7187A6]">{emptyMessage}</p>
+        <p className="py-6 text-center text-[12.5px] text-[#7187A6] dark:text-foreground-muted">{emptyMessage}</p>
       ) : (
         <>
           <label className="relative block">
@@ -166,19 +166,19 @@ export function PrescriptionPickerDialog({
             <Search
               size={13}
               aria-hidden
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA9B8]"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA9B8] dark:text-foreground-muted"
             />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search prescriptions…"
-              className="h-8 w-full rounded-lg border border-[#E6EFEE] bg-white pl-8 pr-2 text-[10.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+              className="h-8 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface pl-8 pr-2 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
             />
           </label>
 
-          <ul className="mt-2 divide-y divide-[#F2F7F7] overflow-hidden rounded-xl border border-[#EDF3F3]">
+          <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border overflow-hidden rounded-xl border border-[#EDF3F3] dark:border-border">
             {results.length === 0 ? (
-              <li className="px-3 py-6 text-center text-[10px] text-[#8A9AAA]">No matches</li>
+              <li className="px-3 py-6 text-center text-[12px] text-[#8A9AAA] dark:text-foreground-muted">No matches</li>
             ) : (
               results.map((prescription) => {
                 const { doctor } = getPrescriptionMeta(prescription);
@@ -187,16 +187,16 @@ export function PrescriptionPickerDialog({
                     <button
                       type="button"
                       onClick={() => onSelect(prescription)}
-                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-[#F7FCFB]"
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
                     >
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#0A9189]">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
                         <Pill size={13} aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[11px] font-semibold text-[#0F2D4A]">
+                        <span className="block truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                           {prescription.title}
                         </span>
-                        <span className="block truncate text-[9px] text-[#8A9AAA]">
+                        <span className="block truncate text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
                           {doctor?.name ?? "Medora care team"} ·{" "}
                           {formatPrescriptionDate(prescription.date)}
                         </span>
@@ -245,11 +245,11 @@ export function ScheduleDialog({
       width="max-w-[480px]"
     >
       {slots.length === 0 ? (
-        <p className="py-6 text-center text-[10.5px] text-[#7187A6]">
+        <p className="py-6 text-center text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
           No scheduled times are recorded for your active medications.
         </p>
       ) : (
-        <ul className="divide-y divide-[#F2F7F7] overflow-hidden rounded-xl border border-[#EDF3F3]">
+        <ul className="divide-y divide-[#F2F7F7] dark:divide-border overflow-hidden rounded-xl border border-[#EDF3F3] dark:border-border">
           {slots.map((slot) => {
             const on = reminderIds.includes(slot.medication.id);
             return (
@@ -257,15 +257,15 @@ export function ScheduleDialog({
                 key={`${slot.medication.id}-${slot.time}`}
                 className="flex items-center gap-2.5 px-3 py-2.5"
               >
-                <span className="inline-flex w-[62px] shrink-0 items-center gap-1 text-[9.5px] font-semibold text-[#0A9189]">
+                <span className="inline-flex w-[62px] shrink-0 items-center gap-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
                   <Clock size={11} aria-hidden />
                   {formatTime12h(slot.time)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] font-semibold text-[#0F2D4A]">
+                  <span className="block truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     {slot.medication.name}
                   </span>
-                  <span className="block truncate text-[9px] text-[#8A9AAA]">
+                  <span className="block truncate text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
                     {slot.medication.dosage}
                   </span>
                 </span>
@@ -276,10 +276,10 @@ export function ScheduleDialog({
                     onClick={() => onToggleReminder(slot.medication.id)}
                     aria-pressed={on}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-semibold transition",
+                      "inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11.5px] font-semibold transition",
                       on
-                        ? "border-[#0A9189] bg-[#0A9189] text-white"
-                        : "border-[#E6EFEE] bg-white text-[#5B6B7C] hover:border-[#BFE8E2] hover:text-[#0A9189]",
+                        ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                        : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
                     )}
                   >
                     {on ? <Check size={10} aria-hidden /> : null}
@@ -337,7 +337,7 @@ export function AddMedicationDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[#E6EFEE] bg-white px-3 py-2 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+            className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
           >
             Cancel
           </button>
@@ -353,7 +353,7 @@ export function AddMedicationDialog({
                 startDate,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A9189] px-3 py-2 text-[10.5px] font-semibold text-white transition hover:bg-[#088078] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3 py-2 text-[12.5px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#088078] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CalendarPlus size={13} aria-hidden />
             Add medication
@@ -368,7 +368,7 @@ export function AddMedicationDialog({
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="e.g. Vitamin C 500 mg"
-            className="h-8 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[10.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+            className="h-8 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
           />
         </Field>
 
@@ -378,7 +378,7 @@ export function AddMedicationDialog({
             value={strength}
             onChange={(event) => setStrength(event.target.value)}
             placeholder="e.g. 500 mg"
-            className="h-8 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[10.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+            className="h-8 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
           />
         </Field>
 
@@ -388,7 +388,7 @@ export function AddMedicationDialog({
               id="add-med-frequency"
               value={frequency}
               onChange={(event) => setFrequency(event.target.value)}
-              className="h-8 w-full rounded-lg border border-[#E6EFEE] bg-white px-2 text-[10.5px] text-[#0F2D4A] outline-none transition focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+              className="h-8 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
             >
               {FREQUENCY_OPTIONS.map((option) => (
                 <option key={option} value={option}>
@@ -404,12 +404,12 @@ export function AddMedicationDialog({
               type="date"
               value={startDate}
               onChange={(event) => setStartDate(event.target.value)}
-              className="h-8 w-full rounded-lg border border-[#E6EFEE] bg-white px-2 text-[10.5px] text-[#0F2D4A] outline-none transition focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+              className="h-8 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
             />
           </Field>
         </div>
 
-        <p className="rounded-lg border border-[#FFF0D2] bg-[#FFF9EE] p-2.5 text-[9.5px] leading-relaxed text-[#8A5B0B]">
+        <p className="rounded-lg border border-[#FFF0D2] bg-[#FFF9EE] dark:bg-[#D98A0B]/10 p-2.5 text-[12px] leading-relaxed text-[#8A5B0B] dark:text-[#FCD34D]">
           Demo behaviour: the medication is kept in this page only and is not saved to your medical
           record. Medora has no endpoint for patient-reported medications yet.
         </p>
@@ -429,7 +429,7 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1 block text-[9.5px] font-semibold text-[#5B6B7C]">
+      <label htmlFor={htmlFor} className="mb-1 block text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">
         {label}
       </label>
       {children}

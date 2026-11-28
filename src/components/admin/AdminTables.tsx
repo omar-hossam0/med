@@ -8,13 +8,13 @@ import { useComingSoon } from "./ComingSoon";
 export function RecentAppointmentsTable() {
   const comingSoon = useComingSoon();
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-white p-4">
+    <div className="min-w-0 rounded-2xl border border-line bg-white dark:bg-surface p-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold text-[#0F2D4A]">Recent Appointments</h3>
+        <h3 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Recent Appointments</h3>
         <button
           type="button"
           onClick={() => comingSoon("All appointments")}
-          className="text-[10.5px] font-semibold text-[#0A9189] hover:underline"
+          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
         >
           See All
         </button>
@@ -27,7 +27,7 @@ export function RecentAppointmentsTable() {
               {["Patient", "Doctor", "Time", "Type", "Status"].map((h) => (
                 <th
                   key={h}
-                  className="pb-2 pr-2 text-[9px] font-semibold uppercase tracking-wide text-[#9AA9B8]"
+                  className="pb-2 pr-2 text-[11.5px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted"
                 >
                   {h}
                 </th>
@@ -37,18 +37,18 @@ export function RecentAppointmentsTable() {
           </thead>
           <tbody className="divide-y divide-line/70">
             {recentAppointments.map((a) => (
-              <tr key={a.id} className="text-[11px]">
+              <tr key={a.id} className="text-[12px]">
                 <td className="py-2 pr-2">
                   <div className="flex items-center gap-1.5">
                     <Avatar name={a.patient} size={22} />
-                    <span className="whitespace-nowrap font-medium text-[#0F2D4A]">
+                    <span className="whitespace-nowrap font-medium text-[#0F2D4A] dark:text-foreground">
                       {a.patient}
                     </span>
                   </div>
                 </td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C]">{a.doctor}</td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C]">{a.time}</td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C]">{a.type}</td>
+                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.doctor}</td>
+                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.time}</td>
+                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.type}</td>
                 <td className="py-2 pr-2">
                   <StatusPill status={a.status} />
                 </td>
@@ -57,7 +57,7 @@ export function RecentAppointmentsTable() {
                     type="button"
                     onClick={() => comingSoon("Row actions")}
                     aria-label={`Actions for ${a.patient}`}
-                    className="grid h-6 w-6 place-items-center rounded-md text-ink-muted transition hover:bg-surface-subtle hover:text-navy"
+                    className="grid h-6 w-6 place-items-center rounded-md text-ink-muted transition hover:bg-surface-subtle hover:text-navy dark:hover:text-foreground"
                   >
                     <MoreHorizontal size={14} />
                   </button>
@@ -74,13 +74,13 @@ export function RecentAppointmentsTable() {
 export function RecentUsersTable() {
   const comingSoon = useComingSoon();
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-white p-4">
+    <div className="min-w-0 rounded-2xl border border-line bg-white dark:bg-surface p-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold text-[#0F2D4A]">Recent Users</h3>
+        <h3 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Recent Users</h3>
         <button
           type="button"
           onClick={() => comingSoon("User directory")}
-          className="text-[10.5px] font-semibold text-[#0A9189] hover:underline"
+          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
         >
           See All
         </button>
@@ -93,7 +93,7 @@ export function RecentUsersTable() {
               {["Name", "Role", "Created At", "Status"].map((h) => (
                 <th
                   key={h}
-                  className="pb-2 pr-2 text-[9px] font-semibold uppercase tracking-wide text-[#9AA9B8]"
+                  className="pb-2 pr-2 text-[11.5px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted"
                 >
                   {h}
                 </th>
@@ -103,15 +103,15 @@ export function RecentUsersTable() {
           </thead>
           <tbody className="divide-y divide-line/70">
             {recentUsers.map((u) => (
-              <tr key={u.id} className="text-[11px]">
+              <tr key={u.id} className="text-[12px]">
                 <td className="py-2 pr-2">
                   <div className="flex items-center gap-1.5">
                     <Avatar name={u.name} size={22} />
-                    <span className="whitespace-nowrap font-medium text-[#0F2D4A]">{u.name}</span>
+                    <span className="whitespace-nowrap font-medium text-[#0F2D4A] dark:text-foreground">{u.name}</span>
                   </div>
                 </td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C]">{u.role}</td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C]">{u.created}</td>
+                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{u.role}</td>
+                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{u.created}</td>
                 <td className="py-2 pr-2">
                   <StatusPill status={u.status} />
                 </td>
@@ -120,7 +120,7 @@ export function RecentUsersTable() {
                     type="button"
                     onClick={() => comingSoon("Row actions")}
                     aria-label={`Actions for ${u.name}`}
-                    className="grid h-6 w-6 place-items-center rounded-md text-ink-muted transition hover:bg-surface-subtle hover:text-navy"
+                    className="grid h-6 w-6 place-items-center rounded-md text-ink-muted transition hover:bg-surface-subtle hover:text-navy dark:hover:text-foreground"
                   >
                     <MoreHorizontal size={14} />
                   </button>

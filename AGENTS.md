@@ -107,3 +107,17 @@ AI agents are **internal service workflows**, not additional human Roles in `rol
 6. Report modified files, verified outcomes, unverified assumptions, pending decisions and next safe actions.
 
 **Important:** General rules in this file do not authorize building all modules. The user's current task defines what may actually be changed. Clinical safety and non-destructive data handling always apply.
+
+## 11. Permanent frontend dual-theme requirement
+
+Every new Medora frontend page, component, modal, drawer, tab, table, chart, input and interaction must support **both** global themes by default: Light Mode and the Soft Dark Teal Dark Mode.
+
+When creating or changing a component:
+
+1. Use the existing semantic theme tokens in `src/app/globals.css` and `tailwind.config.ts`; never hardcode a competing palette or add a second ThemeProvider.
+2. Verify Light Mode (default) and Dark Mode (`data-theme="dark"`) in the running application.
+3. Check every meaningful text colour, icon, border, placeholder, disabled state, hover/focus/selected state, badge and overlay for WCAG AA contrast.
+4. Keep the existing Medora layouts, typography and clinical workflow logic unchanged.
+5. Prefer centralized token or shared-component fixes over page-specific overrides.
+
+Do not defer Dark Mode correction to a separate later task. A component that only works in one theme is incomplete.

@@ -34,19 +34,19 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  Completed: "bg-[#E9F9EF] text-[#1E9E56]",
-  "In Progress": "bg-[#EFF4FF] text-[#3B6EF6]",
-  Upcoming: "bg-[#FFF6E5] text-[#C77A0A]",
-  Cancelled: "bg-[#FDECEF] text-[#E5484D]",
-  Active: "bg-[#E9F9EF] text-[#1E9E56]",
-  Pending: "bg-[#FFF6E5] text-[#C77A0A]",
+  Completed: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  "In Progress": "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
+  Upcoming: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  Cancelled: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
+  Active: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  Pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
 };
 
 export function StatusPill({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold",
+        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold",
         STATUS_STYLES[status] ?? "bg-surface-subtle text-ink-secondary",
       )}
     >

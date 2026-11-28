@@ -113,7 +113,7 @@ export function LabResultsModule() {
 
       <LabResultsSummary counts={counts} />
 
-      <section className="rounded-2xl border border-[#E6EFEE] bg-white p-3 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
+      <section className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
         <LabResultsFilterBar
           search={search}
           onSearch={setSearch}
@@ -139,7 +139,7 @@ export function LabResultsModule() {
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="rounded-lg border border-[#E6EFEE] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#0A9189] transition-[background-color,border-color] duration-150 hover:border-[#BFE8E2] hover:bg-[#F7FCFB]"
+                    className="rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition-[background-color,border-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     Clear filters
                   </button>
@@ -155,7 +155,7 @@ export function LabResultsModule() {
           )}
         </div>
 
-        <p className="mt-2 text-[9px] leading-relaxed text-[#9AA9B8]">
+        <p className="mt-2 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
           Results are reported by the laboratory and cannot be edited. Status badges show the
           laboratory flag only, not a diagnosis.
         </p>

@@ -56,13 +56,13 @@ export function Avatar({
 
 /* ---------------- Status badge ---------------- */
 const STATUS_STYLES: Record<string, string> = {
-  Upcoming: "bg-[#E6FAF7] text-[#0A9189]",
-  Completed: "bg-[#EFF4FF] text-[#3B6EF6]",
-  Cancelled: "bg-[#FDECEF] text-[#E5484D]",
-  Pending: "bg-[#FFF6E5] text-[#C77A0A]",
-  Normal: "bg-[#E9F9EF] text-[#1E9E56]",
-  "Slightly High": "bg-[#FFF6E5] text-[#C77A0A]",
-  High: "bg-[#FDECEF] text-[#E5484D]",
+  Upcoming: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark dark:bg-primary dark:bg-primary/20 dark:text-[#A7F3D0]",
+  Completed: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-[#3B6EF6]/20 dark:text-[#CFFAFE]",
+  Cancelled: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
+  Pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#C77A0A]/20 dark:text-[#FCD34D]",
+  Normal: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0] dark:bg-[#1E9E56]/20 dark:text-[#A7F3D0]",
+  "Slightly High": "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#C77A0A]/20 dark:text-[#FCD34D]",
+  High: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
 };
 
 export function StatusBadge({
@@ -76,8 +76,8 @@ export function StatusBadge({
     <span
       className={cn(
         "inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-semibold",
-        size === "md" ? "px-2.5 py-1 text-[10.5px]" : "px-2 py-0.5 text-[9.5px]",
-        STATUS_STYLES[status] ?? "bg-surface-subtle text-ink-secondary",
+        size === "md" ? "px-2.5 py-1 text-[12.5px]" : "px-2 py-0.5 text-[12px]",
+        STATUS_STYLES[status] ?? "bg-surface-muted text-foreground-secondary",
       )}
     >
       {status}

@@ -37,21 +37,21 @@ export function PatientsToolbar({
         <Search
           size={15}
           aria-hidden
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A8CA0]"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A8CA0] dark:text-foreground-muted"
         />
         <input
           value={search}
           onChange={(event) => onSearch(event.target.value)}
           placeholder="Search for patients by name, MRN, phone, or condition..."
           aria-label="Search patients"
-          className="h-10 w-full rounded-full border border-[#E6EFEE] bg-white pl-10 pr-9 text-[11.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#A8B6C4] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+          className="h-10 w-full rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface pl-10 pr-9 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#A8B6C4] dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
         />
         {search ? (
           <button
             type="button"
             onClick={() => onSearch("")}
             aria-label="Clear search"
-            className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-[#7A8CA0] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+            className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
             <X size={13} />
           </button>
@@ -64,10 +64,10 @@ export function PatientsToolbar({
           onClick={onTogglePanel}
           aria-expanded={panelOpen}
           className={cn(
-            "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[11.5px] font-semibold transition",
+            "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[12.5px] font-semibold transition",
             panelOpen || count > 0
-              ? "bg-[#0A9189] text-white shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78]"
-              : "border border-[#E6EFEE] bg-white text-[#0F2D4A] hover:border-[#BFE8E2] hover:text-[#0A9189]",
+              ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78] dark:hover:bg-primary-hover"
+              : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
           )}
         >
           <SlidersHorizontal size={14} aria-hidden />
@@ -78,7 +78,7 @@ export function PatientsToolbar({
           type="button"
           onClick={onAddPatient}
           title="Patient registration is handled by the reception desk"
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#0A9189] px-4 text-[11.5px] font-semibold text-white shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78]"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#0A9189] dark:bg-primary px-4 text-[12.5px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
         >
           <UserPlus size={14} aria-hidden />
           Add Patient
@@ -119,7 +119,7 @@ export function PatientFilterChips({
       <button
         type="button"
         onClick={onClearAll}
-        className="ml-auto rounded-full border border-[#E6EFEE] bg-white px-3 py-1.5 text-[10.5px] font-semibold text-[#0F2D4A] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+        className="ml-auto rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
       >
         Clear All
       </button>
@@ -129,7 +129,7 @@ export function PatientFilterChips({
 
 function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] px-2.5 py-1.5 text-[10.5px] font-medium text-[#0A9189]">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1.5 text-[12.5px] font-medium text-[#0A9189] dark:text-primary-dark">
       {label}
       <button
         type="button"
@@ -195,36 +195,36 @@ export function PatientFilterPanel({
       ref={panelRef}
       role="dialog"
       aria-label="Filter patients"
-      className="absolute right-0 top-[calc(100%+8px)] z-30 max-h-[calc(100vh-140px)] w-[290px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-2xl border border-[#E6EFEE] bg-white p-3.5 shadow-[0_24px_60px_-30px_rgba(15,45,74,0.45)]"
+      className="absolute right-0 top-[calc(100%+8px)] z-30 max-h-[calc(100vh-140px)] w-[290px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3.5 shadow-[0_24px_60px_-30px_rgba(15,45,74,0.45)]"
     >
       <div className="flex items-center justify-between">
-        <p className="text-[11.5px] font-semibold text-[#0F2D4A]">Filter Patients</p>
+        <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Filter Patients</p>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close filters"
-          className="grid h-6 w-6 place-items-center rounded-lg text-[#7A8CA0] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+          className="grid h-6 w-6 place-items-center rounded-lg text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
         >
           <X size={13} />
         </button>
       </div>
 
       <div className="mt-3.5">
-        <p className="text-[10px] font-semibold text-[#33475B]">Primary Condition</p>
+        <p className="text-[12px] font-semibold text-[#33475B] dark:text-foreground">Primary Condition</p>
         <div className="mt-2 space-y-1.5">
           {CONDITION_GROUPS.map((group) => {
             const checked = draft.conditions.includes(group);
             return (
               <label
                 key={group}
-                className="flex cursor-pointer items-center gap-2 text-[11px] text-[#33475B]"
+                className="flex cursor-pointer items-center gap-2 text-[12px] text-[#33475B] dark:text-foreground"
               >
                 <span
                   className={cn(
                     "grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[4px] border transition",
                     checked
-                      ? "border-[#0A9189] bg-[#0A9189] text-white"
-                      : "border-[#D5E3E2] bg-white text-transparent",
+                      ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                      : "border-[#D5E3E2] bg-white dark:bg-surface text-transparent",
                   )}
                 >
                   <Check size={10} aria-hidden strokeWidth={3} />
@@ -245,8 +245,8 @@ export function PatientFilterPanel({
 
       <div className="mt-4">
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-semibold text-[#33475B]">Age Range</p>
-          <span className="rounded-full bg-[#EAFBF7] px-2.5 py-1 text-[10px] font-semibold text-[#0A9189]">
+          <p className="text-[12px] font-semibold text-[#33475B] dark:text-foreground">Age Range</p>
+          <span className="rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
             {draft.ageMin} – {draft.ageMax} years
           </span>
         </div>
@@ -258,19 +258,19 @@ export function PatientFilterPanel({
       </div>
 
       <div className="mt-4">
-        <p className="text-[10px] font-semibold text-[#33475B]">Gender</p>
+        <p className="text-[12px] font-semibold text-[#33475B] dark:text-foreground">Gender</p>
         <div className="mt-2 flex items-center gap-3">
           {(["All", "Male", "Female"] as const).map((value) => (
             <label
               key={value}
-              className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#33475B]"
+              className="flex cursor-pointer items-center gap-1.5 text-[12px] text-[#33475B] dark:text-foreground"
             >
               <span
                 className={cn(
                   "grid h-[15px] w-[15px] shrink-0 place-items-center rounded-full border transition",
                   draft.gender === value
-                    ? "border-[#0A9189] bg-[#0A9189] text-white"
-                    : "border-[#D5E3E2] bg-white text-transparent",
+                    ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                    : "border-[#D5E3E2] bg-white dark:bg-surface text-transparent",
                 )}
               >
                 <Check size={9} aria-hidden strokeWidth={4} />
@@ -296,7 +296,7 @@ export function PatientFilterPanel({
             setDraft(EMPTY_PATIENT_FILTERS);
             onClearAll();
           }}
-          className="h-9 flex-1 rounded-xl border border-[#E6EFEE] bg-white text-[10.5px] font-semibold text-[#0F2D4A] transition hover:bg-[#F8FCFB]"
+          className="h-9 flex-1 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
         >
           Clear All
         </button>
@@ -306,7 +306,7 @@ export function PatientFilterPanel({
             onApply(draft);
             onClose();
           }}
-          className="h-9 flex-1 rounded-xl bg-[#0A9189] text-[10.5px] font-semibold text-white transition hover:bg-[#087F78]"
+          className="h-9 flex-1 rounded-xl bg-[#0A9189] dark:bg-primary text-[12.5px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
         >
           Apply Filters
         </button>
@@ -336,13 +336,13 @@ function AgeRange({
   const right = 100 - ((max - AGE_MIN) / span) * 100;
 
   const thumb =
-    "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-[15px] [&::-webkit-slider-thumb]:w-[15px] [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-[#0A9189] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_1px_4px_rgba(15,45,74,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-[15px] [&::-moz-range-thumb]:w-[15px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-[#0A9189] [&::-moz-range-thumb]:bg-white";
+    "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-[15px] [&::-webkit-slider-thumb]:w-[15px] [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-[#0A9189] dark:border-primary [&::-webkit-slider-thumb]:bg-white dark:bg-surface [&::-webkit-slider-thumb]:shadow-[0_1px_4px_rgba(15,45,74,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-[15px] [&::-moz-range-thumb]:w-[15px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-[#0A9189] dark:border-primary [&::-moz-range-thumb]:bg-white dark:bg-surface";
 
   return (
     <div className="relative mt-3.5 h-4">
-      <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-[#E6EFEE]" />
+      <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-[#E6EFEE] dark:bg-border" />
       <span
-        className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-[#0A9189]"
+        className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-[#0A9189] dark:bg-primary"
         style={{ left: `${left}%`, right: `${right}%` }}
       />
       <input

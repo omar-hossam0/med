@@ -31,13 +31,13 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
   if (!trend) {
     return (
       <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] text-[#0A9189]">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
           <TrendingUp size={22} aria-hidden />
         </span>
-        <h3 className="mt-3 text-[13px] font-semibold text-[#0F2D4A]">
+        <h3 className="mt-3 text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">
           No previous results available for comparison
         </h3>
-        <p className="mt-1 max-w-sm text-[10.5px] leading-relaxed text-[#7187A6]">
+        <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#7187A6] dark:text-foreground-muted">
           This test has no recorded history yet, so there is no trend to display.
         </p>
       </div>
@@ -45,14 +45,14 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
   }
 
   return (
-    <div className="rounded-xl border border-[#EDF3F3] bg-white p-3">
+    <div className="rounded-xl border border-[#EDF3F3] dark:border-border bg-white dark:bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="min-w-0 flex-1 sm:max-w-[220px]">
           <span className="sr-only">Select a test component</span>
           <select
             value={trendIndex}
             onChange={(event) => setTrendIndex(Number(event.target.value))}
-            className="h-8 w-full rounded-lg border border-[#E6EFEE] bg-white px-2 text-[10.5px] font-semibold text-[#0F2D4A] outline-none transition-[border-color,box-shadow] duration-150 hover:border-[#CFE3E0] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/15"
+            className="h-8 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground outline-none transition-[border-color,box-shadow] duration-150 hover:border-[#CFE3E0] dark:hover:border-primary/50 dark:border-border focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
           >
             {trends.map((option, index) => (
               <option key={option.label} value={index}>
@@ -72,10 +72,10 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
                 aria-pressed={active}
                 onClick={() => setRange(option)}
                 className={cn(
-                  "rounded-lg px-2.5 py-1 text-[9.5px] font-semibold transition-[background-color,color,border-color] duration-150",
+                  "rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-[background-color,color,border-color] duration-150",
                   active
-                    ? "bg-[#0A9189] text-white"
-                    : "border border-[#E6EFEE] bg-white text-[#5B6B7C] hover:border-[#BFE8E2] hover:text-[#0A9189]",
+                    ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                    : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
                 )}
               >
                 {option}
@@ -86,25 +86,25 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
       </div>
 
       {points.length === 0 ? (
-        <div className="mt-3 rounded-lg border border-dashed border-[#E6EFEE] bg-[#FBFDFD] px-3 py-8 text-center">
-          <p className="text-[10.5px] font-semibold text-[#0F2D4A]">
+        <div className="mt-3 rounded-lg border border-dashed border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted px-3 py-8 text-center">
+          <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
             No measurements in the last {range === "3M" ? "3 months" : range === "6M" ? "6 months" : "year"}
           </p>
-          <p className="mt-1 text-[9.5px] text-[#7187A6]">Try a wider time range.</p>
+          <p className="mt-1 text-[12px] text-[#7187A6] dark:text-foreground-muted">Try a wider time range.</p>
         </div>
       ) : (
         <>
           <TrendPlot trend={trend} points={points} />
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F2F7F7] pt-2">
-            <span className="inline-flex items-center gap-1.5 text-[9.5px] text-[#7187A6]">
-              <Activity size={11} aria-hidden className="text-[#0A9189]" />
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F2F7F7] dark:border-border pt-2">
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">
+              <Activity size={11} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
               {points.length} measurement{points.length === 1 ? "" : "s"} in this range
             </span>
             {latest ? (
-              <span className="text-[9.5px] text-[#7187A6]">
+              <span className="text-[12px] text-[#7187A6] dark:text-foreground-muted">
                 Latest{" "}
-                <strong className="text-[10.5px] font-semibold text-[#0F2D4A]">
+                <strong className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   {latest.value} {trend.unit}
                 </strong>{" "}
                 · {formatLabDate(latest.date)}
@@ -115,7 +115,7 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
       )}
 
       {points.length === 1 ? (
-        <p className="mt-2 text-[9px] leading-relaxed text-[#9AA9B8]">
+        <p className="mt-2 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
           Only one measurement falls in this range, so there is no line to compare yet.
         </p>
       ) : null}
@@ -188,10 +188,10 @@ function TrendPlot({ trend, points }: { trend: LabTrend; points: LabTrend["point
             x2={width - padding.right}
             y1={y(tick)}
             y2={y(tick)}
-            stroke="#EDF3F3"
+            className="stroke-[#EDF3F3] dark:stroke-[#2E5B4D]"
             strokeWidth="1"
           />
-          <text x={padding.left - 8} y={y(tick) + 3} textAnchor="end" fill="#9AA9B8" fontSize="8">
+          <text x={padding.left - 8} y={y(tick) + 3} textAnchor="end" className="fill-[#9AA9B8] dark:fill-[#BFD0C7]" fontSize="8">
             {tick.toFixed(1)}
           </text>
         </g>
@@ -203,7 +203,7 @@ function TrendPlot({ trend, points }: { trend: LabTrend; points: LabTrend["point
         <path
           d={line}
           fill="none"
-          stroke="#0A9189"
+          className="stroke-[#0A9189] dark:stroke-[#10B981]"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -212,8 +212,8 @@ function TrendPlot({ trend, points }: { trend: LabTrend; points: LabTrend["point
 
       {points.map((point, index) => (
         <g key={point.date}>
-          <circle cx={x(index)} cy={y(point.value)} r="3.4" fill="#0A9189" stroke="#fff" strokeWidth="1.6" />
-          <text x={x(index)} y={height - 8} textAnchor="middle" fill="#9AA9B8" fontSize="8">
+          <circle cx={x(index)} cy={y(point.value)} r="3.4" className="fill-[#0A9189] stroke-white dark:fill-[#10B981] dark:stroke-[#1F4238]" strokeWidth="1.6" />
+          <text x={x(index)} y={height - 8} textAnchor="middle" className="fill-[#9AA9B8] dark:fill-[#BFD0C7]" fontSize="8">
             {formatShortMonth(point.date)}
           </text>
         </g>
@@ -227,13 +227,13 @@ function TrendPlot({ trend, points }: { trend: LabTrend; points: LabTrend["point
             width={badgeWidth}
             height="18"
             rx="5"
-            fill="#0A9189"
+            className="fill-[#0A9189] dark:fill-[#0B7A5B]"
           />
           <text
             x={badgeX + badgeWidth / 2}
             y={lastY + 3}
             textAnchor="middle"
-            fill="#ffffff"
+            className="fill-white"
             fontSize="8"
             fontWeight="600"
           >
@@ -241,7 +241,7 @@ function TrendPlot({ trend, points }: { trend: LabTrend; points: LabTrend["point
           </text>
         </g>
       ) : (
-        <text x={lastX} y={lastY - 10} textAnchor="middle" fill="#0F2D4A" fontSize="8.5" fontWeight="600">
+        <text x={lastX} y={lastY - 10} textAnchor="middle" className="fill-[#0F2D4A] dark:fill-[#F4FAFA]" fontSize="8.5" fontWeight="600">
           {points[lastIndex].value} {trend.unit}
         </text>
       )}

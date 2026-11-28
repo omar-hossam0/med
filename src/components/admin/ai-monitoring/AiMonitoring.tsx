@@ -132,12 +132,12 @@ export function AiMonitoring() {
       <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2D4A]">
+            <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground">
               AI Reports Monitoring
             </h1>
             <DemoChip />
           </div>
-          <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-[#7A8B9C]">
+          <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">
             Monitor AI-generated medical reports, track processing status, and ensure smooth
             operation of the AI system.
           </p>
@@ -156,7 +156,7 @@ export function AiMonitoring() {
             type="button"
             onClick={exportReport}
             title="Download nonclinical operational metrics as a demo CSV"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#087F78] focus-visible:ring-2 focus-visible:ring-[#0A9189]/30"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-sm transition hover:bg-[#087F78] dark:hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-[#0A9189]/30"
           >
             <Download size={14} />
             Export Report
@@ -221,7 +221,7 @@ export function AiMonitoring() {
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-[200] -translate-x-1/2 rounded-full bg-[#0F2D4A] px-4 py-2 text-[11.5px] font-medium text-white shadow-pop"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-[200] -translate-x-1/2 rounded-full bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong px-4 py-2 text-[12.5px] font-medium text-white shadow-pop"
         >
           {toast}
         </div>

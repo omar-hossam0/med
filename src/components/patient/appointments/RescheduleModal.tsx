@@ -90,14 +90,14 @@ export function RescheduleModal({
       {appointment && doctor ? (
         <>
           <div className="flex items-start gap-2.5 pr-8">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#EAFBF8] text-[#0A9189]">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
               <RefreshCw size={16} />
             </span>
             <div className="min-w-0">
-              <h2 id="reschedule-title" className="text-[16px] font-semibold text-[#0F2D4A]">
+              <h2 id="reschedule-title" className="text-[16px] font-semibold text-[#0F2D4A] dark:text-foreground">
                 Reschedule Appointment
               </h2>
-              <p className="mt-0.5 text-[10.5px] leading-relaxed text-[#5B6B7C]">
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 Choose a new date and time with the same doctor. Your current booking stays
                 unchanged until you confirm.
               </p>
@@ -105,8 +105,8 @@ export function RescheduleModal({
           </div>
 
           {/* Current booking */}
-          <div className="mt-4 rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-3">
-            <p className="text-[8.5px] font-semibold uppercase tracking-[0.08em] text-[#9AA9B8]">
+          <div className="mt-4 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9AA9B8] dark:text-foreground-muted">
               Current booking
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -117,21 +117,21 @@ export function RescheduleModal({
                   size={36}
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-[11.5px] font-semibold text-[#0F2D4A]">
+                  <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     {doctor.name}
                   </p>
-                  <p className="truncate text-[9.5px] text-[#8A99A8]">{doctor.specialty}</p>
+                  <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor.specialty}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[10px] text-[#33475B]">
-                <CalendarDays size={12} className="text-[#9AA9B8]" />
+              <div className="flex items-center gap-1.5 text-[12px] text-[#33475B] dark:text-foreground">
+                <CalendarDays size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
                 {formatLongDate(appointment.startsAt)}
               </div>
-              <div className="flex items-center gap-1.5 text-[10px] text-[#33475B]">
-                <Clock size={12} className="text-[#9AA9B8]" />
+              <div className="flex items-center gap-1.5 text-[12px] text-[#33475B] dark:text-foreground">
+                <Clock size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
                 {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] px-2 py-0.5 text-[9px] font-semibold text-[#0A9189]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2 py-0.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark">
                 {appointment.consultationType === "Online" ? (
                   <Video size={10} />
                 ) : (
@@ -144,9 +144,9 @@ export function RescheduleModal({
 
           <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
             {/* Calendar */}
-            <div className="rounded-xl border border-[#EEF4F4] p-2.5">
-              <p className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#0F2D4A]">
-                <CalendarDays size={12} className="text-[#0A9189]" /> Select a new date
+            <div className="rounded-xl border border-[#EEF4F4] dark:border-border p-2.5">
+              <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                <CalendarDays size={12} className="text-[#0A9189] dark:text-primary-dark" /> Select a new date
               </p>
               <Calendar
                 month={month}
@@ -167,24 +167,24 @@ export function RescheduleModal({
 
             {/* Slots + location */}
             <div className="space-y-2.5">
-              <div className="rounded-xl border border-[#EEF4F4] p-2.5">
+              <div className="rounded-xl border border-[#EEF4F4] dark:border-border p-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#0F2D4A]">
-                    <Clock size={12} className="text-[#0A9189]" /> Available time slots
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    <Clock size={12} className="text-[#0A9189] dark:text-primary-dark" /> Available time slots
                   </p>
                   {dateKey && (
-                    <span className="text-[8.5px] text-[#8A99A8]">
+                    <span className="text-[10px] text-[#8A99A8] dark:text-foreground-muted">
                       {slots.filter((slot) => slot.available).length} available
                     </span>
                   )}
                 </div>
 
                 {!dateKey ? (
-                  <p className="mt-2 rounded-lg bg-[#FBFDFD] px-2 py-3 text-center text-[10px] text-[#8A99A8]">
+                  <p className="mt-2 rounded-lg bg-[#FBFDFD] dark:bg-surface-muted px-2 py-3 text-center text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                     Select a date to see available times.
                   </p>
                 ) : slots.every((slot) => !slot.available) ? (
-                  <p className="mt-2 rounded-lg bg-[#FFF8EC] px-2 py-3 text-center text-[10px] text-[#A86A08]">
+                  <p className="mt-2 rounded-lg bg-[#FFF8EC] dark:bg-[#D98A0B]/20 px-2 py-3 text-center text-[12px] text-[#A86A08] dark:text-[#FCD34D]">
                     No times available on this date. Choose another day.
                   </p>
                 ) : (
@@ -200,12 +200,12 @@ export function RescheduleModal({
                           onClick={() => setTime(slot.time)}
                           aria-pressed={active}
                           className={cn(
-                            "h-8 rounded-lg border text-[10px] font-semibold transition",
+                            "h-8 rounded-lg border text-[12px] font-semibold transition",
                             active
-                              ? "border-[#0A9189] bg-[#0A9189] text-white shadow-[0_6px_14px_-8px_rgba(10,145,137,0.9)]"
+                              ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_6px_14px_-8px_rgba(10,145,137,0.9)]"
                               : slot.available && !unchanged
-                                ? "border-[#E6EFEE] bg-white text-[#33475B] hover:border-[#BFE8E2] hover:bg-[#F1FBFA] hover:text-[#0A9189]"
-                                : "cursor-not-allowed border-[#EEF4F4] bg-[#F8FBFA] text-[#C4D0D6] line-through",
+                                ? "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                                : "cursor-not-allowed border-[#EEF4F4] dark:border-border bg-[#F8FBFA] dark:bg-surface-muted text-[#C4D0D6] line-through",
                           )}
                         >
                           {formatTime(slot.time)}
@@ -216,9 +216,9 @@ export function RescheduleModal({
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5 rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-2">
+              <div className="flex items-center gap-2.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-2">
                 {appointment.consultationType === "Online" ? (
-                  <span className="grid h-[58px] w-[74px] shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1] text-[#3B6EF6]">
+                  <span className="grid h-[58px] w-[74px] shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1] text-[#3B6EF6] dark:text-[#BFDBFE]">
                     <Video size={18} />
                   </span>
                 ) : (
@@ -233,16 +233,16 @@ export function RescheduleModal({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-[10px] font-semibold text-[#0F2D4A]">
-                    <Star size={11} className="fill-[#0A9189] text-[#0A9189]" />
+                  <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    <Star size={11} className="fill-[#0A9189] text-[#0A9189] dark:text-primary-dark" />
                     {doctor.name}
-                    <span className="font-normal text-[#8A99A8]">· {doctor.experience}</span>
+                    <span className="font-normal text-[#8A99A8] dark:text-foreground-muted">· {doctor.experience}</span>
                   </p>
-                  <p className="mt-0.5 flex items-start gap-1.5 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+                  <p className="mt-0.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                     {appointment.consultationType === "Online" ? (
-                      <Video size={11} className="mt-[2px] shrink-0 text-[#9AA9B8]" />
+                      <Video size={11} className="mt-[2px] shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
                     ) : (
-                      <MapPin size={11} className="mt-[2px] shrink-0 text-[#9AA9B8]" />
+                      <MapPin size={11} className="mt-[2px] shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
                     )}
                     {appointment.consultationType === "Online"
                       ? "Secure online consultation — a link would be shared after confirmation."
@@ -252,11 +252,11 @@ export function RescheduleModal({
               </div>
 
               {time && !isSameSlot && (
-                <div className="rounded-xl border border-[#D7F1EC] bg-[#F4FCFA] p-2.5">
-                  <p className="flex items-center gap-1.5 text-[10px] font-semibold text-[#0A9189]">
+                <div className="rounded-xl border border-[#D7F1EC] bg-[#F4FCFA] dark:bg-primary/10 p-2.5">
+                  <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
                     <Check size={11} strokeWidth={3} /> New slot selected
                   </p>
-                  <p className="mt-0.5 text-[10px] font-medium text-[#33475B]">
+                  <p className="mt-0.5 text-[12px] font-medium text-[#33475B] dark:text-foreground">
                     {dateKey ? formatLongDate(dateFromKey(dateKey)) : ""} ·{" "}
                     {formatTime(time)}
                   </p>
@@ -265,15 +265,15 @@ export function RescheduleModal({
             </div>
           </div>
 
-          <div className="mt-4 flex flex-col-reverse gap-2 border-t border-[#EEF4F4] pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[9px] leading-relaxed text-[#9AA9B8]">
+          <div className="mt-4 flex flex-col-reverse gap-2 border-t border-[#EEF4F4] dark:border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
               Demo reschedule — availability is simulated and no clinic is notified.
             </p>
             <div className="flex gap-2 sm:shrink-0">
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 flex-1 rounded-xl border border-[#E6EFEE] bg-white px-3.5 text-[11px] font-semibold text-[#33475B] transition hover:bg-[#F7FAFA] sm:flex-none"
+                className="h-9 flex-1 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3.5 text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted sm:flex-none"
               >
                 Cancel
               </button>
@@ -284,7 +284,7 @@ export function RescheduleModal({
                   if (!dateKey || !time) return;
                   onConfirm(dateKey, time);
                 }}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] px-3.5 text-[11px] font-semibold text-white transition hover:bg-[#087F78] disabled:cursor-not-allowed disabled:bg-[#DCEBE9] disabled:text-[#8FAFAB] sm:flex-none"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-[#DCEBE9] disabled:text-[#8FAFAB] sm:flex-none"
               >
                 <RefreshCw size={13} />
                 Confirm Reschedule
@@ -293,7 +293,7 @@ export function RescheduleModal({
           </div>
 
           {isSameSlot && (
-            <p className="mt-2 text-right text-[9.5px] text-[#A86A08]" role="alert">
+            <p className="mt-2 text-right text-[12px] text-[#A86A08] dark:text-[#FCD34D]" role="alert">
               That is the current appointment slot. Choose a different date or time.
             </p>
           )}

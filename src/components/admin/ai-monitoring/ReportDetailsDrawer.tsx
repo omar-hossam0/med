@@ -26,12 +26,12 @@ function DetailRow({
 }) {
   return (
     <div className="grid grid-cols-[128px_minmax(0,1fr)] gap-3 border-b border-line/60 py-2 last:border-0">
-      <dt className="text-[10px] text-[#7A8B9C]">{label}</dt>
+      <dt className="text-[12px] text-[#7A8B9C] dark:text-foreground-muted">{label}</dt>
       <dd
         className={cn(
-          "text-right text-[10.5px] font-medium text-[#0F2D4A]",
-          accent === "red" && "text-[#E5484D]",
-          accent === "teal" && "text-[#0A9189]",
+          "text-right text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground",
+          accent === "red" && "text-[#E5484D] dark:text-[#FFC9D1]",
+          accent === "teal" && "text-[#0A9189] dark:text-primary-dark",
         )}
       >
         {value}
@@ -68,7 +68,7 @@ export function ReportDetailsDrawer({
       subtitle={report ? `Case reference ${report.caseRef} · administrative view` : undefined}
       width={460}
       footer={
-        <p className="flex items-start gap-1.5 text-[9.5px] leading-relaxed text-[#7A8B9C]">
+        <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">
           <LockKeyhole size={12} className="mt-px shrink-0" aria-hidden />
           Operational metadata only. Clinical report text, diagnoses, prescriptions, and
           patient identity are not available to administrators.
@@ -80,27 +80,27 @@ export function ReportDetailsDrawer({
           <div className="flex flex-wrap items-center gap-1.5">
             <WorkflowBadge status={report.workflowStatus} />
             <ProcessingBadge status={report.processingStatus} />
-            <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[9px] font-semibold text-[#64748B]">
+            <span className="rounded-full bg-[#F1F5F9] dark:bg-surface-muted px-2 py-0.5 text-[11.5px] font-semibold text-[#64748B] dark:text-foreground-muted">
               {report.department}
             </span>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-line bg-[#FAFDFD] p-2.5">
-              <p className="text-[8.5px] uppercase tracking-wide text-[#9AA9B8]">Assigned doctor</p>
-              <p className="mt-0.5 truncate text-[10.5px] font-semibold text-[#0F2D4A]">
+            <div className="rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted p-2.5">
+              <p className="text-[10px] uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted">Assigned doctor</p>
+              <p className="mt-0.5 truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                 {report.doctorName}
               </p>
-              <p className="text-[9px] text-[#7A8B9C]">{report.specialty}</p>
+              <p className="text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">{report.specialty}</p>
             </div>
-            <div className="rounded-xl border border-line bg-[#FAFDFD] p-2.5">
-              <p className="text-[8.5px] uppercase tracking-wide text-[#9AA9B8]">Processing time</p>
-              <p className="mt-0.5 text-[10.5px] font-semibold text-[#0F2D4A]">
+            <div className="rounded-xl border border-line bg-[#FAFDFD] dark:bg-surface-muted p-2.5">
+              <p className="text-[10px] uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted">Processing time</p>
+              <p className="mt-0.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                 {report.processingSeconds !== null
                   ? `${report.processingSeconds} seconds`
                   : "Not available"}
               </p>
-              <p className="text-[9px] text-[#7A8B9C]">
+              <p className="text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">
                 {report.processingStatus === "failed" ? "Job did not complete" : "Job duration"}
               </p>
             </div>
@@ -124,13 +124,13 @@ export function ReportDetailsDrawer({
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
                 className={cn(
-                  "relative px-2.5 pb-2 pt-1 text-[10.5px] font-semibold transition",
-                  tab === key ? "text-[#0A9189]" : "text-[#7A8B9C] hover:text-[#0F2D4A]",
+                  "relative px-2.5 pb-2 pt-1 text-[12.5px] font-semibold transition",
+                  tab === key ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7A8B9C] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {label}
                 {tab === key && (
-                  <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189]" />
+                  <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189] dark:bg-primary" />
                 )}
               </button>
             ))}
@@ -201,17 +201,17 @@ export function ReportDetailsDrawer({
                       <span
                         className={cn(
                           "absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white",
-                          isFailure ? "bg-[#E5484D]" : "bg-[#0A9189]",
+                          isFailure ? "bg-[#E5484D]" : "bg-[#0A9189] dark:bg-primary",
                         )}
                         aria-hidden
                       />
-                      <p className="text-[10.5px] font-semibold text-[#0F2D4A]">
+                      <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                         {event.title}
                       </p>
-                      <p className="mt-0.5 text-[9.5px] leading-relaxed text-[#7A8B9C]">
+                      <p className="mt-0.5 text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">
                         {event.detail}
                       </p>
-                      <p className="mt-0.5 text-[8.5px] text-[#9AA9B8]">
+                      <p className="mt-0.5 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
                         {formatDateTime(new Date(event.at))}
                       </p>
                     </li>
@@ -222,13 +222,13 @@ export function ReportDetailsDrawer({
           </motion.div>
 
           {report.processingStatus === "failed" && tab === "details" && (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#F8D4D8] bg-[#FDF3F4] p-2.5">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[#E5484D]" aria-hidden />
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#F8D4D8] bg-[#FDF3F4] dark:bg-[#E5484D]/10 p-2.5">
+              <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[#E5484D] dark:text-[#FFC9D1]" aria-hidden />
               <div>
-                <p className="text-[9.5px] font-semibold text-[#B4232A]">
+                <p className="text-[12px] font-semibold text-[#B4232A] dark:text-[#FFC9D1]">
                   Sanitized technical error
                 </p>
-                <p className="mt-0.5 text-[9px] leading-relaxed text-[#9B4A4F]">
+                <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#9B4A4F] dark:text-[#FFC9D1]">
                   {report.failureCategory ?? "Processing error"}. Raw prompts, request
                   payloads, and clinical content are not exposed.
                 </p>

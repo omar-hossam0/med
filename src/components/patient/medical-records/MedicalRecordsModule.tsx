@@ -530,7 +530,7 @@ export function MedicalRecordsModule() {
     <button
       type="button"
       onClick={goToUpload}
-      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A9189] px-3 text-[10.5px] font-semibold text-white shadow-[0_10px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary px-3 text-[12.5px] font-semibold text-white dark:text-primary-foreground shadow-[0_10px_24px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
     >
       <Upload size={13} aria-hidden />
       Upload Document
@@ -887,7 +887,7 @@ function MissingRecord({
   message: string;
 }) {
   return (
-    <div className="rounded-2xl border border-[#E6EFEE] bg-white p-4">
+    <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4">
       <EmptyState
         icon={FileQuestion}
         title="Record unavailable"
@@ -896,7 +896,7 @@ function MissingRecord({
           <button
             type="button"
             onClick={onBack}
-            className="h-8 rounded-lg border border-[#E6EFEE] px-3 text-[10px] font-semibold text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+            className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
           >
             Back to Medical Records
           </button>
@@ -911,21 +911,21 @@ function MedicalRecordsSkeleton() {
     <div className="space-y-3.5" aria-busy="true" aria-live="polite">
       <span className="sr-only">Loading medical records</span>
       <div className="space-y-2">
-        <div className="h-7 w-56 animate-pulse rounded-lg bg-[#E8F1F0]" />
-        <div className="h-3 w-72 animate-pulse rounded bg-[#EEF5F4]" />
+        <div className="h-7 w-56 animate-pulse rounded-lg bg-[#E8F1F0] dark:bg-surface-muted" />
+        <div className="h-3 w-72 animate-pulse rounded bg-[#EEF5F4] dark:bg-surface-muted" />
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 5 }).map((_, index) => (
           <div
             key={index}
-            className="h-[68px] animate-pulse rounded-2xl border border-[#E6EFEE] bg-white"
+            className="h-[68px] animate-pulse rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface"
           />
         ))}
       </div>
-      <div className="h-11 animate-pulse rounded-xl border border-[#E6EFEE] bg-white" />
+      <div className="h-11 animate-pulse rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface" />
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <div className="h-[420px] animate-pulse rounded-2xl border border-[#E6EFEE] bg-white" />
-        <div className="h-[420px] animate-pulse rounded-2xl border border-[#E6EFEE] bg-white" />
+        <div className="h-[420px] animate-pulse rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface" />
+        <div className="h-[420px] animate-pulse rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface" />
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ export default function PatientLayout({
   return (
     <RouteGuard allow={["patient"]}>
       <ComingSoonProvider>
-        <div className="min-h-screen bg-[#F6FAFA] text-[#0F2D4A]">
+        <div className="min-h-screen bg-[#F6FAFA] dark:bg-transparent text-[#0F2D4A] dark:text-foreground">
           <PatientSidebar open={open} onClose={() => setOpen(false)} />
           <div className="lg:pl-[228px]">
             <PatientTopbar onMenu={() => setOpen(true)} />

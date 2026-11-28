@@ -24,11 +24,11 @@ const ICONS: Record<KpiIcon, LucideIcon> = {
 };
 
 const TONES: Record<KpiTone, { bg: string; fg: string }> = {
-  teal: { bg: "bg-[#E6FAF7]", fg: "text-[#0A9189]" },
-  blue: { bg: "bg-[#EFF4FF]", fg: "text-[#3B6EF6]" },
-  violet: { bg: "bg-[#F3EEFF]", fg: "text-[#8B5CF6]" },
-  amber: { bg: "bg-[#FFF6E5]", fg: "text-[#E09A1B]" },
-  rose: { bg: "bg-[#FDECEF]", fg: "text-[#E5484D]" },
+  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-primary-dark" },
+  blue: { bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
+  violet: { bg: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20", fg: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
+  amber: { bg: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20", fg: "text-[#E09A1B]" },
+  rose: { bg: "bg-[#FDECEF] dark:bg-[#E5484D]/20", fg: "text-[#E5484D] dark:text-[#FFC9D1]" },
 };
 
 export function AdminKpiRow() {
@@ -49,7 +49,7 @@ export function AdminKpiRow() {
             key={kpi.key}
             type="button"
             onClick={() => comingSoon(kpi.label)}
-            className="rounded-2xl border border-line bg-white p-3.5 text-left transition hover:border-primary/30 hover:shadow-soft"
+            className="rounded-2xl border border-line bg-white dark:bg-surface p-3.5 text-left transition hover:border-primary/30 hover:shadow-soft"
           >
             <div className="flex items-center gap-2">
               <span
@@ -57,15 +57,15 @@ export function AdminKpiRow() {
               >
                 <Icon size={14} />
               </span>
-              <span className="text-[10.5px] leading-tight text-[#5B6B7C]">{kpi.label}</span>
+              <span className="text-[12.5px] leading-tight text-[#5B6B7C] dark:text-foreground-secondary">{kpi.label}</span>
             </div>
-            <p className="mt-2 text-[22px] font-bold leading-none text-[#0F2D4A]">{kpi.value}</p>
+            <p className="mt-2 text-[22px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">{kpi.value}</p>
             {kpi.change ? (
-              <p className="mt-1.5 flex items-center gap-1 text-[10px] text-ink-muted">
+              <p className="mt-1.5 flex items-center gap-1 text-[12px] text-ink-muted">
                 <span
                   className={cn(
                     "inline-flex items-center gap-0.5 font-semibold",
-                    kpi.change.direction === "up" ? "text-[#1E9E56]" : "text-[#E5484D]",
+                    kpi.change.direction === "up" ? "text-[#1E9E56] dark:text-[#A7F3D0]" : "text-[#E5484D] dark:text-[#FFC9D1]",
                   )}
                 >
                   {kpi.change.direction === "up" ? (
@@ -78,7 +78,7 @@ export function AdminKpiRow() {
                 {kpi.change.label}
               </p>
             ) : (
-              <p className="mt-1.5 text-[10px] font-medium text-[#C77A0A]">{kpi.note}</p>
+              <p className="mt-1.5 text-[12px] font-medium text-[#C77A0A] dark:text-[#FCD34D]">{kpi.note}</p>
             )}
           </button>
         );

@@ -16,6 +16,7 @@ import loginBg from "@/assets/Modern Medora Healthcare Lobby.png";
 import adminHero from "@/assets/hq/admin-hero.jpg";
 import patientHero from "@/assets/Warm Doctor-Patient Consultation at Medora Healthcare.png";
 import doctorHeroPlate from "@/assets/doctor-hero-plate.png";
+import doctorHeroForeground from "@/assets/doctor-hero-foreground.png";
 
 import aiAnalysis from "@/assets/05_ai_analysis.png";
 import consultation from "@/assets/06_consultation.png";
@@ -67,6 +68,7 @@ export const ASSETS = {
   adminHero,
   patientHero,
   doctorHeroPlate,
+  doctorHeroForeground,
   aiAnalysis,
   consultation,
   receptionStaff,

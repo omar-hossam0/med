@@ -166,32 +166,32 @@ export function UploadDocument({
           <button
             type="button"
             onClick={onBack}
-            className="mb-1 inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189]"
+            className="mb-1 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
           >
             <ArrowLeft size={12} aria-hidden />
             Back to Medical Records
           </button>
-          <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#0F2D4A]">
+          <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground">
             Upload Document
           </h2>
-          <p className="mt-1 text-[10.5px] leading-relaxed text-[#5B6B7C]">
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             Add an external medical document to your records.
           </p>
         </div>
-        <span className="hidden shrink-0 rounded-full bg-[#FFF6E5] px-2.5 py-1 text-[9px] font-semibold text-[#C77A0A] sm:inline-flex">
+        <span className="hidden shrink-0 rounded-full bg-[#FFF6E5] dark:bg-[#D98A0B]/20 px-2.5 py-1 text-[11.5px] font-semibold text-[#C77A0A] dark:text-[#FCD34D] sm:inline-flex">
           Demo — no server storage
         </span>
       </div>
 
       {status === "success" ? (
-        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-[#D7EFEA] bg-[#F7FCFB] px-4 py-10 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] text-[#0A9189]">
+        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-[#D7EFEA] bg-[#F7FCFB] dark:bg-surface-muted px-4 py-10 text-center">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
             <CheckCircle2 size={24} aria-hidden />
           </span>
-          <h3 className="mt-3 text-[14px] font-bold text-[#0F2D4A]">
+          <h3 className="mt-3 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">
             Document added to this demo session
           </h3>
-          <p className="mt-1 max-w-sm text-[10.5px] leading-relaxed text-[#5B6B7C]">
+          <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             Taking you to your Documents list. This upload is kept in the browser for
             this session only — it is not saved to the Medora server.
           </p>
@@ -216,20 +216,20 @@ export function UploadDocument({
                 className={cn(
                   "flex h-full min-h-[220px] flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition",
                   dragging
-                    ? "border-[#0A9189] bg-[#F0FCFA]"
+                    ? "border-[#0A9189] dark:border-primary bg-[#F0FCFA] dark:bg-surface-muted"
                     : errors.file
-                      ? "border-[#F3B7BF] bg-[#FFF9FA]"
-                      : "border-[#D8E8E6] bg-[#FBFDFD]",
+                      ? "border-[#F3B7BF] bg-[#FFF9FA] dark:bg-[#E5484D]/10"
+                      : "border-[#D8E8E6] bg-[#FBFDFD] dark:bg-surface-muted",
                 )}
               >
                 {file ? (
                   <div className="w-full">
-                    <div className="mx-auto flex max-w-sm items-center gap-2.5 rounded-xl border border-[#E6EFEE] bg-white p-2.5 text-left">
+                    <div className="mx-auto flex max-w-sm items-center gap-2.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-2.5 text-left">
                       <span
                         aria-hidden
                         className={cn(
                           "grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg",
-                          isImage ? "bg-[#EFF4FF] text-[#2563EB]" : "bg-[#FFE9EE] text-[#E5486B]",
+                          isImage ? "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]" : "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]",
                         )}
                       >
                         {previewUrl && isImage ? (
@@ -246,10 +246,10 @@ export function UploadDocument({
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[10.5px] font-semibold text-[#0F2D4A]">
+                        <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                           {file.name}
                         </span>
-                        <span className="mt-0.5 block text-[8.5px] text-[#8A99A8]">
+                        <span className="mt-0.5 block text-[10px] text-[#8A99A8] dark:text-foreground-muted">
                           {fileExtension(file.name)} • {formatBytes(file.size)}
                         </span>
                       </span>
@@ -257,7 +257,7 @@ export function UploadDocument({
                         type="button"
                         onClick={clearFile}
                         aria-label="Remove selected file"
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#9AA9B8] transition hover:bg-[#FFF1F3] hover:text-[#E5484D]"
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-[#FFF1F3] dark:bg-[#E5484D]/20 hover:text-[#E5484D] dark:text-[#FFC9D1]"
                       >
                         <X size={13} aria-hidden />
                       </button>
@@ -266,7 +266,7 @@ export function UploadDocument({
                     <button
                       type="button"
                       onClick={() => inputRef.current?.click()}
-                      className="mt-2 text-[9.5px] font-semibold text-[#0A9189] hover:underline"
+                      className="mt-2 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
                     >
                       Choose a different file
                     </button>
@@ -277,24 +277,24 @@ export function UploadDocument({
                       className={cn(
                         "grid h-12 w-12 place-items-center rounded-full",
                         dragging
-                          ? "bg-[#0A9189] text-white"
-                          : "bg-[#E7FBF8] text-[#0A9189]",
+                          ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
+                          : "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
                       )}
                     >
                       <CloudUpload size={22} aria-hidden />
                     </span>
-                    <p className="mt-2.5 text-[11.5px] font-semibold text-[#0F2D4A]">
+                    <p className="mt-2.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                       Drag and drop your file here
                     </p>
-                    <p className="mt-0.5 text-[9.5px] text-[#7187A6]">or</p>
+                    <p className="mt-0.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">or</p>
                     <button
                       type="button"
                       onClick={() => inputRef.current?.click()}
-                      className="mt-2 h-8 rounded-lg border border-[#BFE8E2] bg-white px-3 text-[10px] font-semibold text-[#0A9189] transition hover:bg-[#F0FCFA]"
+                      className="mt-2 h-8 rounded-lg border border-[#BFE8E2] dark:border-border bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                     >
                       Browse files
                     </button>
-                    <p className="mt-2.5 text-[8.5px] leading-relaxed text-[#9AA9B8]">
+                    <p className="mt-2.5 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
                       PDF, JPG or PNG · Maximum 10 MB
                     </p>
                   </>
@@ -313,12 +313,12 @@ export function UploadDocument({
               </div>
 
               {errors.file ? (
-                <p className="mt-1.5 flex items-start gap-1 text-[9px] font-medium text-[#D33A4A]">
+                <p className="mt-1.5 flex items-start gap-1 text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
                   <AlertTriangle size={11} className="mt-[1px] shrink-0" aria-hidden />
                   {errors.file}
                 </p>
               ) : (
-                <p className="mt-1.5 flex items-start gap-1 text-[8.5px] leading-relaxed text-[#9AA9B8]">
+                <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
                   <ShieldCheck size={11} className="mt-[1px] shrink-0" aria-hidden />
                   Only upload documents you are authorised to share. Files are not sent
                   to a server in this prototype.
@@ -329,8 +329,8 @@ export function UploadDocument({
             {/* Form */}
             <div className="space-y-2.5">
               <label className="block">
-                <span className="mb-1 block text-[9.5px] font-semibold text-[#33475B]">
-                  Document Name <span className="text-[#E5484D]">*</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+                  Document Name <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>
                 </span>
                 <input
                   type="text"
@@ -342,22 +342,22 @@ export function UploadDocument({
                   placeholder="e.g. External MRI Report"
                   aria-invalid={Boolean(errors.name)}
                   className={cn(
-                    "h-9 w-full rounded-lg border bg-white px-2.5 text-[10.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:ring-4",
+                    "h-9 w-full rounded-lg border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:ring-4",
                     errors.name
                       ? "border-[#F3B7BF] focus:border-[#E5484D]/50 focus:ring-[#E5484D]/10"
-                      : "border-[#E6EFEE] focus:border-[#0A9189]/40 focus:ring-[#0A9189]/10",
+                      : "border-[#E6EFEE] dark:border-border focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-[#0A9189]/10",
                   )}
                 />
                 {errors.name ? (
-                  <span className="mt-1 block text-[9px] font-medium text-[#D33A4A]">
+                  <span className="mt-1 block text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
                     {errors.name}
                   </span>
                 ) : null}
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[9.5px] font-semibold text-[#33475B]">
-                  Category <span className="text-[#E5484D]">*</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+                  Category <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>
                 </span>
                 <select
                   value={category}
@@ -367,10 +367,10 @@ export function UploadDocument({
                   }}
                   aria-invalid={Boolean(errors.category)}
                   className={cn(
-                    "h-9 w-full rounded-lg border bg-white px-2.5 text-[10.5px] text-[#0F2D4A] outline-none transition focus:ring-4",
+                    "h-9 w-full rounded-lg border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:ring-4",
                     errors.category
                       ? "border-[#F3B7BF] focus:border-[#E5484D]/50 focus:ring-[#E5484D]/10"
-                      : "border-[#E6EFEE] focus:border-[#0A9189]/40 focus:ring-[#0A9189]/10",
+                      : "border-[#E6EFEE] dark:border-border focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-[#0A9189]/10",
                   )}
                 >
                   <option value="">Select a category</option>
@@ -381,7 +381,7 @@ export function UploadDocument({
                   ))}
                 </select>
                 {errors.category ? (
-                  <span className="mt-1 block text-[9px] font-medium text-[#D33A4A]">
+                  <span className="mt-1 block text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
                     {errors.category}
                   </span>
                 ) : null}
@@ -389,13 +389,13 @@ export function UploadDocument({
 
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block text-[9.5px] font-semibold text-[#33475B]">
-                    Related Doctor <span className="font-normal text-[#9AA9B8]">(optional)</span>
+                  <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+                    Related Doctor <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
                   </span>
                   <select
                     value={doctorId}
                     onChange={(event) => setDoctorId(event.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[10.5px] text-[#0F2D4A] outline-none transition focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                    className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
                   >
                     <option value="">Not specified</option>
                     {medicalDoctors.map((doctor) => (
@@ -407,20 +407,20 @@ export function UploadDocument({
                 </label>
 
                 <label className="block">
-                  <span className="mb-1 block text-[9.5px] font-semibold text-[#33475B]">
-                    Date <span className="font-normal text-[#9AA9B8]">(optional)</span>
+                  <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+                    Date <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
                   </span>
                   <input
                     type="date"
                     value={date}
                     max={todayIso()}
                     onChange={(event) => setDate(event.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[10.5px] text-[#0F2D4A] outline-none transition focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                    className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
                   />
                 </label>
               </div>
 
-              <label className="flex items-start gap-1.5 rounded-lg border border-[#F7E3BD] bg-[#FFFBF3] px-2.5 py-2">
+              <label className="flex items-start gap-1.5 rounded-lg border border-[#F7E3BD] bg-[#FFFBF3] dark:bg-[#D98A0B]/10 px-2.5 py-2">
                 <input
                   type="checkbox"
                   checked={simulateFailure}
@@ -431,7 +431,7 @@ export function UploadDocument({
                   }}
                   className="mt-[1px] h-3 w-3 accent-[#C77A0A]"
                 />
-                <span className="text-[8.5px] leading-relaxed text-[#8A5B12]">
+                <span className="text-[10px] leading-relaxed text-[#8A5B12] dark:text-[#FCD34D]">
                   Demo control: simulate an upload failure to preview the error state.
                 </span>
               </label>
@@ -439,7 +439,7 @@ export function UploadDocument({
               {errors.form ? (
                 <p
                   role="alert"
-                  className="flex items-start gap-1.5 rounded-lg border border-[#FFD7DD] bg-[#FFF5F7] px-2.5 py-2 text-[9px] leading-relaxed text-[#A83A4C]"
+                  className="flex items-start gap-1.5 rounded-lg border border-[#FFD7DD] bg-[#FFF5F7] dark:bg-[#E5484D]/10 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#A83A4C] dark:text-[#FFC9D1]"
                 >
                   <AlertTriangle size={12} className="mt-[1px] shrink-0" aria-hidden />
                   {errors.form}
@@ -448,8 +448,8 @@ export function UploadDocument({
             </div>
           </div>
 
-          <div className="mt-3.5 flex flex-col-reverse gap-2 border-t border-[#EEF4F4] pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[8.5px] leading-relaxed text-[#9AA9B8]">
+          <div className="mt-3.5 flex flex-col-reverse gap-2 border-t border-[#EEF4F4] dark:border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
               Uploads in this prototype stay in the browser session and are marked
               &ldquo;Awaiting Review&rdquo;. A backend upload endpoint is still required.
             </p>
@@ -458,14 +458,14 @@ export function UploadDocument({
                 type="button"
                 onClick={onBack}
                 disabled={status === "uploading"}
-                className="h-9 rounded-lg border border-[#E6EFEE] px-3 text-[10px] font-semibold text-[#5B6B7C] transition hover:border-[#CFE9E5] hover:text-[#0F2D4A] disabled:opacity-60"
+                className="h-9 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={status === "uploading"}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A9189] px-3.5 text-[10px] font-semibold text-white transition hover:bg-[#087F78] disabled:opacity-70"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:opacity-70"
               >
                 {status === "uploading" ? (
                   <>
@@ -483,7 +483,7 @@ export function UploadDocument({
           </div>
 
           {file ? (
-            <p className="mt-2 text-[8.5px] text-[#9AA9B8]">
+            <p className="mt-2 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
               Selected: {file.name} · {formatRecordDate(date || todayIso())}
             </p>
           ) : null}

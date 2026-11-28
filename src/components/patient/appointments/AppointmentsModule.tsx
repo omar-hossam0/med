@@ -392,19 +392,19 @@ export function AppointmentsModule() {
             transition={reduce ? { duration: 0 } : STEP_TRANSITION}
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 right-5 z-[120] flex max-w-[330px] items-start gap-2.5 rounded-2xl border border-[#E6EFEE] bg-white p-3 shadow-pop"
+            className="fixed bottom-5 right-5 z-[120] flex max-w-[330px] items-start gap-2.5 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-pop"
           >
-            <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#EAFBF8] text-[#0A9189]">
+            <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
               <CheckCircle2 size={14} />
             </span>
-            <p className="min-w-0 flex-1 text-[10.5px] leading-relaxed text-[#33475B]">
+            <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-[#33475B] dark:text-foreground">
               {toast}
             </p>
             <button
               type="button"
               onClick={() => setToast(null)}
               aria-label="Dismiss notification"
-              className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[#9AA9B8] transition hover:bg-[#F1F7F7] hover:text-[#0F2D4A]"
+              className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
               <X size={12} />
             </button>
@@ -417,21 +417,21 @@ export function AppointmentsModule() {
 
 function MissingAppointment({ onBack }: { onBack: () => void }) {
   return (
-    <section className="rounded-2xl border border-[#E6EFEE] bg-white px-5 py-14 text-center">
-      <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#FFF6E5] text-[#C77A0A]">
+    <section className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-5 py-14 text-center">
+      <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]">
         <ArrowLeft size={22} />
       </span>
-      <h1 className="mt-3 text-[16px] font-semibold text-[#0F2D4A]">
+      <h1 className="mt-3 text-[16px] font-semibold text-[#0F2D4A] dark:text-foreground">
         Appointment not found
       </h1>
-      <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-[#5B6B7C]">
+      <p className="mx-auto mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
         This appointment may have been cancelled or is not available in the current demo
         session.
       </p>
       <button
         type="button"
         onClick={onBack}
-        className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0A9189] px-3.5 text-[11px] font-semibold text-white transition hover:bg-[#087F78]"
+        className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
       >
         <ArrowLeft size={13} /> Back to Appointments
       </button>
@@ -444,34 +444,34 @@ function AppointmentsSkeleton() {
     <div aria-busy="true" aria-label="Loading appointments" className="animate-pulse">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-2">
-          <div className="h-6 w-40 rounded-lg bg-[#E9F1F0]" />
-          <div className="h-3 w-72 max-w-full rounded bg-[#EEF4F4]" />
+          <div className="h-6 w-40 rounded-lg bg-[#E9F1F0] dark:bg-surface-muted" />
+          <div className="h-3 w-72 max-w-full rounded bg-[#EEF4F4] dark:bg-surface-muted" />
         </div>
-        <div className="h-10 w-40 rounded-xl bg-[#E3F3F0]" />
+        <div className="h-10 w-40 rounded-xl bg-[#E3F3F0] dark:bg-surface-muted" />
       </div>
 
-      <div className="mt-4 flex gap-4 border-b border-[#E6EFEE] pb-2.5">
+      <div className="mt-4 flex gap-4 border-b border-[#E6EFEE] dark:border-border pb-2.5">
         {[40, 64, 72, 66].map((width) => (
-          <div key={width} className="h-3 rounded bg-[#EEF4F4]" style={{ width }} />
+          <div key={width} className="h-3 rounded bg-[#EEF4F4] dark:bg-surface-muted" style={{ width }} />
         ))}
       </div>
 
-      <div className="mt-3 h-10 rounded-xl bg-[#F1F7F7]" />
+      <div className="mt-3 h-10 rounded-xl bg-[#F1F7F7] dark:bg-surface-muted" />
 
       <div className="mt-3 space-y-2.5">
         {[0, 1, 2].map((row) => (
           <div
             key={row}
-            className="flex items-center gap-4 rounded-2xl border border-[#E6EFEE] bg-white p-4"
+            className="flex items-center gap-4 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4"
           >
-            <div className="h-12 w-[52px] rounded-xl bg-[#F1F7F7]" />
-            <div className="h-9 w-9 rounded-full bg-[#EEF4F4]" />
+            <div className="h-12 w-[52px] rounded-xl bg-[#F1F7F7] dark:bg-surface-muted" />
+            <div className="h-9 w-9 rounded-full bg-[#EEF4F4] dark:bg-surface-muted" />
             <div className="flex-1 space-y-1.5">
-              <div className="h-3 w-36 rounded bg-[#EEF4F4]" />
-              <div className="h-2.5 w-24 rounded bg-[#F4F8F8]" />
+              <div className="h-3 w-36 rounded bg-[#EEF4F4] dark:bg-surface-muted" />
+              <div className="h-2.5 w-24 rounded bg-[#F4F8F8] dark:bg-surface-muted" />
             </div>
-            <div className="hidden h-8 w-28 rounded-lg bg-[#F4F8F8] sm:block" />
-            <div className="h-8 w-24 rounded-lg bg-[#E3F3F0]" />
+            <div className="hidden h-8 w-28 rounded-lg bg-[#F4F8F8] dark:bg-surface-muted sm:block" />
+            <div className="h-8 w-24 rounded-lg bg-[#E3F3F0] dark:bg-surface-muted" />
           </div>
         ))}
       </div>

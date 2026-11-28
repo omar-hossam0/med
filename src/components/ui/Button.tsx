@@ -29,11 +29,11 @@ const variantClasses: Record<Variant, string> = {
   primary:
     "bg-teal-grad text-white shadow-tealGlow hover:brightness-110 hover:translate-y-[-1px] active:translate-y-0",
   secondary:
-    "bg-white text-primary-dark border border-primary/20 ring-1 ring-primary/5 hover:border-primary/40 hover:bg-primary-50",
+    "bg-surface text-primary-dark border border-primary/20 ring-1 ring-primary/5 hover:border-primary/40 hover:bg-primary-50 dark:text-primary-light dark:border-border-strong dark:hover:bg-surface-hover",
   tertiary:
     "bg-transparent text-primary-dark hover:text-primary",
   white:
-    "bg-white text-primary-dark hover:bg-primary-50",
+    "bg-white text-[#00645F] hover:bg-[#EAF8F8] dark:bg-surface-elevated dark:text-foreground dark:border dark:border-border-strong dark:hover:bg-surface-hover",
 };
 
 const sizeClasses: Record<Size, string> = {

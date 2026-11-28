@@ -8,7 +8,7 @@ export function TestimonialsSection() {
   return (
     <section
       id="testimonials"
-      className="relative scroll-mt-24 overflow-hidden bg-surface-subtle py-20 lg:py-28"
+      className="relative scroll-mt-24 overflow-hidden bg-surface-subtle py-20 dark:bg-[rgba(13,48,51,0.7)] lg:py-28"
     >
       <Container>
         <SectionHeading
@@ -37,11 +37,11 @@ export function TestimonialsSection() {
         >
           {TESTIMONIALS.map((t, i) => (
             <StaggerItem key={t.title} y={28} className="h-full">
-              <article className="flex h-full flex-col gap-5 rounded-2xl border border-line bg-white p-6 shadow-soft transition hover:-translate-y-1 hover:border-primary/30 hover:shadow-cardHover">
+              <article className="flex h-full flex-col gap-5 rounded-2xl border border-line bg-surface p-6 shadow-soft transition hover:-translate-y-1 hover:border-primary/30 hover:shadow-cardHover">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-50 text-primary-dark">
                   <Quote size={18} />
                 </span>
-                <h3 className="text-lg font-semibold text-navy">{t.title}</h3>
+                <h3 className="text-lg font-semibold text-foreground">{t.title}</h3>
                 <p className="text-[14.5px] leading-relaxed text-ink-secondary">
                   {t.description}
                 </p>
@@ -61,15 +61,15 @@ export function TestimonialsSection() {
                         .slice(0, 2)}
                     </span>
                     <div>
-                      <p className="text-sm font-semibold text-navy">
+                      <p className="text-sm font-semibold text-foreground">
                         {t.accent}
                       </p>
-                      <p className="text-[11px] uppercase tracking-wider text-ink-muted">
+                      <p className="text-[12px] uppercase tracking-wider text-ink-muted">
                         Example workflow
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-surface-cyan px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-dark">
+                  <span className="rounded-full bg-surface-cyan px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider text-primary-dark">
                     Use Case {String(i + 1).padStart(2, "0")}
                   </span>
                 </div>
@@ -79,7 +79,7 @@ export function TestimonialsSection() {
         </Stagger>
 
         <Reveal delay={0.1} amount={0.6}>
-          <p className="mx-auto mt-10 max-w-3xl text-center text-[12.5px] text-ink-muted">
+          <p className="mx-auto mt-10 max-w-3xl text-center text-[13.5px] text-ink-muted">
             The content above describes illustrative workflows only and is not a
             real customer endorsement. Detailed user reviews will be added once
             the platform is deployed.

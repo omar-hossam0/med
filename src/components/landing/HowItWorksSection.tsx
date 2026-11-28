@@ -9,7 +9,7 @@ export function HowItWorksSection() {
   return (
     <section
       id="how-it-works"
-      className="relative scroll-mt-24 bg-surface-subtle py-20 lg:py-28"
+      className="relative scroll-mt-24 bg-surface-subtle py-20 dark:bg-[rgba(13,48,51,0.7)] lg:py-28"
     >
       {/* faint blob */}
       <div className="pointer-events-none absolute inset-x-0 top-10 -z-0 mx-auto h-72 w-[80%] rounded-full bg-primary-light/15 blur-3xl" />
@@ -73,16 +73,16 @@ function StepCard({
   Icon: LucideIcon;
 }) {
   return (
-    <article className="group flex h-full flex-col gap-3 rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-cardHover">
+    <article className="group flex h-full flex-col gap-3 rounded-2xl border border-line bg-surface p-5 shadow-soft transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-cardHover">
       <div className="flex items-center justify-between">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-white">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
           <Icon size={20} />
         </span>
         <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-primary-light">
           Step {step}
         </span>
       </div>
-      <h3 className="text-base font-semibold text-navy">{title}</h3>
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
       <p className="text-sm leading-relaxed text-ink-secondary">{description}</p>
     </article>
   );

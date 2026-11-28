@@ -17,6 +17,7 @@ import {
 import { MedoraLogo } from "@/components/ui/MedoraLogo";
 import { TransitionLink } from "@/components/transitions/TransitionLink";
 import { LoginWave } from "./LoginWave";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { DateField } from "./DateField";
 import { GenderField } from "./GenderField";
 import { ASSETS } from "@/lib/constants";
@@ -143,10 +144,10 @@ export function SignUpPage() {
     setErrors((p) => ({ ...p, [k]: undefined }));
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-surface-subtle xl:h-screen xl:overflow-hidden xl:p-4">
-      <div className="relative mx-auto min-h-screen w-full max-w-[1440px] overflow-hidden bg-white shadow-soft xl:h-full xl:min-h-0 xl:rounded-[28px] xl:shadow-pop">
+    <div className="min-h-screen w-full overflow-x-hidden bg-surface-subtle dark:bg-transparent xl:h-screen xl:overflow-hidden xl:p-4">
+      <div className="relative mx-auto min-h-screen w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border xl:h-full xl:min-h-0 xl:rounded-[28px] xl:shadow-pop">
         {/* ---------- Right: clinic image (identical to Login) ---------- */}
-        <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] xl:block">
+        <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_100%)] xl:block">
           <Image
             src={ASSETS.loginBg}
             alt="Modern Medora healthcare clinic interior with daylight, teal seating, plants and reception"
@@ -157,6 +158,7 @@ export function SignUpPage() {
             placeholder="blur"
             className="object-cover object-right"
           />
+          <div aria-hidden className="pointer-events-none absolute inset-0 hidden bg-[#081814]/35 dark:block" />
         </div>
 
         {/* ---------- Wave divider (shared with Login) ---------- */}
@@ -167,17 +169,20 @@ export function SignUpPage() {
           <div className="flex w-full xl:h-full xl:w-[44%]">
             <div className="w-full px-5 py-8 sm:px-8 sm:py-10 xl:my-auto xl:py-4">
               <div className="signup-content mx-auto w-full max-w-[500px]">
-                {/* Back to Home */}
-                <div className="login-reveal" style={reveal(0)}>
+                {/* Back to Home + Theme Toggle */}
+                <div className="login-reveal flex items-center justify-between gap-2" style={reveal(0)}>
                   <TransitionLink
                     href="/"
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
                   >
-                    <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-white">
+                    <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
                       <ArrowLeft size={12} />
                     </span>
                     Back to Home
                   </TransitionLink>
+                  <div className="rounded-full border border-border bg-surface-subtle p-0.5">
+                    <ThemeToggle size="sm" />
+                  </div>
                 </div>
 
                 {/* Logo + Sign In */}
@@ -199,10 +204,10 @@ export function SignUpPage() {
                     </span>
                     <TransitionLink
                       href="/login"
-                      className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-white px-4 py-2 text-[13px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                      className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-4 py-2 text-[13px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
                     >
                       Sign In
-                      <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-white">
+                      <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
                         <ArrowRight size={12} />
                       </span>
                     </TransitionLink>
@@ -219,7 +224,7 @@ export function SignUpPage() {
 
                 {/* Heading */}
                 <h1
-                  className="login-reveal mt-3 text-[26px] font-bold leading-[1.1] tracking-[-0.02em] text-navy sm:text-[30px] xl:text-[32px]"
+                  className="login-reveal mt-3 text-[26px] font-bold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-[30px] xl:text-[32px]"
                   style={reveal(3)}
                 >
                   Create your patient account
@@ -353,22 +358,22 @@ export function SignUpPage() {
 
                   {/* Password requirements */}
                   <div className="mt-2 rounded-xl bg-primary-50/70 p-3 ring-1 ring-primary-100/60">
-                    <p className="text-[11.5px] font-semibold text-navy">
+                    <p className="text-[12.5px] font-semibold text-foreground">
                       Password must contain:
                     </p>
                     <ul className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
                       {reqs.map((r) => (
                         <li
                           key={r.label}
-                          className="flex items-center gap-2 text-[11.5px]"
+                          className="flex items-center gap-2 text-[12.5px]"
                         >
                           <span
                             aria-hidden
                             className={cn(
                               "grid h-4 w-4 shrink-0 place-items-center rounded-full transition",
                               r.met
-                                ? "bg-primary text-white"
-                                : "bg-white text-ink-muted ring-1 ring-line",
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-surface text-ink-muted ring-1 ring-line",
                             )}
                           >
                             <Check size={10} strokeWidth={3} />
@@ -402,8 +407,8 @@ export function SignUpPage() {
                         className={cn(
                           "mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition peer-focus-visible:ring-2 peer-focus-visible:ring-primary/30",
                           agree
-                            ? "border-primary bg-primary text-white"
-                            : "border-line bg-white",
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-input-border bg-input-background",
                         )}
                       >
                         {agree && <Check size={12} strokeWidth={3} />}
@@ -433,7 +438,7 @@ export function SignUpPage() {
                       </span>
                     </label>
                     {errors.agree && (
-                      <p className="mt-1 pl-7 text-[11.5px] font-medium text-red-500">
+                      <p className="mt-1 pl-7 text-[12.5px] font-medium text-red-500">
                         {errors.agree}
                       </p>
                     )}
@@ -441,7 +446,7 @@ export function SignUpPage() {
 
                   {/* Server Error Alert */}
                   {serverError && (
-                    <div className="mt-2 rounded-xl border border-red-200 bg-red-50 p-2.5 text-center text-[13px] font-medium text-red-700">
+                    <div className="mt-2 rounded-xl border border-red-200 bg-red-50 p-2.5 text-center text-[13px] font-medium text-red-700 dark:border-[#FB7185]/35 dark:bg-danger/15 dark:text-[#FFC9D1]">
                       {serverError}
                     </div>
                   )}
@@ -450,7 +455,7 @@ export function SignUpPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="group mt-3 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-6 text-[15px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
+                    className="group mt-3 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-6 text-[15px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
                   >
                     {isSubmitting ? "Creating Account..." : "Create Account"}
                     <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20 transition-transform group-hover:translate-x-0.5">
@@ -461,7 +466,7 @@ export function SignUpPage() {
                   {/* OR */}
                   <div className="flex items-center gap-3 py-1">
                     <span className="h-px flex-1 bg-line" />
-                    <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+                    <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-muted">
                       Or
                     </span>
                     <span className="h-px flex-1 bg-line" />
@@ -473,7 +478,7 @@ export function SignUpPage() {
                     onClick={() =>
                       showNotice("Google sign-up is coming in a future phase.")
                     }
-                    className="inline-flex h-[50px] w-full items-center justify-center gap-3 rounded-full border border-line bg-white text-[14px] font-semibold text-navy transition hover:border-primary/30 hover:bg-surface-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="inline-flex h-[50px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[14px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     <GoogleIcon />
                     Continue with Google
@@ -495,7 +500,7 @@ export function SignUpPage() {
       >
         <div
           className={cn(
-            "max-w-md rounded-xl bg-navy px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-pop transition-all duration-300",
+            "max-w-md rounded-xl bg-navy px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-pop transition-all duration-300 dark:border dark:border-border-strong dark:text-foreground",
             notice ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0",
           )}
           role="status"
@@ -567,11 +572,11 @@ function AuthField({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={cn(
-            "h-[50px] w-full rounded-[14px] border bg-white pl-10 text-[13.5px] text-navy outline-none transition-all placeholder:text-ink-muted/80",
+            "h-[50px] w-full rounded-[14px] border bg-input-background pl-10 text-[13.5px] text-foreground outline-none transition-all placeholder:text-input-placeholder",
             trailing ? "pr-11" : "pr-3.5",
             error
-              ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100"
-              : "border-line hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/10",
+              ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100 dark:border-[#FB7185]/60 dark:focus:ring-[#FB7185]/20"
+              : "border-input-border hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/10",
           )}
         />
         {trailing && (
@@ -583,7 +588,7 @@ function AuthField({
       {error && (
         <p
           id={`${id}-error`}
-          className="mt-1 pl-1 text-[11.5px] font-medium text-red-500"
+          className="mt-1 pl-1 text-[12.5px] font-medium text-red-500"
         >
           {error}
         </p>

@@ -36,15 +36,15 @@ export function ScheduleCalendar({
   };
 
   return (
-    <section className="w-full max-w-[360px] rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
+    <section className="w-full max-w-[360px] rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
       <div className="flex items-center justify-between">
-        <h2 className="text-[13px] font-bold text-[#0F2D4A]">{formatMonthTitle(month)}</h2>
+        <h2 className="text-[13px] font-bold text-[#0F2D4A] dark:text-foreground">{formatMonthTitle(month)}</h2>
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
             aria-label="Previous month"
-            className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8CA0] transition-colors hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+            className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8CA0] dark:text-foreground-muted transition-colors hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
             <ChevronLeft size={15} />
           </button>
@@ -52,7 +52,7 @@ export function ScheduleCalendar({
             type="button"
             onClick={() => shiftMonth(1)}
             aria-label="Next month"
-            className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8CA0] transition-colors hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+            className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8CA0] dark:text-foreground-muted transition-colors hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
             <ChevronRight size={15} />
           </button>
@@ -63,7 +63,7 @@ export function ScheduleCalendar({
         {WEEKDAYS.map((day) => (
           <span
             key={day}
-            className="text-center text-[9px] font-semibold uppercase tracking-[0.04em] text-[#9AA9B8]"
+            className="text-center text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#9AA9B8] dark:text-foreground-muted"
           >
             {day}
           </span>
@@ -87,14 +87,14 @@ export function ScheduleCalendar({
               aria-pressed={isSelected}
               aria-label={cell.iso}
               className={cn(
-                "mx-auto grid h-8 w-8 place-items-center rounded-full text-[11.5px] transition-colors duration-150",
-                !isSelected && "text-[#33475B] hover:bg-[#F1F7F6]",
-                isWeekend && !isSelected && "text-[#8A9AAA]",
+                "mx-auto grid h-8 w-8 place-items-center rounded-full text-[12.5px] transition-colors duration-150",
+                !isSelected && "text-[#33475B] dark:text-foreground hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted",
+                isWeekend && !isSelected && "text-[#8A9AAA] dark:text-foreground-muted",
                 isToday &&
                   !isSelected &&
-                  "font-bold text-[#0A9189] ring-1 ring-inset ring-[#BFE8E2]",
+                  "font-bold text-[#0A9189] dark:text-primary-dark ring-1 ring-inset ring-[#BFE8E2] dark:ring-border-strong",
                 isSelected &&
-                  "bg-[#0A9189] font-semibold text-white shadow-[0_8px_16px_-10px_rgba(10,145,137,0.9)]",
+                  "bg-[#0A9189] dark:bg-primary font-semibold text-white dark:text-primary-foreground shadow-[0_8px_16px_-10px_rgba(10,145,137,0.9)]",
               )}
             >
               {cell.day}

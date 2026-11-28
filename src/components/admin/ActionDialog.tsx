@@ -100,7 +100,7 @@ export function ActionDialog({
       {open && (
         <div className="fixed inset-0 z-[80] grid place-items-center p-4">
           <motion.div
-            className="absolute inset-0 bg-[#0F2D4A]/40"
+            className="absolute inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -114,14 +114,14 @@ export function ActionDialog({
             role="dialog"
             aria-modal="true"
             aria-labelledby="action-dialog-title"
-            className="relative w-full max-w-[440px] rounded-2xl bg-white p-5 shadow-pop"
+            className="relative w-full max-w-[440px] rounded-2xl bg-white dark:bg-surface p-5 shadow-pop"
             {...modalMotion}
           >
-            <h2 id="action-dialog-title" className="text-[15px] font-bold text-[#0F2D4A]">
+            <h2 id="action-dialog-title" className="text-[15px] font-bold text-[#0F2D4A] dark:text-foreground">
               {title}
             </h2>
             {description && (
-              <p className="mt-1 text-[11.5px] leading-relaxed text-[#5B6B7C]">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 {description}
               </p>
             )}
@@ -131,7 +131,7 @@ export function ActionDialog({
             {error && (
               <p
                 role="alert"
-                className="mt-3 rounded-lg border border-[#E5484D]/30 bg-[#FDECEF] px-3 py-2 text-[10.5px] leading-relaxed text-[#B42318]"
+                className="mt-3 rounded-lg border border-[#E5484D]/30 bg-[#FDECEF] dark:bg-[#E5484D]/20 px-3 py-2 text-[12.5px] leading-relaxed text-[#B42318] dark:text-[#FFC9D1]"
               >
                 {error}
               </p>
@@ -142,7 +142,7 @@ export function ActionDialog({
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="h-9 rounded-xl border border-line px-3.5 text-[11.5px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle disabled:opacity-50"
+                className="h-9 rounded-xl border border-line px-3.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -152,10 +152,10 @@ export function ActionDialog({
                 onClick={onConfirm}
                 disabled={submitting || confirmDisabled}
                 className={cn(
-                  "h-9 rounded-xl px-3.5 text-[11.5px] font-semibold text-white transition disabled:opacity-60",
+                  "h-9 rounded-xl px-3.5 text-[12.5px] font-semibold text-white transition disabled:opacity-60",
                   tone === "danger"
                     ? "bg-[#E5484D] hover:bg-[#CC3B40]"
-                    : "bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] hover:brightness-110",
+                    : "bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]",
                 )}
               >
                 {submitting ? "Working…" : confirmLabel}

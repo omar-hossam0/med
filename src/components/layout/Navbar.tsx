@@ -8,6 +8,7 @@ import { GetStartedLink } from "@/components/ui/GetStartedLink";
 import { MedoraLogo } from "@/components/ui/MedoraLogo";
 import { NAV_ITEMS } from "@/data/landing-content";
 import { TransitionLink } from "@/components/transitions/TransitionLink";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { cn } from "@/lib/cn";
 
 export function Navbar() {
@@ -66,7 +67,7 @@ export function Navbar() {
         className={cn(
           "fixed inset-x-0 top-0 z-50 transition-all duration-300",
           scrolled
-            ? "bg-white/85 backdrop-blur-md shadow-[0_1px_0_0_rgba(15,23,42,0.05)]"
+            ? "bg-surface/90 backdrop-blur-md shadow-[0_1px_0_0_rgba(15,23,42,0.05)] dark:border-b dark:border-border dark:shadow-none"
             : "bg-transparent",
         )}
       >
@@ -113,20 +114,24 @@ export function Navbar() {
             >
               Login
             </TransitionLink>
+            <ThemeToggle size="sm" />
             <GetStartedLink />
           </div>
 
-          {/* Mobile toggle */}
-          <button
-            type="button"
-            aria-label={open ? "Close menu" : "Open menu"}
-            aria-expanded={open}
-            aria-controls="mobile-menu"
-            onClick={() => setOpen((v) => !v)}
-            className="grid h-10 w-10 place-items-center rounded-full border border-line bg-white text-navy transition hover:border-primary/40 lg:hidden"
-          >
-            {open ? <X size={20} /> : <Menu size={20} />}
-          </button>
+          {/* Mobile controls */}
+          <div className="flex items-center gap-2 lg:hidden">
+            <ThemeToggle size="sm" />
+            <button
+              type="button"
+              aria-label={open ? "Close menu" : "Open menu"}
+              aria-expanded={open}
+              aria-controls="mobile-menu"
+              onClick={() => setOpen((v) => !v)}
+              className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface text-foreground transition hover:border-primary/40"
+            >
+              {open ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </Container>
 
         {/* Mobile dropdown */}
@@ -134,7 +139,7 @@ export function Navbar() {
           id="mobile-menu"
           className={cn(
             "lg:hidden",
-            "overflow-hidden bg-white shadow-[0_24px_48px_-24px_rgba(15,23,42,0.18)] transition-[max-height,opacity] duration-300 ease-out",
+            "overflow-hidden bg-surface shadow-[0_24px_48px_-24px_rgba(15,23,42,0.18)] transition-[max-height,opacity] duration-300 ease-out dark:border-b dark:border-border dark:shadow-card",
             open ? "max-h-[640px] opacity-100" : "max-h-0 opacity-0",
           )}
         >
@@ -144,7 +149,7 @@ export function Navbar() {
                 key={item.label}
                 href={item.href}
                 onClick={(e) => handleNavClick(e, item.href)}
-                className="rounded-xl px-4 py-3 text-[15px] font-medium text-navy transition hover:bg-primary-50 hover:text-primary-dark"
+                className="rounded-xl px-4 py-3 text-[15px] font-medium text-foreground transition hover:bg-primary-50 hover:text-primary-dark"
               >
                 {item.label}
               </a>
@@ -153,7 +158,7 @@ export function Navbar() {
             <TransitionLink
               href="/login"
               onClick={() => setOpen(false)}
-              className="rounded-xl px-4 py-3 text-[15px] font-medium text-navy transition hover:bg-primary-50"
+              className="rounded-xl px-4 py-3 text-[15px] font-medium text-foreground transition hover:bg-primary-50"
             >
               Login
             </TransitionLink>
@@ -169,7 +174,7 @@ export function Navbar() {
       >
         <div
           className={cn(
-            "pointer-events-auto max-w-md rounded-2xl border border-primary-100 bg-white px-5 py-3 text-sm font-medium text-navy shadow-pop transition-all",
+            "pointer-events-auto max-w-md rounded-2xl border border-primary-100 bg-surface-elevated px-5 py-3 text-sm font-medium text-foreground shadow-pop transition-all",
             toast
               ? "translate-y-0 opacity-100"
               : "-translate-y-3 opacity-0",

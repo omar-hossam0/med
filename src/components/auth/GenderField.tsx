@@ -81,10 +81,10 @@ export function GenderField({ id, label, placeholder, value, onChange, error }: 
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          "relative flex h-[50px] w-full items-center rounded-[14px] border bg-white pl-10 pr-9 text-left text-[13.5px] outline-none transition-all",
+          "relative flex h-[50px] w-full items-center rounded-[14px] border bg-input-background pl-10 pr-9 text-left text-[13.5px] outline-none transition-all",
           error
-            ? "border-red-300 focus-visible:border-red-400 focus-visible:ring-4 focus-visible:ring-red-100"
-            : "border-line hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/10",
+            ? "border-red-300 focus-visible:border-red-400 focus-visible:ring-4 focus-visible:ring-red-100 dark:border-[#FB7185]/60 dark:focus-visible:ring-[#FB7185]/20"
+            : "border-input-border hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/10",
         )}
       >
         <User
@@ -92,7 +92,7 @@ export function GenderField({ id, label, placeholder, value, onChange, error }: 
           aria-hidden
           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
         />
-        <span className={cn("truncate", value ? "text-navy" : "text-ink-muted/80")}>
+        <span className={cn("truncate", value ? "text-foreground" : "text-input-placeholder")}>
           {value ? selectedLabel : placeholder}
         </span>
         <ChevronDown
@@ -105,7 +105,7 @@ export function GenderField({ id, label, placeholder, value, onChange, error }: 
         />
       </button>
       {error && (
-        <p id={`${id}-error`} className="mt-1 pl-1 text-[11.5px] font-medium text-red-500">
+        <p id={`${id}-error`} className="mt-1 pl-1 text-[12.5px] font-medium text-red-500">
           {error}
         </p>
       )}
@@ -138,7 +138,7 @@ export function GenderField({ id, label, placeholder, value, onChange, error }: 
                 onMouseEnter={() => setActive(i)}
                 className={cn(
                   "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] transition",
-                  i === active ? "bg-primary-50 text-primary-dark" : "text-navy",
+                  i === active ? "bg-primary-50 text-primary-dark" : "text-foreground",
                   isSel && "font-semibold",
                 )}
               >

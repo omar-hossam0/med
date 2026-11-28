@@ -45,13 +45,13 @@ export function ScheduleTable({
     <div className="min-w-0">
       {/* Desktop table */}
       <div className="hidden lg:block">
-        <div className="grid grid-cols-[28px_92px_minmax(0,1fr)_150px_120px_120px] items-center gap-3 border-b border-[#EDF3F3] px-2 pb-2 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA]">
+        <div className="grid grid-cols-[28px_92px_minmax(0,1fr)_150px_120px_120px] items-center gap-3 border-b border-[#EDF3F3] dark:border-border px-2 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA] dark:text-foreground-muted">
           <input
             type="checkbox"
             checked={allSelected}
             onChange={onToggleAll}
             aria-label="Select all appointments"
-            className="h-3.5 w-3.5 cursor-pointer accent-[#0A9189]"
+            className="h-3.5 w-3.5 cursor-pointer accent-[#0A9189] dark:accent-primary"
           />
           <span>Time</span>
           <span>Patient</span>
@@ -60,7 +60,7 @@ export function ScheduleTable({
           <span className="text-right">Actions</span>
         </div>
 
-        <ul className="divide-y divide-[#F4F8F8]">
+        <ul className="divide-y divide-[#F4F8F8] dark:divide-border">
           {appointments.map((appointment) => {
             const patient = patientOf(appointment.patientId);
             if (!patient) return null;
@@ -71,7 +71,7 @@ export function ScheduleTable({
                 key={appointment.id}
                 className={cn(
                   "grid grid-cols-[28px_92px_minmax(0,1fr)_150px_120px_120px] items-center gap-3 px-2 py-3 transition-colors",
-                  isSelected ? "bg-[#F7FDFB]" : "hover:bg-[#FAFDFC]",
+                  isSelected ? "bg-[#F7FDFB] dark:bg-surface-muted" : "hover:bg-[#FAFDFC] dark:hover:bg-surface-hover dark:bg-surface-muted",
                 )}
               >
                 <input
@@ -79,15 +79,15 @@ export function ScheduleTable({
                   checked={isSelected}
                   onChange={() => onToggle(appointment.id)}
                   aria-label={`Select ${patient.name}`}
-                  className="h-3.5 w-3.5 cursor-pointer accent-[#0A9189]"
+                  className="h-3.5 w-3.5 cursor-pointer accent-[#0A9189] dark:accent-primary"
                 />
 
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-semibold text-[#0F2D4A]">
+                  <span className="block text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     {formatClock(appointment.time)}
                   </span>
                   {showDate ? (
-                    <span className="block text-[9px] text-[#8A9AAA]">
+                    <span className="block text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
                       {formatShortDate(appointment.date)}
                     </span>
                   ) : null}
@@ -100,17 +100,17 @@ export function ScheduleTable({
                 >
                   <Avatar name={patient.name} size={32} />
                   <span className="min-w-0">
-                    <span className="block truncate text-[11.5px] font-semibold text-[#0F2D4A]">
+                    <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                       {patient.name}
                     </span>
-                    <span className="block truncate text-[9.5px] text-[#8A9AAA]">
+                    <span className="block truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                       {patient.age} y · MRN: {patient.mrn}
                     </span>
                   </span>
                 </button>
 
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-[10.5px] text-[#5B6B7C]">
-                  <Stethoscope size={13} aria-hidden className="shrink-0 text-[#8A9AAA]" />
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+                  <Stethoscope size={13} aria-hidden className="shrink-0 text-[#8A9AAA] dark:text-foreground-muted" />
                   <span className="truncate">{appointment.visitType}</span>
                 </span>
 
@@ -122,7 +122,7 @@ export function ScheduleTable({
                   <button
                     type="button"
                     onClick={() => onOpen(appointment)}
-                    className="inline-flex h-8 items-center rounded-full border border-[#0A9189] px-3 text-[10.5px] font-semibold text-[#0A9189] transition hover:bg-[#EAFBF7]"
+                    className="inline-flex h-8 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#EAFBF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                   >
                     View
                   </button>
@@ -152,7 +152,7 @@ export function ScheduleTable({
               key={appointment.id}
               className={cn(
                 "rounded-xl border p-3",
-                isSelected ? "border-[#BFE8E2] bg-[#F7FDFB]" : "border-[#EDF3F3] bg-white",
+                isSelected ? "border-[#BFE8E2] dark:border-border bg-[#F7FDFB] dark:bg-surface-muted" : "border-[#EDF3F3] dark:border-border bg-white dark:bg-surface",
               )}
             >
               <div className="flex items-start gap-2.5">
@@ -161,17 +161,17 @@ export function ScheduleTable({
                   checked={isSelected}
                   onChange={() => onToggle(appointment.id)}
                   aria-label={`Select ${patient.name}`}
-                  className="mt-1 h-3.5 w-3.5 cursor-pointer accent-[#0A9189]"
+                  className="mt-1 h-3.5 w-3.5 cursor-pointer accent-[#0A9189] dark:accent-primary"
                 />
                 <Avatar name={patient.name} size={34} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12px] font-semibold text-[#0F2D4A]">{patient.name}</p>
-                  <p className="truncate text-[10px] text-[#8A9AAA]">
+                  <p className="truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{patient.name}</p>
+                  <p className="truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                     {patient.age} y · MRN: {patient.mrn}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 text-[10px] text-[#5B6B7C]">
-                      <CalendarDays size={11} aria-hidden className="text-[#8A9AAA]" />
+                    <span className="inline-flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+                      <CalendarDays size={11} aria-hidden className="text-[#8A9AAA] dark:text-foreground-muted" />
                       {formatClock(appointment.time)}
                       {showDate ? ` · ${formatShortDate(appointment.date)}` : ""}
                     </span>
@@ -181,7 +181,7 @@ export function ScheduleTable({
                 <button
                   type="button"
                   onClick={() => onOpen(appointment)}
-                  className="inline-flex h-7 shrink-0 items-center rounded-full border border-[#0A9189] px-2.5 text-[10px] font-semibold text-[#0A9189]"
+                  className="inline-flex h-7 shrink-0 items-center rounded-full border border-[#0A9189] dark:border-primary px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark"
                 >
                   View
                 </button>
@@ -225,19 +225,19 @@ function RowMenu({
         onClick={onToggle}
         aria-label="More actions"
         aria-expanded={open}
-        className="grid h-8 w-6 place-items-center rounded-lg text-[#8A9AAA] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+        className="grid h-8 w-6 place-items-center rounded-lg text-[#8A9AAA] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
       >
         <MoreVertical size={14} />
       </button>
       {open ? (
-        <div className="absolute right-0 top-9 z-20 w-[168px] overflow-hidden rounded-xl border border-[#E6EFEE] bg-white py-1 shadow-[0_18px_40px_-24px_rgba(15,45,74,0.45)]">
+        <div className="absolute right-0 top-9 z-20 w-[168px] overflow-hidden rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface py-1 shadow-[0_18px_40px_-24px_rgba(15,45,74,0.45)]">
           <button
             type="button"
             onClick={() => {
               onClose();
               onView();
             }}
-            className="block w-full px-3 py-2 text-left text-[10.5px] font-medium text-[#0F2D4A] transition hover:bg-[#F5FAFA]"
+            className="block w-full px-3 py-2 text-left text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
             View details
           </button>
@@ -247,7 +247,7 @@ function RowMenu({
               onClose();
               onReschedule();
             }}
-            className="block w-full px-3 py-2 text-left text-[10.5px] font-medium text-[#0F2D4A] transition hover:bg-[#F5FAFA]"
+            className="block w-full px-3 py-2 text-left text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
             Reschedule
           </button>

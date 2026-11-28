@@ -32,21 +32,21 @@ const CATEGORY_ICONS: Record<RecordType, LucideIcon> = {
 };
 
 const CATEGORY_STYLES: Record<RecordType, string> = {
-  visit: "bg-[#EFF4FF] text-[#2563EB]",
-  prescription: "bg-[#F3EEFF] text-[#7C3AED]",
-  lab: "bg-[#FFF6E5] text-[#C77A0A]",
-  imaging: "bg-[#FFE9EE] text-[#E5486B]",
-  document: "bg-[#F1F5F9] text-[#5B6B7C]",
-  report: "bg-[#E7FBF8] text-[#0A9189]",
+  visit: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]",
+  prescription: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#DDD6FE]",
+  lab: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  imaging: "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]",
+  document: "bg-[#F1F5F9] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
+  report: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
 };
 
 const ICON_STYLES: Record<RecordType, string> = {
-  visit: "bg-[#E7FBF8] text-[#0A9189]",
-  prescription: "bg-[#FFF6E5] text-[#D98A0B]",
-  lab: "bg-[#F3EEFF] text-[#8B5CF6]",
-  imaging: "bg-[#FFE9EE] text-[#E5486B]",
-  document: "bg-[#EFF4FF] text-[#3B6EF6]",
-  report: "bg-[#EFF4FF] text-[#2563EB]",
+  visit: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  prescription: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#D98A0B] dark:text-[#FCD34D]",
+  lab: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]",
+  imaging: "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]",
+  document: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
+  report: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]",
 };
 
 export function RecordTypeIcon({
@@ -88,7 +88,7 @@ export function CategoryBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[9.5px] font-semibold leading-none",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold leading-none",
         CATEGORY_STYLES[type],
         className,
       )}
@@ -99,20 +99,20 @@ export function CategoryBadge({
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  Completed: "bg-[#E9F9EF] text-[#1E9E56]",
-  Scheduled: "bg-[#EFF4FF] text-[#2563EB]",
-  Upcoming: "bg-[#E7FBF8] text-[#0A9189]",
-  Cancelled: "bg-[#FFE9EE] text-[#E5486B]",
-  Pending: "bg-[#FFF6E5] text-[#C77A0A]",
-  Active: "bg-[#E7FBF8] text-[#0A9189]",
-  Normal: "bg-[#E9F9EF] text-[#1E9E56]",
-  Abnormal: "bg-[#FFE9EE] text-[#E5486B]",
-  Recorded: "bg-[#EFF4FF] text-[#2563EB]",
-  "Patient Uploaded": "bg-[#EFF4FF] text-[#2563EB]",
-  "Clinically Reviewed": "bg-[#F3EEFF] text-[#7C3AED]",
-  "Awaiting Review": "bg-[#FFF6E5] text-[#C77A0A]",
-  Draft: "bg-[#F1F5F9] text-[#5B6B7C]",
-  Reviewed: "bg-[#E7FBF8] text-[#0A9189]",
+  Completed: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  Scheduled: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]",
+  Upcoming: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  Cancelled: "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]",
+  Pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  Active: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  Normal: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  Abnormal: "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]",
+  Recorded: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]",
+  "Patient Uploaded": "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]",
+  "Clinically Reviewed": "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#DDD6FE]",
+  "Awaiting Review": "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  Draft: "bg-[#F1F5F9] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
+  Reviewed: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
 };
 
 export function RecordStatusBadge({
@@ -125,8 +125,8 @@ export function RecordStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[9.5px] font-semibold leading-none",
-        STATUS_STYLES[status] ?? "bg-[#F1F5F9] text-[#5B6B7C]",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold leading-none",
+        STATUS_STYLES[status] ?? "bg-[#F1F5F9] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
         className,
       )}
     >
@@ -137,7 +137,7 @@ export function RecordStatusBadge({
 
 export function CategoryCountBadge({ count }: { count: number }) {
   return (
-    <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#F1F7F7] px-1 text-[9px] font-semibold text-[#5B6B7C]">
+    <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#F1F7F7] dark:bg-surface-muted px-1 text-[11.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">
       {count}
     </span>
   );
@@ -147,10 +147,10 @@ export function SourceBadge({ source }: { source: "patient" | "clinician" }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-semibold",
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold",
         source === "patient"
-          ? "bg-[#EFF4FF] text-[#2563EB]"
-          : "bg-[#F3EEFF] text-[#7C3AED]",
+          ? "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]"
+          : "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#DDD6FE]",
       )}
     >
       {source === "patient" ? "Uploaded by you" : "Shared by care team"}

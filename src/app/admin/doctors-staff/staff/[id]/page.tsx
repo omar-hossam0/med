@@ -45,22 +45,22 @@ export default function StaffDetailsPage() {
 
   if (status === "loading") {
     return (
-      <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-soft">
-        <p className="text-[12.5px] text-[#7A8B9C]">Loading staff member…</p>
+      <div className="rounded-2xl border border-line bg-white dark:bg-surface p-8 text-center shadow-soft">
+        <p className="text-[13.5px] text-[#7A8B9C] dark:text-foreground-muted">Loading staff member…</p>
       </div>
     );
   }
 
   if (status === "missing" || !member || member.kind !== "staff") {
     return (
-      <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-soft">
-        <p className="text-[13px] font-semibold text-[#0F2D4A]">Staff member not found</p>
-        <p className="mt-1 text-[11.5px] text-[#7A8B9C]">
+      <div className="rounded-2xl border border-line bg-white dark:bg-surface p-8 text-center shadow-soft">
+        <p className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Staff member not found</p>
+        <p className="mt-1 text-[12.5px] text-[#7A8B9C] dark:text-foreground-muted">
           {message ?? "This staff member does not exist in the database."}
         </p>
         <Link
           href="/admin/doctors-staff"
-          className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A9189] hover:underline"
+          className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark hover:underline"
         >
           <ArrowLeft size={14} />
           Back to Doctors &amp; Staff

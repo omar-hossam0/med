@@ -113,10 +113,10 @@ export function DateField({
         aria-expanded={open}
         style={{ height }}
         className={cn(
-          "relative flex w-full items-center rounded-[14px] border bg-white pl-10 pr-3 text-left text-[13.5px] outline-none transition-all",
+          "relative flex w-full items-center rounded-[14px] border bg-input-background pl-10 pr-3 text-left text-[13.5px] outline-none transition-all",
           error
-            ? "border-red-300 focus-visible:border-red-400 focus-visible:ring-4 focus-visible:ring-red-100"
-            : "border-line hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/10",
+            ? "border-red-300 focus-visible:border-red-400 focus-visible:ring-4 focus-visible:ring-red-100 dark:border-[#FB7185]/60 dark:focus-visible:ring-[#FB7185]/20"
+            : "border-input-border hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/10",
         )}
       >
         <Calendar
@@ -124,12 +124,12 @@ export function DateField({
           aria-hidden
           className={cn("pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2", iconClassName)}
         />
-        <span className={cn("truncate", value ? "text-navy" : "text-ink-muted/80")}>
+        <span className={cn("truncate", value ? "text-foreground" : "text-input-placeholder")}>
           {value ? formatDisplay(value) : placeholder}
         </span>
       </button>
       {error && (
-        <p id={`${id}-error`} className="mt-1 pl-1 text-[11.5px] font-medium text-red-500">
+        <p id={`${id}-error`} className="mt-1 pl-1 text-[12.5px] font-medium text-red-500">
           {error}
         </p>
       )}
@@ -152,7 +152,7 @@ export function DateField({
               <button
                 type="button"
                 onClick={() => setView("months")}
-                className="rounded-lg px-2 py-1 text-[13px] font-semibold text-navy transition hover:bg-primary-50"
+                className="rounded-lg px-2 py-1 text-[13px] font-semibold text-foreground transition hover:bg-primary-50"
               >
                 {MONTHS[month]} {year}
               </button>
@@ -169,7 +169,7 @@ export function DateField({
               <button
                 type="button"
                 onClick={() => setView("years")}
-                className="rounded-lg px-2 py-1 text-[13px] font-semibold text-navy transition hover:bg-primary-50"
+                className="rounded-lg px-2 py-1 text-[13px] font-semibold text-foreground transition hover:bg-primary-50"
               >
                 {year}
               </button>
@@ -179,7 +179,7 @@ export function DateField({
             </>
           )}
           {view === "years" && (
-            <span className="px-2 py-1 text-[13px] font-semibold text-navy">
+            <span className="px-2 py-1 text-[13px] font-semibold text-foreground">
               Select year
             </span>
           )}
@@ -192,7 +192,7 @@ export function DateField({
               {WEEKDAYS.map((w) => (
                 <span
                   key={w}
-                  className="grid h-7 place-items-center text-[10.5px] font-semibold uppercase tracking-wide text-ink-muted"
+                  className="grid h-7 place-items-center text-[12.5px] font-semibold uppercase tracking-wide text-ink-muted"
                 >
                   {w}
                 </span>
@@ -214,11 +214,11 @@ export function DateField({
                     aria-label={new Date(year, month, d).toDateString()}
                     aria-current={sel ? "date" : undefined}
                     className={cn(
-                      "grid h-8 w-full place-items-center rounded-lg text-[12.5px] transition",
+                      "grid h-8 w-full place-items-center rounded-lg text-[13.5px] transition",
                       disabled && "cursor-not-allowed text-ink-muted/40",
-                      !disabled && !sel && "text-navy hover:bg-primary-50",
+                      !disabled && !sel && "text-foreground hover:bg-primary-50",
                       tod && !sel && "font-semibold text-primary-dark",
-                      sel && "bg-primary font-semibold text-white",
+                      sel && "bg-primary font-semibold text-primary-foreground",
                     )}
                   >
                     {d}
@@ -241,10 +241,10 @@ export function DateField({
                   setView("days");
                 }}
                 className={cn(
-                  "rounded-lg py-2 text-[12.5px] font-medium transition",
+                  "rounded-lg py-2 text-[13.5px] font-medium transition",
                   i === month
-                    ? "bg-primary text-white"
-                    : "text-navy hover:bg-primary-50",
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground hover:bg-primary-50",
                 )}
               >
                 {m}
@@ -266,10 +266,10 @@ export function DateField({
                     setView("months");
                   }}
                   className={cn(
-                    "rounded-lg py-2 text-[12.5px] font-medium transition",
+                    "rounded-lg py-2 text-[13.5px] font-medium transition",
                     y === year
-                      ? "bg-primary text-white"
-                      : "text-navy hover:bg-primary-50",
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-primary-50",
                   )}
                 >
                   {y}

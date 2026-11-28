@@ -1,0 +1,9 @@
+# Medora — durable project notes
+
+- Frontend: Next.js 14.2.15 App Router, React 18, TypeScript, Tailwind 3.4, Inter. Backend: Express/pg in `Backend/`.
+- Dark Mode is a single global system: `data-theme` on `<html>`, `ThemeProvider`, CSS variables in `src/app/globals.css`, `darkMode: ["selector", '[data-theme="dark"]']` in `tailwind.config.ts`. Light Mode is the default. Never add a second theme provider or competing token system.
+- **Tailwind content globs must include `src/lib/**` and `src/data/**`** — class strings for the department icon palette and doctor status dots live there; without the globs their `dark:` utilities are never generated.
+- Semantic foreground tokens: `--text-primary #F4FAFA`, `--text-secondary #B9D1D2`, `--text-muted #9BB8BB` (dark). Dark accent foregrounds: teal `#2DD4BF`, blue `#93C5FD`, purple `#C4B5FD`, mint `#6EE7B7`, amber `#FCD34D`, rose `#FDA4AF`, cyan `#67E8F9`.
+- Doctor Dashboard hero: the approved `doctor-hero-plate.png` is the full consultation photo (patient + clinic + laptop). `doctor-hero-foreground.png` (transparent doctor, rembg U²-Net, trimmed to visible pixels) is aligned **over the doctor already in the plate** so there is only one person; it is a sibling of the clipped background container so the hair rises above the card. Avoid patient-only crops, large masks and overlays on subjects — they caused a floating-sticker look. Do not flatten the reference screenshot into a background.
+- Two **pre-existing** TypeScript errors block `next build` type-checking (`ConsultationRun.retryProcessing`, `useAudioRecorder` Float32Array variance). `next lint` passes. Verify before attributing a build failure to new work.
+- Sandbox safe-delete shim prevents Next from cleaning `.next`; move that directory aside before starting `next dev` or `next build`.

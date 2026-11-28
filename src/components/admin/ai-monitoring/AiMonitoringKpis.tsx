@@ -20,16 +20,16 @@ import {
 type Tone = "green" | "blue" | "violet" | "rose";
 
 const ICON_TONES: Record<Tone, string> = {
-  green: "bg-[#E9F9EF] text-[#1E9E56]",
-  blue: "bg-[#EFF4FF] text-[#3B6EF6]",
-  violet: "bg-[#F3EEFF] text-[#8B5CF6]",
-  rose: "bg-[#FDECEF] text-[#E5484D]",
+  green: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  blue: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
+  violet: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]",
+  rose: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
 };
 
 const SERVICE_STYLES: Record<ServiceState, string> = {
-  operational: "bg-[#E9F9EF] text-[#1E9E56]",
-  degraded: "bg-[#FFF6E5] text-[#C77A0A]",
-  unavailable: "bg-[#FDECEF] text-[#E5484D]",
+  operational: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  degraded: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  unavailable: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
 };
 
 function change(current: number, previous: number) {
@@ -46,7 +46,7 @@ function Trend({
 }) {
   if (value === null) {
     return (
-      <span className="flex items-center gap-1 text-[9px] text-[#9AA9B8]">
+      <span className="flex items-center gap-1 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
         <Minus size={10} /> No prior data
       </span>
     );
@@ -58,8 +58,8 @@ function Trend({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-[9.5px] font-semibold",
-        good ? "text-[#1E9E56]" : "text-[#E5484D]",
+        "inline-flex items-center gap-1 text-[12px] font-semibold",
+        good ? "text-[#1E9E56] dark:text-[#A7F3D0]" : "text-[#E5484D] dark:text-[#FFC9D1]",
       )}
       title={`${Math.abs(value).toFixed(1)}% versus the previous period`}
     >
@@ -92,7 +92,7 @@ function KpiCard({
   status?: ServiceState;
 }) {
   return (
-    <article className="flex h-full items-center gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-soft">
+    <article className="flex h-full items-center gap-3 rounded-2xl border border-line bg-white dark:bg-surface p-3.5 shadow-soft">
       <span
         className={cn(
           "grid h-11 w-11 shrink-0 place-items-center rounded-full",
@@ -105,11 +105,11 @@ function KpiCard({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[10.5px] leading-tight text-[#5B6B7C]">{label}</p>
+          <p className="text-[12.5px] leading-tight text-[#5B6B7C] dark:text-foreground-secondary">{label}</p>
           {status && (
             <span
               className={cn(
-                "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[8.5px] font-semibold",
+                "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
                 SERVICE_STYLES[status],
               )}
             >
@@ -118,16 +118,16 @@ function KpiCard({
             </span>
           )}
         </div>
-        <p className="mt-1 text-[24px] font-bold leading-none tracking-[-0.02em] text-[#0F2D4A]">
+        <p className="mt-1 text-[24px] font-bold leading-none tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground">
           {value.toLocaleString("en-US")}
         </p>
-        <p className="mt-1.5 text-[9.5px] leading-tight text-[#7A8B9C]">{caption}</p>
+        <p className="mt-1.5 text-[12px] leading-tight text-[#7A8B9C] dark:text-foreground-muted">{caption}</p>
       </div>
 
       {!status && (
         <div className="shrink-0 text-right">
           <Trend value={change(current, previous)} inverse={inverse} />
-          <p className="mt-1 text-[8.5px] text-[#9AA9B8]">vs prev. period</p>
+          <p className="mt-1 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">vs prev. period</p>
         </div>
       )}
     </article>

@@ -24,7 +24,7 @@ export default function DoctorLayout({ children }: { children: React.ReactNode }
     <ComingSoonProvider>
       <DoctorWorkspaceProvider>
         <ConsultationWorkflowProvider>
-          <div className="min-h-screen bg-[#F4F9F8] text-[#0F2D4A]">
+          <div className="min-h-screen bg-[#F4F9F8] dark:bg-transparent text-[#0F2D4A] dark:text-foreground">
             <DoctorSidebar open={open} onClose={() => setOpen(false)} />
             <div className="lg:pl-[228px]">
               <DoctorTopbar onMenu={() => setOpen(true)} />

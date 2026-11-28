@@ -8,7 +8,7 @@ export function CTASection() {
     <section id="cta" className="relative scroll-mt-24 overflow-hidden py-20 lg:py-28">
       <Container>
         <Reveal amount={0.3}>
-          <div className="relative overflow-hidden rounded-3xl bg-teal-grad p-10 text-white shadow-pop sm:p-14 lg:p-20">
+          <div className="relative overflow-hidden rounded-3xl bg-teal-grad p-10 text-white shadow-pop dark:border dark:border-border dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_55%,#2E5B4D_100%)] sm:p-14 lg:p-20">
             {/* decorations */}
             <Decor />
 
@@ -29,7 +29,7 @@ export function CTASection() {
               <Reveal delay={0.15} amount={0.4} className="flex flex-wrap items-center gap-3 lg:justify-end">
                 <TransitionLink
                   href="/signup"
-                  className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-primary-dark shadow-tealGlow transition hover:-translate-y-px hover:bg-primary-50"
+                  className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-[#00645F] shadow-tealGlow transition hover:-translate-y-px hover:bg-[#EAF8F8] dark:border dark:border-border-strong dark:bg-surface-elevated dark:text-foreground dark:hover:bg-surface-hover"
                 >
                   Create Account
                   <ArrowRight
@@ -46,7 +46,7 @@ export function CTASection() {
               </Reveal>
             </div>
 
-            <p className="relative mt-8 text-[12px] text-white/65">
+            <p className="relative mt-8 text-[13px] text-white/80">
               Create your patient account to manage appointments and access
               approved medical reports.
             </p>

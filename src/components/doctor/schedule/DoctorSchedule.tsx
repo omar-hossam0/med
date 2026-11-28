@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, SearchX } from "lucide-react";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
+import { useConsultationWorkflow } from "@/components/doctor/consultation/ConsultationWorkflowProvider";
 import { DoctorCard } from "@/components/doctor/overview/OverviewSections";
 import { PatientQuickProfile } from "@/components/doctor/overview/PatientQuickProfile";
 import {
@@ -34,14 +35,18 @@ import { AppointmentDetailsDialog } from "./AppointmentDetailsDialog";
 import { RescheduleDialog } from "./RescheduleDialog";
 import { RescheduleSuccessDialog } from "./RescheduleSuccessDialog";
 import { cn } from "@/lib/cn";
+import { SCHEDULE_TABS, scheduleUrl, resolveTab, type ScheduleTab } from "@/lib/doctor/navigation";
+import { getDoctorFollowUps } from "@/lib/consultation/selectors";
+import { FollowUpsTab } from "./FollowUpsTab";
 
-type TabKey = "day" | "upcoming" | "completed" | "cancelled";
+type TabKey = ScheduleTab;
 
 const TAB_LABELS: Record<TabKey, string> = {
   day: "Today",
   upcoming: "Upcoming",
   completed: "Completed",
   cancelled: "Cancelled",
+  "follow-ups": "Follow-ups",
 };
 
 /** Ids the Consultation Workspace knows about (today's clinic list). */
@@ -49,12 +54,21 @@ const CONSULTATION_IDS = new Set(portalAppointments.map((appointment) => appoint
 
 export function DoctorSchedule() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { startConsultation } = useDoctorWorkspace();
+  const { entries } = useConsultationWorkflow();
+  const followUps = getDoctorFollowUps(entries());
 
   const today = todayISO();
   const [appointments, setAppointments] = useState<ScheduleAppointment[]>(scheduleAppointments);
   const [selectedDate, setSelectedDate] = useState(today);
-  const [tab, setTab] = useState<TabKey>("day");
+  const [tab, setTab] = useState<TabKey>(() =>
+    resolveTab(searchParams.get("tab"), SCHEDULE_TABS, "day"),
+  );
+  const changeTab = (next: TabKey) => {
+    setTab(next);
+    router.replace(scheduleUrl(next), { scroll: false });
+  };
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<ScheduleFilters>(EMPTY_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -108,11 +122,12 @@ export function DoctorSchedule() {
     ).length;
     const completed = filtered.filter((appointment) => appointment.status === "Completed").length;
     const cancelled = filtered.filter((appointment) => appointment.status === "Cancelled").length;
-    return { day, upcoming, completed, cancelled } as Record<TabKey, number>;
-  }, [filtered, selectedDate, today]);
+    return { day, upcoming, completed, cancelled, "follow-ups": followUps.length } as Record<TabKey, number>;
+  }, [filtered, selectedDate, today, followUps.length]);
 
   const visible = useMemo(() => {
     const rows = filtered.filter((appointment) => {
+      if (tab === "follow-ups") return false;
       if (tab === "day") return appointment.date === selectedDate;
       if (tab === "upcoming") {
         return (
@@ -175,25 +190,25 @@ export function DoctorSchedule() {
       {/* Page header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2D4A] sm:text-[25px]">
+          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground sm:text-[25px]">
             My Schedule
           </h1>
-          <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#5B6B7C]">
+          <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             View and manage your appointments, check patient details, and take action.
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <span className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E6EFEE] bg-white px-3 text-[11px] font-semibold text-[#0F2D4A]">
-            <CalendarDays size={14} aria-hidden className="text-[#0A9189]" />
+          <span className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            <CalendarDays size={14} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
             {formatLongDate(selectedDate)}
           </span>
-          <div className="flex items-center gap-0.5 rounded-full border border-[#E6EFEE] bg-white p-0.5">
+          <div className="flex items-center gap-0.5 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-0.5">
             <button
               type="button"
               onClick={() => setSelectedDate((current) => addDays(current, -1))}
               aria-label="Previous day"
-              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8CA0] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
               <ChevronLeft size={15} />
             </button>
@@ -201,7 +216,7 @@ export function DoctorSchedule() {
               type="button"
               onClick={() => setSelectedDate((current) => addDays(current, 1))}
               aria-label="Next day"
-              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8CA0] transition hover:bg-[#F1F7F6] hover:text-[#0F2D4A]"
+              className="grid h-8 w-8 place-items-center rounded-full text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
               <ChevronRight size={15} />
             </button>
@@ -209,7 +224,7 @@ export function DoctorSchedule() {
           <button
             type="button"
             onClick={() => setSelectedDate(today)}
-            className="h-9 rounded-full bg-[#0A9189] px-4 text-[11px] font-semibold text-white transition hover:bg-[#087F78]"
+            className="h-9 rounded-full bg-[#0A9189] dark:bg-primary px-4 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
           >
             Today
           </button>
@@ -250,30 +265,30 @@ export function DoctorSchedule() {
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setTab(key)}
+                  onClick={() => changeTab(key)}
                   aria-pressed={active}
                   className={cn(
-                    "relative inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[10.5px] font-semibold transition",
+                    "relative inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[12.5px] font-semibold transition",
                     active
-                      ? "border-[#0A9189] bg-white text-[#0A9189]"
-                      : "border-[#E6EFEE] bg-white text-[#5B6B7C] hover:border-[#BFE8E2] hover:text-[#0F2D4A]",
+                      ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark"
+                      : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                   )}
                 >
                   {label} ({counts[key]})
                   {active ? (
-                    <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189]" />
+                    <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#0A9189] dark:bg-primary" />
                   ) : null}
                 </button>
               );
             })}
 
             {selected.length > 0 ? (
-              <span className="ml-auto inline-flex items-center gap-2 text-[10px] font-medium text-[#5B6B7C]">
+              <span className="ml-auto inline-flex items-center gap-2 text-[12px] font-medium text-[#5B6B7C] dark:text-foreground-secondary">
                 {selected.length} selected
                 <button
                   type="button"
                   onClick={() => setSelected([])}
-                  className="font-semibold text-[#0A9189] transition hover:underline"
+                  className="font-semibold text-[#0A9189] dark:text-primary-dark transition hover:underline"
                 >
                   Clear
                 </button>
@@ -307,15 +322,17 @@ export function DoctorSchedule() {
           )}
 
           <div className="mt-3">
-            {visible.length === 0 ? (
-              <div className="grid place-items-center rounded-xl border border-dashed border-[#E0ECEA] bg-[#FBFDFD] px-4 py-10 text-center">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-[#EFFAF7] text-[#0A9189]">
+            {tab === "follow-ups" ? (
+              <FollowUpsTab followUps={followUps} />
+            ) : visible.length === 0 ? (
+              <div className="grid place-items-center rounded-xl border border-dashed border-[#E0ECEA] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted px-4 py-10 text-center">
+                <span className="grid h-11 w-11 place-items-center rounded-full bg-[#EFFAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
                   <SearchX size={18} aria-hidden />
                 </span>
-                <p className="mt-2.5 text-[12px] font-semibold text-[#0F2D4A]">
+                <p className="mt-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   No appointments found
                 </p>
-                <p className="mt-1 max-w-[300px] text-[10.5px] leading-relaxed text-[#8A9AAA]">
+                <p className="mt-1 max-w-[300px] text-[12.5px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
                   {hasActiveFilters
                     ? "No appointments match the current search and filters."
                     : "There are no appointments for this date in the selected tab."}
@@ -325,7 +342,7 @@ export function DoctorSchedule() {
                     <button
                       type="button"
                       onClick={clearAll}
-                      className="h-8 rounded-full border border-[#E6EFEE] bg-white px-3 text-[10.5px] font-semibold text-[#0F2D4A] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+                      className="h-8 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
                     >
                       Clear search &amp; filters
                     </button>
@@ -334,9 +351,9 @@ export function DoctorSchedule() {
                     type="button"
                     onClick={() => {
                       setSelectedDate(today);
-                      setTab("day");
+                      changeTab("day");
                     }}
-                    className="h-8 rounded-full bg-[#0A9189] px-3 text-[10.5px] font-semibold text-white transition hover:bg-[#087F78]"
+                    className="h-8 rounded-full bg-[#0A9189] dark:bg-primary px-3 text-[12.5px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
                   >
                     Go to today
                   </button>
@@ -369,7 +386,7 @@ export function DoctorSchedule() {
             )}
           </div>
 
-          <p className="mt-3 text-[9px] text-[#9AA9B8]">
+          <p className="mt-3 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
             Appointments, status changes and reschedules in this phase come from typed demo
             fixtures and stay in the browser session only.
           </p>
@@ -433,7 +450,7 @@ export function DoctorSchedule() {
         onBack={() => {
           if (success) {
             setSelectedDate(success.date);
-            setTab("day");
+            changeTab("day");
           }
           setSuccess(null);
         }}
@@ -460,19 +477,21 @@ export function DoctorSchedule() {
           router.push(`/doctor/consultation/${appointment.id}`);
         }}
         onOpenFullProfile={() => {
+          const id = patientId;
           setPatientId(null);
-          setToast("The Patients module is coming in a later phase.");
+          if (id) router.push(`/doctor/patients/${id}`);
         }}
         onReviewLabs={() => {
+          const id = patientId;
           setPatientId(null);
-          setToast("The Doctor Lab Results module is coming in a later phase.");
+          if (id) router.push(`/doctor/patients/${id}?tab=labs`);
         }}
       />
 
       {toast ? (
         <div
           role="status"
-          className="fixed bottom-5 left-1/2 z-[90] -translate-x-1/2 rounded-full bg-[#0F2D4A] px-4 py-2 text-[11px] font-medium text-white shadow-[0_18px_40px_-20px_rgba(15,45,74,0.8)]"
+          className="fixed bottom-5 left-1/2 z-[90] -translate-x-1/2 rounded-full bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong px-4 py-2 text-[12px] font-medium text-white shadow-[0_18px_40px_-20px_rgba(15,45,74,0.8)]"
         >
           {toast}
         </div>

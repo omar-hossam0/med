@@ -26,7 +26,7 @@ export function SectionCard({
   return (
     <section
       className={cn(
-        "rounded-2xl border border-[#E6EFEE] bg-white shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]",
+        "rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]",
         className,
       )}
     >
@@ -46,7 +46,7 @@ export function BackLink({
     <button
       type="button"
       onClick={onClick}
-      className="mb-1 inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189]"
+      className="mb-1 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
     >
       <ArrowLeft size={13} aria-hidden />
       {label}
@@ -65,8 +65,8 @@ export function DetailField({
 }) {
   return (
     <div className={cn("flex items-start justify-between gap-4 py-2", className)}>
-      <span className="text-[10.5px] text-[#7187A6]">{label}</span>
-      <span className="text-right text-[11.5px] font-semibold leading-snug text-[#0F2D4A]">
+      <span className="text-[12.5px] text-[#7187A6] dark:text-foreground-muted">{label}</span>
+      <span className="text-right text-[12.5px] font-semibold leading-snug text-[#0F2D4A] dark:text-foreground">
         {value}
       </span>
     </div>
@@ -81,15 +81,15 @@ export function InfoNote({
   tone?: "mint" | "amber" | "rose";
 }) {
   const styles = {
-    mint: "border-[#D7EFEA] bg-[#F7FCFB] text-[#4F6472]",
-    amber: "border-[#F7E3BD] bg-[#FFFBF3] text-[#8A5B12]",
-    rose: "border-[#FFD7DD] bg-[#FFF5F7] text-[#A83A4C]",
+    mint: "border-[#D7EFEA] bg-[#F7FCFB] dark:bg-surface-muted text-[#4F6472] dark:text-foreground-secondary",
+    amber: "border-[#F7E3BD] bg-[#FFFBF3] dark:bg-[#D98A0B]/10 text-[#8A5B12] dark:text-[#FCD34D]",
+    rose: "border-[#FFD7DD] bg-[#FFF5F7] dark:bg-[#E5484D]/10 text-[#A83A4C] dark:text-[#FFC9D1]",
   } as const;
 
   return (
     <p
       className={cn(
-        "flex items-start gap-1.5 rounded-lg border px-2.5 py-2 text-[9.5px] leading-relaxed",
+        "flex items-start gap-1.5 rounded-lg border px-2.5 py-2 text-[12px] leading-relaxed",
         styles[tone],
       )}
     >
@@ -116,11 +116,11 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] text-[#0A9189]">
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
         <Icon size={22} aria-hidden />
       </span>
-      <h3 className="mt-3 text-[13.5px] font-semibold text-[#0F2D4A]">{title}</h3>
-      <p className="mt-1 max-w-sm text-[10.5px] leading-relaxed text-[#7187A6]">
+      <h3 className="mt-3 text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{title}</h3>
+      <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#7187A6] dark:text-foreground-muted">
         {description}
       </p>
       {action ? <div className="mt-3">{action}</div> : null}
@@ -175,7 +175,7 @@ export function MoreMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
-        className="grid h-8 w-8 place-items-center rounded-lg border border-[#E6EFEE] bg-white text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+        className="grid h-8 w-8 place-items-center rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
       >
         <MoreHorizontal size={16} aria-hidden />
       </button>
@@ -183,7 +183,7 @@ export function MoreMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-[#E6EFEE] bg-white py-1 shadow-[0_18px_44px_-24px_rgba(15,45,74,0.45)]"
+          className="absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface py-1 shadow-[0_18px_44px_-24px_rgba(15,45,74,0.45)]"
         >
           {actions.map((action) => {
             const Icon = action.icon;
@@ -197,10 +197,10 @@ export function MoreMenu({
                   action.onClick();
                 }}
                 className={cn(
-                  "flex w-full items-center gap-2 px-3 py-2 text-left text-[10.5px] font-medium transition",
+                  "flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] font-medium transition",
                   action.danger
-                    ? "text-[#E5484D] hover:bg-[#FFF5F6]"
-                    : "text-[#33475B] hover:bg-[#F6FAFA] hover:text-[#0A9189]",
+                    ? "text-[#E5484D] dark:text-[#FFC9D1] hover:bg-[#FFF5F6] dark:bg-[#E5484D]/20"
+                    : "text-[#33475B] dark:text-foreground hover:bg-[#F6FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
                 )}
               >
                 {Icon ? <Icon size={13} aria-hidden /> : null}
@@ -239,28 +239,28 @@ export function Toast({
     toast.tone === "success" ? CheckCircle2 : toast.tone === "error" ? AlertTriangle : Info;
   const tone =
     toast.tone === "success"
-      ? "bg-[#EAFBF8] text-[#0A9189]"
+      ? "bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
       : toast.tone === "error"
-        ? "bg-[#FFF1F3] text-[#E5484D]"
-        : "bg-[#EFF4FF] text-[#2563EB]";
+        ? "bg-[#FFF1F3] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]"
+        : "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]";
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-[120] flex max-w-[340px] items-start gap-2.5 rounded-2xl border border-[#E6EFEE] bg-white p-3 shadow-[0_20px_50px_-24px_rgba(15,45,74,0.45)]"
+      className="fixed bottom-5 right-5 z-[120] flex max-w-[340px] items-start gap-2.5 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_20px_50px_-24px_rgba(15,45,74,0.45)]"
     >
       <span className={cn("mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-full", tone)}>
         <Icon size={14} aria-hidden />
       </span>
-      <p className="min-w-0 flex-1 text-[10.5px] leading-relaxed text-[#33475B]">
+      <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-[#33475B] dark:text-foreground">
         {toast.message}
       </p>
       <button
         type="button"
         onClick={onClose}
         aria-label="Dismiss notification"
-        className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[#9AA9B8] transition hover:bg-[#F1F7F7] hover:text-[#0F2D4A]"
+        className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
       >
         <X size={12} aria-hidden />
       </button>

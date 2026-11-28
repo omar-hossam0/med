@@ -119,7 +119,7 @@ export function Popover({
             visibility: pos ? "visible" : "hidden",
           }}
           className={cn(
-            "z-[120] rounded-2xl border border-line bg-white shadow-pop",
+            "z-[120] rounded-2xl border border-line bg-surface-elevated text-foreground shadow-pop",
             className,
           )}
         >

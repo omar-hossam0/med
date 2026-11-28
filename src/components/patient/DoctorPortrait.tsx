@@ -38,7 +38,7 @@ export function DoctorPortrait({
   return (
     <span
       className={cn(
-        "relative inline-block shrink-0 overflow-hidden bg-[#EAF2F2] ring-2 ring-white",
+        "relative inline-block shrink-0 overflow-hidden bg-[#EAF2F2] dark:bg-surface-muted ring-2 ring-white dark:ring-border",
         radius,
         className,
       )}

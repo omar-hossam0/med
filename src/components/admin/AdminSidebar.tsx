@@ -21,17 +21,17 @@ import { sidebarRailStyle } from "@/components/transitions/sidebar";
 import { useComingSoon } from "./ComingSoon";
 import { cn } from "@/lib/cn";
 
-type NavItem = { label: string; icon: LucideIcon; href?: string; color: string };
+type NavItem = { label: string; icon: LucideIcon; href?: string; iconClass: string };
 
 const NAV: NavItem[] = [
-  { label: "Overview", icon: LayoutDashboard, href: "/admin/dashboard", color: "#0A9189" },
-  { label: "Users", icon: Users, href: "/admin/users", color: "#0A9189" },
-  { label: "Doctors & Staff", icon: Stethoscope, href: "/admin/doctors-staff", color: "#3B6EF6" },
-  { label: "Departments", icon: Building2, href: "/admin/departments", color: "#8B5CF6" },
-  { label: "AI Monitoring", icon: BrainCircuit, href: "/admin/ai-monitoring", color: "#0A9189" },
-  { label: "Analytics", icon: BarChart3, color: "#1E9E56" },
-  { label: "Audit Logs", icon: ScrollText, color: "#6366F1" },
-  { label: "System Settings", icon: Settings, color: "#64748B" },
+  { label: "Overview", icon: LayoutDashboard, href: "/admin/dashboard", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Users", icon: Users, href: "/admin/users", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Doctors & Staff", icon: Stethoscope, href: "/admin/doctors-staff", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
+  { label: "Departments", icon: Building2, href: "/admin/departments", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
+  { label: "AI Monitoring", icon: BrainCircuit, href: "/admin/ai-monitoring", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Analytics", icon: BarChart3, iconClass: "text-[#1E9E56] dark:text-[#A7F3D0]" },
+  { label: "Audit Logs", icon: ScrollText, iconClass: "text-[#6366F1] dark:text-[#818CF8]" },
+  { label: "System Settings", icon: Settings, iconClass: "text-[#64748B] dark:text-foreground-muted" },
 ];
 
 export function AdminSidebar({
@@ -50,7 +50,7 @@ export function AdminSidebar({
         style={sidebarRailStyle()}
         className="fixed inset-y-0 left-0 z-40 hidden p-3 lg:block"
       >
-        <div className="flex h-full flex-col rounded-2xl border border-line bg-white shadow-soft">
+        <div className="flex h-full flex-col rounded-2xl border border-line bg-sidebar shadow-soft dark:border-border dark:shadow-theme">
           <SidebarBody collapsed={collapsed} onNavigate={onClose} />
         </div>
       </aside>
@@ -66,13 +66,13 @@ export function AdminSidebar({
         <div
           onClick={onClose}
           className={cn(
-            "absolute inset-0 bg-navy/40 transition-opacity duration-200",
+            "absolute inset-0 bg-navy/40 transition-opacity duration-200 dark:bg-[rgba(6,30,32,0.7)]",
             open ? "opacity-100" : "opacity-0",
           )}
         />
         <div
           className={cn(
-            "absolute inset-y-0 left-0 flex w-[248px] flex-col bg-white shadow-pop transition-transform duration-200",
+            "absolute inset-y-0 left-0 flex w-[248px] flex-col border-r border-border bg-sidebar shadow-pop transition-transform duration-200",
             open ? "translate-x-0" : "-translate-x-full",
           )}
         >
@@ -80,7 +80,7 @@ export function AdminSidebar({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="absolute right-3 top-4 z-10 grid h-8 w-8 place-items-center rounded-full text-ink-secondary hover:bg-surface-subtle"
+            className="absolute right-3 top-4 z-10 grid h-8 w-8 place-items-center rounded-full text-ink-secondary hover:bg-surface-hover"
           >
             <X size={18} />
           </button>
@@ -155,20 +155,20 @@ function SidebarBody({
           title={collapsed ? "Contact Support" : undefined}
           aria-label={collapsed ? "Contact Support" : undefined}
           className={cn(
-            "flex items-center rounded-xl bg-[#E9FBF8] transition hover:bg-[#DDF7F2]",
+            "flex items-center rounded-xl bg-[#E9FBF8] dark:bg-primary/20 transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary-50 dark:hover:bg-primary-100",
             collapsed ? "mx-auto h-10 w-10 justify-center p-0" : "w-full gap-2.5 p-2.5",
           )}
         >
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-[#0A9189]">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-primary-dark">
             <Headset size={15} />
           </span>
           {!collapsed && (
             <>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11.5px] font-semibold text-navy">Need Help?</span>
-                <span className="block text-[10.5px] text-[#5B6B7C]">Contact Support</span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block text-[12.5px] font-semibold text-foreground">Need Help?</span>
+                <span className="block whitespace-nowrap text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">Contact Support</span>
               </span>
-              <ChevronRight size={14} className="text-[#5B6B7C]" />
+              <ChevronRight size={14} className="text-[#5B6B7C] dark:text-foreground-muted" />
             </>
           )}
         </button>
@@ -195,16 +195,19 @@ function NavRow({
     "relative flex items-center overflow-hidden rounded-xl transition-colors",
     collapsed ? "mx-auto h-9 w-9 justify-center gap-0 px-0" : "h-9 w-full gap-2.5 px-2.5",
     active
-      ? "bg-[#E6FAF7] font-semibold text-[#0A9189]"
-      : "text-[#5B6B7C] hover:bg-surface-subtle hover:text-navy",
+      ? "bg-[#E6FAF7] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-primary-dark"
+      : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle hover:text-foreground dark:text-foreground-secondary dark:hover:bg-surface-hover dark:hover:text-foreground",
   );
 
   const inner = (
     <>
-      <Icon size={16} className="shrink-0" style={{ color: item.color }} />
+      <Icon
+        size={16}
+        className={cn("shrink-0", active ? "text-[#0A9189] dark:text-primary-dark" : item.iconClass)}
+      />
       <span
         className={cn(
-          "min-w-0 truncate whitespace-nowrap text-[12.5px] transition-opacity duration-150",
+          "min-w-0 truncate whitespace-nowrap text-[13.5px] transition-opacity duration-150",
           collapsed ? "opacity-0" : "opacity-100",
         )}
       >
@@ -217,7 +220,7 @@ function NavRow({
     <li className="group relative">
       {/* active indicator (outside the item's clip so it sits at the rail edge) */}
       {active && !collapsed && (
-        <span className="absolute -left-2.5 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#0A9189]" />
+        <span className="absolute -left-2.5 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#0A9189] dark:bg-primary" />
       )}
 
       {item.href ? (
@@ -246,7 +249,7 @@ function NavRow({
       {collapsed && (
         <span
           aria-hidden
-          className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0F2D4A] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-pop transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+          className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md border border-transparent bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong px-2 py-1 text-[12px] font-medium text-white opacity-0 shadow-pop transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 dark:border-border dark:bg-surface-elevated dark:text-foreground"
         >
           {item.label}
         </span>

@@ -81,7 +81,7 @@ export function LabResultView({
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "font-bold leading-tight tracking-[-0.015em] text-[#0F2D4A]",
+                "font-bold leading-tight tracking-[-0.015em] text-[#0F2D4A] dark:text-foreground",
                 compact ? "text-[14px]" : "text-[19px]",
               )}
             >
@@ -89,17 +89,17 @@ export function LabResultView({
             </h2>
             <RecordStatusBadge status={lab.status} />
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[9.5px] text-[#5B6B7C]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
             <span className="inline-flex items-center gap-1">
-              <CalendarDays size={11} className="text-[#9AA9B8]" aria-hidden />
+              <CalendarDays size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {formatRecordDate(lab.date)}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Hospital size={11} className="text-[#9AA9B8]" aria-hidden />
+              <Hospital size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {lab.facility}
             </span>
             <span className="inline-flex items-center gap-1">
-              <UserRound size={11} className="text-[#9AA9B8]" aria-hidden />
+              <UserRound size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
               {doctor?.name ?? "Medora care team"}
             </span>
           </div>
@@ -110,8 +110,8 @@ export function LabResultView({
             type="button"
             onClick={download}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] bg-white font-semibold text-[#33475B] transition hover:border-[#BFE8E2] hover:text-[#0A9189]",
-              compact ? "h-7 px-2 text-[9px]" : "h-8 px-2.5 text-[10px]",
+              "inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+              compact ? "h-7 px-2 text-[11.5px]" : "h-8 px-2.5 text-[12px]",
             )}
           >
             <Download size={12} aria-hidden />
@@ -134,7 +134,7 @@ export function LabResultView({
       </div>
 
       {!compact && (
-        <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[#EDF3F3]">
+        <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[#EDF3F3] dark:border-border">
           {TABS.map((item) => {
             const selected = tab === item;
             return (
@@ -145,13 +145,13 @@ export function LabResultView({
                 aria-selected={selected}
                 onClick={() => setTab(item)}
                 className={cn(
-                  "relative shrink-0 px-2 py-2 text-[10px] font-semibold transition-colors",
-                  selected ? "text-[#0A9189]" : "text-[#7187A6] hover:text-[#0F2D4A]",
+                  "relative shrink-0 px-2 py-2 text-[12px] font-semibold transition-colors",
+                  selected ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item}
                 {selected && (
-                  <span className="absolute inset-x-1 -bottom-[1px] h-[2px] rounded-full bg-[#0A9189]" />
+                  <span className="absolute inset-x-1 -bottom-[1px] h-[2px] rounded-full bg-[#0A9189] dark:bg-primary" />
                 )}
               </button>
             );
@@ -167,7 +167,7 @@ export function LabResultView({
               <button
                 type="button"
                 onClick={onOpenFull}
-                className="h-8 w-full rounded-lg bg-[#0A9189] text-[10px] font-semibold text-white transition hover:bg-[#087F78]"
+                className="h-8 w-full rounded-lg bg-[#0A9189] dark:bg-primary text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
               >
                 View Full Lab Result
               </button>
@@ -184,13 +184,13 @@ export function LabResultView({
             {tab === "Related Visit" && (
               <div>
                 {relatedVisit ? (
-                  <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-3 sm:flex-row sm:items-center">
+                  <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3 sm:flex-row sm:items-center">
                     <RecordTypeIcon type="visit" size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[10.5px] font-semibold text-[#0F2D4A]">
+                      <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                         {relatedVisit.title}
                       </p>
-                      <p className="mt-0.5 text-[8.5px] text-[#8A99A8]">
+                      <p className="mt-0.5 text-[10px] text-[#8A99A8] dark:text-foreground-muted">
                         {formatRecordDate(relatedVisit.date)} •{" "}
                         {getMedicalDoctor(relatedVisit.doctorId)?.name ?? ""} •{" "}
                         {relatedVisit.facility}
@@ -199,13 +199,13 @@ export function LabResultView({
                     <button
                       type="button"
                       onClick={() => onOpenVisit(relatedVisit.id)}
-                      className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[9px] font-semibold text-[#0A9189] transition hover:border-[#BFE8E2] hover:bg-[#F0FCFA]"
+                      className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                     >
                       View Visit
                     </button>
                   </div>
                 ) : (
-                  <p className="rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-4 text-center text-[10.5px] text-[#7187A6]">
+                  <p className="rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-4 text-center text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
                     This result is not linked to a visit in your records.
                   </p>
                 )}
@@ -221,15 +221,15 @@ export function LabResultView({
 function ResultsTable({ lab }: { lab: LabResult }) {
   return (
     <div>
-      <div className="overflow-x-auto rounded-xl border border-[#E6EFEE]">
+      <div className="overflow-x-auto rounded-xl border border-[#E6EFEE] dark:border-border">
         <table className="w-full min-w-[560px] border-collapse text-left">
           <thead>
-            <tr className="border-b border-[#E6EFEE] bg-[#FBFDFD]">
+            <tr className="border-b border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted">
               {["Test Name", "Result", "Reference Range", "Status"].map((heading) => (
                 <th
                   key={heading}
                   scope="col"
-                  className="px-3 py-2 text-[8.5px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8]"
+                  className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A99A8] dark:text-foreground-muted"
                 >
                   {heading}
                 </th>
@@ -238,17 +238,17 @@ function ResultsTable({ lab }: { lab: LabResult }) {
           </thead>
           <tbody className="divide-y divide-[#F0F5F5]">
             {lab.results.map((row) => (
-              <tr key={row.name} className="transition hover:bg-[#FBFDFD]">
-                <td className="px-3 py-2 text-[10px] font-medium text-[#0F2D4A]">
+              <tr key={row.name} className="transition hover:bg-[#FBFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted">
+                <td className="px-3 py-2 text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
                   {row.name}
                 </td>
-                <td className="px-3 py-2 text-[10px] font-semibold text-[#0F2D4A]">
+                <td className="px-3 py-2 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   {row.value}{" "}
-                  <span className="text-[8.5px] font-normal text-[#8A99A8]">
+                  <span className="text-[10px] font-normal text-[#8A99A8] dark:text-foreground-muted">
                     {row.unit}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-[9.5px] text-[#7187A6]">
+                <td className="px-3 py-2 text-[12px] text-[#7187A6] dark:text-foreground-muted">
                   {row.referenceRange} {row.unit}
                 </td>
                 <td className="px-3 py-2">
@@ -259,7 +259,7 @@ function ResultsTable({ lab }: { lab: LabResult }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 flex items-start gap-1.5 text-[8.5px] leading-relaxed text-[#9AA9B8]">
+      <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
         <Info size={11} className="mt-[1px] shrink-0" aria-hidden />
         Reference ranges are provided by the laboratory. Status reflects the recorded
         flag and is not a new diagnosis.
@@ -271,10 +271,10 @@ function ResultsTable({ lab }: { lab: LabResult }) {
 function LabDetails({ lab }: { lab: LabResult }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-xl border border-[#E6EFEE] bg-white p-3">
+      <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
         <div className="flex items-center gap-1.5">
-          <FlaskConical size={13} className="text-[#0A9189]" aria-hidden />
-          <h3 className="text-[11px] font-semibold text-[#0F2D4A]">Specimen</h3>
+          <FlaskConical size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Specimen</h3>
         </div>
         <div className="mt-1.5 divide-y divide-[#F0F5F5]">
           <DetailField label="Specimen" value={lab.specimen} />
@@ -283,10 +283,10 @@ function LabDetails({ lab }: { lab: LabResult }) {
           <DetailField label="Reported" value={lab.reportedAt} />
         </div>
       </div>
-      <div className="rounded-xl border border-[#E6EFEE] bg-white p-3">
+      <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
         <div className="flex items-center gap-1.5">
-          <Hospital size={13} className="text-[#0A9189]" aria-hidden />
-          <h3 className="text-[11px] font-semibold text-[#0F2D4A]">Laboratory</h3>
+          <Hospital size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Laboratory</h3>
         </div>
         <div className="mt-1.5 divide-y divide-[#F0F5F5]">
           <DetailField label="Facility" value={lab.facility} />
@@ -299,7 +299,7 @@ function LabDetails({ lab }: { lab: LabResult }) {
         </div>
       </div>
       <div className="md:col-span-2">
-        <p className="rounded-xl border border-[#E6EFEE] bg-[#FBFDFD] p-3 text-[9.5px] leading-relaxed text-[#5B6B7C]">
+        <p className="rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
           {lab.notes}
         </p>
       </div>
@@ -351,13 +351,13 @@ function TrendChart({ trend }: { trend: LabTrend }) {
     .join(" ");
 
   return (
-    <div className="rounded-xl border border-[#E6EFEE] bg-white p-3">
+    <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Activity size={12} className="text-[#0A9189]" aria-hidden />
-          <h3 className="text-[10.5px] font-semibold text-[#0F2D4A]">{trend.label}</h3>
+          <Activity size={12} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <h3 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{trend.label}</h3>
         </div>
-        <span className="text-[8.5px] text-[#8A99A8]">{trend.unit}</span>
+        <span className="text-[10px] text-[#8A99A8] dark:text-foreground-muted">{trend.unit}</span>
       </div>
 
       <svg

@@ -43,7 +43,7 @@ export function OneTimeLinkDialog({
       {path && (
         <>
           <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-lg bg-[#F6FAFB] px-2 py-1.5 text-[10px] text-[#0F2D4A]">
+            <code className="min-w-0 flex-1 truncate rounded-lg bg-[#F6FAFB] dark:bg-surface-muted px-2 py-1.5 text-[12px] text-[#0F2D4A] dark:text-foreground">
               {path}
             </code>
             <button
@@ -52,12 +52,12 @@ export function OneTimeLinkDialog({
                 void navigator.clipboard?.writeText(`${window.location.origin}${path}`);
                 setCopied(true);
               }}
-              className="inline-flex h-7 shrink-0 items-center rounded-lg border border-line px-2 text-[10px] font-semibold text-[#0F2D4A] transition hover:bg-surface-subtle"
+              className="inline-flex h-7 shrink-0 items-center rounded-lg border border-line px-2 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
             >
               {copied ? "Copied" : "Copy link"}
             </button>
           </div>
-          <p className="mt-2 text-[9.5px] leading-relaxed text-[#9AA9B8]">
+          <p className="mt-2 text-[12px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
             Shown once. The link cannot be retrieved later; issue a new one if it is lost.
           </p>
         </>

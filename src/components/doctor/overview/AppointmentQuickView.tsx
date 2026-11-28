@@ -43,7 +43,7 @@ export function AppointmentQuickView({
             <button
               type="button"
               onClick={() => onStartConsultation(appointment)}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] px-3 py-2.5 text-[11px] font-semibold text-white shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] transition-[background-color,transform] duration-150 hover:bg-[#088078] active:translate-y-[1px]"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3 py-2.5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] transition-[background-color,transform] duration-150 hover:bg-[#088078] dark:hover:bg-primary-hover active:translate-y-[1px]"
             >
               <Stethoscope size={14} aria-hidden />
               Start Consultation
@@ -53,14 +53,14 @@ export function AppointmentQuickView({
               <button
                 type="button"
                 onClick={() => patient && onViewPatient(patient.id)}
-                className="rounded-xl border border-[#E6EFEE] bg-white px-2 py-2.5 text-[10px] font-semibold text-[#0F2D4A] transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] hover:bg-[#F8FCFB] hover:text-[#0A9189]"
+                className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
               >
                 View Patient
               </button>
               <button
                 type="button"
                 onClick={onReschedule}
-                className="rounded-xl border border-[#E6EFEE] bg-white px-2 py-2.5 text-[10px] font-semibold text-[#0F2D4A] transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] hover:bg-[#F8FCFB] hover:text-[#0A9189]"
+                className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
               >
                 Reschedule
               </button>
@@ -69,13 +69,13 @@ export function AppointmentQuickView({
                 onClick={onMarkArrived}
                 aria-disabled
                 title="Check-in is handled by the reception desk"
-                className="cursor-not-allowed rounded-xl border border-[#E6EFEE] bg-white px-2 py-2.5 text-[10px] font-semibold text-[#A8B6C4]"
+                className="cursor-not-allowed rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-2.5 text-[12px] font-semibold text-[#A8B6C4] dark:text-foreground-muted"
               >
                 Mark Arrived
               </button>
             </div>
 
-            <p className="px-1 text-center text-[9px] leading-relaxed text-[#9AA9B8]">
+            <p className="px-1 text-center text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
               Patient check-in is handled by the reception desk; doctors cannot change arrival
               status.
             </p>
@@ -85,32 +85,32 @@ export function AppointmentQuickView({
     >
       {appointment && patient ? (
         <div className="space-y-3">
-          <div className="rounded-xl border border-[#EDF3F3] bg-[#FBFDFD] p-3.5">
+          <div className="rounded-xl border border-[#EDF3F3] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3.5">
             <div className="flex items-start gap-2.5">
               <Avatar name={patient.name} size={38} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h3 className="text-[13px] font-semibold text-[#0F2D4A]">{patient.name}</h3>
+                  <h3 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">{patient.name}</h3>
                   <DoctorStatusBadge status={status} />
                 </div>
-                <p className="mt-1 text-[10px] text-[#7187A6]">MRN: {patient.mrn}</p>
+                <p className="mt-1 text-[12px] text-[#7187A6] dark:text-foreground-muted">MRN: {patient.mrn}</p>
               </div>
             </div>
 
-            <ul className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#EDF3F3] pt-2.5 text-[10px] text-[#5B6B7C]">
+            <ul className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#EDF3F3] dark:border-border pt-2.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
               <li className="inline-flex items-center gap-1">
-                <UserRound size={11} aria-hidden className="text-[#9AA9B8]" />
+                <UserRound size={11} aria-hidden className="text-[#9AA9B8] dark:text-foreground-muted" />
                 {patient.age} years
               </li>
               <li>{patient.gender}</li>
               <li className="inline-flex items-center gap-1">
-                <Stethoscope size={11} aria-hidden className="text-[#9AA9B8]" />
+                <Stethoscope size={11} aria-hidden className="text-[#9AA9B8] dark:text-foreground-muted" />
                 Cardiology
               </li>
             </ul>
           </div>
 
-          <dl className="divide-y divide-[#F2F7F7] rounded-xl border border-[#EDF3F3] px-3.5">
+          <dl className="divide-y divide-[#F2F7F7] dark:divide-border rounded-xl border border-[#EDF3F3] dark:border-border px-3.5">
             <DetailRow
               icon={CalendarClock}
               label="Appointment Time"

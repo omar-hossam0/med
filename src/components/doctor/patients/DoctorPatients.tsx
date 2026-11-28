@@ -65,10 +65,10 @@ export function DoctorPatients() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[21px] font-bold tracking-[-0.02em] text-[#0F2D4A] sm:text-[23px]">
+          <h1 className="text-[21px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground sm:text-[23px]">
             Patients
           </h1>
-          <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#5B6B7C]">
+          <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             Search, find, and manage your patients, view their clinical information, and start
             consultations.
           </p>
@@ -119,12 +119,12 @@ export function DoctorPatients() {
       <RevealOnScroll y={16}>
         <DoctorCard className="overflow-visible">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pb-2 pt-3">
-            <p className="text-[11px] font-semibold text-[#0F2D4A]">
+            <p className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
               {visible.length} {visible.length === 1 ? "patient" : "patients"}
               {search || patientFilterActive(filters) ? " matching" : " under your care"}
             </p>
             {selected.length > 0 ? (
-              <p className="text-[9.5px] text-[#8A9AAA]">
+              <p className="text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                 {selected.length} selected · selection is local to this view, no bulk actions
               </p>
             ) : null}
@@ -163,7 +163,7 @@ export function DoctorPatients() {
         </DoctorCard>
       </RevealOnScroll>
 
-      <p className="text-[9px] leading-relaxed text-[#9AA9B8]">
+      <p className="text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
         Demo data: these patient records are typed fixtures shared with the Overview and My Schedule
         modules. Nothing on this page is read from or written to PostgreSQL.
       </p>
@@ -201,7 +201,7 @@ export function DoctorPatients() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[90] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-xl bg-navy px-4 py-2.5 text-center text-[11.5px] font-medium text-white shadow-pop"
+          className="fixed bottom-6 left-1/2 z-[90] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-xl bg-navy px-4 py-2.5 text-center text-[12.5px] font-medium text-white dark:border dark:border-border-strong dark:text-foreground shadow-pop"
         >
           {toast}
         </div>

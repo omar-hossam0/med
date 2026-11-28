@@ -42,12 +42,12 @@ const DEPARTMENT_ICONS: Record<Department["icon"], LucideIcon> = {
 };
 
 const TONES: Record<DepartmentTone, { bg: string; text: string }> = {
-  rose: { bg: "bg-[#FFE9EE]", text: "text-[#E5486B]" },
-  amber: { bg: "bg-[#FFF2DF]", text: "text-[#E29A2D]" },
-  violet: { bg: "bg-[#F2EAFE]", text: "text-[#8B5CF6]" },
-  blue: { bg: "bg-[#E8F0FF]", text: "text-[#3B6EF6]" },
-  teal: { bg: "bg-[#E2F8F5]", text: "text-[#0A9189]" },
-  indigo: { bg: "bg-[#EAEDFF]", text: "text-[#4C5BD4]" },
+  rose: { bg: "bg-[#FFE9EE] dark:bg-[#E5484D]/20", text: "text-[#E5486B] dark:text-[#FFC9D1]" },
+  amber: { bg: "bg-[#FFF2DF] dark:bg-[#FCD34D]/15", text: "text-[#E29A2D] dark:text-[#FCD34D]" },
+  violet: { bg: "bg-[#F2EAFE] dark:bg-[#8B5CF6]/20", text: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
+  blue: { bg: "bg-[#E8F0FF] dark:bg-[#3B6EF6]/20", text: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
+  teal: { bg: "bg-[#E2F8F5] dark:bg-primary/15", text: "text-[#0A9189] dark:text-primary-dark" },
+  indigo: { bg: "bg-[#EAEDFF] dark:bg-[#3B6EF6]/15", text: "text-[#4C5BD4] dark:text-[#BFDBFE]" },
 };
 
 type AvailabilityFilter = "any" | "today" | "week";
@@ -185,11 +185,11 @@ export function DoctorDirectory({
       <div>
         <h1
           id="my-doctors-heading"
-          className="text-[23px] font-bold tracking-[-0.02em] text-[#0F2D4A] sm:text-[25px]"
+          className="text-[23px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground sm:text-[25px]"
         >
           My Doctors
         </h1>
-        <p className="mt-1 text-[11.5px] leading-relaxed text-[#5B6B7C] sm:text-[12px]">
+        <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary sm:text-[12px]">
           Find and connect with trusted doctors across all specialties.
         </p>
       </div>
@@ -201,7 +201,7 @@ export function DoctorDirectory({
             <Search
               size={16}
               aria-hidden
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9AA9B8]"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9AA9B8] dark:text-foreground-muted"
             />
             <input
               type="search"
@@ -209,14 +209,14 @@ export function DoctorDirectory({
               onChange={(event) => onQueryChange(event.target.value)}
               placeholder="Search for doctors by name, specialty, or condition..."
               aria-label="Search for doctors by name, specialty, or condition"
-              className="h-11 w-full rounded-xl border border-[#E6EFEE] bg-white pl-10 pr-9 text-[11.5px] text-[#0F2D4A] shadow-[0_10px_26px_-26px_rgba(15,45,74,0.4)] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+              className="h-11 w-full rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface pl-10 pr-9 text-[12.5px] text-[#0F2D4A] dark:text-foreground shadow-[0_10px_26px_-26px_rgba(15,45,74,0.4)] outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => onQueryChange("")}
                 aria-label="Clear doctor search"
-                className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-[#9AA9B8] transition hover:bg-[#F1F7F7] hover:text-[#0F2D4A]"
+                className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
               >
                 <X size={13} />
               </button>
@@ -229,16 +229,16 @@ export function DoctorDirectory({
             aria-expanded={panelOpen}
             aria-controls="doctor-filter-panel"
             className={cn(
-              "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-[11.5px] font-semibold transition",
+              "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-[12.5px] font-semibold transition",
               panelOpen || activeFilterCount > 0
-                ? "border-[#BFE8E2] bg-[#F0FCFA] text-[#0A9189]"
-                : "border-[#E6EFEE] bg-white text-[#0F2D4A] hover:border-[#BFE8E2] hover:text-[#0A9189]",
+                ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark"
+                : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
             )}
           >
             <SlidersHorizontal size={15} />
             Filters
             {activeFilterCount > 0 && (
-              <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#0A9189] px-1 text-[9px] font-bold text-white">
+              <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#0A9189] dark:bg-primary px-1 text-[11.5px] font-bold text-white dark:text-primary-foreground">
                 {activeFilterCount}
               </span>
             )}
@@ -248,7 +248,7 @@ export function DoctorDirectory({
         {panelOpen && (
           <div
             id="doctor-filter-panel"
-            className="mt-2 rounded-2xl border border-[#E6EFEE] bg-white p-3 shadow-[0_16px_36px_-32px_rgba(15,45,74,0.45)]"
+            className="mt-2 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_16px_36px_-32px_rgba(15,45,74,0.45)]"
           >
             <div className="grid gap-2.5 sm:grid-cols-3">
               <FilterSelect
@@ -289,14 +289,14 @@ export function DoctorDirectory({
               />
             </div>
 
-            <div className="mt-2.5 flex flex-col-reverse gap-2 border-t border-[#EDF3F3] pt-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[9.5px] leading-relaxed text-[#9AA9B8]">
+            <div className="mt-2.5 flex flex-col-reverse gap-2 border-t border-[#EDF3F3] dark:border-border pt-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[12px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
                 Availability filters use each doctor&rsquo;s demo weekly clinic hours.
               </p>
               <button
                 type="button"
                 onClick={resetEverything}
-                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] px-3 text-[10px] font-semibold text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:text-[#0A9189]"
+                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
               >
                 <RotateCcw size={12} />
                 Reset all filters
@@ -309,14 +309,14 @@ export function DoctorDirectory({
       {/* Departments */}
       <div className="mt-5">
         <div className="flex items-end justify-between gap-3">
-          <h2 className="text-[14px] font-bold tracking-[-0.01em] text-[#0F2D4A] sm:text-[15px]">
+          <h2 className="text-[14px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground sm:text-[15px]">
             Featured Departments
           </h2>
           <button
             type="button"
             onClick={onToggleShowAllDepartments}
             aria-expanded={showAllDepartments}
-            className="shrink-0 text-[11px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
           >
             {showAllDepartments ? "Show Less" : "View All"}
           </button>
@@ -336,8 +336,8 @@ export function DoctorDirectory({
                 className={cn(
                   "flex min-h-[100px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-center transition",
                   active
-                    ? "border-[#0A9189] bg-[#F0FCFA] ring-1 ring-[#0A9189]/25"
-                    : "border-[#E6EFEE] bg-white hover:border-[#BFE8E2] hover:bg-[#FBFDFD]",
+                    ? "border-[#0A9189] dark:border-primary bg-[#F0FCFA] dark:bg-surface-muted ring-1 ring-[#0A9189]/25"
+                    : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#FBFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted",
                 )}
               >
                 <span className={cn("grid h-10 w-10 place-items-center rounded-full", tone.bg, tone.text)}>
@@ -345,13 +345,13 @@ export function DoctorDirectory({
                 </span>
                 <span
                   className={cn(
-                    "text-[11.5px] font-bold tracking-[-0.01em]",
-                    active ? "text-[#0A9189]" : "text-[#0F2D4A]",
+                    "text-[12.5px] font-bold tracking-[-0.01em]",
+                    active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#0F2D4A] dark:text-foreground",
                   )}
                 >
                   {item.name}
                 </span>
-                <span className="text-[9.5px] text-[#8A99A8]">
+                <span className="text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                   {departmentCount(item.id)} Doctors
                 </span>
               </button>
@@ -362,21 +362,21 @@ export function DoctorDirectory({
 
       {/* Results */}
       {visibleDoctors.length === 0 ? (
-        <div className="mt-5 rounded-2xl border border-dashed border-[#D9E7E5] bg-white px-5 py-12 text-center">
-          <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[#EAFBF8] text-[#0A9189]">
+        <div className="mt-5 rounded-2xl border border-dashed border-[#D9E7E5] bg-white dark:bg-surface px-5 py-12 text-center">
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
             <Search size={20} />
           </span>
-          <h2 className="mt-3 text-[14px] font-semibold text-[#0F2D4A]">
+          <h2 className="mt-3 text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">
             No doctors match your search
           </h2>
-          <p className="mx-auto mt-1 max-w-sm text-[10.5px] leading-relaxed text-[#5B6B7C]">
+          <p className="mx-auto mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             Try a different name or specialty, or reset the department, search and
             filter selections.
           </p>
           <button
             type="button"
             onClick={resetEverything}
-            className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0A9189] px-3.5 text-[11px] font-semibold text-white transition hover:bg-[#087F78]"
+            className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
           >
             <RotateCcw size={13} /> Reset filters
           </button>
@@ -437,10 +437,10 @@ function DoctorGroup({
     <div className="mt-5">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#0F2D4A] sm:text-[15px]">
+          <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground sm:text-[15px]">
             {title}
           </h2>
-          <p className="mt-0.5 text-[9.5px] text-[#8A99A8]">
+          <p className="mt-0.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
             {count ?? groupDoctors.length}{" "}
             {department ? "available in this department" : "doctors available"}
           </p>
@@ -449,7 +449,7 @@ function DoctorGroup({
           <button
             type="button"
             onClick={onViewAll}
-            className="shrink-0 text-[11px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
           >
             View All
           </button>
@@ -458,7 +458,7 @@ function DoctorGroup({
           <button
             type="button"
             onClick={onReset}
-            className="shrink-0 text-[11px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
           >
             Reset Filters
           </button>
@@ -499,13 +499,13 @@ function FilterSelect({
 }) {
   return (
     <label htmlFor={id} className="block">
-      <span className="mb-1 block text-[9.5px] font-semibold text-[#5B6B7C]">{label}</span>
+      <span className="mb-1 block text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">{label}</span>
       <span className="relative block">
         <select
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-9 w-full appearance-none rounded-lg border border-[#E6EFEE] bg-white pl-2.5 pr-8 text-[10.5px] font-medium text-[#0F2D4A] outline-none transition focus:border-[#0A9189]/40 focus:ring-4 focus:ring-[#0A9189]/10"
+          className="h-9 w-full appearance-none rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface pl-2.5 pr-8 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -516,7 +516,7 @@ function FilterSelect({
         <ChevronDown
           size={13}
           aria-hidden
-          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A99A8]"
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted"
         />
       </span>
     </label>

@@ -26,14 +26,14 @@ export function DepartmentsToast() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.96 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-6 right-6 z-[120] flex max-w-sm items-center gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-pop"
+          className="fixed bottom-6 right-6 z-[120] flex max-w-sm items-center gap-3 rounded-2xl border border-line bg-white dark:bg-surface p-3.5 shadow-pop"
           role="status"
           aria-live="polite"
         >
           <span
             className={cn(
               "grid h-8 w-8 shrink-0 place-items-center rounded-full text-white",
-              toast.type === "success" && "bg-[#0A9189]",
+              toast.type === "success" && "bg-[#0A9189] dark:bg-primary",
               toast.type === "info" && "bg-[#3B82F6]",
               toast.type === "error" && "bg-[#EF4444]",
             )}
@@ -43,7 +43,7 @@ export function DepartmentsToast() {
             {toast.type === "error" && <AlertTriangle size={16} />}
           </span>
 
-          <p className="min-w-0 flex-1 text-[12px] font-medium text-[#0F2D4A]">
+          <p className="min-w-0 flex-1 text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
             {toast.message}
           </p>
 
@@ -51,7 +51,7 @@ export function DepartmentsToast() {
             type="button"
             onClick={hideToast}
             aria-label="Dismiss notification"
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#7A8B9C] hover:bg-surface-subtle"
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#7A8B9C] dark:text-foreground-muted hover:bg-surface-subtle"
           >
             <X size={14} />
           </button>

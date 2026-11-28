@@ -15,9 +15,9 @@ import { DoctorOverlay } from "./DoctorOverlay";
 import { cn } from "@/lib/cn";
 
 const LAB_TONE: Record<string, string> = {
-  Normal: "bg-[#E7FBF8] text-[#0A9189]",
-  High: "bg-[#FFF6E5] text-[#C77A0A]",
-  Low: "bg-[#EFF4FF] text-[#3B6EF6]",
+  Normal: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  High: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
+  Low: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
 };
 
 /**
@@ -57,14 +57,14 @@ export function PatientQuickProfile({
             <button
               type="button"
               onClick={onOpenFullProfile}
-              className="h-10 flex-1 rounded-full border border-[#E6EFEE] bg-white text-[11px] font-semibold text-[#0F2D4A] transition hover:border-[#BFE8E2] hover:bg-[#F8FCFB]"
+              className="h-10 flex-1 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
             >
               Open Full Profile
             </button>
             <button
               type="button"
               onClick={() => onStartConsultation(patient.id)}
-              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-[#0A9189] text-[11px] font-semibold text-white shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] active:translate-y-px"
+              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-[#0A9189] dark:bg-primary text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover active:translate-y-px"
             >
               <Stethoscope size={13} aria-hidden />
               Start Consultation
@@ -72,7 +72,7 @@ export function PatientQuickProfile({
             <button
               type="button"
               onClick={onReviewLabs}
-              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-[#E6EFEE] bg-white text-[11px] font-semibold text-[#0F2D4A] transition hover:border-[#BFE8E2] hover:bg-[#F8FCFB]"
+              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
             >
               <FlaskConical size={13} aria-hidden />
               Review Labs
@@ -86,8 +86,8 @@ export function PatientQuickProfile({
           <div className="flex items-start gap-3.5">
             <Avatar name={patient.name} size={48} />
             <div className="min-w-0 flex-1">
-              <h3 className="text-[15px] font-bold text-[#0F2D4A]">{patient.name}</h3>
-              <p className="mt-1 text-[10.5px] text-[#7187A6]">
+              <h3 className="text-[15px] font-bold text-[#0F2D4A] dark:text-foreground">{patient.name}</h3>
+              <p className="mt-1 text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
                 {patient.age} years · {patient.gender} · MRN {patient.mrn}
               </p>
             </div>
@@ -98,67 +98,67 @@ export function PatientQuickProfile({
               icon={AlertTriangle}
               label="Allergies"
               values={patient.allergies}
-              tone="bg-[#FDEEF1] text-[#C0353B]"
+              tone="bg-[#FDEEF1] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1]"
               empty="None recorded"
             />
             <ProfileChip
               icon={HeartPulse}
               label="Chronic Conditions"
               values={patient.conditions}
-              tone="bg-[#FDF3E3] text-[#A9740A]"
+              tone="bg-[#FDF3E3] dark:bg-[#D98A0B]/20 text-[#A9740A] dark:text-[#FCD34D]"
               empty="None recorded"
             />
             <ProfileChip
               icon={Pill}
               label="Current Medications"
               values={patient.medications}
-              tone="bg-[#E6F9F5] text-[#0A9189]"
+              tone="bg-[#E6F9F5] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
               empty="None recorded"
             />
           </ul>
 
-          <section className="rounded-2xl bg-[#F7F9FB] p-3.5">
+          <section className="rounded-2xl bg-[#F7F9FB] dark:bg-surface-muted p-3.5">
             <div className="flex items-center justify-between">
-              <h4 className="text-[11.5px] font-semibold text-[#0F2D4A]">Recent Notes</h4>
+              <h4 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Recent Notes</h4>
               {patient.recentNote ? (
-                <span className="text-[9.5px] text-[#9AA9B8]">
+                <span className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">
                   {formatPortalDate(patient.recentNote.date)}
                 </span>
               ) : null}
             </div>
-            <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#4A5C6E]">
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#4A5C6E] dark:text-foreground-secondary">
               {patient.recentNote?.text ?? "No recent clinical note recorded."}
             </p>
           </section>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <section className="rounded-2xl border border-[#EDF3F3] p-3.5">
+            <section className="rounded-2xl border border-[#EDF3F3] dark:border-border p-3.5">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11.5px] font-semibold text-[#0F2D4A]">Previous Visits</h4>
+                <h4 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Previous Visits</h4>
                 <button
                   type="button"
                   onClick={onOpenFullProfile}
-                  className="text-[9.5px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+                  className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
                 >
                   View All
                 </button>
               </div>
               <ul className="mt-2 space-y-1.5">
                 {previousVisits.length === 0 ? (
-                  <li className="text-[10px] text-[#9AA9B8]">No previous visits recorded.</li>
+                  <li className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">No previous visits recorded.</li>
                 ) : (
                   previousVisits.map((visit) => (
                     <li key={visit.id} className="flex items-start gap-1.5">
                       <CalendarDays
                         size={11}
                         aria-hidden
-                        className="mt-[2px] shrink-0 text-[#9AA9B8]"
+                        className="mt-[2px] shrink-0 text-[#9AA9B8] dark:text-foreground-muted"
                       />
                       <span className="min-w-0">
-                        <span className="block text-[9.5px] text-[#8A9AAA]">
+                        <span className="block text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
                           {formatPortalDate(visit.date)}
                         </span>
-                        <span className="block truncate text-[10px] font-medium text-[#0F2D4A]">
+                        <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
                           {visit.title}
                         </span>
                       </span>
@@ -168,36 +168,36 @@ export function PatientQuickProfile({
               </ul>
             </section>
 
-            <section className="rounded-2xl border border-[#EDF3F3] p-3.5">
+            <section className="rounded-2xl border border-[#EDF3F3] dark:border-border p-3.5">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11.5px] font-semibold text-[#0F2D4A]">Recent Lab Results</h4>
+                <h4 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Recent Lab Results</h4>
                 <button
                   type="button"
                   onClick={onReviewLabs}
-                  className="text-[9.5px] font-semibold text-[#0A9189] transition hover:text-[#087F78]"
+                  className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
                 >
                   View All
                 </button>
               </div>
               <ul className="mt-2 space-y-1.5">
                 {patient.recentLabs.length === 0 ? (
-                  <li className="text-[10px] text-[#9AA9B8]">No recent lab results.</li>
+                  <li className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">No recent lab results.</li>
                 ) : (
                   patient.recentLabs.map((lab) => (
                     <li key={lab.id} className="flex items-center gap-1.5">
-                      <FlaskConical size={11} aria-hidden className="shrink-0 text-[#9AA9B8]" />
+                      <FlaskConical size={11} aria-hidden className="shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[10px] font-medium text-[#0F2D4A]">
+                        <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
                           {lab.name}
                         </span>
-                        <span className="block text-[9px] text-[#8A9AAA]">
+                        <span className="block text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
                           {formatPortalDate(lab.date)}
                         </span>
                       </span>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full px-2 py-[2px] text-[8.5px] font-semibold",
-                          LAB_TONE[lab.status] ?? "bg-[#F1F6F6] text-[#5B6B7C]",
+                          "shrink-0 rounded-full px-2 py-[2px] text-[10px] font-semibold",
+                          LAB_TONE[lab.status] ?? "bg-[#F1F6F6] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
                         )}
                       >
                         {lab.status}
@@ -229,11 +229,11 @@ function ProfileChip({
 }) {
   return (
     <li className={cn("rounded-3xl px-3.5 py-2.5", tone)}>
-      <p className="flex items-center gap-1.5 text-[10px] font-semibold">
+      <p className="flex items-center gap-1.5 text-[12px] font-semibold">
         <Icon size={11} aria-hidden />
         {label}
       </p>
-      <p className="mt-1 text-[10.5px] font-medium leading-snug">
+      <p className="mt-1 text-[12.5px] font-medium leading-snug">
         {values.length > 0 ? values.join(", ") : empty}
       </p>
     </li>

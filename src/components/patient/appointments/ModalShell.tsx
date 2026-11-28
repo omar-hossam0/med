@@ -90,7 +90,7 @@ export function ModalShell({
       {open && (
         <div className="fixed inset-0 z-[110] grid place-items-center p-3 sm:p-4">
           <motion.div
-            className="fixed inset-0 bg-[#0F2D4A]/45 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/45 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -106,7 +106,7 @@ export function ModalShell({
             aria-labelledby={labelledBy}
             tabIndex={-1}
             className={cn(
-              "relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-2xl bg-white shadow-pop outline-none",
+              "relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-2xl bg-white dark:bg-surface shadow-pop outline-none",
               maxWidth,
               panelClassName,
             )}
@@ -116,7 +116,7 @@ export function ModalShell({
               type="button"
               onClick={onClose}
               aria-label={closeLabel}
-              className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] transition hover:bg-[#F1F7F7] hover:text-[#0F2D4A]"
+              className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-full text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
               <X size={16} />
             </button>

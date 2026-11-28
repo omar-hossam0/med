@@ -64,9 +64,9 @@ export function BookingSuccessModal({
                 fillOpacity="0.35"
               />
             </svg>
-            <span className="absolute left-8 top-6 h-1.5 w-1.5 rounded-full bg-[#0A9189]/30" />
-            <span className="absolute right-12 top-10 h-1 w-1 rounded-full bg-[#0A9189]/30" />
-            <span className="absolute left-16 top-[74px] h-1 w-1 rounded-full bg-[#0A9189]/20" />
+            <span className="absolute left-8 top-6 h-1.5 w-1.5 rounded-full bg-[#0A9189] dark:bg-primary/30" />
+            <span className="absolute right-12 top-10 h-1 w-1 rounded-full bg-[#0A9189] dark:bg-primary/30" />
+            <span className="absolute left-16 top-[74px] h-1 w-1 rounded-full bg-[#0A9189] dark:bg-primary/20" />
             <span className="absolute left-[38%] top-5 h-1 w-1 rounded-full bg-[#F5A623]/45" />
             <span className="absolute right-[26%] top-4 h-1.5 w-1.5 rounded-full bg-[#7C3AED]/25" />
             <span className="absolute right-[34%] top-[58px] h-1 w-1 rounded-full bg-[#3B6EF6]/30" />
@@ -74,22 +74,22 @@ export function BookingSuccessModal({
 
           <div className="relative px-5 pb-5 pt-7">
             <div className="flex flex-col items-center text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-[#0A9189] text-white shadow-[0_14px_28px_-14px_rgba(10,145,137,0.9)] ring-[6px] ring-white/70">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_14px_28px_-14px_rgba(10,145,137,0.9)] ring-[6px] ring-white/70">
                 <Check size={28} strokeWidth={3} />
               </span>
               <h2
                 id="booking-success-title"
-                className="mt-3 text-[18px] font-semibold tracking-[-0.01em] text-[#0F2D4A]"
+                className="mt-3 text-[18px] font-semibold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground"
               >
                 Appointment Booked Successfully!
               </h2>
-              <p className="mt-1 max-w-[340px] text-[10.5px] leading-relaxed text-[#5B6B7C]">
+              <p className="mt-1 max-w-[340px] text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 Your appointment has been added to your Medora appointments. This is a demo
                 booking, so no real visit was reserved.
               </p>
             </div>
 
-            <div className="mt-4 rounded-xl border border-[#E6EFEE] bg-white p-3 shadow-[0_8px_26px_-26px_rgba(15,45,74,0.4)]">
+            <div className="mt-4 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_8px_26px_-26px_rgba(15,45,74,0.4)]">
               <div className="flex items-center gap-2.5">
                 <DoctorPortrait
                 name={doctor.name}
@@ -97,35 +97,35 @@ export function BookingSuccessModal({
                 size={38}
               />
                 <div className="min-w-0">
-                  <p className="truncate text-[12px] font-semibold text-[#0F2D4A]">
+                  <p className="truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                     {doctor.name}
                   </p>
-                  <p className="truncate text-[9.5px] text-[#8A99A8]">{doctor.specialty}</p>
+                  <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor.specialty}</p>
                 </div>
-                <span className="ml-auto shrink-0 rounded-full bg-[#E6FAF7] px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.06em] text-[#0A9189]">
+                <span className="ml-auto shrink-0 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#0A9189] dark:text-primary-dark">
                   {appointment.status}
                 </span>
               </div>
 
-              <dl className="mt-2.5 space-y-1.5 border-t border-[#EEF4F4] pt-2.5">
+              <dl className="mt-2.5 space-y-1.5 border-t border-[#EEF4F4] dark:border-border pt-2.5">
                 <div className="flex items-start justify-between gap-3">
-                  <dt className="flex items-center gap-1.5 text-[9.5px] text-[#8A99A8]">
+                  <dt className="flex items-center gap-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                     <CalendarDays size={11} /> Date
                   </dt>
-                  <dd className="text-right text-[10px] font-medium text-[#33475B]">
+                  <dd className="text-right text-[12px] font-medium text-[#33475B] dark:text-foreground">
                     {formatLongDate(appointment.startsAt)}
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-3">
-                  <dt className="flex items-center gap-1.5 text-[9.5px] text-[#8A99A8]">
+                  <dt className="flex items-center gap-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                     <Clock size={11} /> Time
                   </dt>
-                  <dd className="text-right text-[10px] font-medium text-[#33475B]">
+                  <dd className="text-right text-[12px] font-medium text-[#33475B] dark:text-foreground">
                     {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-3">
-                  <dt className="flex items-center gap-1.5 text-[9.5px] text-[#8A99A8]">
+                  <dt className="flex items-center gap-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                     {appointment.consultationType === "Online" ? (
                       <Video size={11} />
                     ) : (
@@ -133,17 +133,17 @@ export function BookingSuccessModal({
                     )}
                     Type
                   </dt>
-                  <dd className="text-right text-[10px] font-medium text-[#33475B]">
+                  <dd className="text-right text-[12px] font-medium text-[#33475B] dark:text-foreground">
                     {appointment.consultationType === "Online"
                       ? "Online Consultation"
                       : "In-Person Visit"}
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-3">
-                  <dt className="flex items-center gap-1.5 text-[9.5px] text-[#8A99A8]">
+                  <dt className="flex items-center gap-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
                     <ListChecks size={11} /> Reference
                   </dt>
-                  <dd className="text-right text-[10px] font-medium text-[#33475B]">
+                  <dd className="text-right text-[12px] font-medium text-[#33475B] dark:text-foreground">
                     {appointment.reference}
                   </dd>
                 </div>
@@ -154,7 +154,7 @@ export function BookingSuccessModal({
               <button
                 type="button"
                 onClick={onViewAll}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] px-3 text-[11px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(10,145,137,0.75)] transition hover:bg-[#087F78]"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_24px_-14px_rgba(10,145,137,0.75)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
               >
                 <CalendarDays size={13} />
                 View My Appointments
@@ -162,7 +162,7 @@ export function BookingSuccessModal({
               <button
                 type="button"
                 onClick={onBookAnother}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A9189]/40 bg-white px-3 text-[11px] font-semibold text-[#0A9189] transition hover:bg-[#F1FBFA]"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
               >
                 <CalendarPlus size={13} />
                 Book Another Appointment
