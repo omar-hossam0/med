@@ -185,9 +185,9 @@ async function attachExtraction(ctx) {
     );
     await client.query(
       `UPDATE agent_executions
-          SET status = $1, completed_at = now(),
+          SET status = $1::text, completed_at = now(),
               output_character_count = $2,
-              error_code = CASE WHEN $1 = 'failed' THEN COALESCE($3, 'extraction_failed') ELSE error_code END
+              error_code = CASE WHEN $1::text = 'failed' THEN COALESCE($3, 'extraction_failed') ELSE error_code END
         WHERE id = $4 AND completed_at IS NULL`,
       [failed ? "failed" : "succeeded", text ? text.length : 0, errorCode, executionId]
     );
@@ -367,6 +367,14 @@ function termsOf(question) {
 }
 
 /**
+ * Minimum share of the question's terms a passage must contain to count as
+ * evidence. Without a floor, a single generic word ("fixture", "patient")
+ * turns any question into an "answer" and the honest insufficient-evidence
+ * path becomes unreachable.
+ */
+const MIN_EVIDENCE_SCORE = 0.5;
+
+/**
  * Verbatim excerpts from one patient's chart that a question may rely on.
  *
  * Only structured, currently-active facts are used — no free-text report bodies
@@ -410,7 +418,7 @@ async function matchPatientEvidence(client, patientId, terms, limit) {
       const hits = terms.filter((term) => haystack.includes(term)).length;
       return { kind: row.kind, label: row.label, text, score: hits / terms.length };
     })
-    .filter((row) => row.score > 0)
+    .filter((row) => row.score >= MIN_EVIDENCE_SCORE)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
@@ -456,7 +464,7 @@ async function ragQuery(ctx) {
           const hits = terms.filter((term) => haystack.includes(term)).length;
           return { ...row, score: hits / terms.length };
         })
-        .filter((row) => row.score > 0)
+        .filter((row) => row.score >= MIN_EVIDENCE_SCORE)
         .sort((a, b) => b.score - a.score || a.chunk_index - b.chunk_index)
         .slice(0, limit || 5);
     }

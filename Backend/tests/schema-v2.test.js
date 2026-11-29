@@ -169,11 +169,11 @@ async function checkSchema(client) {
   const { rows: history } = await client.query(
     "SELECT version FROM schema_migrations ORDER BY version"
   );
-  expectEqual("applied migration count", history.length, 14);
+  expectEqual("applied migration count", history.length, 15);
   expectEqual(
     "migration versions",
     history.map((r) => r.version).join(","),
-    "001,002,003,004,005,006,007,008,009,010,011,012,013,014"
+    "001,002,003,004,005,006,007,008,009,010,011,012,013,014,015"
   );
 
   const { rows: unvalidated } = await client.query(`

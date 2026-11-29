@@ -465,9 +465,23 @@ async function publishReport(ctx) {
         [reportId]
       );
       versionId = latest.rows[0]?.id || null;
-    }
-    if (!versionId) {
-      throw httpError(409, "report_not_approved", "Publishing requires a doctor-approved version of this report.");
+      if (!versionId) {
+        throw httpError(409, "report_not_approved", "Publishing requires a doctor-approved version of this report.");
+      }
+    } else {
+      // An explicit version must belong to this report and be approved. The
+      // database trigger repeats this check, but a deliberate 409 is clearer
+      // than a constraint error and closes the unapproved-publish path.
+      const requested = await client.query(
+        `SELECT id, review_decision FROM report_versions WHERE id = $1 AND report_id = $2`,
+        [versionId, reportId]
+      );
+      if (requested.rowCount === 0) {
+        throw httpError(404, "not_found", "Report version not found for this report.");
+      }
+      if (requested.rows[0].review_decision !== "approved") {
+        throw httpError(409, "report_not_approved", "Publishing requires a doctor-approved version of this report.");
+      }
     }
 
     const { rows } = await client.query(

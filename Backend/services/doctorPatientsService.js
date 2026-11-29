@@ -53,6 +53,8 @@ function serializePatient(row) {
     gender: row.gender || null,
     primaryCondition,
     conditionGroup: conditionGroupOf(primaryCondition),
+    /** Department of the most recent appointment with this doctor, if any. */
+    lastDepartment: row.last_department || null,
     firstVisit: iso(row.first_visit),
     lastVisit: iso(row.last_visit),
     nextFollowUp: dateOnly(row.next_follow_up),
@@ -108,8 +110,9 @@ async function listPatients({ actorId, query }) {
   const ids = list.rows.map((row) => row.patient_id);
   let conditions = { rows: [] };
   let followUps = { rows: [] };
+  let departments = { rows: [] };
   if (ids.length > 0) {
-    [conditions, followUps] = await Promise.all([
+    [conditions, followUps, departments] = await Promise.all([
       pool.query(
         `SELECT DISTINCT ON (patient_user_id)
                 patient_user_id, condition_name, recorded_at
@@ -130,6 +133,22 @@ async function listPatients({ actorId, query }) {
           GROUP BY 1`,
         [ids, actorId, OPEN_FOLLOW_UP_STATUSES]
       ),
+      // The directory is doctor-scoped, so the department comes from this
+      // doctor's most recent appointment with the patient rather than from a
+      // patient-wide attribute that does not exist in the schema.
+      pool.query(
+        `SELECT DISTINCT ON (a.patient_user_id)
+                a.patient_user_id, d.name AS department
+           FROM appointments a
+           LEFT JOIN specialties s ON s.id = a.specialty_id
+           LEFT JOIN departments d ON d.specialty_id = s.id
+          WHERE a.patient_user_id = ANY($1::uuid[])
+            AND a.doctor_user_id = $2
+            AND a.status <> 'cancelled'
+          ORDER BY a.patient_user_id,
+                   COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST`,
+        [ids, actorId]
+      ),
     ]);
   }
 
@@ -139,12 +158,18 @@ async function listPatients({ actorId, query }) {
   const followUpByPatient = new Map(
     followUps.rows.map((row) => [row.patient_user_id, row.next_follow_up])
   );
+  const departmentByPatient = new Map(
+    departments.rows
+      .filter((row) => row.department)
+      .map((row) => [row.patient_user_id, row.department])
+  );
 
   const patients = list.rows.map((row) =>
     serializePatient({
       ...row,
       primary_condition: conditionByPatient.get(row.patient_id) || null,
       next_follow_up: followUpByPatient.get(row.patient_id) || null,
+      last_department: departmentByPatient.get(row.patient_id) || null,
     })
   );
 

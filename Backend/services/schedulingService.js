@@ -793,11 +793,15 @@ async function staffCheckIn(ctx) {
 async function staffStart(ctx) {
   return withTransaction(async (client) => {
     const id = assertUuid(ctx.params.id, "Appointment");
-    await applyTransition(client, ctx, id, {
+    const updated = await applyTransition(client, ctx, id, {
       allowedFrom: ["checked_in"], status: "in_progress",
       changeSource: (ctx.user.roles || []).includes("doctor") ? "doctor" : "staff",
       changeReason: "Consultation started",
     });
+    // Normally created when staff confirm the booking. An appointment that
+    // reached checked_in without one would leave the clinical workspace with
+    // nothing to attach consent, transcripts or reports to.
+    await ensureConsultation(client, updated);
     return { appointment: serializeAppointment(await fetchAppointment(client, id), { includeInternal: true }) };
   });
 }

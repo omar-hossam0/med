@@ -138,7 +138,7 @@ function mapDbError(err) {
       if (/transcript version .*has not been reviewed|transcript version .*was rejected/i.test(message)) {
         return httpError(409, "transcript_not_approved", "Only a doctor-approved transcript version may be consumed.");
       }
-      if (/report version .*has not been reviewed|report version .*was rejected/i.test(message)) {
+      if (/report version .*has not been reviewed|report version .*was rejected|report version .*is not doctor-approved/i.test(message)) {
         return httpError(409, "report_not_approved", "Only a doctor-approved report version may be consumed.");
       }
       if (/may be published|is not doctor-approved|published_version_id/i.test(message)) {

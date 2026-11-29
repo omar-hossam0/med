@@ -3,7 +3,7 @@
 **Scope:** the 7 routes under `src/app/doctor/` that already have a `page.tsx`.
 **Scope boundary:** work is limited to these pages. Controls and navigation items that display "coming soon" are excluded and left unchanged. No new pages or navigation destinations are proposed.
 **Goal:** replace in-browser simulation with the database-backed clinical workflow and keep state consistent across the 7 pages.
-**Status:** **backend complete** and **frontend partly wired**. Live: guard, dashboard, My Schedule, patient directory, patient profile, quick-profile overlay. Still fixture-driven: the consultation step workflow and the Medical AI Assistant.
+**Status:** **backend complete** and **frontend wired** for the consultation workflow. Live: guard, dashboard, My Schedule, patient directory, patient profile, quick-profile overlay and the consultation step workflow. The Medical AI Assistant is **fixture-driven again by request** (its RAG endpoints remain implemented and tested but the page does not call them). Report generation, Report 3 and follow-up creation remain deliberately unavailable and say so.
 
 ## Route inventory
 
@@ -28,8 +28,8 @@ The sidebar shows **5 destinations**; the remaining 2 routes are detail views re
 | `/doctor/patients` | `mock/doctorPatients.ts` | derived from `/appointments` + `/patients/:id/record` |
 | `/doctor/patients/[patientId]` | `mock/doctorPatients.ts` | `/api/doctor/patients/:id/record` |
 | `/doctor/consultation` | `mock/doctorPortal.ts` | `/api/doctor/consultations` |
-| `/doctor/consultation/[id]` | `ConsultationWorkflowProvider` state | consultation, consent, transcript, report, proposal and follow-up endpoints |
-| `/doctor/medical-ai` | `lib/medical-ai/mock-data.ts` | `POST /api/rag/query`, `GET /api/rag/queries/:id` |
+| `/doctor/consultation/[id]` | server workflow snapshot | `GET /api/doctor/consultations/:id/workflow` plus every consent, recording, transcript, report, proposal and follow-up mutation |
+| `/doctor/medical-ai` | `lib/medical-ai/mock-data.ts` (restored) | none from the page; the RAG endpoints exist but are not called |
 
 ## Backend status — complete
 
@@ -38,7 +38,8 @@ Every page now has an endpoint. Added for this dashboard:
 | Endpoint | Serves |
 |---|---|
 | `GET /api/doctor/dashboard` | Overview: doctor identity, `counts`, `todayAppointments`, `statusSplit`, `pendingTasks`, `nextAppointment`, `recentPatients` — one round trip, one consistent instant |
-| `GET /api/doctor/patients` | Directory: one row per patient plus `stats`, `filters.conditions`, search (`?q=`) and pagination |
+| `GET /api/doctor/patients` | Directory: one row per patient plus `stats`, `filters.conditions`, `lastDepartment`, search (`?q=`) and pagination |
+| `GET /api/doctor/consultations/:id/workflow` | One snapshot for the six-step workspace: consultation, consents, recording metadata, transcript with versions, reports with versions, proposals, follow-ups and the derived gates |
 | `POST /api/reference/rag/query` | Now accepts `patient_id` / `conversation_id`; cites patient-record excerpts alongside reference chunks |
 | `GET /api/reference/rag/conversations` | Threads for one patient (`?patient_id=`), newest first |
 | `GET /api/reference/rag/conversations/:id` | Replays a thread's messages with their citations |
@@ -66,13 +67,16 @@ Behaviour worth knowing:
 | Patient directory | `GET /api/doctor/patients` — rows, stats and condition filters |
 | Patient profile | `GET /api/doctor/patients/:id/record` via `chartToRecord`; loading and access-denied states; server metadata no longer reads the record |
 | Quick profile | Fetches the chart by id, with loading/error states |
+| Consultation workflow | `ConsultationWorkflowProvider` loads the workflow snapshot; consent, recording metadata, transcript authoring/approval, report review/publish, proposal review/apply and follow-up accept/decline call their own endpoints then reload |
+| Medical AI | **Restored to the fixture dataset by request.** The page reads `lib/medical-ai/mock-data.ts` again; `POST /api/reference/rag/query` and the conversation reads remain implemented and tested but are not called from this page. |
 
 Behaviour worth knowing:
 
 - **`mrn` is the derived `PT-XXXXXX` reference**, not a medical record number.
 - **Age and gender are honest.** A missing date of birth renders "Age not recorded"; an unset gender renders "Not recorded". The age filter no longer excludes patients with no recorded age.
 - **Appointment patient identity is opt-in on the backend** (`includePatient`), so patient-facing appointment payloads keep their original shape.
-- **Still fixture-driven:** `ConsultationWorkflowProvider` (consent → recording → transcript → reports → proposals → follow-up) and the Medical AI Assistant. Their endpoints exist and are covered by `doctorApi`; the step machine is a separate piece of work.
+- **Unavailable by design:** report generation, Report 3 and follow-up creation have no provider configured. Each surface says "not available yet"; none simulates progress. Report 1/2 review and publication, proposal review/apply and follow-up accept/decline work whenever a worker has created the rows.
+- **Recording:** the microphone is real (`useAudioRecorder`) but only metadata is persisted; the UI states that the audio is not uploaded and is lost on reload.
 
 
 
@@ -86,11 +90,11 @@ The table below is the remaining **frontend** work. Items 1, 2, 3, 6 and 8 are c
 | 2 | No route guard; the 7 pages are open to any visitor | `src/app/doctor/layout.tsx` | **done** |
 | 3 | `src/lib/api/doctor.ts` is missing; none of the doctor endpoints is called | `src/lib/api/doctor.ts` created; overview, schedule, directory, profile, RAG wired | **done** |
 | 4 | Overview, schedule and patient pages use fixtures; status overrides reset on reload | `DoctorWorkspace.tsx`, `DoctorOverview.tsx`, `DoctorSchedule.tsx`, `DoctorPatients.tsx` | **done** |
-| 5 | Consent, recording metadata, transcripts, 3 reports, record-update proposals and follow-ups are React memory only | `src/components/doctor/consultation/*` | open |
+| 5 | Consent, recording metadata, transcripts, 3 reports, record-update proposals and follow-ups are React memory only | `src/components/doctor/consultation/*` | **done** — server snapshot + per-step mutations; generation, Report 3 and follow-up creation stay unavailable |
 | 6 | Full patient profile uses fixture records; `?tab=labs` and patient links use fixture IDs | `FullPatientProfile.tsx` now loads the chart | **done** |
-| 7 | No loading, error, empty or access-denied states; no clinical error-code handling | Overview, schedule, directory, profile, quick profile | partial |
+| 7 | No loading, error, empty or access-denied states; no clinical error-code handling | Overview, schedule, directory, profile, quick profile, consultation, medical AI | **done** for the consultation and medical AI surfaces; the remaining pages keep their existing states |
 | 8 | Two existing pages lack a dedicated list endpoint (overview, patient directory) | Backend route catalogue | **done** |
-| 9 | Medical AI Assistant answers from `lib/medical-ai/mock-data.ts`; the RAG endpoints exist but are never called | `src/components/doctor/medical-ai/*` | backend **done**, wiring open |
+| 9 | Medical AI Assistant answers from `lib/medical-ai/mock-data.ts`; the RAG endpoints exist but are never called | `src/components/doctor/medical-ai/*` | **reverted by request** — the page reads the fixtures again; the backend and `doctorApi` RAG methods remain in place |
 
 ## Required actions
 
@@ -99,14 +103,14 @@ The table below is the remaining **frontend** work. Items 1, 2, 3, 6 and 8 are c
 3. Create `src/lib/api/doctor.ts` reusing `ApiError`, `credentials: "include"` and the CSRF helper from `src/lib/api/admin.ts`. Cover `/me`, appointments (list/start/complete), consultations, consents, recordings, transcripts and versions, transcript review, reports and versions, report review/publish, patient chart, proposals (review/apply) and follow-ups.
 4. Replace `DoctorWorkspaceProvider` with server-derived appointment state. Route `startConsultation` and `completeConsultation` to `POST /api/doctor/appointments/:id/start|complete` and `/api/doctor/consultations/:id/start|complete`, then refetch so all 7 pages show the same status.
 5. Replace fixtures in overview, schedule, patient directory and full profile. Build the overview from `/appointments` + `/consultations`, and the directory from distinct patients in `/appointments` enriched by `/patients/:id/record`. Re-map IDs so `?tab=labs` and `/doctor/patients/[patientId]` links still resolve.
-6. Map each consultation step to its endpoint: consent → `/consents`; recording → `/recordings` (metadata only); transcript → `/transcripts`, `/transcripts/:id/versions`, `/transcript-versions/:id/review`; generation → `/consultations/:id/reports`; reports → `/reports/:id/versions`, `/report-versions/:id/review`, `/reports/:id/publish` (Report 1 only); record updates → `/proposals/:id/review` and `/apply`; follow-up → `/follow-ups/:id/accept|decline` and `/follow-ups/:id/proposals`.
-7. Drive `?step=` gating from server status, not local flags. Remove demo helpers (`buildProposals`, `buildReports`, `buildTranscript`, `seedDemoTranscript`, demo timers) and their in-memory state.
-8. Handle `clinical_access_denied`, `consent_required`, `consent_exists`, `transcript_not_approved`, `report_not_approved`, `publication_not_allowed` and `version_conflict`; add loading, error and empty states. Leave quick-action buttons that display "coming soon" unchanged.
-9. Wire the Medical AI Assistant to `POST /api/rag/query` and `GET /api/rag/queries/:id`, replacing `lib/medical-ai/mock-data.ts`. Keep the selected-patient scoping and the "answers only from this patient's records" notice; render the honest empty state when the RAG service returns no evidence.
+6. ~~Map each consultation step to its endpoint.~~ **Done** — consent → `/consents`; recording → `/recordings` (metadata only); transcript → `/transcripts`, `/transcripts/:id/versions`, `/transcript-versions/:id/review`; reports → `/report-versions/:id/review`, `/reports/:id/publish` (Report 1 only); record updates → `/proposals/:id/review` then `/apply`; follow-up → `/follow-ups/:id/accept|decline`. Generation has no endpoint to call and is shown as unavailable.
+7. ~~Drive `?step=` gating from server status.~~ **Done** — gating comes from `GET /consultations/:id/workflow`; the demo builders, timers and in-memory store are deleted.
+8. ~~Handle clinical error codes and add loading/error/empty states.~~ **Done** for the consultation surfaces; every step has an explicit empty or unavailable state.
+9. ~~Wire the Medical AI Assistant.~~ **Reverted by request.** The page was wired to `POST /api/reference/rag/query`, the conversation reads and `/api/doctor/patients`, then restored to `lib/medical-ai/mock-data.ts`. The endpoints and `doctorApi` methods stay; the page no longer calls them.
 
 ## Definition of done
 
-Build passes; the guard is enforced; all 7 existing pages load live data; a consultation survives a reload with persisted consent, approved transcript and published Report 1; no runtime `src/lib/mock/*` or `src/lib/medical-ai/mock-data.ts` imports remain. "Coming soon" controls remain unchanged.
+Build passes; the guard is enforced; the six doctor data surfaces load live data; a consultation survives a reload with persisted consent, recording metadata, transcript versions and every review decision. Report generation, Report 3 and follow-up creation display "not available yet" rather than a simulated progress indicator. The Medical AI page is fixture-driven by request. "Coming soon" controls remain unchanged.
 
 ## Blocked / excluded
 

@@ -1,34 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Info } from "lucide-react";
-import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
-import {
-  resumeStep,
-  unlockedSteps,
-  type ReportKey,
-  type StepKey,
-} from "@/lib/consultation/model";
+import { ArrowLeft, Info, Loader2, PlayCircle } from "lucide-react";
+import { doctorApi, messageFor, type ApiConsultationSummary } from "@/lib/api/doctor";
+import { resumeStep, unlockedSteps } from "@/lib/consultation/server";
+import type { ReportKey, StepKey } from "@/lib/consultation/model";
 import { ConsultationStepper, PatientContextHeader } from "./ConsultationShell";
 import { useConsultationWorkflow } from "./ConsultationWorkflowProvider";
 import { ConsentStep } from "./ConsentStep";
 import { RecordingStep } from "./RecordingStep";
 import { TranscriptStep } from "./TranscriptStep";
-import { GenerationStep } from "./GenerationStep";
 import { ReportsStep } from "./ReportsStep";
 import { RecordUpdatesStep } from "./RecordUpdatesStep";
 import { FollowUpStep } from "./FollowUpStep";
 import { CompletedStep } from "./CompletedStep";
-import { OutlineButton } from "./ui";
+import { Notice, OutlineButton, PrimaryButton, StepCard } from "./ui";
 
 /**
  * The consultation runner.
  *
- * Owns step routing and the guards between steps. The URL can request a step,
- * but only the workflow state decides whether that step is unlocked — a
- * hand-typed `?step=reports` cannot skip consent or approval.
+ * The appointment id is the entry point; the consultation is resolved from the
+ * server, and every step is gated by the server snapshot rather than a local
+ * flag. A hand-typed `?step=reports` cannot skip consent or transcript
+ * approval.
  */
 export function ConsultationRun({
   appointmentId,
@@ -38,27 +34,44 @@ export function ConsultationRun({
   requestedStep: string | null;
 }) {
   const router = useRouter();
-  const { appointments, patients, completeConsultation } = useDoctorWorkspace();
   const workflow = useConsultationWorkflow();
-  const [toast, setToast] = useState<string | null>(null);
+  const [consultation, setConsultation] = useState<ApiConsultationSummary | null>(null);
+  const [lookup, setLookup] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const [reviewKey, setReviewKey] = useState<ReportKey | null>(null);
-  const ensured = useRef(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
 
-  const appointment = appointments.find((item) => item.id === appointmentId);
-  const patient = appointment ? patients[appointment.patientId] ?? null : null;
-  const state = workflow.stateFor(appointmentId);
+  const resolveConsultation = useCallback(async () => {
+    setLookup("loading");
+    try {
+      const payload = await doctorApi.listConsultations({ appointmentId });
+      const found = payload.consultations[0] ?? null;
+      setConsultation(found);
+      setLookup(found ? "ready" : "missing");
+      if (found) workflow.ensure(found.id);
+    } catch (err) {
+      setLookupError(messageFor(err, "The consultation could not be loaded."));
+      setLookup("error");
+    }
+  }, [appointmentId, workflow]);
 
   useEffect(() => {
-    if (!appointment || ensured.current) return;
-    ensured.current = true;
-    workflow.ensure(appointment.id, appointment.patientId, appointment.reason);
-  }, [appointment, workflow]);
+    void resolveConsultation();
+    // Resolve once per appointment; `workflow.ensure` is idempotent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appointmentId]);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3000);
+    const timer = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  const consultationId = consultation?.id ?? "";
+  const state = consultationId ? workflow.stateFor(consultationId) : null;
+  const status = consultationId ? workflow.statusFor(consultationId) : "idle";
+  const loadError = consultationId ? workflow.errorFor(consultationId) : null;
 
   const go = useCallback(
     (step: StepKey | "completed") => {
@@ -67,76 +80,188 @@ export function ConsultationRun({
     [router, appointmentId],
   );
 
-  const unlocked = useMemo(() => unlockedSteps(state), [state]);
-
+  const unlocked = useMemo(() => (state ? unlockedSteps(state) : []), [state]);
   const requested = requestedStep as StepKey | "completed" | null;
-  const blocked = requested !== null && requested !== "completed" && !unlocked.includes(requested);
+  const blocked =
+    Boolean(state) && requested !== null && requested !== "completed" && !unlocked.includes(requested);
   const step: StepKey | "completed" = useMemo(() => {
+    if (!state) return "consent";
     if (requested === "completed") return "completed";
     if (requested && unlocked.includes(requested)) return requested;
     return resumeStep(state);
   }, [requested, unlocked, state]);
 
-  if (!appointment || !patient) {
+  const startVisit = async () => {
+    if (!consultationId) return;
+    setStarting(true);
+    try {
+      await doctorApi.startAppointment(appointmentId);
+    } catch (err) {
+      setToast(messageFor(err, "The visit could not be started. Reception may need to check the patient in."));
+      setStarting(false);
+      return;
+    }
+    try {
+      await doctorApi.startConsultation(consultationId);
+    } catch (err) {
+      // Already started by the appointment transition; anything else is shown.
+      const message = messageFor(err, "");
+      if (message) setToast(message);
+    }
+    await workflow.reload(consultationId);
+    setStarting(false);
+  };
+
+  const backLink = (
+    <Link
+      href="/doctor/consultation"
+      className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-primary-dark"
+    >
+      <ArrowLeft size={13} aria-hidden />
+      Consultation Workspace
+    </Link>
+  );
+
+  if (lookup === "loading") {
     return (
       <div className="space-y-3">
-        <Link
-          href="/doctor/consultation"
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
-        >
-          <ArrowLeft size={13} aria-hidden />
-          Back to Consultation Workspace
-        </Link>
-        <section className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-8 text-center">
-          <h1 className="text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">Consultation not found</h1>
-          <p className="mt-1 text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
-            No appointment matches “{appointmentId}”. Start a consultation from the workspace list.
-          </p>
-        </section>
+        {backLink}
+        <StepCard className="grid place-items-center p-10 text-center">
+          <Loader2 size={20} className="animate-spin text-primary" aria-hidden />
+          <p className="mt-2 text-[12.5px] text-foreground-secondary">Loading the consultation…</p>
+        </StepCard>
       </div>
     );
   }
 
-  const id = appointment.id;
+  if (lookup === "error") {
+    return (
+      <div className="space-y-3">
+        {backLink}
+        <StepCard className="p-5">
+          <Notice tone="red" title="The consultation could not be loaded">
+            {lookupError}
+          </Notice>
+          <div className="mt-3">
+            <OutlineButton onClick={() => void resolveConsultation()}>Retry</OutlineButton>
+          </div>
+        </StepCard>
+      </div>
+    );
+  }
+
+  if (lookup === "missing") {
+    return (
+      <div className="space-y-3">
+        {backLink}
+        <StepCard className="p-6 text-center">
+          <h1 className="text-[14px] font-semibold text-foreground">No consultation for this appointment</h1>
+          <p className="mx-auto mt-1 max-w-[440px] text-[12.5px] leading-relaxed text-foreground-muted">
+            A consultation record is created when reception confirms the booking. If the appointment was
+            confirmed, ask the front desk to check the patient in, then start the visit from the
+            Consultation Workspace.
+          </p>
+          <div className="mt-4 flex justify-center">
+            <OutlineButton onClick={() => void resolveConsultation()}>Check again</OutlineButton>
+          </div>
+        </StepCard>
+      </div>
+    );
+  }
+
+  if (!state) {
+    return (
+      <div className="space-y-3">
+        {backLink}
+        <StepCard className="p-5">
+          {status === "error" ? (
+            <Notice tone="red" title="The workflow could not be loaded">
+              {loadError}
+            </Notice>
+          ) : (
+            <p className="flex items-center justify-center gap-2 text-[12.5px] text-foreground-secondary">
+              <Loader2 size={14} className="animate-spin" aria-hidden />
+              Loading consent, transcript and reports…
+            </p>
+          )}
+          {status === "error" ? (
+            <div className="mt-3">
+              <OutlineButton onClick={() => void workflow.reload(consultationId)}>Retry</OutlineButton>
+            </div>
+          ) : null}
+        </StepCard>
+      </div>
+    );
+  }
+
+  const age = (() => {
+    const dob = state.patient.dateOfBirth;
+    if (!dob) return null;
+    const [year, month, day] = dob.slice(0, 10).split("-").map(Number);
+    if (!year || !month || !day) return null;
+    const now = new Date();
+    let value = now.getUTCFullYear() - year;
+    if (now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)) {
+      value -= 1;
+    }
+    return value >= 0 && value <= 130 ? value : null;
+  })();
+
+  const scheduled = state.status === "scheduled";
 
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href="/doctor/consultation"
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
-        >
-          <ArrowLeft size={13} aria-hidden />
-          Consultation Workspace
-        </Link>
-        <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">
-          Demo session — consent, transcript and reports stay in this browser tab.
+        {backLink}
+        <p className="text-[12px] text-foreground-muted">
+          Clinical state is stored on the server; reloading this page keeps every decision.
         </p>
       </div>
 
-      <PatientContextHeader patient={patient} appointment={appointment} reason={state.reason || appointment.reason} />
+      <PatientContextHeader
+        name={state.patientName}
+        meta={[age !== null ? `${age} years` : null, state.patient.gender, state.reason]
+          .filter(Boolean)
+          .join(" · ")}
+        reason={state.reason}
+        status={state.status}
+        statusLabel={state.status.replace(/_/g, " ")}
+        right={
+          scheduled ? (
+            <PrimaryButton onClick={() => void startVisit()} disabled={starting} size="sm">
+              <PlayCircle size={13} aria-hidden />
+              {starting ? "Starting…" : "Start visit"}
+            </PrimaryButton>
+          ) : null
+        }
+      />
 
       <ConsultationStepper state={state} current={step} onNavigate={(next) => go(next)} />
 
       {blocked ? (
-        <p className="flex items-start gap-1.5 rounded-xl border border-[#F7E4BF] dark:border-[#FBBF24]/35 bg-[#FFF8EC] dark:bg-[#D98A0B]/20 px-3 py-2 text-[12px] leading-relaxed text-[#8A6A1E] dark:text-[#FCD34D]">
+        <p className="flex items-start gap-1.5 rounded-xl border border-[#F7E4BF] bg-[#FFF8EC] px-3 py-2 text-[12px] leading-relaxed text-[#8A6A1E] dark:border-[#FBBF24]/35 dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]">
           <Info size={12} aria-hidden className="mt-[1px] shrink-0" />
-          That step is not available yet — the required approval has not been completed. You were moved
-          to the next step you can work on.
+          That step is not available yet — its prerequisite has not been completed on the server. You were
+          moved to the next step you can work on.
         </p>
+      ) : null}
+
+      {scheduled ? (
+        <Notice tone="amber" title="This visit has not started">
+          Start the visit to record consent and clinical activity. Starting requires the patient to be
+          checked in by reception.
+        </Notice>
       ) : null}
 
       {step === "consent" ? (
         <ConsentStep
           state={state}
-          onChange={(patch) => workflow.setConsent(id, patch)}
-          onRecord={() => workflow.recordConsent(id)}
-          onDecline={() => workflow.declineRecording(id)}
-          onContinue={() => go("recording")}
-          onContinueWithoutRecording={() => {
-            workflow.recordConsent(id);
-            go("transcript");
-          }}
+          busy={workflow.busy}
+          actionError={workflow.actionError}
+          onRecord={(decision) => workflow.recordConsents(consultationId, decision, "granted")}
+          onDecline={() => workflow.recordConsents(consultationId, { audio: false, transcription: false, ai: false }, "declined")}
+          onRevoke={(consentId) => workflow.revokeConsent(consultationId, consentId, "Revoked during consultation")}
+          onContinue={() => go(state.consent.audio ? "recording" : "transcript")}
           onBack={() => router.push("/doctor/consultation")}
         />
       ) : null}
@@ -144,83 +269,45 @@ export function ConsultationRun({
       {step === "recording" ? (
         <RecordingStep
           state={state}
-          patient={patient}
-          onStart={() => workflow.startRecording(id)}
-          onPause={() => workflow.pauseRecording(id)}
-          onResume={() => workflow.resumeRecording(id)}
-          onStop={() => workflow.stopRecording(id)}
-          onRetry={() => workflow.seedDemoTranscript(id)}
+          busy={workflow.busy}
+          actionError={workflow.actionError}
+          onRegister={(metadata) => workflow.registerRecording(consultationId, metadata)}
           onContinue={() => go("transcript")}
           onBack={() => go("consent")}
-          onNotes={(value) => workflow.setNotes(id, value)}
-          onViewProfile={() => router.push(`/doctor/patients/${patient.id}`)}
+          onViewProfile={() => router.push(`/doctor/patients/${state.patientId}`)}
         />
       ) : null}
 
       {step === "transcript" ? (
         <TranscriptStep
           state={state}
-          onChangeEntry={(entryId, text) => workflow.setTranscriptEntry(id, entryId, text)}
-          onSaveDraft={() => workflow.saveTranscriptDraft(id)}
-          onApprove={() => {
-            workflow.approveTranscript(id);
-            setToast("Transcript approved. Report generation is unlocked.");
-          }}
-          onBack={() => go(state.consent.declined ? "consent" : "recording")}
+          busy={workflow.busy}
+          actionError={workflow.actionError}
+          onSave={(text) => workflow.saveTranscript(consultationId, text)}
+          onApprove={(versionId) => workflow.approveTranscript(consultationId, versionId)}
+          onBack={() => go(state.consent.audio ? "recording" : "consent")}
           onContinue={() => go("reports")}
-          onNotify={setToast}
         />
       ) : null}
 
       {step === "reports" ? (
-        <>
-          {state.generation.status === "done" || state.generation.status === "failed" ? (
-            <ReportsStep
-              state={state}
-              reviewKey={reviewKey}
-              onCloseReview={() => setReviewKey(null)}
-              onOpenReview={(key) => setReviewKey(key)}
-              onApproveSelected={(keys) => {
-                keys.forEach((key) => workflow.setReportStatus(id, key, "approved"));
-                setToast(`${keys.length} report${keys.length === 1 ? "" : "s"} approved.`);
-              }}
-              onPublishReport1={() => {
-                workflow.publishReport1(id);
-                setToast("Report 1 published to the patient in this demo session.");
-              }}
-              onContinue={() => go("record-updates")}
-              onBack={() => go("transcript")}
-            />
-          ) : (
-            <GenerationStep
-              state={state}
-              onRetry={() => workflow.startGeneration(id)}
-              onReview={() => {
-                /* drafts are shown by this same step once generation is done */
-              }}
-              onBack={() => go("transcript")}
-              onFail={() => setToast("Simulated failure — no reports were created.")}
-            />
-          )}
-        </>
+        <ReportsStep
+          state={state}
+          busy={workflow.busy}
+          actionError={workflow.actionError}
+          reviewKey={reviewKey}
+          onOpenReview={setReviewKey}
+          onCloseReview={() => setReviewKey(null)}
+          onContinue={() => go("record-updates")}
+          onBack={() => go("transcript")}
+        />
       ) : null}
 
       {step === "record-updates" ? (
         <RecordUpdatesStep
           state={state}
-          onToggle={(proposalId) => workflow.toggleProposal(id, proposalId)}
-          onApply={() => {
-            workflow.applyProposals(id);
-            setToast("Selected updates applied to the demo record.");
-          }}
-          onRejectAll={() => {
-            workflow.rejectAllProposals(id);
-            setToast("All proposals rejected. Nothing was applied.");
-          }}
-          onDefer={() => {
-            workflow.deferUpdates(id);
-            setToast("Updates deferred for later review.");
-          }}
+          busy={workflow.busy}
+          actionError={workflow.actionError}
           onContinue={() => go("follow-up")}
           onBack={() => go("reports")}
         />
@@ -229,60 +316,43 @@ export function ConsultationRun({
       {step === "follow-up" ? (
         <FollowUpStep
           state={state}
-          onSetWeeks={(weeks) => workflow.setFollowUp(id, { weeks })}
-          onPropose={() => {
-            workflow.proposeSlots(id);
-            setToast("Agent 3 proposed three demo slots — none of them is booked.");
-          }}
-          onSelectSlot={(slotId) => workflow.setFollowUp(id, { selectedSlotId: slotId })}
-          onSend={() => {
-            workflow.sendSlots(id);
-            setToast("Slots sent in this demo session. Booking still needs staff confirmation.");
-          }}
-          onConfirm={() => {
-            workflow.setFollowUp(id, { status: "confirmed" });
-            setToast("Follow-up recommendation confirmed — awaiting staff confirmation.");
-          }}
-          onDecline={() => {
-            workflow.setFollowUp(id, { status: "declined" });
-            setToast("Follow-up declined.");
-          }}
-          onNoFollowUp={() => {
-            workflow.setFollowUp(id, { status: "declined", selectedSlotId: null });
-            setToast("Recorded as no follow-up required.");
-          }}
+          busy={workflow.busy}
+          actionError={workflow.actionError}
           onContinue={() => go("completed")}
           onBack={() => go("record-updates")}
         />
       ) : null}
 
       {step === "completed" ? (
-        <>
-          <CompletedStep
-            state={state}
-            patient={patient}
-            appointment={appointment}
-            onBackToWorkspace={() => router.push("/doctor/consultation")}
-            onFinish={() => {
-              workflow.complete(id);
-              completeConsultation(id);
-            }}
-          />
-          {state.completed ? (
-            <div className="flex justify-center">
-              <OutlineButton onClick={() => router.push(`/doctor/patients/${patient.id}`)}>
-                Open patient profile
-              </OutlineButton>
-            </div>
-          ) : null}
-        </>
+        <CompletedStep
+          state={state}
+          busy={workflow.busy}
+          actionError={workflow.actionError}
+          onBackToWorkspace={() => router.push("/doctor/consultation")}
+          onFinish={async () => {
+            try {
+              await doctorApi.completeAppointment(appointmentId);
+            } catch (appointmentError) {
+              // Staff may have completed the appointment already; closing the
+              // clinical encounter is still a valid, separate transition.
+              try {
+                await doctorApi.completeConsultation(consultationId);
+              } catch {
+                setToast(messageFor(appointmentError, "The consultation could not be completed."));
+                return false;
+              }
+            }
+            await workflow.reload(consultationId);
+            return true;
+          }}
+        />
       ) : null}
 
       {toast ? (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[90] w-[calc(100%-32px)] max-w-[440px] -translate-x-1/2 rounded-xl bg-navy px-4 py-2.5 text-center text-[12.5px] font-medium text-white dark:border dark:border-border-strong dark:text-foreground shadow-pop"
+          className="fixed bottom-6 left-1/2 z-[90] w-[calc(100%-32px)] max-w-[440px] -translate-x-1/2 rounded-xl bg-navy px-4 py-2.5 text-center text-[12.5px] font-medium text-white shadow-pop dark:border dark:border-border-strong dark:text-foreground"
         >
           {toast}
         </div>

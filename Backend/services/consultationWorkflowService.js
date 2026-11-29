@@ -1,0 +1,339 @@
+/**
+ * Consultation workflow snapshot — GET /api/doctor/consultations/:id/workflow.
+ *
+ * The Consultation Workspace renders six steps that read from five different
+ * domains (consent, recording metadata, transcripts, reports, proposals and
+ * follow-ups). Fetching them separately would let the stepper disagree with
+ * itself and would multiply round trips, so this endpoint returns one
+ * consistent snapshot plus the approval gates derived from it.
+ *
+ * The snapshot is read-only. Every mutation still goes through its own
+ * endpoint and its own transaction; nothing here bypasses a gate.
+ */
+const pool = require("../config/db");
+const auditService = require("./auditService");
+const accessService = require("./accessService");
+const { assertUuid, iso, dateOnly } = require("../utils/dbHelpers");
+const {
+  serializeProposal,
+  serializeFollowUp,
+  serializeAppointmentProposal,
+} = require("../utils/clinicalSerializers");
+
+const REPORT_TYPES = [
+  "report_1_patient_summary",
+  "report_2_structured_profile",
+  "report_3_medical_report",
+];
+
+function consultationView(row) {
+  return {
+    id: row.id,
+    appointmentId: row.appointment_id,
+    patientUserId: row.patient_user_id,
+    doctorUserId: row.doctor_user_id,
+    status: row.status,
+    startedAt: iso(row.started_at),
+    endedAt: iso(row.ended_at),
+    createdAt: iso(row.created_at),
+    patientName: row.patient_name || null,
+    specialty: row.specialty || null,
+    appointmentReason: row.appointment_reason || null,
+    scheduledStartAt: iso(row.scheduled_start_at),
+  };
+}
+
+function consentView(row) {
+  return {
+    id: row.id,
+    consentType: row.consent_type,
+    status: row.status,
+    method: row.method,
+    grantedAt: iso(row.granted_at),
+    revokedAt: iso(row.revoked_at),
+    revocationReason: row.revocation_reason || null,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function recordingView(row) {
+  return {
+    id: row.id,
+    status: row.status,
+    storageProvider: row.storage_provider,
+    mimeType: row.mime_type,
+    sizeBytes: row.size_bytes === null ? null : Number(row.size_bytes),
+    durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
+    recordedStartedAt: iso(row.recorded_started_at),
+    recordedEndedAt: iso(row.recorded_ended_at),
+    createdAt: iso(row.created_at),
+    retentionExpiresAt: iso(row.retention_expires_at),
+  };
+}
+
+function transcriptVersionView(row) {
+  return {
+    id: row.id,
+    versionNumber: row.version_number,
+    contentFormat: row.content_format,
+    isDoctorEdited: Boolean(row.is_doctor_edited),
+    content: row.content,
+    reviewDecision: row.review_decision || null,
+    reviewedAt: iso(row.reviewed_at),
+    reviewNote: row.review_note || null,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function reportVersionView(row) {
+  return {
+    id: row.id,
+    versionNumber: row.version_number,
+    contentSchemaVersion: row.content_schema_version,
+    sourceTranscriptVersionId: row.source_transcript_version_id || null,
+    renderedText: row.rendered_text || null,
+    content: row.content,
+    reviewDecision: row.review_decision || null,
+    reviewedAt: iso(row.reviewed_at),
+    reviewNote: row.review_note || null,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function reportView(row) {
+  return {
+    id: row.id,
+    reportType: row.report_type,
+    status: row.status,
+    publicationState: row.publication_state,
+    publishedVersionId: row.published_version_id || null,
+    publishedAt: iso(row.published_at),
+    createdAt: iso(row.created_at),
+    versions: [],
+  };
+}
+
+/**
+ * The transcript the workspace should show. A consultation normally has one,
+ * but a manual transcript can be created after a failed transcription, so an
+ * approved transcript wins over a newer empty one.
+ */
+async function loadTranscript(client, consultationId) {
+  const { rows } = await client.query(
+    `SELECT t.*
+       FROM transcripts t
+      WHERE t.consultation_id = $1
+      ORDER BY EXISTS (
+                 SELECT 1 FROM transcript_versions tv
+                  WHERE tv.transcript_id = t.id AND tv.review_decision = 'approved'
+               ) DESC,
+               t.created_at DESC
+      LIMIT 1`,
+    [consultationId]
+  );
+  if (rows.length === 0) return null;
+
+  const transcript = rows[0];
+  const versions = await client.query(
+    `SELECT id, version_number, content_format, is_doctor_edited, content,
+            review_decision, reviewed_at, review_note, created_at
+       FROM transcript_versions
+      WHERE transcript_id = $1
+      ORDER BY version_number`,
+    [transcript.id]
+  );
+
+  const serialized = versions.rows.map(transcriptVersionView);
+  const approved = [...serialized].reverse().find((version) => version.reviewDecision === "approved");
+
+  return {
+    id: transcript.id,
+    consultationId: transcript.consultation_id,
+    recordingId: transcript.recording_id || null,
+    source: transcript.source,
+    language: transcript.language,
+    status: transcript.status,
+    createdAt: iso(transcript.created_at),
+    latestVersionId: serialized.length > 0 ? serialized[serialized.length - 1].id : null,
+    approvedVersionId: approved ? approved.id : null,
+    versions: serialized,
+  };
+}
+
+async function loadReports(client, consultationId) {
+  const { rows } = await client.query(
+    `SELECT * FROM medical_reports WHERE consultation_id = $1 ORDER BY report_type`,
+    [consultationId]
+  );
+  if (rows.length === 0) return [];
+
+  const versions = await client.query(
+    `SELECT rv.*
+       FROM report_versions rv
+       JOIN medical_reports mr ON mr.id = rv.report_id
+      WHERE mr.consultation_id = $1
+      ORDER BY rv.version_number`,
+    [consultationId]
+  );
+
+  const byReport = new Map();
+  for (const row of versions.rows) {
+    const list = byReport.get(row.report_id) || [];
+    list.push(reportVersionView(row));
+    byReport.set(row.report_id, list);
+  }
+
+  return rows
+    .map((row) => ({ ...reportView(row), versions: byReport.get(row.id) || [] }))
+    .sort((a, b) => REPORT_TYPES.indexOf(a.reportType) - REPORT_TYPES.indexOf(b.reportType));
+}
+
+async function loadProposals(client, consultationId) {
+  const { rows } = await client.query(
+    `SELECT p.*
+       FROM record_update_proposals p
+       JOIN report_versions rv ON rv.id = p.source_report_version_id
+       JOIN medical_reports mr ON mr.id = rv.report_id
+      WHERE mr.consultation_id = $1
+      ORDER BY p.created_at`,
+    [consultationId]
+  );
+  return rows.map(serializeProposal);
+}
+
+async function loadFollowUps(client, consultationId) {
+  const { rows } = await client.query(
+    `SELECT * FROM follow_ups WHERE consultation_id = $1 ORDER BY created_at`,
+    [consultationId]
+  );
+  if (rows.length === 0) return [];
+
+  const proposals = await client.query(
+    `SELECT * FROM appointment_proposals
+      WHERE follow_up_id = ANY($1::uuid[])
+      ORDER BY proposed_start_at`,
+    [rows.map((row) => row.id)]
+  );
+  const byFollowUp = new Map();
+  for (const row of proposals.rows) {
+    const list = byFollowUp.get(row.follow_up_id) || [];
+    list.push(serializeAppointmentProposal(row));
+    byFollowUp.set(row.follow_up_id, list);
+  }
+
+  return rows.map((row) => ({
+    ...serializeFollowUp(row),
+    dueOn: dateOnly(row.due_on),
+    appointmentProposals: byFollowUp.get(row.id) || [],
+  }));
+}
+
+/**
+ * What the UI may offer next. These mirror the server-side gates exactly:
+ * `canGenerateReports` is false because no model provider is configured, so
+ * the Reports step must say so instead of animating a progress bar.
+ */
+function deriveGates({ consents, recordings, transcript, reports, proposals, followUps }) {
+  const audioConsent = consents.some(
+    (consent) => consent.consentType === "audio_recording" && consent.status === "granted"
+  );
+  const latestVersion = transcript?.versions?.[transcript.versions.length - 1] || null;
+  const report1 = reports.find((report) => report.reportType === "report_1_patient_summary");
+
+  return {
+    canRecordAudio: audioConsent,
+    canAuthorTranscript: consents.length > 0 || recordings.length > 0,
+    canReviewTranscript: Boolean(latestVersion && !latestVersion.reviewDecision),
+    canGenerateReports: false,
+    canReviewReports: reports.some((report) =>
+      report.versions.some((version) => !version.reviewDecision)
+    ),
+    canPublishReport1: Boolean(
+      report1 &&
+        report1.publicationState !== "published" &&
+        report1.versions.some((version) => version.reviewDecision === "approved")
+    ),
+    canReviewProposals: proposals.some((proposal) => proposal.status === "proposed"),
+    canApplyProposals: proposals.some((proposal) => proposal.status === "approved"),
+    canAcceptFollowUp: followUps.some((followUp) => followUp.status === "recommended"),
+    canDeclineFollowUp: followUps.some((followUp) => followUp.status === "recommended"),
+  };
+}
+
+async function getWorkflow(ctx) {
+  const consultationId = assertUuid(ctx.params.id, "Consultation");
+  const consultation = await accessService.assertConsultationAccess(pool, ctx, consultationId);
+
+  const [profile, allergies, consents, recordings, transcript, reports, proposals, followUps] =
+    await Promise.all([
+      pool.query(
+        `SELECT date_of_birth, phone, gender FROM patient_profiles WHERE user_id = $1`,
+        [consultation.patient_user_id]
+      ),
+      pool.query(
+        `SELECT id, allergen, severity, status
+           FROM patient_allergies
+          WHERE patient_user_id = $1 AND status = 'active' AND superseded_by_id IS NULL
+          ORDER BY recorded_at DESC`,
+        [consultation.patient_user_id]
+      ),
+      pool.query(
+        `SELECT * FROM consultation_consents WHERE consultation_id = $1 ORDER BY created_at`,
+        [consultationId]
+      ),
+      pool.query(
+        `SELECT * FROM consultation_recordings WHERE consultation_id = $1 ORDER BY created_at`,
+        [consultationId]
+      ),
+      loadTranscript(pool, consultationId),
+      loadReports(pool, consultationId),
+      loadProposals(pool, consultationId),
+      loadFollowUps(pool, consultationId),
+    ]);
+
+  const consentViews = consents.rows.map(consentView);
+  const recordingViews = recordings.rows.map(recordingView);
+
+  // One snapshot of a chart is a clinical read and is audited once, not once
+  // per section.
+  await auditService.recordClinicalAccess(pool, {
+    actorUserId: ctx.actorId,
+    patientUserId: consultation.patient_user_id,
+    entityType: "consultation_workflow",
+    entityId: consultationId,
+    metadata: {
+      sections: ["consent", "recording", "transcript", "reports", "proposals", "follow_ups"],
+    },
+    context: ctx.context,
+  });
+
+  return {
+    consultation: {
+      ...consultationView(consultation),
+      patientProfile: profile.rows[0]
+        ? {
+            dateOfBirth: dateOnly(profile.rows[0].date_of_birth),
+            phone: profile.rows[0].phone || null,
+            gender: profile.rows[0].gender || null,
+          }
+        : { dateOfBirth: null, phone: null, gender: null },
+      activeAllergies: allergies.rows,
+      consents: consentViews,
+      recordings: recordingViews,
+    },
+    transcript,
+    reports,
+    proposals,
+    followUps,
+    gates: deriveGates({
+      consents: consentViews,
+      recordings: recordingViews,
+      transcript,
+      reports,
+      proposals,
+      followUps,
+    }),
+  };
+}
+
+module.exports = { REPORT_TYPES, getWorkflow };

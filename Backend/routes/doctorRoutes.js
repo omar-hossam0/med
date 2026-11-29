@@ -36,6 +36,9 @@ router.post("/appointments/:id/complete", mutate, doctorController.completeAppoi
 
 router.get("/consultations", doctorController.listConsultations);
 router.get("/consultations/:id", readClinical, doctorController.getConsultation);
+// One snapshot for the six-step workspace: consent, recording metadata,
+// transcript, reports, proposals and follow-ups plus the derived gates.
+router.get("/consultations/:id/workflow", readClinical, doctorController.getConsultationWorkflow);
 router.post("/consultations/:id/start", mutate, doctorController.startConsultation);
 router.post("/consultations/:id/complete", mutate, doctorController.completeConsultation);
 router.post("/consultations/:id/consents", mutate, doctorController.createConsent);
