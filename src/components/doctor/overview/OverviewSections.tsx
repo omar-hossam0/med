@@ -20,18 +20,14 @@ import { ASSETS } from "@/lib/constants";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { Avatar } from "@/components/patient/ui";
 import {
-  FOLLOW_UPS_DUE,
-  PENDING_REPORTS,
   formatClock,
   formatPortalDate,
-  getPortalPatient,
   getStatusBreakdown,
-  recentPatientIds,
-  recentPatientLastVisit,
   type DoctorAppointmentStatus,
   type DoctorOverviewCounts,
   type PendingTask,
   type PortalAppointment,
+  type PortalPatient,
 } from "@/lib/mock/doctorPortal";
 import { cn } from "@/lib/cn";
 
@@ -310,10 +306,12 @@ export function DoctorStats({
 
 export function TodaySchedule({
   appointments,
+  patients,
   onOpen,
   onViewFull,
 }: {
   appointments: PortalAppointment[];
+  patients: Record<string, PortalPatient>;
   onOpen: (appointment: PortalAppointment) => void;
   onViewFull: () => void;
 }) {
@@ -333,7 +331,7 @@ export function TodaySchedule({
 
       <ul className="mt-2.5 flex-1 space-y-1">
         {appointments.map((appointment) => {
-          const patient = getPortalPatient(appointment.patientId);
+          const patient = patients[appointment.patientId];
           if (!patient) return null;
 
           return (
@@ -450,9 +448,11 @@ export function AppointmentStatusCard({
 /* ------------------------------------------------------------------ */
 
 export function RecentPatientsCard({
+  patients,
   onOpen,
   onViewAll,
 }: {
+  patients: { id: string; name: string; lastVisit: string | null }[];
   onOpen: (patientId: string) => void;
   onViewAll: () => void;
 }) {
@@ -471,12 +471,14 @@ export function RecentPatientsCard({
       </div>
 
       <ul className="mt-1.5 space-y-0.5">
-        {recentPatientIds.map((id) => {
-          const patient = getPortalPatient(id);
-          if (!patient) return null;
-
+        {patients.length === 0 ? (
+          <li className="py-4 text-center text-[12px] text-[#9AA9B8] dark:text-foreground-muted">
+            No completed visits yet.
+          </li>
+        ) : null}
+        {patients.map((patient) => {
           return (
-            <li key={id}>
+            <li key={patient.id}>
               <button
                 type="button"
                 onClick={() => onOpen(patient.id)}
@@ -488,7 +490,10 @@ export function RecentPatientsCard({
                     {patient.name}
                   </span>
                   <span className="block truncate text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
-                    Last visit: {formatPortalDate(recentPatientLastVisit[id] ?? "")}
+                    Last visit:{" "}
+                    {patient.lastVisit
+                      ? formatPortalDate(patient.lastVisit.slice(0, 10))
+                      : "Not recorded"}
                   </span>
                 </span>
                 <ChevronRight

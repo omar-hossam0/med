@@ -1,31 +1,59 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import {
-  portalAppointments,
-  type DoctorAppointmentStatus,
-  type PortalAppointment,
-} from "@/lib/mock/doctorPortal";
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { DoctorAppointmentStatus, PortalAppointment, PortalPatient } from "@/lib/mock/doctorPortal";
+import { doctorApi, messageFor, type ApiDashboard } from "@/lib/api/doctor";
+import { toPortalAppointment, toPortalPatient } from "@/lib/doctor/adapters";
 
 /**
- * Session-scoped doctor workspace state.
+ * Doctor workspace state, sourced from GET /api/doctor/dashboard.
  *
- * Frontend-only phase: starting or completing a consultation updates React
- * state here so the Overview reflects it when the doctor returns. Nothing is
- * sent to a backend and nothing is written to PostgreSQL — a full page reload
- * resets it, which is the honest behaviour for a demo state.
+ * The provider sits in the doctor layout, so every page shares one snapshot of
+ * today's schedule and one set of counters. Starting or completing a
+ * consultation calls the API and then refetches, so the Overview, My Schedule
+ * and Consultation Workspace cannot disagree.
  *
- * The provider sits in the doctor layout, so the state survives navigation
- * between the Overview and the Consultation Workspace handoff.
+ * Loading and failure are explicit: `status` is "loading" until the first
+ * payload arrives, and a failed load keeps `error` set instead of falling back
+ * to fixtures.
  */
 
+type Status = "loading" | "ready" | "error";
+
 type DoctorWorkspaceValue = {
+  status: Status;
+  error: string | null;
+  reload: () => Promise<void>;
+
+  doctor: ApiDashboard["doctor"] | null;
+  today: string | null;
+  counts: ApiDashboard["counts"];
+  statusSplit: ApiDashboard["statusSplit"];
+  pendingTasks: ApiDashboard["pendingTasks"];
+  recentPatients: ApiDashboard["recentPatients"];
+
   appointments: PortalAppointment[];
+  patients: Record<string, PortalPatient>;
   statusFor: (appointment: PortalAppointment) => DoctorAppointmentStatus;
   activeAppointmentId: string | null;
-  startConsultation: (appointmentId: string) => void;
-  completeConsultation: (appointmentId: string) => void;
+  startConsultation: (appointmentId: string) => Promise<boolean>;
+  completeConsultation: (appointmentId: string) => Promise<boolean>;
   isDemoState: boolean;
+};
+
+const EMPTY_COUNTS = {
+  todaysAppointments: 0,
+  waitingPatients: 0,
+  pendingReports: 0,
+  followUps: 0,
 };
 
 const DoctorWorkspaceContext = createContext<DoctorWorkspaceValue | null>(null);
@@ -39,43 +67,130 @@ export function useDoctorWorkspace(): DoctorWorkspaceValue {
 }
 
 export function DoctorWorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const [overrides, setOverrides] = useState<Record<string, DoctorAppointmentStatus>>({});
+  const [data, setData] = useState<ApiDashboard | null>(null);
+  const [status, setStatus] = useState<Status>("loading");
+  const [error, setError] = useState<string | null>(null);
   const [activeAppointmentId, setActiveAppointmentId] = useState<string | null>(null);
+  const mounted = useRef(true);
 
-  const statusFor = useCallback(
-    (appointment: PortalAppointment) => overrides[appointment.id] ?? appointment.status,
-    [overrides],
-  );
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const payload = await doctorApi.getDashboard();
+      if (!mounted.current) return;
+      setData(payload);
+      setError(null);
+      setStatus("ready");
+    } catch (err) {
+      if (!mounted.current) return;
+      setError(messageFor(err, "Your workspace could not be loaded."));
+      setStatus("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const appointments = useMemo(
-    () =>
-      portalAppointments.map((appointment) => ({
-        ...appointment,
-        status: overrides[appointment.id] ?? appointment.status,
-      })),
-    [overrides],
+    () => (data ? data.todayAppointments.map(toPortalAppointment) : []),
+    [data],
   );
 
-  const startConsultation = useCallback((appointmentId: string) => {
-    setOverrides((current) => ({ ...current, [appointmentId]: "In Progress" }));
-    setActiveAppointmentId(appointmentId);
-  }, []);
+  const patients = useMemo(() => {
+    const map: Record<string, PortalPatient> = {};
+    for (const row of data?.todayAppointments ?? []) {
+      map[row.patientId] = toPortalPatient({
+        id: row.patientId,
+        reference: row.patientReference,
+        name: row.patientName,
+        email: "",
+        phone: null,
+        age: row.age,
+        gender: row.gender,
+        primaryCondition: null,
+        conditionGroup: null,
+        firstVisit: null,
+        lastVisit: null,
+        nextFollowUp: null,
+        visits: 0,
+      });
+    }
+    return map;
+  }, [data]);
 
-  const completeConsultation = useCallback((appointmentId: string) => {
-    setOverrides((current) => ({ ...current, [appointmentId]: "Completed" }));
-    setActiveAppointmentId((current) => (current === appointmentId ? null : current));
-  }, []);
+  const statusFor = useCallback(
+    (appointment: PortalAppointment) => appointment.status,
+    [],
+  );
+
+  const startConsultation = useCallback(
+    async (appointmentId: string) => {
+      try {
+        await doctorApi.startAppointment(appointmentId);
+        setActiveAppointmentId(appointmentId);
+        await load();
+        return true;
+      } catch (err) {
+        setError(messageFor(err, "The consultation could not be started."));
+        return false;
+      }
+    },
+    [load],
+  );
+
+  const completeConsultation = useCallback(
+    async (appointmentId: string) => {
+      try {
+        await doctorApi.completeAppointment(appointmentId);
+        setActiveAppointmentId((current) => (current === appointmentId ? null : current));
+        await load();
+        return true;
+      } catch (err) {
+        setError(messageFor(err, "The consultation could not be completed."));
+        return false;
+      }
+    },
+    [load],
+  );
 
   const value = useMemo<DoctorWorkspaceValue>(
     () => ({
+      status,
+      error,
+      reload: load,
+      doctor: data?.doctor ?? null,
+      today: data?.today ?? null,
+      counts: data?.counts ?? EMPTY_COUNTS,
+      statusSplit: data?.statusSplit ?? [],
+      pendingTasks: data?.pendingTasks ?? [],
+      recentPatients: data?.recentPatients ?? [],
       appointments,
+      patients,
       statusFor,
       activeAppointmentId,
       startConsultation,
       completeConsultation,
-      isDemoState: Object.keys(overrides).length > 0,
+      isDemoState: false,
     }),
-    [appointments, statusFor, activeAppointmentId, startConsultation, completeConsultation, overrides],
+    [
+      status,
+      error,
+      load,
+      data,
+      appointments,
+      patients,
+      statusFor,
+      activeAppointmentId,
+      startConsultation,
+      completeConsultation,
+    ],
   );
 
   return (

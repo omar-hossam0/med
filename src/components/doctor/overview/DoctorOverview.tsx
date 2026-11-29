@@ -8,19 +8,12 @@ import { formatPersonName } from "@/lib/format";
 import { Avatar } from "@/components/patient/ui";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import {
-  formatClock,
-  getDoctorOverviewCounts,
-  getPortalPatient,
-  getSchedulePreview,
-  isConsultationEligible,
-  pendingTasks,
   type PortalAppointment,
+  type PortalPatient,
   type PendingTask,
 } from "@/lib/mock/doctorPortal";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
-import { useConsultationWorkflow } from "@/components/doctor/consultation/ConsultationWorkflowProvider";
 import { consultationUrl, scheduleUrl } from "@/lib/doctor/navigation";
-import { getDoctorFollowUps, getPendingConsultations } from "@/lib/consultation/selectors";
 import {
   AppointmentStatusCard,
   DoctorGreeting,
@@ -42,12 +35,35 @@ function greetingForHour(hour: number) {
   return "Good evening";
 }
 
+/** "09:30" → "9:30 AM". Kept local so the page has no fixture dependency. */
+function formatClock(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return time;
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
+const CONSULTATION_ELIGIBLE = ["Waiting", "Arrived", "Upcoming", "In Progress"];
+
+function isConsultationEligible(appointment: PortalAppointment) {
+  return CONSULTATION_ELIGIBLE.includes(appointment.status);
+}
+
 export function DoctorOverview() {
   const router = useRouter();
   const { user } = useAuth();
-  const { appointments, startConsultation } = useDoctorWorkspace();
-  const { entries } = useConsultationWorkflow();
-  const consultationEntries = entries();
+  const {
+    appointments,
+    patients,
+    counts,
+    pendingTasks,
+    recentPatients,
+    status,
+    error,
+    reload,
+    startConsultation,
+  } = useDoctorWorkspace();
 
   const [greeting, setGreeting] = useState("Good morning");
   const [dateLabel, setDateLabel] = useState("");
@@ -83,32 +99,17 @@ export function DoctorOverview() {
   const notify = (message: string) => setToast(message);
   const comingSoon = (label: string) => notify(`${label} is coming in a later phase.`);
 
-  const pendingReview = useMemo(
-    () => getPendingConsultations(consultationEntries),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [consultationEntries.length],
+  const tasks: PendingTask[] = useMemo(
+    () =>
+      pendingTasks.map((task) => ({
+        id: `task-${task.key}`,
+        label: task.label,
+        count: task.count,
+        tone: task.tone as PendingTask["tone"],
+      })),
+    [pendingTasks],
   );
-  const followUps = useMemo(
-    () => getDoctorFollowUps(consultationEntries),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [consultationEntries.length],
-  );
-  const fixtureCounts = useMemo(() => getDoctorOverviewCounts(appointments), [appointments]);
-  const usingLiveDemoState = consultationEntries.length > 0;
-  const counts = {
-    ...fixtureCounts,
-    pendingReports: usingLiveDemoState ? pendingReview.length : fixtureCounts.pendingReports,
-    followUps: usingLiveDemoState ? followUps.length : fixtureCounts.followUps,
-  };
-  const tasks = pendingTasks.map((task) => {
-    if (task.id === "task-reports") return { ...task, count: counts.pendingReports };
-    if (task.id === "task-labs") return { ...task, label: `${task.label} (demo)` };
-    return task;
-  });
-  const schedule = useMemo(() => {
-    const preview = getSchedulePreview(4);
-    return preview.map((item) => appointments.find((a) => a.id === item.id) ?? item);
-  }, [appointments]);
+  const schedule = useMemo(() => appointments.slice(0, 4), [appointments]);
 
   const selectedAppointment = appointmentId
     ? appointments.find((appointment) => appointment.id === appointmentId) ?? null
@@ -118,14 +119,15 @@ export function DoctorOverview() {
   /* Consultation entry points                                       */
   /* -------------------------------------------------------------- */
 
-  const launchConsultation = (appointment: PortalAppointment) => {
-    startConsultation(appointment.id);
+  const launchConsultation = async (appointment: PortalAppointment) => {
+    const started = await startConsultation(appointment.id);
+    if (!started) return;
     setAppointmentId(null);
     setPatientId(null);
     router.push(`/doctor/consultation/${appointment.id}`);
   };
 
-  const startForPatient = (id: string) => {
+  const startForPatient = async (id: string) => {
     const eligible = appointments.find(
       (appointment) => appointment.patientId === id && isConsultationEligible(appointment),
     );
@@ -135,7 +137,7 @@ export function DoctorOverview() {
       return;
     }
 
-    launchConsultation(eligible);
+    await launchConsultation(eligible);
   };
 
   const handleStat = (key: keyof typeof counts) => {
@@ -192,6 +194,24 @@ export function DoctorOverview() {
     <div className="space-y-3">
       <DoctorGreeting greeting={greeting} name={displayName} dateLabel={dateLabel} />
 
+      {status === "error" ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F3C9CF] dark:border-[#E5484D]/40 bg-[#FDECEF] dark:bg-[#E5484D]/15 px-3.5 py-2.5"
+        >
+          <p className="text-[12.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">
+            {error ?? "Your workspace could not be loaded."}
+          </p>
+          <button
+            type="button"
+            onClick={() => void reload()}
+            className="h-8 rounded-lg border border-[#E5A7B0] dark:border-[#E5484D]/50 px-3 text-[12px] font-semibold text-[#9B2C3A] dark:text-[#FFC9D1] transition hover:bg-white/60 dark:hover:bg-[#E5484D]/20"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+
       <RevealOnScroll y={14}>
         <DoctorHero onStartConsultation={() => handleQuickAction("start")} />
       </RevealOnScroll>
@@ -205,6 +225,7 @@ export function DoctorOverview() {
       >
         <TodaySchedule
           appointments={schedule}
+          patients={patients}
           onOpen={(appointment) => setAppointmentId(appointment.id)}
           onViewFull={() => router.push("/doctor/appointments")}
         />
@@ -212,6 +233,7 @@ export function DoctorOverview() {
         <div className="min-w-0 space-y-3">
           <AppointmentStatusCard appointments={appointments} />
           <RecentPatientsCard
+            patients={recentPatients}
             onOpen={(id) => setPatientId(id)}
             onViewAll={() => router.push("/doctor/patients")}
           />
@@ -224,8 +246,9 @@ export function DoctorOverview() {
       </RevealOnScroll>
 
       <p className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
-        Counts and patient records in this phase come from typed demo fixtures. Status changes are
-        kept in the browser session only and are not saved to the database.
+        {status === "loading"
+          ? "Loading today's schedule from the database…"
+          : "Today's schedule and counters are read from the database. Status changes are saved to the server."}
       </p>
 
       <AppointmentQuickView
@@ -258,10 +281,11 @@ export function DoctorOverview() {
       <ConsultationPicker
         open={pickerOpen}
         appointments={appointments}
+        patients={patients}
         onClose={() => setPickerOpen(false)}
         onPick={(appointment) => {
           setPickerOpen(false);
-          launchConsultation(appointment);
+          void launchConsultation(appointment);
         }}
       />
 
@@ -285,11 +309,13 @@ export function DoctorOverview() {
 function ConsultationPicker({
   open,
   appointments,
+  patients,
   onClose,
   onPick,
 }: {
   open: boolean;
   appointments: PortalAppointment[];
+  patients: Record<string, PortalPatient>;
   onClose: () => void;
   onPick: (appointment: PortalAppointment) => void;
 }) {
@@ -310,7 +336,7 @@ function ConsultationPicker({
       ) : (
         <ul className="divide-y divide-[#F2F7F7] dark:divide-border overflow-hidden rounded-xl border border-[#EDF3F3] dark:border-border">
           {eligible.map((appointment) => {
-            const patient = getPortalPatient(appointment.patientId);
+            const patient = patients[appointment.patientId];
             if (!patient) return null;
             return (
               <li key={appointment.id}>

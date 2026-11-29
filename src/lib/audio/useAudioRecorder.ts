@@ -120,7 +120,9 @@ export function useAudioRecorder(): AudioRecorderApi {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const rafRef = useRef<number | null>(null);
-  const samplesRef = useRef<Float32Array | null>(null);
+  // `getFloatTimeDomainData` requires a view backed by a plain ArrayBuffer
+  // (not a SharedArrayBuffer), so the ref is typed to match its parameter.
+  const samplesRef = useRef<Float32Array<ArrayBuffer> | null>(null);
 
   // Timer bookkeeping: accumulate real recording time across pauses.
   const accumulatedRef = useRef(0);

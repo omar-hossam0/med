@@ -35,7 +35,7 @@ export function departmentFor(condition: string | null): string {
 export const MEDICAL_AI_PATIENTS: MedicalAIPatient[] = portalPatients.map((patient) => ({
   id: patient.id,
   name: patient.name,
-  age: patient.age,
+  age: patient.age ?? 0,
   gender: patient.gender,
   department: departmentFor(patient.conditions[0] ?? null),
   condition: patient.conditions[0] ?? null,

@@ -6,8 +6,13 @@ const consultationService = require("../services/consultationService");
 const clinicalReviewService = require("../services/clinicalReviewService");
 const medicalRecordService = require("../services/medicalRecordService");
 const followUpService = require("../services/followUpService");
+const doctorDashboardService = require("../services/doctorDashboardService");
+const doctorPatientsService = require("../services/doctorPatientsService");
 
 module.exports = {
+  getDashboard: handler(doctorDashboardService.getDashboard),
+  listPatients: handler(doctorPatientsService.listPatients),
+
   getMe: handler(doctorService.getMe),
   updateMe: handler(doctorService.updateMe),
   getAvailability: handler(doctorService.getAvailability),

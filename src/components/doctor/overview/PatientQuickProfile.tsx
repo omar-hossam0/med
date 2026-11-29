@@ -8,9 +8,10 @@ import {
   Pill,
   Stethoscope,
 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@/components/patient/ui";
-import { formatPortalDate, getPortalPatient } from "@/lib/mock/doctorPortal";
-import { getPatientRecord } from "@/lib/mock/doctorPatients";
+import { doctorApi, type ApiPatientRecord } from "@/lib/api/doctor";
+import { chartToPatient, chartToRecord } from "@/lib/doctor/adapters";
 import { DoctorOverlay } from "./DoctorOverlay";
 import { cn } from "@/lib/cn";
 
@@ -19,6 +20,19 @@ const LAB_TONE: Record<string, string> = {
   High: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   Low: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
 };
+
+/** "2026-11-27" → "Nov 27, 2026". Local so the overlay has no fixture dependency. */
+function formatPortalDate(value: string): string {
+  if (!value) return "—";
+  const date = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
 
 /**
  * Read-only clinical summary — shared by the Overview and the Patients module.
@@ -40,13 +54,41 @@ export function PatientQuickProfile({
   onOpenFullProfile: () => void;
   onReviewLabs: () => void;
 }) {
-  const patient = getPortalPatient(patientId);
-  const record = getPatientRecord(patientId);
-  const previousVisits = record?.visits.slice(0, 2) ?? patient?.previousVisits ?? [];
+  const [chart, setChart] = useState<ApiPatientRecord | null>(null);
+  const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+
+  useEffect(() => {
+    if (!patientId) {
+      setChart(null);
+      setLoadState("idle");
+      return;
+    }
+    let cancelled = false;
+    setLoadState("loading");
+    doctorApi
+      .getPatientRecord(patientId)
+      .then((payload) => {
+        if (cancelled) return;
+        setChart(payload);
+        setLoadState("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setChart(null);
+        setLoadState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [patientId]);
+
+  const patient = useMemo(() => (chart ? chartToPatient(chart) : null), [chart]);
+  const record = useMemo(() => (chart ? chartToRecord(chart) : null), [chart]);
+  const previousVisits = record?.visits.slice(0, 2) ?? [];
 
   return (
     <DoctorOverlay
-      open={Boolean(patient)}
+      open={Boolean(patientId)}
       onClose={onClose}
       variant="dialog"
       title="Patient Quick Profile"
@@ -81,14 +123,22 @@ export function PatientQuickProfile({
         ) : null
       }
     >
-      {patient ? (
+      {loadState === "loading" ? (
+        <p className="py-10 text-center text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
+          Loading the patient record…
+        </p>
+      ) : loadState === "error" ? (
+        <p className="py-10 text-center text-[12.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">
+          This record could not be loaded. You may not have access to it.
+        </p>
+      ) : patient ? (
         <div className="space-y-3">
           <div className="flex items-start gap-3.5">
             <Avatar name={patient.name} size={48} />
             <div className="min-w-0 flex-1">
               <h3 className="text-[15px] font-bold text-[#0F2D4A] dark:text-foreground">{patient.name}</h3>
               <p className="mt-1 text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
-                {patient.age} years · {patient.gender} · MRN {patient.mrn}
+                {patient.age !== null ? `${patient.age} years` : "Age not recorded"} · {patient.gender} · MRN {patient.mrn}
               </p>
             </div>
           </div>

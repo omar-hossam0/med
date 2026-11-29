@@ -41,11 +41,12 @@ import {
   type ConsultationEntry,
 } from "@/lib/consultation/selectors";
 import {
-  getPatientRecord,
   type PatientDocument,
   type PatientLab,
   type PatientRecord,
 } from "@/lib/mock/doctorPatients";
+import { doctorApi } from "@/lib/api/doctor";
+import { chartToRecord } from "@/lib/doctor/adapters";
 import { StartConsultationDialog } from "./StartConsultationDialog";
 import { cn } from "@/lib/cn";
 
@@ -85,7 +86,29 @@ export function FullPatientProfile({
 }) {
   const router = useRouter();
   const { startConsultation } = useDoctorWorkspace();
-  const record = getPatientRecord(patientId);
+  const [record, setRecord] = useState<PatientRecord | null>(null);
+  const [recordState, setRecordState] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+    setRecordState("loading");
+    doctorApi
+      .getPatientRecord(patientId)
+      .then((payload) => {
+        if (cancelled) return;
+        setRecord(chartToRecord(payload));
+        setRecordState("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRecord(null);
+        setRecordState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [patientId]);
+
   const { entries } = useConsultationWorkflow();
   const consultationEntries = entries();
   const [tab, setTabState] = useState<TabKey>(() =>
@@ -115,6 +138,18 @@ export function FullPatientProfile({
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
+
+  if (recordState === "loading") {
+    return (
+      <div className="space-y-3">
+        <DoctorCard className="p-8 text-center">
+          <p className="text-[12.5px] text-[#7A8CA0] dark:text-foreground-muted">
+            Loading the patient record…
+          </p>
+        </DoctorCard>
+      </div>
+    );
+  }
 
   if (!record) {
     return (
@@ -282,6 +317,7 @@ export function FullPatientProfile({
           <FollowUpsTab
             entries={consultationEntries}
             patientId={patientId}
+            record={record}
             onOpenConsultation={(appointmentId) =>
               router.push(`/doctor/consultation/${appointmentId}`)
             }
@@ -916,13 +952,14 @@ function ReportsTab({
 function FollowUpsTab({
   entries,
   patientId,
+  record,
   onOpenConsultation,
 }: {
   entries: ConsultationEntry[];
   patientId: string;
+  record: PatientRecord;
   onOpenConsultation: (appointmentId: string) => void;
 }) {
-  const record = getPatientRecord(patientId);
   const followUps = getPatientFollowUps(entries, patientId);
 
   return (
@@ -969,7 +1006,7 @@ function FollowUpsTab({
             Follow-up Due
           </h2>
           <p className="mt-2 text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-            {formatPortalDate(record.followUpDue)} · demo patient record date
+            {formatPortalDate(record.followUpDue)}
           </p>
           <p className="mt-1 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
             This date is a fixture value, not a confirmed appointment.

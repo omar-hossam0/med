@@ -56,6 +56,8 @@ Each should reuse the `ApiError` class and the cookie/CSRF helper from `src/lib/
 
 | Method | Path |
 |---|---|
+| GET | `/dashboard` — overview aggregate (counts, today's schedule, status split, pending tasks, recent patients) |
+| GET | `/patients` — directory of patients this doctor has seen (`?q=`, `?limit=`, `?offset=`) |
 | GET / PATCH | `/me` (credential fields read-only) |
 | GET / POST | `/availability`; PATCH `/availability/:id`; POST `/time-off`; DELETE `/time-off/:id` |
 | GET | `/appointments`; POST `/appointments/:id/start`, `/appointments/:id/complete` |
@@ -81,11 +83,13 @@ Each should reuse the `ApiError` class and the cookie/CSRF helper from `src/lib/
 
 ### Reference knowledge (`/api/reference`)
 
-`GET /documents`, `/documents/:id`, `/versions/:id/chunks`, `/rag/queries/:id`;
+`GET /documents`, `/documents/:id`, `/versions/:id/chunks`, `/rag/queries/:id`, `/rag/conversations`, `/rag/conversations/:id`;
 `POST /documents`, `/versions` (admin);
 `POST /versions/:id/quality-review`, `/approve` (doctor or admin);
 `POST /versions/:id/extraction`, `/index` (service token);
 `POST /rag/query` (doctor, rate-limited).
+
+`POST /rag/query` accepts optional `patient_id` and `conversation_id` (migration 015). With `patient_id` it requires care access, cites patient-record excerpts alongside reference chunks (`citations[].source` is `reference` or `patient_record`), and returns a `conversationId`. `conversation_id` without `patient_id` is a `400 validation_error`.
 
 ### Admin extensions (`/api/admin`) — admin only, operational data only
 

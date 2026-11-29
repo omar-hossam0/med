@@ -165,8 +165,14 @@ describe("Reference knowledge / OCR / RAG (DB)", { skip: !DB_ENABLED }, () => {
       [response.body.query.id]
     );
     assert.equal(stored.rows[0].total, ranks.length);
-    const queryRow = await pool.query(`SELECT question FROM rag_queries WHERE id = $1`, [response.body.query.id]);
-    assert.equal(JSON.stringify(queryRow.rows[0]).includes("patient"), false, "no patient identifiers in rag_queries");
+    // Migration 015 allows a question to be scoped to a patient, but a
+    // library-only question must not acquire one.
+    const queryRow = await pool.query(
+      `SELECT question, patient_user_id, conversation_id FROM rag_queries WHERE id = $1`,
+      [response.body.query.id]
+    );
+    assert.equal(queryRow.rows[0].patient_user_id, null, "a library-only question stores no patient");
+    assert.equal(queryRow.rows[0].conversation_id, null);
   });
 
   it("RAG returns insufficient_evidence rather than inventing an answer", async () => {

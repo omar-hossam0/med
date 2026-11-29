@@ -628,7 +628,10 @@ async function listDoctorAppointments({ query, actorId }) {
     [actorId, status, date]
   );
   const paged = page(rows, { limit, offset });
-  return { appointments: paged.rows.map((row) => serializeAppointment(row)), pagination: paged.pagination };
+  return {
+    appointments: paged.rows.map((row) => serializeAppointment(row, { includePatient: true })),
+    pagination: paged.pagination,
+  };
 }
 
 /* ---------------------------------- staff --------------------------------- */
@@ -651,7 +654,12 @@ async function listStaffAppointments({ query }) {
     [status, doctorId, patient, date]
   );
   const paged = page(rows, { limit, offset });
-  return { appointments: paged.rows.map((row) => serializeAppointment(row, { includeInternal: true })), pagination: paged.pagination };
+  return {
+    appointments: paged.rows.map((row) =>
+      serializeAppointment(row, { includeInternal: true, includePatient: true })
+    ),
+    pagination: paged.pagination,
+  };
 }
 
 async function getStaffAppointment({ params }) {

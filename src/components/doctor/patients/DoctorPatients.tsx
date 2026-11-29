@@ -8,13 +8,14 @@ import { PatientQuickProfile } from "@/components/doctor/overview/PatientQuickPr
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import {
   EMPTY_PATIENT_FILTERS,
-  getPatientStats,
   matchesFilters,
   matchesSearch,
-  patientRecords,
   type ConditionGroup,
   type PatientFilters,
 } from "@/lib/mock/doctorPatients";
+import type { PatientRecord } from "@/lib/mock/doctorPatients";
+import { doctorApi, messageFor } from "@/lib/api/doctor";
+import { toPatientRecord } from "@/lib/doctor/adapters";
 import { PatientSummaryCards } from "./PatientSummaryCards";
 import { PatientFilterChips, PatientFilterPanel, PatientsToolbar } from "./PatientFilters";
 import { PatientsEmptyState, PatientsTable } from "./PatientsTable";
@@ -39,18 +40,41 @@ export function DoctorPatients() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const stats = useMemo(() => getPatientStats(patientRecords), []);
+  const [records, setRecords] = useState<PatientRecord[]>([]);
+  const [stats, setStats] = useState({ total: 0, seenThisWeek: 0, followUps: 0, newPatients: 0 });
+  const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const payload = await doctorApi.listPatients({ limit: 200 });
+        if (cancelled) return;
+        setRecords(payload.patients.map(toPatientRecord));
+        setStats(payload.stats);
+        setLoadStatus("ready");
+      } catch (err) {
+        if (cancelled) return;
+        setLoadError(messageFor(err, "Your patient list could not be loaded."));
+        setLoadStatus("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const visible = useMemo(
     () =>
-      patientRecords
+      records
         .filter((record) => matchesSearch(record, search) && matchesFilters(record, filters))
         .sort((a, b) => (b.lastVisit ?? "").localeCompare(a.lastVisit ?? "")),
-    [search, filters],
+    [records, search, filters],
   );
 
   const consultRecord = consultId
-    ? patientRecords.find((record) => record.patient.id === consultId) ?? null
+    ? records.find((record) => record.patient.id === consultId) ?? null
     : null;
 
   const resetAll = () => {
@@ -134,9 +158,11 @@ export function DoctorPatients() {
             <PatientsEmptyState
               onReset={resetAll}
               message={
-                patientRecords.length === 0
-                  ? "No patients are currently shared with you."
-                  : "No patient matches the current search and filters. Try a different name, MRN, or widen the age range."
+                loadStatus === "loading"
+                  ? "Loading your patients…"
+                  : records.length === 0
+                    ? "No patients are currently shared with you."
+                    : "No patient matches the current search and filters. Try a different name, MRN, or widen the age range."
               }
             />
           ) : (
@@ -164,8 +190,9 @@ export function DoctorPatients() {
       </RevealOnScroll>
 
       <p className="text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-        Demo data: these patient records are typed fixtures shared with the Overview and My Schedule
-        modules. Nothing on this page is read from or written to PostgreSQL.
+        {loadStatus === "error"
+          ? loadError
+          : "Patients with a non-cancelled appointment or consultation with you. Clinical detail opens from the patient record."}
       </p>
 
       <PatientQuickProfile

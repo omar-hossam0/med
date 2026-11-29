@@ -382,7 +382,14 @@ export function matchesFilters(record: PatientRecord, filters: PatientFilters): 
   if (filters.conditions.length > 0) {
     if (!record.conditionGroup || !filters.conditions.includes(record.conditionGroup)) return false;
   }
-  if (record.patient.age < filters.ageMin || record.patient.age > filters.ageMax) return false;
+  // A patient with no recorded date of birth cannot be placed in a range, so the
+  // age filter does not exclude them. Hiding them would be a silent data loss.
+  if (
+    record.patient.age !== null &&
+    (record.patient.age < filters.ageMin || record.patient.age > filters.ageMax)
+  ) {
+    return false;
+  }
   if (filters.gender !== "All" && record.patient.gender !== filters.gender) return false;
   return true;
 }

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Info } from "lucide-react";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
-import { getPortalPatient } from "@/lib/mock/doctorPortal";
 import {
   resumeStep,
   unlockedSteps,
@@ -39,14 +38,14 @@ export function ConsultationRun({
   requestedStep: string | null;
 }) {
   const router = useRouter();
-  const { appointments, completeConsultation } = useDoctorWorkspace();
+  const { appointments, patients, completeConsultation } = useDoctorWorkspace();
   const workflow = useConsultationWorkflow();
   const [toast, setToast] = useState<string | null>(null);
   const [reviewKey, setReviewKey] = useState<ReportKey | null>(null);
   const ensured = useRef(false);
 
   const appointment = appointments.find((item) => item.id === appointmentId);
-  const patient = getPortalPatient(appointment?.patientId);
+  const patient = appointment ? patients[appointment.patientId] ?? null : null;
   const state = workflow.stateFor(appointmentId);
 
   useEffect(() => {

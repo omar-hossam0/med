@@ -27,5 +27,7 @@ router.get("/versions/:id/chunks", ...reads, referenceController.listChunks);
 
 router.post("/rag/query", requireAuth, requireRole("doctor"), ragQueryLimiter, verifyCsrf, referenceController.ragQuery);
 router.get("/rag/queries/:id", requireAuth, requireRole("doctor"), referenceController.getRagQuery);
+router.get("/rag/conversations", requireAuth, requireRole("doctor"), referenceController.listConversations);
+router.get("/rag/conversations/:id", requireAuth, requireRole("doctor"), referenceController.getConversation);
 
 module.exports = router;

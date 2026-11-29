@@ -21,10 +21,12 @@ export type DoctorAppointmentStatus =
 
 export type PortalPatient = {
   id: string;
+  /** Display reference derived from the patient UUID (PT-XXXXXX). */
   mrn: string;
   name: string;
-  age: number;
-  gender: "Male" | "Female";
+  /** Null when the patient has not recorded a date of birth. */
+  age: number | null;
+  gender: "Male" | "Female" | "Not recorded";
   email: string;
   phone: string;
   allergies: string[];

@@ -1,15 +1,19 @@
 /**
  * Reference knowledge base: OCR/RAG ingestion and retrieval (Phase 11).
  *
- * The knowledge base is separate from patient records. No patient identifier is
- * ever stored in rag_queries. Status transitions are forward-only and indexing
+ * The knowledge base is separate from patient records. A question may
+ * optionally be scoped to one patient (migration 015); when it is, the query
+ * records that patient, requires care access, and cites record excerpts
+ * alongside reference chunks. Status transitions are forward-only and indexing
  * requires an approved version. There is no vector column (D-2): retrieval is
  * lexical over approved chunks and returns verbatim evidence with citations —
  * it never invents a clinical answer.
  */
+const crypto = require("crypto");
 const pool = require("../config/db");
 const auditService = require("./auditService");
-const { Validator } = require("../utils/validators");
+const accessService = require("./accessService");
+const { Validator, UUID_REGEX } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const { assertUuid, sha256, iso, optionalText, withTransaction } = require("../utils/dbHelpers");
 
@@ -362,13 +366,73 @@ function termsOf(question) {
   )].slice(0, 12);
 }
 
+/**
+ * Verbatim excerpts from one patient's chart that a question may rely on.
+ *
+ * Only structured, currently-active facts are used — no free-text report bodies
+ * and no transcript content. Every row carries the label the citation shows.
+ */
+async function matchPatientEvidence(client, patientId, terms, limit) {
+  if (terms.length === 0) return [];
+  const { rows } = await client.query(
+    `SELECT kind, label, detail FROM (
+       SELECT 'Condition' AS kind, condition_name AS label,
+              COALESCE(clinical_status, '') AS detail, recorded_at AS at
+         FROM medical_conditions
+        WHERE patient_user_id = $1 AND superseded_by_id IS NULL AND clinical_status = 'active'
+       UNION ALL
+       SELECT 'Medication', medication_name,
+              concat_ws(' · ', dosage, frequency), recorded_at
+         FROM patient_medications
+        WHERE patient_user_id = $1 AND superseded_by_id IS NULL AND status = 'active'
+       UNION ALL
+       SELECT 'Allergy', allergen,
+              concat_ws(' · ', reaction, severity), recorded_at
+         FROM patient_allergies
+        WHERE patient_user_id = $1 AND superseded_by_id IS NULL AND status = 'active'
+       UNION ALL
+       SELECT 'Lab result', tr.analyte_name,
+              concat_ws(' ', tr.value_text, tr.unit, tr.reference_range), tr.resulted_at
+         FROM test_results tr
+         JOIN test_orders o ON o.id = tr.test_order_id
+        WHERE o.patient_user_id = $1 AND tr.superseded_by_id IS NULL
+     ) evidence
+     WHERE at IS NOT NULL
+     ORDER BY at DESC
+     LIMIT 40`,
+    [patientId]
+  );
+
+  return rows
+    .map((row) => {
+      const text = [row.label, row.detail].filter(Boolean).join(" — ");
+      const haystack = `${row.kind} ${text}`.toLowerCase();
+      const hits = terms.filter((term) => haystack.includes(term)).length;
+      return { kind: row.kind, label: row.label, text, score: hits / terms.length };
+    })
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
 async function ragQuery(ctx) {
   const v = new Validator();
   const question = v.text(ctx.body.question, "question", { required: true, min: 3, max: 2000, label: "Question" });
   const limit = v.integer(ctx.body.limit || 5, "limit", { min: 1, max: 10, label: "Result limit" });
+  const patientId = v.uuid(ctx.body.patient_id, "patient_id");
+  const requestedConversationId = v.uuid(ctx.body.conversation_id, "conversation_id");
   v.done();
+
+  if (requestedConversationId && !patientId) {
+    throw httpError(400, "validation_error", "A conversation must belong to a patient.", [
+      { field: "patient_id", message: "patient_id is required when conversation_id is supplied." },
+    ]);
+  }
+  if (patientId) await accessService.assertCareAccess(pool, ctx, patientId);
+
   const terms = termsOf(question);
   const started = Date.now();
+  const conversationId = requestedConversationId || (patientId ? crypto.randomUUID() : null);
 
   return withTransaction(async (client) => {
     let candidates = [];
@@ -397,18 +461,26 @@ async function ragQuery(ctx) {
         .slice(0, limit || 5);
     }
 
-    const answerStatus = candidates.length > 0 ? "answered" : "insufficient_evidence";
-    const answer = candidates.length > 0
-      ? `Retrieved verbatim reference excerpts (not a generated clinical conclusion):\n${candidates
-          .map((row, index) => `[${index + 1}] ${row.content.slice(0, 500)}`)
-          .join("\n\n")}`
-      : "Insufficient evidence in the approved reference library to answer this question. No answer was generated.";
+    const recordEvidence = patientId
+      ? await matchPatientEvidence(client, patientId, terms, limit || 5)
+      : [];
+
+    const answerStatus =
+      candidates.length > 0 || recordEvidence.length > 0 ? "answered" : "insufficient_evidence";
+    const evidenceLines = [
+      ...candidates.map((row, index) => `[R${index + 1}] ${row.content.slice(0, 500)}`),
+      ...recordEvidence.map((row, index) => `[P${index + 1}] ${row.kind} — ${row.text}`),
+    ];
+    const answer = evidenceLines.length > 0
+      ? `Retrieved verbatim excerpts (not a generated clinical conclusion):\n${evidenceLines.join("\n\n")}`
+      : "Insufficient evidence in the approved reference library or this patient's record to answer this question. No answer was generated.";
 
     const inserted = await client.query(
       `INSERT INTO rag_queries
-         (asked_by_user_id, question, answer, answer_status, latency_ms, completed_at)
-       VALUES ($1, $2, $3, $4, $5, now()) RETURNING *`,
-      [ctx.actorId, question, answer, answerStatus, Date.now() - started]
+         (asked_by_user_id, question, answer, answer_status, latency_ms, completed_at,
+          patient_user_id, conversation_id)
+       VALUES ($1, $2, $3, $4, $5, now(), $6, $7) RETURNING *`,
+      [ctx.actorId, question, answer, answerStatus, Date.now() - started, patientId, conversationId]
     );
     const queryId = inserted.rows[0].id;
 
@@ -425,10 +497,37 @@ async function ragQuery(ctx) {
         rank: index + 1,
         relevanceScore: Number(row.score.toFixed(5)),
         quotedText: row.content.slice(0, 1000),
+        source: "reference",
+        sourceLabel: row.document_title,
         chunkId: row.id,
         documentTitle: row.document_title,
         versionLabel: row.version_label,
         heading: row.heading || null,
+      });
+    }
+
+    // Record excerpts are cited too, so the UI can show what the answer relied
+    // on. They carry no reference chunk, only a human-readable source label.
+    for (let index = 0; index < recordEvidence.length; index++) {
+      const row = recordEvidence[index];
+      const label = `Patient record — ${row.kind}`;
+      const { rows: citation } = await client.query(
+        `INSERT INTO rag_citations
+           (rag_query_id, chunk_id, rank, relevance_score, quoted_text, source_type, source_label)
+         VALUES ($1, NULL, $2, $3, $4, 'patient_record', $5) RETURNING id`,
+        [queryId, citations.length + 1, Math.min(1, Number(row.score.toFixed(5))), row.text.slice(0, 1000), label]
+      );
+      citations.push({
+        id: citation[0].id,
+        rank: citations.length + 1,
+        relevanceScore: Math.min(1, Number(row.score.toFixed(5))),
+        quotedText: row.text.slice(0, 1000),
+        source: "patient_record",
+        sourceLabel: label,
+        chunkId: null,
+        documentTitle: null,
+        versionLabel: null,
+        heading: null,
       });
     }
 
@@ -438,10 +537,26 @@ async function ragQuery(ctx) {
       eventCategory: "system",
       entityType: "rag_query",
       entityId: queryId,
-      metadata: { answer_status: answerStatus, citation_count: citations.length },
+      metadata: {
+        answer_status: answerStatus,
+        citation_count: citations.length,
+        record_citation_count: recordEvidence.length,
+      },
       ip: ctx.context?.ip,
       userAgent: ctx.context?.userAgent,
     });
+
+    // Reading patient evidence is a clinical access event, like a chart read.
+    if (patientId) {
+      await auditService.recordClinicalAccess(client, {
+        actorUserId: ctx.actorId,
+        patientUserId: patientId,
+        entityType: "patient_chart",
+        entityId: patientId,
+        metadata: { sections: ["rag_evidence"] },
+        context: ctx.context || {},
+      });
+    }
 
     return {
       query: {
@@ -449,14 +564,61 @@ async function ragQuery(ctx) {
         question,
         answer,
         answerStatus,
-        uncertainty: candidates.length === 0
-          ? "No supporting passages were found in approved reference documents."
+        patientId: patientId || null,
+        conversationId,
+        uncertainty: evidenceLines.length === 0
+          ? "No supporting passages were found in approved reference documents or this patient's record."
           : "This response contains retrieved excerpts only; it is not a diagnosis or treatment recommendation.",
         createdAt: iso(inserted.rows[0].created_at),
       },
       citations,
     };
   });
+}
+
+function serializeQuery(row) {
+  return {
+    id: row.id,
+    question: row.question,
+    answer: row.answer,
+    answerStatus: row.answer_status,
+    patientId: row.patient_user_id || null,
+    conversationId: row.conversation_id || null,
+    latencyMs: row.latency_ms === null || row.latency_ms === undefined ? null : Number(row.latency_ms),
+    createdAt: iso(row.created_at),
+    completedAt: iso(row.completed_at),
+  };
+}
+
+/**
+ * Citations for one query. A citation is either a reference chunk or a patient
+ * record excerpt (migration 015), so the reference joins are LEFT joins.
+ */
+async function fetchCitations(executor, queryId) {
+  const { rows } = await executor.query(
+    `SELECT rc.id, rc.rank, rc.relevance_score, rc.quoted_text,
+            rc.source_type, rc.source_label, rc.chunk_id,
+            c.heading, rd.title AS document_title, rdv.version_label
+       FROM rag_citations rc
+       LEFT JOIN reference_chunks c ON c.id = rc.chunk_id
+       LEFT JOIN reference_document_versions rdv ON rdv.id = c.document_version_id
+       LEFT JOIN reference_documents rd ON rd.id = rdv.document_id
+      WHERE rc.rag_query_id = $1
+      ORDER BY rc.rank`,
+    [queryId]
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    rank: row.rank,
+    relevanceScore: row.relevance_score === null ? null : Number(row.relevance_score),
+    quotedText: row.quoted_text,
+    source: row.source_type,
+    sourceLabel: row.source_label || row.document_title || null,
+    chunkId: row.chunk_id || null,
+    documentTitle: row.document_title || null,
+    versionLabel: row.version_label || null,
+    heading: row.heading || null,
+  }));
 }
 
 async function getRagQuery({ actorId, params }) {
@@ -466,18 +628,70 @@ async function getRagQuery({ actorId, params }) {
     [id, actorId]
   );
   if (rows.length === 0) throw httpError(404, "not_found", "Query not found.");
-  const { rows: citations } = await pool.query(
-    `SELECT rc.*, c.heading, rd.title AS document_title, rdv.version_label
-       FROM rag_citations rc
-       JOIN reference_chunks c ON c.id = rc.chunk_id
-       JOIN reference_document_versions rdv ON rdv.id = c.document_version_id
-       JOIN reference_documents rd ON rd.id = rdv.document_id
-      WHERE rc.rag_query_id = $1 ORDER BY rc.rank`,
-    [id]
+  return {
+    query: serializeQuery(rows[0]),
+    citations: await fetchCitations(pool, id),
+  };
+}
+
+/**
+ * Threads started by this doctor, newest first, optionally for one patient.
+ * A conversation is the set of queries sharing a conversation_id.
+ */
+async function listConversations({ actorId, query }) {
+  const requested = typeof query.patient_id === "string" ? query.patient_id : null;
+  const patientId = requested && UUID_REGEX.test(requested) ? requested : null;
+  const { rows } = await pool.query(
+    `SELECT conversation_id, patient_user_id,
+            min(created_at) AS started_at,
+            max(created_at) AS last_at,
+            count(*)::int AS messages,
+            (array_agg(question ORDER BY created_at))[1] AS title
+       FROM rag_queries
+      WHERE asked_by_user_id = $1
+        AND conversation_id IS NOT NULL
+        AND ($2::uuid IS NULL OR patient_user_id = $2)
+      GROUP BY 1, 2
+      ORDER BY last_at DESC
+      LIMIT 50`,
+    [actorId, patientId]
   );
   return {
-    query: { ...rows[0], created_at: iso(rows[0].created_at), completed_at: iso(rows[0].completed_at) },
-    citations: citations.map((row) => ({ ...row, created_at: iso(row.created_at) })),
+    conversations: rows.map((row) => ({
+      id: row.conversation_id,
+      patientId: row.patient_user_id,
+      title: row.title,
+      messages: row.messages,
+      startedAt: iso(row.started_at),
+      lastAt: iso(row.last_at),
+    })),
+  };
+}
+
+async function getConversation({ actorId, params }) {
+  const id = assertUuid(params.id, "Conversation");
+  const { rows } = await pool.query(
+    `SELECT * FROM rag_queries
+      WHERE conversation_id = $1 AND asked_by_user_id = $2
+      ORDER BY created_at ASC`,
+    [id, actorId]
+  );
+  if (rows.length === 0) throw httpError(404, "not_found", "Conversation not found.");
+
+  const messages = [];
+  for (const row of rows) {
+    messages.push({ ...serializeQuery(row), citations: await fetchCitations(pool, row.id) });
+  }
+
+  return {
+    conversation: {
+      id,
+      patientId: rows[0].patient_user_id || null,
+      title: rows[0].question,
+      startedAt: iso(rows[0].created_at),
+      lastAt: iso(rows[rows.length - 1].created_at),
+      messages,
+    },
   };
 }
 
@@ -494,4 +708,6 @@ module.exports = {
   listChunks,
   ragQuery,
   getRagQuery,
+  listConversations,
+  getConversation,
 };

@@ -13,6 +13,11 @@ const mutate = [clinicalMutationLimiter, verifyCsrf];
 
 /* --------------------------- own workspace ------------------------------ */
 
+// Aggregate reads for the overview and the patient directory. Role-only, like
+// /consultations: the permission catalogue has no patient-directory or
+// overview permission, and both queries are already scoped to the caller's own
+// rows, so a doctor can never read another doctor's panel.
+router.get("/dashboard", doctorController.getDashboard);
 router.get("/me", doctorController.getMe);
 router.patch("/me", mutate, doctorController.updateMe);
 router.get("/availability", doctorController.getAvailability);
@@ -68,6 +73,9 @@ router.post("/reports/:id/withdraw", mutate, doctorController.withdrawReport);
 
 /* --------------------- Agent 2 + patient chart -------------------------- */
 
+// Directory of patients this doctor has seen. Declared before the
+// /patients/:id/* routes so the literal path is unambiguous.
+router.get("/patients", doctorController.listPatients);
 router.get("/patients/:id/proposals", readClinical, doctorController.listPatientProposals);
 router.get("/patients/:id/record", readClinical, doctorController.getDoctorChart);
 router.post("/patients/:id/record-entries", mutate, doctorController.createRecordEntry);

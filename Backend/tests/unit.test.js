@@ -34,6 +34,10 @@ const { slugify } = require("../services/adminDepartmentsService");
 const {
   displayTime, displayDate, displayDateTime,
 } = require("../utils/displayTime");
+const {
+  patientReference, ageFromDateOfBirth, conditionGroupOf,
+  toDoctorAppointmentStatus, clockInZone, minutesBetween, statusSplit,
+} = require("../utils/doctorWorkspace");
 
 describe("Validator extensions", () => {
   it("accepts and normalizes ISO datetimes", () => {
@@ -481,6 +485,45 @@ describe("Operational data sanitization", () => {
     assert.equal(displayDateTime("not-a-date", now), "");
   });
 
+  it("doctor workspace helpers derive display values without inventing data", () => {
+    // Display reference is derived from the UUID and carries no clinical meaning.
+    assert.equal(patientReference("7f3a9c12-0000-4000-8000-000000000000"), "PT-7F3A9C");
+    assert.equal(patientReference(null), null);
+
+    // Age is exact on the birthday and one day before it.
+    const at = new Date("2026-11-29T12:00:00Z");
+    assert.equal(ageFromDateOfBirth("1990-11-29", at), 36);
+    assert.equal(ageFromDateOfBirth("1990-11-30", at), 35);
+    assert.equal(ageFromDateOfBirth(null, at), null);
+    assert.equal(ageFromDateOfBirth("not-a-date", at), null);
+
+    // Unknown conditions fall into "Other" rather than disappearing.
+    assert.equal(conditionGroupOf("Essential hypertension"), "Hypertension");
+    assert.equal(conditionGroupOf("Type 2 diabetes mellitus"), "Diabetes");
+    assert.equal(conditionGroupOf("Coronary artery disease"), "Heart Disease");
+    assert.equal(conditionGroupOf("Migraine"), "Other");
+    assert.equal(conditionGroupOf(null), null);
+
+    // checked_in is the only persisted "arrived" state; Arrived is never invented.
+    assert.equal(toDoctorAppointmentStatus("checked_in"), "Waiting");
+    assert.equal(toDoctorAppointmentStatus("in_progress"), "In Progress");
+    assert.equal(toDoctorAppointmentStatus("confirmed"), "Upcoming");
+    assert.equal(toDoctorAppointmentStatus("no_show"), "Cancelled");
+
+    // Clinic clock is rendered in the doctor's timezone.
+    assert.equal(clockInZone("2026-11-29T08:00:00Z", "Africa/Cairo"), "10:00");
+    assert.equal(minutesBetween("2026-11-29T10:00:00Z", "2026-11-29T10:30:00Z"), 30);
+    assert.equal(minutesBetween(null, null), 30);
+
+    const split = statusSplit(["checked_in", "checked_in", "completed", "cancelled"]);
+    assert.deepEqual(
+      split.map((row) => [row.status, row.count]),
+      [["Completed", 1], ["Waiting", 2], ["Cancelled", 1]]
+    );
+    assert.equal(split.reduce((total, row) => total + row.count, 0), 4);
+    assert.deepEqual(statusSplit([]), []);
+  });
+
   it("operational activity copy never contains clinical vocabulary", () => {
     const serialized = JSON.stringify(ACTIVITY_TITLES);
     for (const forbidden of ["transcript", "diagnosis", "content", "patient_name"]) {
@@ -519,7 +562,7 @@ describe("Route inventory", () => {
 
   it("doctor router exposes consultations, transcripts, reports and proposals", () => {
     const p = paths(routers.doctor);
-    for (const expected of ["/me", "/availability", "/consultations", "/consultations/:id/consents", "/transcripts/:id/versions", "/transcript-versions/:id/review", "/consultations/:id/reports", "/report-versions/:id/review", "/reports/:id/publish", "/patients/:id/record", "/proposals/:id/apply", "/follow-ups/:id/proposals"]) {
+    for (const expected of ["/dashboard", "/patients", "/me", "/availability", "/consultations", "/consultations/:id/consents", "/transcripts/:id/versions", "/transcript-versions/:id/review", "/consultations/:id/reports", "/report-versions/:id/review", "/reports/:id/publish", "/patients/:id/record", "/proposals/:id/apply", "/follow-ups/:id/proposals"]) {
       assert.ok(p.includes(expected), `missing ${expected}`);
     }
   });
@@ -537,7 +580,7 @@ describe("Route inventory", () => {
       assert.ok(admin.includes(expected), `missing ${expected}`);
     }
     const reference = paths(routers.reference);
-    for (const expected of ["/documents", "/documents/:id", "/versions", "/versions/:id/extraction", "/versions/:id/quality-review", "/versions/:id/approve", "/versions/:id/index", "/versions/:id/chunks", "/rag/query", "/rag/queries/:id"]) {
+    for (const expected of ["/documents", "/documents/:id", "/versions", "/versions/:id/extraction", "/versions/:id/quality-review", "/versions/:id/approve", "/versions/:id/index", "/versions/:id/chunks", "/rag/query", "/rag/queries/:id", "/rag/conversations", "/rag/conversations/:id"]) {
       assert.ok(reference.includes(expected), `missing ${expected}`);
     }
     const agents = paths(routers.internalAgents);

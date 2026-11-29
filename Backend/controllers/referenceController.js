@@ -14,4 +14,6 @@ module.exports = {
   listChunks: handler(referenceService.listChunks),
   ragQuery: handler(referenceService.ragQuery, 201),
   getRagQuery: handler(referenceService.getRagQuery),
+  listConversations: handler(referenceService.listConversations),
+  getConversation: handler(referenceService.getConversation),
 };

@@ -53,7 +53,17 @@ function durationMinutes(row) {
   return minutes > 0 ? minutes : row.slot_minutes || 30;
 }
 
-function serializeAppointment(row, { includeInternal = false, includeTimeline = false } = {}) {
+/**
+ * Appointment payload.
+ *
+ * `includePatient` adds the patient's id and display name. It is opt-in so
+ * patient-facing responses keep their existing shape; only the clinician and
+ * staff lists ask for it.
+ */
+function serializeAppointment(
+  row,
+  { includeInternal = false, includeTimeline = false, includePatient = false } = {}
+) {
   if (!row) return null;
   const appointment = {
     id: row.id,
@@ -75,6 +85,13 @@ function serializeAppointment(row, { includeInternal = false, includeTimeline = 
     address: row.address_line1 || null,
     createdAt: iso(row.created_at),
   };
+  if (includePatient) {
+    appointment.patientId = row.patient_user_id || null;
+    appointment.patientName = row.patient_full_name || null;
+    appointment.patientReference = row.patient_user_id
+      ? `PT-${String(row.patient_user_id).replace(/-/g, "").slice(0, 6).toUpperCase()}`
+      : null;
+  }
   if (includeInternal) appointment.internalNotes = row.internal_notes || null;
   if (includeTimeline) appointment.timeline = (row.timeline || []).map(serializeTimelineEntry);
   return appointment;

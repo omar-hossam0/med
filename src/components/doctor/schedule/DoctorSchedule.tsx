@@ -8,9 +8,8 @@ import { useConsultationWorkflow } from "@/components/doctor/consultation/Consul
 import { DoctorCard } from "@/components/doctor/overview/OverviewSections";
 import { PatientQuickProfile } from "@/components/doctor/overview/PatientQuickProfile";
 import {
-  getPortalPatient,
   isConsultationEligible,
-  portalAppointments,
+  type PortalPatient,
 } from "@/lib/mock/doctorPortal";
 import {
   STATUS_OPTIONS,
@@ -18,10 +17,11 @@ import {
   addDays,
   formatLongDate,
   formatShortDate,
-  scheduleAppointments,
   todayISO,
   type ScheduleAppointment,
 } from "@/lib/mock/doctorSchedule";
+import { doctorApi, messageFor } from "@/lib/api/doctor";
+import { toScheduleAppointment } from "@/lib/doctor/adapters";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import { ScheduleTable } from "./ScheduleTable";
 import {
@@ -50,17 +50,20 @@ const TAB_LABELS: Record<TabKey, string> = {
 };
 
 /** Ids the Consultation Workspace knows about (today's clinic list). */
-const CONSULTATION_IDS = new Set(portalAppointments.map((appointment) => appointment.id));
 
 export function DoctorSchedule() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { startConsultation } = useDoctorWorkspace();
+  const { startConsultation, doctor } = useDoctorWorkspace();
   const { entries } = useConsultationWorkflow();
   const followUps = getDoctorFollowUps(entries());
 
+  const timeZone = doctor?.timezone || "Africa/Cairo";
   const today = todayISO();
-  const [appointments, setAppointments] = useState<ScheduleAppointment[]>(scheduleAppointments);
+  const [appointments, setAppointments] = useState<ScheduleAppointment[]>([]);
+  const [patientsById, setPatientsById] = useState<Record<string, PortalPatient>>({});
+  const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(today);
   const [tab, setTab] = useState<TabKey>(() =>
     resolveTab(searchParams.get("tab"), SCHEDULE_TABS, "day"),
@@ -87,7 +90,53 @@ export function DoctorSchedule() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const patientOf = useCallback((id: string) => getPortalPatient(id), []);
+  useEffect(() => {
+    let cancelled = false;
+    setLoadStatus("loading");
+    (async () => {
+      try {
+        const payload = await doctorApi.listAppointments({ limit: 200 });
+        if (cancelled) return;
+        setAppointments(payload.appointments.map((row) => toScheduleAppointment(row, timeZone)));
+        const map: Record<string, PortalPatient> = {};
+        for (const row of payload.appointments) {
+          if (!row.patientId) continue;
+          map[row.patientId] = {
+            id: row.patientId,
+            mrn: row.patientReference ?? "",
+            name: row.patientName ?? "Patient",
+            age: null,
+            gender: "Not recorded",
+            email: "",
+            phone: "",
+            allergies: [],
+            conditions: [],
+            medications: [],
+            previousVisits: [],
+            recentLabs: [],
+          };
+        }
+        setPatientsById(map);
+        setLoadError(null);
+        setLoadStatus("ready");
+      } catch (err) {
+        if (cancelled) return;
+        setLoadError(messageFor(err, "Your schedule could not be loaded."));
+        setLoadStatus("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [timeZone]);
+
+  const patientOf = useCallback((id: string) => patientsById[id] ?? null, [patientsById]);
+
+  /** Ids that belong to today's clinic list, so the workspace can open them. */
+  const consultationIds = useMemo(
+    () => new Set(appointments.filter((item) => item.date === today).map((item) => item.id)),
+    [appointments, today],
+  );
 
   /* ---------------------------------------------------------------- */
   /* Derived data                                                      */
@@ -194,7 +243,11 @@ export function DoctorSchedule() {
             My Schedule
           </h1>
           <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-            View and manage your appointments, check patient details, and take action.
+            {loadStatus === "loading"
+              ? "Loading appointments from the database…"
+              : loadStatus === "error"
+                ? loadError
+                : "View and manage your appointments, check patient details, and take action."}
           </p>
         </div>
 
@@ -387,8 +440,8 @@ export function DoctorSchedule() {
           </div>
 
           <p className="mt-3 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
-            Appointments, status changes and reschedules in this phase come from typed demo
-            fixtures and stay in the browser session only.
+            Appointments are read from the database. Starting or completing a consultation saves
+            the new status to the server; rescheduling remains staff-owned.
           </p>
         </DoctorCard>
       </div>
@@ -400,7 +453,7 @@ export function DoctorSchedule() {
         canStartConsultation={Boolean(
           details &&
             details.date === today &&
-            CONSULTATION_IDS.has(details.id) &&
+            consultationIds.has(details.id) &&
             isConsultationEligible(details),
         )}
         onClose={() => setDetailsId(null)}
@@ -464,7 +517,7 @@ export function DoctorSchedule() {
             (item) =>
               item.patientId === id &&
               item.date === today &&
-              CONSULTATION_IDS.has(item.id) &&
+              consultationIds.has(item.id) &&
               isConsultationEligible(item),
           );
           if (!appointment) {

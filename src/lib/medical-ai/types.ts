@@ -84,7 +84,7 @@ export type MedicalAIPatient = {
   id: string;
   name: string;
   age: number;
-  gender: "Male" | "Female";
+  gender: "Male" | "Female" | "Not recorded";
   department: string;
   condition: string | null;
 };
