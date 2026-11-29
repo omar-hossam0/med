@@ -20,7 +20,7 @@
 | D-9 | Dashboard vitals/messages source | `[]` | `patientService.getDashboard` |
 | D-10 | Prescription / imaging representation | Prescriptions derived from `patient_medications`; imaging `[]` | `patientClinicalService.loadPrescriptionGroups` / `getMedicalRecordFeed` |
 | D-11 | Patient document upload | No upload endpoint | `medical-records` feed reports `documents: 0`; detail for `document` returns 404 |
-| D-12 | Department extended fields | Honest derived defaults; no persistence | `description: ""`, `icon: "activity"`, `displayOrder: 0`, `services: []`, `headOfDepartment: undefined`; `PUT /services` returns `409 dependency_conflict` |
+| D-12 | Department extended fields | Resolved by migration 014 for the fields the existing UI edits | `departments.description/icon/display_order`, `department_services`, and `doctor_profiles.department_id` are persisted; `PUT /services` replaces the list. `headOfDepartment` and `location` remain honest empties because no editor or reliable source exists. |
 | D-13 | Agent HTTP surface vs worker-only | Service functions + internal routes behind a service token | `services/agentService.js` + `routes/internalAgentRoutes.js`; routes fail closed when `AGENT_SERVICE_TOKEN` is unset |
 
 ---
@@ -38,7 +38,10 @@
 | AI generation | No LLM provider is configured. Internal agent endpoints register an `agent_executions` row and (for Agent 1) create three honest draft scaffolds whose content is `{generated:false, sections:[]}`. A worker may pass real model output through the `reports` / `proposals` / `proposed_slots` body fields. | Never fabricates clinical text; keeps the approval gates end-to-end and leaves a clean integration point for a model provider. |
 | RAG answers | Returns verbatim retrieved excerpts with citations; `insufficient_evidence` when no approved chunk matches. | No diagnosis or generated clinical conclusion is produced without a provider decision. |
 | Service endpoints and CSRF | `/api/internal/agents/*` uses `requireServiceAuth` + `agentRunLimiter` and no session CSRF (no cookie exists). `/api/reference/versions/:id/extraction` and `/index` keep `verifyCsrf` as specified; it is a no-op for token-only callers. | CSRF protects cookie-authenticated mutations; a service token is a different credential type. |
-| Department doctor assignment | Assignments update `doctor_profiles.specialty_id` for clinical departments; unassignment returns `409 dependency_conflict`. | No join table exists; inventing one would require an approved migration. |
+| Department doctor assignment | Assignments set `doctor_profiles.department_id` and never rewrite `specialty_id`; a doctor belongs to at most one department. Unassignment sets it back to `NULL`. | Migration 014 adds the membership column. Specialty is the clinical credential and must not be changed by an organizational edit. |
+| Admin display timestamps | Admin responses return a render-ready label (`time`, `created`) plus the machine-readable value (`occurredAt`, `startsAt`, `createdAt`). Labels are formatted in UTC. | The existing Admin panels print these strings directly, so the "replace only the data-source import" rule holds. UTC keeps "Today" consistent with the UTC day-aligned KPI windows. |
+| Department attribution in admin analytics | The overview donut and AI monitoring resolve a doctor's department from `doctor_profiles.department_id`, falling back to the specialty-based department. | Migration 014 makes membership editable; deriving from the booking-time specialty would ignore a reassignment. The fallback keeps unassigned doctors attributed rather than blank. |
+| Admin extension authorization | `/api/admin/dashboard`, `/api/admin/ai/*` and `/api/admin/departments*` require the `admin` role, CSRF on mutations and the admin rate limiter, but no per-route permission. | No `departments.*` permission exists in the seeded catalogue and there is no roles UI; adding one would need an approved migration. Revisit if a second administrative role appears. |
 | `test_orders` corrections | `POST /api/doctor/proposals/:id/apply` returns `409 dependency_conflict` for corrections of `test_order`. | `test_orders` has no `superseded_by_id` column; guide rule 7 forbids in-place clinical rewrites. |
 | Doctor/staff transition roles | `/api/staff/appointments/:id/start` and `/complete` accept `doctor` in addition to staff; equivalents exist under `/api/doctor/appointments/:id/*`. | §5.3 explicitly allows "doctor or staff"; the §8 matrix allows an explicit exception. |
 
@@ -49,9 +52,10 @@
 - Report 3 publication or patient visibility (D-1).
 - Any vector column, pgvector extension or embedding provider (D-2).
 - Patient document upload / storage provider (D-11).
-- Persisted department services, description, icon, display order, head of department (D-12).
+- Department head-of-department and clinic-location fields. Migration 014 persists the fields the existing screens edit, but no editor or reliable source exists for these two.
 - Vitals and messaging tables (D-9).
-- Any `014_*.sql` migration. No applied migration was edited and `tests/schema-v2.test.js` expectations (42 tables / 13 migrations / 2 views) are unchanged.
+- Per-user permissions and photo storage. The schema remains role/permission based and no upload provider is configured.
+- No applied migration `001`–`013` was edited. Migration `014_department_management.sql` adds the department fields; `tests/schema-v2.test.js` now expects 43 tables / 14 migrations / 2 views.
 
 ---
 

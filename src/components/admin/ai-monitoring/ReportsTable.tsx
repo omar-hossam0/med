@@ -22,7 +22,6 @@ import { cn } from "@/lib/cn";
 import { downloadCsv } from "@/lib/csv";
 import {
   AI_RANGE_OPTIONS,
-  FAILURE_CATEGORIES,
   PROCESSING_LABEL,
   WORKFLOW_LABEL,
   formatDate,
@@ -32,7 +31,7 @@ import {
   type AiReport,
   type ProcessingStatus,
   type WorkflowStatus,
-} from "@/lib/mock/aiMonitoring";
+} from "@/lib/admin/aiMonitoring";
 import { Panel, ProcessingBadge, WorkflowBadge } from "./ui";
 
 type TableTab = "all" | "awaiting" | "approved" | "failed";
@@ -98,12 +97,15 @@ export function ReportsTable({
   onRangeChange,
   onView,
   onNotify,
+  truncated = false,
 }: {
   periodReports: AiReport[];
   range: AiRangeKey;
   onRangeChange: (range: AiRangeKey) => void;
   onView: (report: AiReport, tab: "details" | "timeline") => void;
   onNotify: (message: string) => void;
+  /** True when the period holds more rows than the client safety cap. */
+  truncated?: boolean;
 }) {
   const reduce = useReducedMotion();
   const [tab, setTab] = useState<TableTab>("all");
@@ -120,9 +122,31 @@ export function ReportsTable({
   const [menu, setMenu] = useState<{ report: AiReport; x: number; y: number } | null>(null);
 
   const departments = useMemo(
-    () => Array.from(new Set(periodReports.map((report) => report.department))).sort(),
+    () => Array.from(new Set(periodReports.map((report) => report.department).filter(Boolean))).sort(),
     [periodReports],
   );
+
+  // Error categories come from the loaded rows: the API returns the job's own
+  // error code, not a fixed vocabulary.
+  const failureCategories = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          periodReports
+            .map((report) => report.failureCategory)
+            .filter((value): value is string => Boolean(value)),
+        ),
+      ).sort(),
+    [periodReports],
+  );
+
+  const doctors = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const report of periodReports) {
+      if (report.doctorId) map.set(report.doctorId, report.doctorName);
+    }
+    return [...map.entries()];
+  }, [periodReports]);
 
   const baseFiltered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -342,9 +366,7 @@ export function ReportsTable({
 
         <FilterSelect label="Doctor" value={doctorId} onChange={setDoctorId}>
           <option value="all">All Doctors</option>
-          {Array.from(
-            new Map(periodReports.map((report) => [report.doctorId, report.doctorName])),
-          ).map(([id, name]) => (
+          {doctors.map(([id, name]) => (
             <option key={id} value={id}>
               {name}
             </option>
@@ -416,7 +438,7 @@ export function ReportsTable({
             onChange={setFailureCategory}
           >
             <option value="all">All Error Categories</option>
-            {FAILURE_CATEGORIES.map((category) => (
+            {failureCategories.map((category) => (
               <option key={category} value={category}>
                 {category}
               </option>
@@ -596,6 +618,12 @@ export function ReportsTable({
       </div>
 
       {/* Pagination */}
+      {truncated && (
+        <p className="border-t border-line bg-[#FFF6E5] dark:bg-[#D98A0B]/10 px-3.5 py-2 text-[11.5px] text-[#C77A0A] dark:text-[#FCD34D]">
+          Showing the {periodReports.length.toLocaleString("en-US")} most recent reports in
+          this period. Narrow the date range to see older records.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3.5 py-2.5">
         <p className="text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
           Showing{" "}

@@ -24,8 +24,16 @@ const {
 const { generateSlots } = require("../services/schedulingService");
 const { hasCareAccess } = require("../services/accessService");
 const { safeEqual, requireServiceAuth } = require("../middleware/serviceAuth");
-const { sanitize, summarize } = require("../services/adminAiMonitoringService");
-const { maskPatient } = require("../services/adminDashboardService");
+const {
+  sanitize, summarize, rangeBounds, ACTIVITY_TITLES,
+} = require("../services/adminAiMonitoringService");
+const {
+  maskPatient, percentChange, formatDuration, dailySeries,
+} = require("../services/adminDashboardService");
+const { slugify } = require("../services/adminDepartmentsService");
+const {
+  displayTime, displayDate, displayDateTime,
+} = require("../utils/displayTime");
 
 describe("Validator extensions", () => {
   it("accepts and normalizes ISO datetimes", () => {
@@ -90,6 +98,19 @@ describe("dbHelpers", () => {
       mapDbError({ code: "23514", message: "agent_executions/agent_2: report version X has not been reviewed by a doctor" }).code,
       "report_not_approved"
     );
+    assert.equal(
+      mapDbError({ code: "23505", constraint: "departments_name_key" }).code,
+      "department_exists"
+    );
+    assert.equal(
+      mapDbError({ code: "23505", constraint: "departments_slug_key" }).code,
+      "department_exists"
+    );
+    assert.equal(
+      mapDbError({ code: "23505", constraint: "uq_department_services_name" }).code,
+      "department_service_exists"
+    );
+    assert.equal(mapDbError({ code: "23505", constraint: "unrelated_key" }).code, "conflict");
   });
 
   it("preserves deliberate HttpErrors unchanged", () => {
@@ -383,6 +404,94 @@ describe("Operational data sanitization", () => {
 
   it("admin dashboard masks patient names", () => {
     assert.match(maskPatient("12345678-abcd-0000-0000-000000000000"), /^Patient [0-9A-F]{4}$/);
+  });
+
+  it("admin dashboard computes honest period changes", () => {
+    assert.deepEqual(percentChange(10, 8, "vs last week"), {
+      value: "25%", direction: "up", label: "vs last week",
+    });
+    assert.deepEqual(percentChange(8, 10, "vs last week"), {
+      value: "20%", direction: "down", label: "vs last week",
+    });
+    assert.deepEqual(percentChange(5, 5, "vs yesterday"), {
+      value: "0%", direction: "up", label: "vs yesterday",
+    });
+    assert.deepEqual(percentChange(3, 0, "vs yesterday"), {
+      value: "New", direction: "up", label: "vs yesterday",
+    });
+    // No honest comparison exists when both periods are zero.
+    assert.equal(percentChange(0, 0, "vs yesterday"), null);
+  });
+
+  it("admin dashboard formats uptime without inventing precision", () => {
+    assert.equal(formatDuration(0), "0m");
+    assert.equal(formatDuration(59), "0m");
+    assert.equal(formatDuration(3600), "1h 0m");
+    assert.equal(formatDuration(90061), "1d 1h");
+  });
+
+  it("admin dashboard aligns a daily series to complete UTC days", () => {
+    const start = new Date("2026-11-20T00:00:00Z");
+    assert.deepEqual(
+      dailySeries(
+        [
+          { day: "2026-11-20", total: 2 },
+          { day: "2026-11-22T00:00:00Z", total: 5 },
+        ],
+        start,
+        4,
+        "total"
+      ),
+      [2, 0, 5, 0]
+    );
+  });
+
+  it("AI monitoring ranges end at the next UTC midnight", () => {
+    const { start, end, days } = rangeBounds({ range: "7d" });
+    assert.equal(days, 7);
+    assert.equal(end.getUTCHours(), 0);
+    assert.equal(end.getUTCMinutes(), 0);
+    assert.equal(end.getUTCSeconds(), 0);
+    assert.equal(end.getTime() - start.getTime(), 7 * 86400000);
+  });
+
+  it("AI monitoring reports unknown success when no run completed", () => {
+    const summary = summarize([
+      { workflowStatus: "draft", processingStatus: "queued", processingSeconds: null },
+    ]);
+    assert.equal(summary.successRate, null);
+    assert.equal(summary.averageSeconds, 0);
+  });
+
+  it("department slugs are stable and URL-safe", () => {
+    assert.equal(slugify("  Cardiology & Heart  "), "cardiology-heart");
+    assert.equal(slugify("!!!"), "");
+  });
+
+  it("admin timestamps carry a display label and stay UTC-aligned", () => {
+    const now = new Date("2026-11-28T21:00:00Z");
+    assert.equal(displayTime("2026-11-28T09:00:00Z"), "09:00 AM");
+    assert.equal(displayDate("2026-11-27T14:22:00Z"), "Nov 27, 2026");
+    assert.equal(displayDateTime("2026-11-28T10:24:00Z", now), "Today, 10:24 AM");
+    assert.equal(displayDateTime("2026-11-27T23:30:00Z", now), "Yesterday, 11:30 PM");
+    assert.equal(displayDateTime("2026-11-25T09:10:00Z", now), "Nov 25, 09:10 AM");
+    // Absent values render as an empty label instead of "Invalid Date".
+    assert.equal(displayTime(null), "");
+    assert.equal(displayDate(undefined), "");
+    assert.equal(displayDateTime("not-a-date", now), "");
+  });
+
+  it("operational activity copy never contains clinical vocabulary", () => {
+    const serialized = JSON.stringify(ACTIVITY_TITLES);
+    for (const forbidden of ["transcript", "diagnosis", "content", "patient_name"]) {
+      assert.equal(serialized.includes(forbidden), false, `activity copy leaked ${forbidden}`);
+    }
+    // Raw event types are internal names and must not be echoed to the UI.
+    for (const meta of Object.values(ACTIVITY_TITLES)) {
+      assert.equal(meta.detail.includes("event_type"), false);
+      assert.equal(typeof meta.detail, "string");
+      assert.ok(meta.detail.length > 0);
+    }
   });
 });
 

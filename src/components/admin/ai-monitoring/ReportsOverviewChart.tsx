@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AI_RANGE_OPTIONS, formatRangeLabel, getDailySeries, type AiRangeKey, type AiReport } from "@/lib/mock/aiMonitoring";
+import {
+  AI_RANGE_OPTIONS,
+  formatRangeLabel,
+  type AiRangeKey,
+  type DailyPoint,
+} from "@/lib/admin/aiMonitoring";
 import { cn } from "@/lib/cn";
 import { Panel, RangeSelect } from "./ui";
 
@@ -47,17 +52,17 @@ function smoothPath(points: { x: number; y: number }[]) {
 }
 
 export function ReportsOverviewChart({
-  periodReports,
+  series,
   range,
   onRangeChange,
 }: {
-  periodReports: AiReport[];
+  series: DailyPoint[];
   range: AiRangeKey;
   onRangeChange: (range: AiRangeKey) => void;
 }) {
   const [hidden, setHidden] = useState<Set<SeriesKey>>(new Set());
   const [active, setActive] = useState<number | null>(null);
-  const daily = useMemo(() => getDailySeries(periodReports, range), [periodReports, range]);
+  const daily = series;
 
   // A shorter range has fewer points; keep the cursor on a real data point.
   useEffect(() => {
@@ -72,6 +77,18 @@ export function ReportsOverviewChart({
     );
     return Math.max(40, Math.ceil(max / 20) * 20);
   }, [daily]);
+
+  // The API returns a zero-filled point for every day in the range, so a full
+  // series can still contain no activity. Drawing it would render flat lines at
+  // zero, which reads as data; show the empty state instead.
+  const hasActivity = useMemo(
+    () =>
+      daily.some(
+        (point) =>
+          point.generated + point.approved + point.awaiting + point.failed > 0,
+      ),
+    [daily],
+  );
 
   const yFor = (value: number) => PAD_T + PLOT_H - (value / yMax) * PLOT_H;
   const xFor = (index: number) => PAD_L + (index / Math.max(1, daily.length - 1)) * PLOT_W;
@@ -150,6 +167,12 @@ export function ReportsOverviewChart({
       </div>
 
       <div className="relative mt-1">
+        {!hasActivity && (
+          <p className="py-16 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+            No report activity in this period.
+          </p>
+        )}
+        {hasActivity && (
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="h-auto w-full touch-none"
@@ -236,7 +259,7 @@ export function ReportsOverviewChart({
             />
           )}
 
-          {SERIES.filter((series) => !hidden.has(series.key)).map((series) => {
+          {daily.length > 0 && SERIES.filter((series) => !hidden.has(series.key)).map((series) => {
             const points = daily.map((point, index) => ({
               x: xFor(index),
               y: yFor(point[series.key]),
@@ -278,6 +301,7 @@ export function ReportsOverviewChart({
             );
           })}
         </svg>
+        )}
 
         {activePoint && (
           <div

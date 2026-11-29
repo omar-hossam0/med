@@ -1,23 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, Download } from "lucide-react";
 import { downloadCsv } from "@/lib/csv";
 import {
   AI_RANGE_OPTIONS,
-  aiReports,
-  filterReportsByRange,
   formatRangeLabel,
-  getDailySeries,
-  getDoctorRanking,
-  getOperationalActivities,
-  getRangeBounds,
-  getServiceHealth,
-  inRange,
-  summarizeReports,
   type AiRangeKey,
   type AiReport,
-} from "@/lib/mock/aiMonitoring";
+} from "@/lib/admin/aiMonitoring";
 import { AiMonitoringKpis } from "./AiMonitoringKpis";
 import { ReportsOverviewChart } from "./ReportsOverviewChart";
 import {
@@ -28,47 +19,50 @@ import {
 import { ReportsTable } from "./ReportsTable";
 import { ReportDetailsDrawer } from "./ReportDetailsDrawer";
 import { ActivityDrawer } from "./ActivityDrawer";
+import {
+  AiMonitoringGate,
+  AiMonitoringProvider,
+  useAiMonitoring,
+} from "./AiMonitoringProvider";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
-import { DemoChip, RangeSelect } from "./ui";
+import { LiveChip, RangeSelect } from "./ui";
 
 type DrawerTab = "details" | "timeline";
 
 export function AiMonitoring() {
-  const [range, setRange] = useState<AiRangeKey>("30d");
-  const [chartRange, setChartRange] = useState<AiRangeKey>("30d");
-  const [doctorRange, setDoctorRange] = useState<AiRangeKey>("30d");
+  return (
+    <AiMonitoringProvider>
+      <AiMonitoringGate>
+        <AiMonitoringContent />
+      </AiMonitoringGate>
+    </AiMonitoringProvider>
+  );
+}
+
+function AiMonitoringContent() {
+  const {
+    range,
+    setRange,
+    chartRange,
+    setChartRange,
+    doctorRange,
+    setDoctorRange,
+    summary,
+    previous,
+    health,
+    reports,
+    reportsTruncated,
+    series,
+    ranking,
+    activities,
+    refreshing,
+  } = useAiMonitoring();
+
   const [toast, setToast] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("details");
   const [selectedReport, setSelectedReport] = useState<AiReport | null>(null);
-
-  const periodReports = useMemo(() => filterReportsByRange(aiReports, range), [range]);
-  const chartReports = useMemo(
-    () => filterReportsByRange(aiReports, chartRange),
-    [chartRange],
-  );
-  const doctorReports = useMemo(
-    () => filterReportsByRange(aiReports, doctorRange),
-    [doctorRange],
-  );
-
-  const previousReports = useMemo(() => {
-    const { prevStart, prevEnd } = getRangeBounds(range);
-    return aiReports.filter((report) => inRange(report, prevStart, prevEnd));
-  }, [range]);
-
-  const summary = useMemo(() => summarizeReports(periodReports), [periodReports]);
-  const previousSummary = useMemo(
-    () => summarizeReports(previousReports),
-    [previousReports],
-  );
-  const health = useMemo(
-    () => getServiceHealth(aiReports, periodReports),
-    [periodReports],
-  );
-  const activities = useMemo(() => getOperationalActivities(aiReports), []);
-  const doctorRanking = useMemo(() => getDoctorRanking(doctorReports), [doctorReports]);
 
   useEffect(() => {
     if (!toast) return;
@@ -89,12 +83,11 @@ export function AiMonitoring() {
   };
 
   const exportReport = () => {
-    const daily = getDailySeries(periodReports, range);
-    const ranking = getDoctorRanking(periodReports);
     const rows: (string | number)[][] = [
-      ["Medora AI Reports Monitoring — Demo Export"],
+      ["Medora AI Reports Monitoring — Operational Export"],
       ["Reporting period", formatRangeLabel(range)],
-      ["Data source", "Frontend demo dataset (not live telemetry)"],
+      ["Data source", "Admin operational API (/api/admin/ai/*)"],
+      ["Exported at", new Date().toISOString()],
       [],
       ["Summary"],
       ["Generated report records", summary.total],
@@ -104,12 +97,15 @@ export function AiMonitoring() {
       ["Draft / other workflow records", summary.drafts],
       ["Successful jobs", summary.successes],
       ["Average processing time (seconds)", health.averageSeconds],
-      ["Success rate", `${health.successRate.toFixed(1)}%`],
+      [
+        "Success rate",
+        health.successRate === null ? "No completed jobs" : `${health.successRate.toFixed(1)}%`,
+      ],
       ["Queue length", health.queueLength],
       [],
       ["Daily metrics"],
       ["Date", "Generated", "Approved", "Awaiting Review", "Failed"],
-      ...daily.map((point) => [
+      ...series.map((point) => [
         point.fullLabel,
         point.generated,
         point.approved,
@@ -123,7 +119,7 @@ export function AiMonitoring() {
     ];
 
     downloadCsv(`medora-ai-monitoring-${range}.csv`, rows);
-    setToast("Demo export downloaded — nonclinical metrics only");
+    setToast("Operational export downloaded — nonclinical metrics only");
   };
 
   return (
@@ -135,7 +131,7 @@ export function AiMonitoring() {
             <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground">
               AI Reports Monitoring
             </h1>
-            <DemoChip />
+            <LiveChip />
           </div>
           <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">
             Monitor AI-generated medical reports, track processing status, and ensure smooth
@@ -155,7 +151,7 @@ export function AiMonitoring() {
           <button
             type="button"
             onClick={exportReport}
-            title="Download nonclinical operational metrics as a demo CSV"
+            title="Download nonclinical operational metrics as a CSV"
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-sm transition hover:bg-[#087F78] dark:hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-[#0A9189]/30"
           >
             <Download size={14} />
@@ -164,10 +160,16 @@ export function AiMonitoring() {
         </div>
       </div>
 
+      {refreshing && (
+        <p className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted" role="status">
+          Refreshing the selected period…
+        </p>
+      )}
+
       <RevealOnScroll y={14}>
         <AiMonitoringKpis
           summary={summary}
-          previous={previousSummary}
+          previous={previous}
           serviceState={health.state}
         />
       </RevealOnScroll>
@@ -178,16 +180,17 @@ export function AiMonitoring() {
       >
         <div className="min-w-0 space-y-3">
           <ReportsOverviewChart
-            periodReports={chartReports}
+            series={series}
             range={chartRange}
             onRangeChange={setChartRange}
           />
           <ReportsTable
-            periodReports={periodReports}
+            periodReports={reports}
             range={range}
             onRangeChange={handleRangeChange}
             onView={openReport}
             onNotify={setToast}
+            truncated={reportsTruncated}
           />
         </div>
 
@@ -198,7 +201,7 @@ export function AiMonitoring() {
             onSeeAll={() => setActivityOpen(true)}
           />
           <TopDoctorsPanel
-            ranking={doctorRanking}
+            ranking={ranking}
             range={doctorRange}
             onRangeChange={setDoctorRange}
           />

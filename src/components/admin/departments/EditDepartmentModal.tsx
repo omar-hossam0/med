@@ -9,7 +9,7 @@ import {
   SELECTABLE_ICONS,
 } from "./DepartmentIcon";
 import { useDepartments } from "./DepartmentsProvider";
-import type { Department, DepartmentIconKey, DepartmentStatus } from "@/lib/mock/departments";
+import type { Department, DepartmentIconKey, DepartmentStatus } from "@/lib/admin/departments";
 import { cn } from "@/lib/cn";
 
 export function EditDepartmentModal({
@@ -29,6 +29,7 @@ export function EditDepartmentModal({
   const [displayOrder, setDisplayOrder] = useState(1);
   const [showAllIcons, setShowAllIcons] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; description?: string }>({});
+  const [saving, setSaving] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -43,6 +44,7 @@ export function EditDepartmentModal({
       setDisplayOrder(department.displayOrder);
       setShowAllIcons(false);
       setErrors({});
+      setSaving(false);
       previousFocus.current = document.activeElement as HTMLElement | null;
 
       const onKeyDown = (e: KeyboardEvent) => {
@@ -66,8 +68,10 @@ export function EditDepartmentModal({
 
   if (!department) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+
     const newErrors: { name?: string; description?: string } = {};
 
     const cleanName = name.trim();
@@ -97,15 +101,20 @@ export function EditDepartmentModal({
       return;
     }
 
-    updateDepartment(department.id, {
+    setSaving(true);
+    const saved = await updateDepartment(department.id, {
       name: cleanName,
       description: cleanDesc,
       icon: selectedIcon,
       status,
-      displayOrder: Number(displayOrder) || 1,
+      // 0 is a valid display order (it is the database default), so it must
+      // not be coerced to 1.
+      displayOrder: Number.isFinite(displayOrder) ? displayOrder : 0,
     });
+    setSaving(false);
 
-    onClose();
+    // Stay open so the entered values survive a rejected request.
+    if (saved) onClose();
   };
 
   const visibleIcons = showAllIcons
@@ -340,9 +349,9 @@ export function EditDepartmentModal({
               <input
                 id="edit-display-order"
                 type="number"
-                min={1}
+                min={0}
                 value={displayOrder}
-                onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 1)}
+                onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 0)}
                 className="h-10 w-full rounded-xl border border-line bg-white dark:bg-surface px-3.5 text-[13.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
               />
               <p className="mt-1 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
@@ -355,15 +364,17 @@ export function EditDepartmentModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+                disabled={saving}
+                className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
+                disabled={saving}
+                className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Save Changes
+                {saving ? "Saving…" : "Save Changes"}
               </button>
             </div>
           </form>

@@ -134,7 +134,12 @@ function readCsrfToken(): string {
   return match ? decodeURIComponent(match[1]) : "";
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/**
+ * Shared transport for the admin API. Exported so the extension client
+ * (`adminExtra.ts`) reuses the same error type, CSRF header and cookie rules
+ * instead of duplicating them.
+ */
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method || "GET").toUpperCase();
   const headers = new Headers(init.headers);
 

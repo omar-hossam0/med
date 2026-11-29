@@ -92,6 +92,8 @@ Each should reuse the `ApiError` class and the cookie/CSRF helper from `src/lib/
 `GET /dashboard`; `GET /ai/reports`, `/ai/summary`, `/ai/daily-series`, `/ai/doctors/ranking`, `/ai/health`, `/ai/activities`, `/ai/reports/:id/events`;
 `GET /departments`, `POST /departments`, `PATCH /departments/:id`, `PUT /departments/:id/doctors`, `PUT /departments/:id/services`.
 
+`range=7d|30d|90d` applies to `/ai/reports`, `/ai/summary`, `/ai/daily-series`, `/ai/doctors/ranking` and `/ai/health`; it defaults to `30d`. Ranges end at the next UTC midnight, so `7d` means seven complete days. `/ai/activities` takes `limit` only.
+
 ### Internal agents (`/api/internal/agents`) — service token only
 
 `POST /transcription`, `/reports`, `/profile-organization`, `/follow-up-scheduling`, `/extraction`.
@@ -111,7 +113,17 @@ Header `x-service-token`, body requires `idempotency_key`. Fails closed with 503
 | Prescriptions | `prescriptionRecords[]`, `medications[]`, `counts` (`PrescriptionCounts`) |
 | Admin dashboard | A.6 keys (`kpis`, `trendDays`, `trendSeries`, `departments`, `notifications`, `quickActions`, `systemHealth`, `recentAppointments`, `recentUsers`, `adminUser`, `today`) |
 | AI monitoring | `AiReport`, `AiSummary`, `DailyPoint`, `DoctorRanking`, `AiServiceHealth`, `OperationalActivity`, `ReportEvent`; `range=7d\|30d\|90d` |
-| Departments | A.8 `Department` with honest empties for columns that do not exist |
+| Departments | A.8 `Department` with persisted `description`, `icon`, `displayOrder`, `services`, and `assignedDoctorIds` (migration 014); `headOfDepartment` and `location` remain honest empties |
+
+**Admin display fields.** The Admin panels print `time` and `created` verbatim, so those values are render-ready labels and the ISO value is returned alongside them:
+
+| Field | Display value | Machine value |
+|---|---|---|
+| `notifications[].time` | `Today, 10:24 AM` / `Yesterday, 11:30 PM` / `Nov 25, 09:10 AM` | `notifications[].occurredAt` (ISO) |
+| `recentAppointments[].time` | `09:00 AM` | `recentAppointments[].startsAt` (ISO) |
+| `recentUsers[].created` | `Nov 27, 2026` | `recentUsers[].createdAt` (`YYYY-MM-DD`) |
+
+Labels use UTC to match the day-aligned KPI windows. Department values in the overview donut and in `AiReport.department` resolve from `doctor_profiles.department_id` and fall back to the specialty-based department, so a reassignment made in Departments is reflected in both views.
 
 ---
 
@@ -120,16 +132,25 @@ Header `x-service-token`, body requires `idempotency_key`. Fails closed with 503
 - `status` on patient appointments is one of `Upcoming | Completed | Cancelled`; the exact DB value is in `rawStatus`.
 - `consultationType` is `In-Person | Online` in responses, `in_person | online` in requests.
 - Cancellation reasons: `Schedule conflict`, `Feeling better`, `Found another provider`, `Financial reasons`, `Other`.
-- New error codes: `clinical_access_denied`, `consent_required`, `consent_exists`, `slot_taken`, `version_conflict`, `invalid_appointment_transition`, `transcript_not_approved`, `report_not_approved`, `publication_not_allowed`, `proposal_expired`, `dependency_conflict`, `agent_execution_conflict`, `insufficient_evidence`, `service_auth_failed`.
+- New error codes: `clinical_access_denied`, `consent_required`, `consent_exists`, `slot_taken`, `version_conflict`, `invalid_appointment_transition`, `transcript_not_approved`, `report_not_approved`, `publication_not_allowed`, `proposal_expired`, `dependency_conflict`, `agent_execution_conflict`, `insufficient_evidence`, `service_auth_failed`, `department_exists`, `department_service_exists`.
 
 ---
 
 ## 5. Frontend components still mock-driven
 
-This task was backend-only. The following screens still import `src/lib/mock/*` and can be switched by replacing **only the data-source import** (no JSX change):
+The admin dashboard, departments and AI monitoring pages are now **wired to the live API** through `src/lib/api/adminExtra.ts`:
+
+| Page | Provider | Notes |
+|---|---|---|
+| `/admin/dashboard` | `AdminOverviewProvider` | `GET /dashboard`; gate renders skeleton, error and retry |
+| `/admin/departments` | `DepartmentsProvider` | `GET/POST/PATCH /departments`, `PUT /:id/doctors`, `PUT /:id/services`; every mutation awaits the server |
+| `/admin/ai-monitoring` | `AiMonitoringProvider` | `/ai/*` with independent periods; reports paged 200 at a time to a 2,000-row cap |
+
+`src/lib/mock/aiMonitoring.ts` was deleted. `src/lib/mock/admin.ts` and `src/lib/mock/departments.ts` now only carry fixture values for components that have not been switched yet; their types come from `src/lib/admin/*`.
+
+The following screens still import `src/lib/mock/*` and can be switched by replacing **only the data-source import** (no JSX change):
 
 - Patient dashboard, appointments/booking, my-doctors, medical-records, lab-results, prescriptions.
-- Admin dashboard, AI monitoring, departments.
 - `src/app/workspace` (staff placeholder) — no staff UI exists yet; the staff API is API-first.
 
 The auth shell and admin users/doctors-staff/reference-data pages already use the real API via `src/lib/api/admin.ts`.

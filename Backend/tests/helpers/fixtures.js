@@ -1,15 +1,25 @@
 /**
  * Shared fixtures for the database-backed endpoint suites.
  *
- * These suites only run when DB_PASSWORD is configured (see DB_ENABLED). Use a
- * DISPOSABLE database: fixtures are written with @medora.example addresses and
- * removed in cleanup. audit_logs is append-only, so its evidence rows remain.
+ * These suites write real rows, so they are opt-in and must name a disposable
+ * database: set MEDORA_RUN_DB_TESTS=1 and MEDORA_TEST_DB_NAME=<disposable db>.
+ * `config/db.js` switches the pool to that database for the run. Fixtures use
+ * @medora.example addresses and are removed in cleanup; audit_logs is
+ * append-only, so its evidence rows remain.
+ *
+ * The two-key guard is deliberate. Previously any configured DB_PASSWORD was
+ * enough, so a suite killed before `after()` ran could leave fixture accounts in
+ * the application database, inflating every admin KPI. Leftovers can be removed
+ * with `npm run db:purge:fixtures`.
  */
 const crypto = require("crypto");
 const pool = require("../../config/db");
 const authService = require("../../services/authService");
 
-const DB_ENABLED = Boolean(process.env.DB_PASSWORD) && process.env.MEDORA_RUN_DB_TESTS !== "0";
+const DB_ENABLED =
+  Boolean(process.env.DB_PASSWORD) &&
+  process.env.MEDORA_RUN_DB_TESTS === "1" &&
+  Boolean(process.env.MEDORA_TEST_DB_NAME);
 const PASSWORD = "FixturePassword123";
 
 function unique(prefix) {

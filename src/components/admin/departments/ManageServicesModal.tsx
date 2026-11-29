@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X, Plus, GripVertical, Pencil, Trash2, Check } from "lucide-react";
 import { modalMotion } from "@/components/transitions/stepper";
 import { useDepartments } from "./DepartmentsProvider";
-import type { Department } from "@/lib/mock/departments";
+import type { Department } from "@/lib/admin/departments";
 
 export function ManageServicesModal({
   department,
@@ -22,6 +22,7 @@ export function ManageServicesModal({
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editingText, setEditingText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -33,6 +34,7 @@ export function ManageServicesModal({
       setEditingIndex(null);
       setEditingText("");
       setError(null);
+      setSaving(false);
       previousFocus.current = document.activeElement as HTMLElement | null;
 
       const onKeyDown = (e: KeyboardEvent) => {
@@ -107,9 +109,14 @@ export function ManageServicesModal({
     }
   };
 
-  const handleSaveAll = () => {
-    updateDepartmentServices(department.id, services);
-    onClose();
+  const handleSaveAll = async () => {
+    if (saving) return;
+    setSaving(true);
+    const saved = await updateDepartmentServices(department.id, services);
+    setSaving(false);
+
+    // Stay open so the edited list survives a rejected request.
+    if (saved) onClose();
   };
 
   return (
@@ -265,16 +272,18 @@ export function ManageServicesModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+              disabled={saving}
+              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSaveAll}
-              className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
+              disabled={saving}
+              className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save Services
+              {saving ? "Saving…" : "Save Services"}
             </button>
           </div>
         </motion.div>

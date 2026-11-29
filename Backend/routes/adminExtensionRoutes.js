@@ -7,6 +7,13 @@ const { adminActionLimiter } = require("../middleware/rateLimiter");
 // Mounted at /api/admin AFTER the existing adminRoutes. Express falls through
 // from that router when none of its routes match, so both routers coexist
 // without touching the implemented baseline endpoints.
+//
+// Authorization is role-only on purpose. These are operational, non-clinical
+// surfaces and `admin` is the single role that may hold them; the permission
+// catalogue has no departments.* codes, and inventing them would need a new
+// migration plus a roles UI that does not exist yet. Mutations still require
+// the session-bound CSRF token and are rate-limited. Revisit this if a second
+// administrative role is ever introduced.
 const router = express.Router();
 
 router.use(requireAuth, requireRole("admin"));

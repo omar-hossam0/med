@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { modalMotion } from "@/components/transitions/stepper";
 import { useDepartments } from "./DepartmentsProvider";
-import type { Department } from "@/lib/mock/departments";
+import type { Department } from "@/lib/admin/departments";
 import { cn } from "@/lib/cn";
 
 export function DeactivateConfirmDialog({
@@ -20,9 +20,11 @@ export function DeactivateConfirmDialog({
 
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (department) {
+      setSaving(false);
       previousFocus.current = document.activeElement as HTMLElement | null;
 
       const onKeyDown = (e: KeyboardEvent) => {
@@ -48,9 +50,14 @@ export function DeactivateConfirmDialog({
 
   const isDeactivating = department.status === "active";
 
-  const handleConfirm = () => {
-    toggleDepartmentStatus(department.id);
-    onClose();
+  const handleConfirm = async () => {
+    if (saving) return;
+    setSaving(true);
+    const saved = await toggleDepartmentStatus(department.id);
+    setSaving(false);
+
+    // Stay open so the confirmation is not lost if the server rejects it.
+    if (saved) onClose();
   };
 
   return (
@@ -127,21 +134,27 @@ export function DeactivateConfirmDialog({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-xl border border-line px-3.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+              disabled={saving}
+              className="h-9 rounded-xl border border-line px-3.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleConfirm}
+              disabled={saving}
               className={cn(
-                "h-9 rounded-xl px-4 text-[12.5px] font-semibold text-white shadow-sm transition",
+                "h-9 rounded-xl px-4 text-[12.5px] font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60",
                 isDeactivating
                   ? "bg-[#EF4444] hover:bg-[#DC2626]"
                   : "bg-[#0A9189] dark:bg-primary hover:bg-[#087F78] dark:hover:bg-primary-hover",
               )}
             >
-              {isDeactivating ? "Deactivate Department" : "Activate Department"}
+              {saving
+                ? "Saving…"
+                : isDeactivating
+                  ? "Deactivate Department"
+                  : "Activate Department"}
             </button>
           </div>
         </motion.div>

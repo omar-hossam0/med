@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Popover } from "@/components/ui/Popover";
 import { useDepartments } from "./DepartmentsProvider";
-import type { Department } from "@/lib/mock/departments";
+import type { Department } from "@/lib/admin/departments";
 
 export function DepartmentActionsMenu({
   open,

@@ -10,7 +10,7 @@ import {
   Building2,
   CalendarDays,
 } from "lucide-react";
-import { DepartmentsProvider, useDepartments } from "@/components/admin/departments/DepartmentsProvider";
+import { DepartmentsGate, DepartmentsProvider, useDepartments } from "@/components/admin/departments/DepartmentsProvider";
 import { AddDepartmentModal } from "@/components/admin/departments/AddDepartmentModal";
 import { DepartmentCard } from "@/components/admin/departments/DepartmentCard";
 import { DeactivateConfirmDialog } from "@/components/admin/departments/DeactivateConfirmDialog";
@@ -24,7 +24,9 @@ import { cn } from "@/lib/cn";
 export default function DepartmentsPage() {
   return (
     <DepartmentsProvider>
-      <DepartmentsContent />
+      <DepartmentsGate>
+        <DepartmentsContent />
+      </DepartmentsGate>
     </DepartmentsProvider>
   );
 }

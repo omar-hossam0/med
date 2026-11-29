@@ -10,3 +10,6 @@ build/
 .vercel
 *.tsbuildinfo
 next-env.d.ts
+
+# Local database dumps (pre-maintenance backups)
+Backend/backups/

@@ -1,11 +1,29 @@
 /**
  * Typed demo data for the Admin Overview page.
- * Frontend-only phase — no backend. All values are illustrative mock data.
+ *
+ * The types are owned by `@/lib/admin/overview` so live pages can import them
+ * without pulling this fixture into the bundle. Only the demo values remain.
  */
+import type {
+  ApptStatus,
+  Direction,
+  KpiIcon,
+  KpiTone,
+  NotifIcon,
+  OverviewKpi,
+  QuickIcon,
+  UserStatus,
+} from "@/lib/admin/overview";
 
-export type KpiTone = "teal" | "blue" | "violet" | "amber" | "rose";
-export type KpiIcon = "users" | "stethoscope" | "calendar" | "file" | "alert";
-export type Direction = "up" | "down";
+export type {
+  ApptStatus,
+  Direction,
+  KpiIcon,
+  KpiTone,
+  NotifIcon,
+  QuickIcon,
+  UserStatus,
+};
 
 export const adminUser = {
   name: "Admin",
@@ -17,15 +35,7 @@ export const today = "Monday, October 20, 2026";
 
 export const quote = "Data-driven decisions for better care. A healthier tomorrow.";
 
-export const kpis: {
-  key: string;
-  label: string;
-  value: string;
-  icon: KpiIcon;
-  tone: KpiTone;
-  change?: { value: string; direction: Direction; label: string };
-  note?: string;
-}[] = [
+export const kpis: OverviewKpi[] = [
   {
     key: "patients",
     label: "Total Patients",
@@ -90,7 +100,6 @@ export const departments: { label: string; percent: number; color: string }[] = 
 export const departmentTotal = 42;
 
 /* ---------------- Notifications ---------------- */
-export type NotifIcon = "calendar" | "alert" | "user" | "check";
 export const notifications: {
   id: string;
   icon: NotifIcon;
@@ -105,7 +114,6 @@ export const notifications: {
 ];
 
 /* ---------------- Quick actions ---------------- */
-export type QuickIcon = "stethoscope" | "users" | "calendar" | "file";
 export const quickActions: { key: string; label: string; icon: QuickIcon }[] = [
   { key: "doctors", label: "Manage Doctors", icon: "stethoscope" },
   { key: "staff", label: "Manage Staff", icon: "users" },
@@ -122,7 +130,6 @@ export const systemHealth: { key: string; label: string; value: string; trend: n
 ];
 
 /* ---------------- Recent appointments ---------------- */
-export type ApptStatus = "Completed" | "In Progress" | "Upcoming" | "Cancelled";
 export const recentAppointments: {
   id: string;
   patient: string;
@@ -139,7 +146,6 @@ export const recentAppointments: {
 ];
 
 /* ---------------- Recent users ---------------- */
-export type UserStatus = "Active" | "Pending";
 export const recentUsers: {
   id: string;
   name: string;

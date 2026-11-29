@@ -2,12 +2,8 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import {
-  trendDays,
-  trendSeries,
-  departments,
-  departmentTotal,
-} from "@/lib/mock/admin";
+import { trendCeiling } from "@/lib/admin/overview";
+import { useAdminOverviewData } from "./AdminOverviewProvider";
 import { useComingSoon } from "./ComingSoon";
 
 /* ---------------- Line chart helpers ---------------- */
@@ -19,10 +15,9 @@ const PAD_T = 12;
 const PAD_B = 22;
 const PLOT_W = W - PAD_L - PAD_R;
 const PLOT_H = H - PAD_T - PAD_B;
-const MAX_Y = 100;
 
-const yFor = (v: number) => PAD_T + PLOT_H - (v / MAX_Y) * PLOT_H;
-const xFor = (i: number, n: number) => PAD_L + (i / (n - 1)) * PLOT_W;
+const xFor = (i: number, n: number) =>
+  n > 1 ? PAD_L + (i / (n - 1)) * PLOT_W : PAD_L + PLOT_W / 2;
 
 function smooth(pts: { x: number; y: number }[]) {
   if (pts.length < 2) return "";
@@ -43,9 +38,14 @@ function smooth(pts: { x: number; y: number }[]) {
 
 export function AppointmentsTrendCard() {
   const comingSoon = useComingSoon();
-  const [active, setActive] = useState(3); // Oct 17, matching the design's tooltip
+  const { trendDays, trendSeries } = useAdminOverviewData();
+  const [active, setActive] = useState(() =>
+    Math.max(0, Math.min(3, trendDays.length - 1)),
+  );
   const n = trendDays.length;
-  const yTicks = [0, 25, 50, 75, 100];
+  const maxY = trendCeiling(trendSeries);
+  const yFor = (value: number) => PAD_T + PLOT_H - (value / maxY) * PLOT_H;
+  const yTicks = Array.from({ length: 5 }, (_, index) => Math.round((maxY / 4) * index));
 
   const handleMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -54,7 +54,9 @@ export function AppointmentsTrendCard() {
     setActive(Math.max(0, Math.min(n - 1, idx)));
   };
 
-  const leftPct = (xFor(active, n) / W) * 100;
+  const defaultIndex = Math.max(0, Math.min(3, n - 1));
+  const safeActive = Math.max(0, Math.min(active, n - 1));
+  const leftPct = (xFor(safeActive, n) / W) * 100;
 
   return (
     <div className="min-w-0 rounded-2xl border border-line bg-surface p-4">
@@ -81,7 +83,7 @@ export function AppointmentsTrendCard() {
           role="img"
           aria-label="Appointments overview line chart for the last 7 days"
           onMouseMove={handleMove}
-          onMouseLeave={() => setActive(3)}
+          onMouseLeave={() => setActive(defaultIndex)}
         >
           {/* grid + y labels */}
           {yTicks.map((t) => (
@@ -122,8 +124,8 @@ export function AppointmentsTrendCard() {
 
           {/* active guideline */}
           <line
-            x1={xFor(active, n)}
-            x2={xFor(active, n)}
+            x1={xFor(safeActive, n)}
+            x2={xFor(safeActive, n)}
             y1={PAD_T}
             y2={PAD_T + PLOT_H}
             className="stroke-[#CBD5E1] dark:stroke-[#467063]"
@@ -142,7 +144,7 @@ export function AppointmentsTrendCard() {
                     key={i}
                     cx={p.x}
                     cy={p.y}
-                    r={i === active ? 3.4 : 2.2}
+                    r={i === safeActive ? 3.4 : 2.2}
                     className="fill-white dark:fill-[#1F4238]"
                     stroke={s.color}
                     strokeWidth="1.8"
@@ -158,13 +160,13 @@ export function AppointmentsTrendCard() {
           className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-line bg-surface-elevated px-2.5 py-1.5 shadow-pop"
           style={{ left: `${Math.min(84, Math.max(16, leftPct))}%` }}
         >
-          <p className="text-[11.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{trendDays[active]}, 2026</p>
+          <p className="text-[11.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{trendDays[safeActive]}</p>
           <div className="mt-1 space-y-0.5">
             {trendSeries.map((s) => (
               <div key={s.key} className="flex items-center gap-1 text-[10px] text-[#5B6B7C] dark:text-foreground-secondary">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.color }} />
                 {s.label}
-                <span className="ml-auto font-semibold text-[#0F2D4A] dark:text-foreground">{s.data[active]}</span>
+                <span className="ml-auto font-semibold text-[#0F2D4A] dark:text-foreground">{s.data[safeActive]}</span>
               </div>
             ))}
           </div>
@@ -191,6 +193,7 @@ const CIRC = 2 * Math.PI * R;
 
 export function DepartmentDonutCard() {
   const comingSoon = useComingSoon();
+  const { departments, departmentTotal } = useAdminOverviewData();
   let acc = 0;
   const segments = departments.map((d) => {
     const len = (d.percent / 100) * CIRC;
@@ -215,49 +218,60 @@ export function DepartmentDonutCard() {
         </button>
       </div>
 
-      <div className="mt-3 flex items-center gap-3">
-        <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
-          <svg
-            width={SIZE}
-            height={SIZE}
-            viewBox={`0 0 ${SIZE} ${SIZE}`}
-            role="img"
-            aria-label="Appointments by department donut chart"
-          >
-            <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}>
-              {segments.map((s) => (
-                <circle
-                  key={s.label}
-                  cx={SIZE / 2}
-                  cy={SIZE / 2}
-                  r={R}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth="20"
-                  strokeDasharray={`${Math.max(0, s.len - 1.5)} ${CIRC - Math.max(0, s.len - 1.5)}`}
-                  strokeDashoffset={-s.offset}
-                />
-              ))}
-            </g>
-          </svg>
-          <div className="absolute inset-0 grid place-content-center text-center">
-            <span className="text-[19px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
-              {departmentTotal}
-            </span>
-            <span className="mt-0.5 text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">Total</span>
-          </div>
+      {departments.length === 0 ? (
+        <div className="mt-3 grid place-items-center rounded-xl border border-dashed border-line px-4 py-10 text-center">
+          <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            No appointments today
+          </p>
+          <p className="mt-0.5 text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+            The distribution appears once appointments are booked.
+          </p>
         </div>
+      ) : (
+        <div className="mt-3 flex items-center gap-3">
+          <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
+            <svg
+              width={SIZE}
+              height={SIZE}
+              viewBox={`0 0 ${SIZE} ${SIZE}`}
+              role="img"
+              aria-label="Appointments by department donut chart"
+            >
+              <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}>
+                {segments.map((s) => (
+                  <circle
+                    key={s.label}
+                    cx={SIZE / 2}
+                    cy={SIZE / 2}
+                    r={R}
+                    fill="none"
+                    stroke={s.color}
+                    strokeWidth="20"
+                    strokeDasharray={`${Math.max(0, s.len - 1.5)} ${CIRC - Math.max(0, s.len - 1.5)}`}
+                    strokeDashoffset={-s.offset}
+                  />
+                ))}
+              </g>
+            </svg>
+            <div className="absolute inset-0 grid place-content-center text-center">
+              <span className="text-[19px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
+                {departmentTotal}
+              </span>
+              <span className="mt-0.5 text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">Total</span>
+            </div>
+          </div>
 
-        <ul className="min-w-0 flex-1 space-y-1">
-          {departments.map((d) => (
-            <li key={d.label} className="flex items-center gap-1.5 text-[12px]">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: d.color }} />
-              <span className="truncate text-[#5B6B7C] dark:text-foreground-secondary">{d.label}</span>
-              <span className="ml-auto font-semibold text-[#0F2D4A] dark:text-foreground">{d.percent}%</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+          <ul className="min-w-0 flex-1 space-y-1">
+            {departments.map((d) => (
+              <li key={d.label} className="flex items-center gap-1.5 text-[12px]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: d.color }} />
+                <span className="truncate text-[#5B6B7C] dark:text-foreground-secondary">{d.label}</span>
+                <span className="ml-auto font-semibold text-[#0F2D4A] dark:text-foreground">{d.percent}%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

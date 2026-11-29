@@ -26,13 +26,14 @@ import {
   type DoctorRanking,
   type OperationalActivity,
   type ServiceState,
-} from "@/lib/mock/aiMonitoring";
-import { Panel, RangeSelect, SimulatedNote } from "./ui";
+} from "@/lib/admin/aiMonitoring";
+import { Panel, PanelNote, RangeSelect } from "./ui";
 
 const SERVICE_STYLES: Record<ServiceState, string> = {
   operational: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
   degraded: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   unavailable: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
+  unknown: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
 };
 
 function HealthRow({
@@ -74,6 +75,9 @@ function HealthRow({
 }
 
 export function ProcessingHealthPanel({ health }: { health: AiServiceHealth }) {
+  const successRate =
+    health.successRate === null ? "No completed jobs" : `${health.successRate.toFixed(1)}%`;
+
   return (
     <Panel className="overflow-hidden">
       <div className="flex items-center justify-between gap-2 px-3.5 pb-1 pt-3.5">
@@ -95,17 +99,24 @@ export function ProcessingHealthPanel({ health }: { health: AiServiceHealth }) {
       </div>
 
       <div className="px-3.5 pb-1">
-        <HealthRow icon={Server} label="Processing Service" value={SERVICE_STATE_LABEL[health.state]} tone="green" />
+        <HealthRow
+          icon={Server}
+          label="Processing Service"
+          value={SERVICE_STATE_LABEL[health.state]}
+          tone={
+            health.state === "operational"
+              ? "green"
+              : health.state === "degraded" || health.state === "unavailable"
+                ? "red"
+                : "normal"
+          }
+        />
         <HealthRow
           icon={Timer}
           label="Average Processing Time"
           value={`${health.averageSeconds} seconds`}
         />
-        <HealthRow
-          icon={TrendingUp}
-          label="Success Rate"
-          value={`${health.successRate.toFixed(1)}%`}
-        />
+        <HealthRow icon={TrendingUp} label="Success Rate" value={successRate} />
         <HealthRow
           icon={TriangleAlert}
           label="Failed Jobs (Last 24h)"
@@ -125,9 +136,10 @@ export function ProcessingHealthPanel({ health }: { health: AiServiceHealth }) {
         />
       </div>
 
-      <SimulatedNote>
-        Simulated demo telemetry. Not connected to a live AI processing service.
-      </SimulatedNote>
+      <PanelNote>
+        Measured from AI processing jobs in the selected period. Queue length and the
+        24-hour failure count describe current state.
+      </PanelNote>
     </Panel>
   );
 }
@@ -206,7 +218,13 @@ export function RecentActivityPanel({
         </button>
       </div>
       <div className="mt-1.5">
-        <ActivityRows activities={activities.slice(0, 5)} />
+        {activities.length === 0 ? (
+          <p className="py-4 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+            No operational activity recorded yet.
+          </p>
+        ) : (
+          <ActivityRows activities={activities.slice(0, 5)} />
+        )}
       </div>
     </Panel>
   );
@@ -241,6 +259,11 @@ export function TopDoctorsPanel({
       </div>
 
       <ul className="space-y-2 px-3.5 pb-3 pt-1.5">
+        {top.length === 0 && (
+          <li className="py-4 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+            No AI-assisted reports in this period.
+          </li>
+        )}
         {top.map((entry, index) => (
           <li key={entry.doctor.id} className="flex items-center gap-1.5">
             <span className="w-3 shrink-0 text-[11.5px] font-semibold text-[#9AA9B8] dark:text-foreground-muted">
@@ -268,9 +291,9 @@ export function TopDoctorsPanel({
         ))}
       </ul>
 
-      <SimulatedNote>
+      <PanelNote>
         AI-assisted report activity only — an operational metric, not a clinical quality score.
-      </SimulatedNote>
+      </PanelNote>
     </Panel>
   );
 }

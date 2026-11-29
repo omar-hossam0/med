@@ -1,6 +1,9 @@
 /**
- * Typed demo data and types for the Departments Management module.
- * Frontend-only implementation with local reactive state.
+ * Seed data for the Departments module.
+ *
+ * Types, icon config and the stats helper now live in `@/lib/admin/departments`;
+ * the live page fetches from `/api/admin/departments` and no longer imports this
+ * fixture at runtime. `seedDepartments` remains for local experiments.
  */
 
 export type DepartmentStatus = "active" | "inactive";

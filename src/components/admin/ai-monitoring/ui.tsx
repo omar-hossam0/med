@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Info, Sparkles, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Info, Radio, type LucideIcon } from "lucide-react";
 import { Popover } from "@/components/ui/Popover";
 import { cn } from "@/lib/cn";
 import {
@@ -9,7 +9,7 @@ import {
   WORKFLOW_LABEL,
   type ProcessingStatus,
   type WorkflowStatus,
-} from "@/lib/mock/aiMonitoring";
+} from "@/lib/admin/aiMonitoring";
 
 export function Panel({
   children,
@@ -67,16 +67,16 @@ export function ProcessingBadge({ status }: { status: ProcessingStatus }) {
   );
 }
 
-export function DemoChip({ label = "Demo data" }: { label?: string }) {
+export function LiveChip({ label = "Live data" }: { label?: string }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-[#CFE9E5] dark:border-primary/30 bg-[#F1FBF9] dark:bg-primary/10 px-2 py-0.5 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#0A9189] dark:text-primary-dark">
-      <Sparkles size={9} />
+      <Radio size={9} />
       {label}
     </span>
   );
 }
 
-export function SimulatedNote({ children }: { children: ReactNode }) {
+export function PanelNote({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-1.5 border-t border-line/70 px-3.5 py-2 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
       <Info size={11} className="mt-px shrink-0" aria-hidden />

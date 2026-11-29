@@ -10,7 +10,8 @@ import {
   ArrowDown,
   type LucideIcon,
 } from "lucide-react";
-import { kpis, type KpiIcon, type KpiTone } from "@/lib/mock/admin";
+import { type KpiIcon, type KpiTone } from "@/lib/admin/overview";
+import { useAdminOverviewData } from "./AdminOverviewProvider";
 import { useComingSoon } from "./ComingSoon";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { cn } from "@/lib/cn";
@@ -33,6 +34,7 @@ const TONES: Record<KpiTone, { bg: string; fg: string }> = {
 
 export function AdminKpiRow() {
   const comingSoon = useComingSoon();
+  const { kpis } = useAdminOverviewData();
 
   return (
     <RevealOnScroll

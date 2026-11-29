@@ -7,12 +7,12 @@ import { modalMotion } from "@/components/transitions/stepper";
 import { useDepartments } from "./DepartmentsProvider";
 import { useUsers } from "@/components/admin/users/UsersProvider";
 import {
-  mergeMembers,
+  demoUserToMember,
   type DoctorMember,
   VERIFICATION_LABEL,
 } from "@/lib/mock/doctorsStaff";
 import { Avatar } from "@/components/admin/ui";
-import type { Department } from "@/lib/mock/departments";
+import type { Department } from "@/lib/admin/departments";
 import { cn } from "@/lib/cn";
 
 const VERIFICATION_BADGE_STYLE: Record<string, string> = {
@@ -34,14 +34,18 @@ export function ManageDoctorsModal({
 
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
 
-  // All doctors in Medora (strictly kind === "doctor", no staff or patients)
+  // Only doctors that exist in the database can be assigned: the endpoint
+  // rejects ids that are not real users holding the doctor role. The seed
+  // directory fixtures are therefore excluded from this picker.
   const allDoctors = useMemo(() => {
-    const members = mergeMembers(users);
-    return members.filter((m): m is DoctorMember => m.kind === "doctor");
+    return users
+      .map(demoUserToMember)
+      .filter((m): m is DoctorMember => m !== null && m.kind === "doctor");
   }, [users]);
 
   // Sync initial assignments
@@ -49,6 +53,7 @@ export function ManageDoctorsModal({
     if (department) {
       setSelectedIds([...department.assignedDoctorIds]);
       setSearch("");
+      setSaving(false);
       previousFocus.current = document.activeElement as HTMLElement | null;
 
       const onKeyDown = (e: KeyboardEvent) => {
@@ -78,9 +83,14 @@ export function ManageDoctorsModal({
     );
   };
 
-  const handleSave = () => {
-    updateDepartmentDoctors(department.id, selectedIds);
-    onClose();
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    const saved = await updateDepartmentDoctors(department.id, selectedIds);
+    setSaving(false);
+
+    // Stay open so the selection survives a rejected request.
+    if (saved) onClose();
   };
 
   // Filtered doctors list
@@ -242,7 +252,9 @@ export function ManageDoctorsModal({
 
             {filteredDoctors.length === 0 && (
               <div className="py-8 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
-                No doctors found matching &ldquo;{search}&rdquo;.
+                {allDoctors.length === 0
+                  ? "No doctor accounts are available yet. Create a doctor account first, then assign it here."
+                  : `No doctors found matching “${search}”.`}
               </div>
             )}
           </div>
@@ -252,16 +264,18 @@ export function ManageDoctorsModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+              disabled={saving}
+              className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
+              disabled={saving}
+              className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Update Doctors
+              {saving ? "Saving…" : "Update Doctors"}
             </button>
           </div>
         </motion.div>

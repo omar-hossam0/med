@@ -24,7 +24,7 @@ import {
 import {
   DEPARTMENT_ICON_CONFIGS,
   type DepartmentIconKey,
-} from "@/lib/mock/departments";
+} from "@/lib/admin/departments";
 import { cn } from "@/lib/cn";
 
 function VenusIcon({ size = 20, className }: { size?: number; className?: string }) {

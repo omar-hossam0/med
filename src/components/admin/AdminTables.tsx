@@ -1,12 +1,13 @@
 "use client";
 
 import { MoreHorizontal } from "lucide-react";
-import { recentAppointments, recentUsers } from "@/lib/mock/admin";
+import { useAdminOverviewData } from "./AdminOverviewProvider";
 import { Avatar, StatusPill } from "./ui";
 import { useComingSoon } from "./ComingSoon";
 
 export function RecentAppointmentsTable() {
   const comingSoon = useComingSoon();
+  const { recentAppointments } = useAdminOverviewData();
   return (
     <div className="min-w-0 rounded-2xl border border-line bg-white dark:bg-surface p-4">
       <div className="flex items-center justify-between">
@@ -36,6 +37,13 @@ export function RecentAppointmentsTable() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line/70">
+            {recentAppointments.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+                  No appointments have been recorded yet.
+                </td>
+              </tr>
+            )}
             {recentAppointments.map((a) => (
               <tr key={a.id} className="text-[12px]">
                 <td className="py-2 pr-2">
@@ -73,6 +81,7 @@ export function RecentAppointmentsTable() {
 
 export function RecentUsersTable() {
   const comingSoon = useComingSoon();
+  const { recentUsers } = useAdminOverviewData();
   return (
     <div className="min-w-0 rounded-2xl border border-line bg-white dark:bg-surface p-4">
       <div className="flex items-center justify-between">
@@ -102,6 +111,13 @@ export function RecentUsersTable() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line/70">
+            {recentUsers.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-8 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+                  No doctor or staff accounts have been created yet.
+                </td>
+              </tr>
+            )}
             {recentUsers.map((u) => (
               <tr key={u.id} className="text-[12px]">
                 <td className="py-2 pr-2">

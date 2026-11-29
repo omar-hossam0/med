@@ -1,10 +1,10 @@
 "use client";
 
 import { LockKeyhole } from "lucide-react";
-import type { OperationalActivity } from "@/lib/mock/aiMonitoring";
+import type { OperationalActivity } from "@/lib/admin/aiMonitoring";
 import { SideDrawer } from "./SideDrawer";
 import { ActivityRows } from "./MonitoringPanels";
-import { DemoChip } from "./ui";
+import { LiveChip } from "./ui";
 
 export function ActivityDrawer({
   open,
@@ -20,7 +20,7 @@ export function ActivityDrawer({
       open={open}
       onClose={onClose}
       title="Operational Activity"
-      subtitle="Nonclinical workflow events — demo feed"
+      subtitle="Nonclinical workflow events from the audit log"
       width={420}
       footer={
         <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-[#7A8B9C] dark:text-foreground-muted">
@@ -34,9 +34,15 @@ export function ActivityDrawer({
         <p className="text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
           {activities.length} recent workflow events
         </p>
-        <DemoChip label="Simulated feed" />
+        <LiveChip label="Live feed" />
       </div>
-      <ActivityRows activities={activities} />
+      {activities.length === 0 ? (
+        <p className="py-8 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+          No operational activity recorded yet.
+        </p>
+      ) : (
+        <ActivityRows activities={activities} />
+      )}
     </SideDrawer>
   );
 }

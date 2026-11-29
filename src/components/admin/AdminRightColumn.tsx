@@ -18,34 +18,23 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  today,
-  quote,
-  notifications,
-  quickActions,
-  systemHealth,
+  HEALTH_SUBLABELS,
   type NotifIcon,
   type QuickIcon,
   type KpiTone,
-} from "@/lib/mock/admin";
+} from "@/lib/admin/overview";
+import { useAdminOverviewData } from "./AdminOverviewProvider";
 import { Sparkline } from "./ui";
 import { useComingSoon } from "./ComingSoon";
 import { cn } from "@/lib/cn";
 
-/* ---------------- Date + quote ---------------- */
+/* ---------------- Date ---------------- */
 export function DateQuotePanel() {
+  const { today } = useAdminOverviewData();
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-white dark:bg-surface px-3.5 py-2.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary shadow-soft">
-        <Calendar size={14} className="text-[#0A9189] dark:text-primary-dark" />
-        {today}
-      </div>
-      <div className="relative overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#EEF3FF_0%,#F3F0FF_100%)] p-4 dark:bg-[linear-gradient(135deg,#1B3B50_0%,#24405A_100%)] dark:ring-1 dark:ring-border">
-        <span aria-hidden className="block text-[30px] font-bold leading-none text-[#8B9BF6] dark:text-[#A5B4FC]">
-          &ldquo;
-        </span>
-        <p className="mt-1 text-[12px] leading-relaxed text-[#3D4A63] dark:text-foreground-secondary">{quote}</p>
-        <span aria-hidden className="mt-2 block h-px w-8 bg-[#8B9BF6]/50 dark:bg-[#A5B4FC]/50" />
-      </div>
+    <div className="flex items-center gap-2 rounded-2xl border border-line bg-white dark:bg-surface px-3.5 py-2.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary shadow-soft">
+      <Calendar size={14} className="text-[#0A9189] dark:text-primary-dark" />
+      {today}
     </div>
   );
 }
@@ -67,6 +56,7 @@ const TONES: Record<KpiTone, { bg: string; fg: string }> = {
 
 export function NotificationsPanel() {
   const comingSoon = useComingSoon();
+  const { notifications } = useAdminOverviewData();
   return (
     <div className="rounded-2xl border border-line bg-white dark:bg-surface p-4">
       <div className="flex items-center justify-between">
@@ -79,32 +69,38 @@ export function NotificationsPanel() {
           See All
         </button>
       </div>
-      <ul className="mt-2.5 space-y-2.5">
-        {notifications.map((n) => {
-          const Icon = NOTIF_ICONS[n.icon];
-          const tone = TONES[n.tone];
-          return (
-            <li key={n.id}>
-              <button
-                type="button"
-                onClick={() => comingSoon("Notification details")}
-                className="flex w-full items-center gap-2.5 rounded-lg text-left transition hover:bg-surface-subtle"
-              >
-                <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", tone.bg, tone.fg)}>
-                  <Icon size={14} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
-                    {n.text}
+      {notifications.length === 0 ? (
+        <p className="mt-3 rounded-lg border border-dashed border-line px-3 py-6 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+          No operational events have been recorded yet.
+        </p>
+      ) : (
+        <ul className="mt-2.5 space-y-2.5">
+          {notifications.map((n) => {
+            const Icon = NOTIF_ICONS[n.icon];
+            const tone = TONES[n.tone];
+            return (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  onClick={() => comingSoon("Notification details")}
+                  className="flex w-full items-center gap-2.5 rounded-lg text-left transition hover:bg-surface-subtle"
+                >
+                  <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", tone.bg, tone.fg)}>
+                    <Icon size={14} />
                   </span>
-                  <span className="block text-[11.5px] text-ink-muted">{n.time}</span>
-                </span>
-                <ChevronRight size={13} className="shrink-0 text-ink-muted" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
+                      {n.text}
+                    </span>
+                    <span className="block text-[11.5px] text-ink-muted">{n.time}</span>
+                  </span>
+                  <ChevronRight size={13} className="shrink-0 text-ink-muted" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -119,6 +115,7 @@ const QUICK_ICONS: Record<QuickIcon, LucideIcon> = {
 
 export function QuickActionsPanel() {
   const comingSoon = useComingSoon();
+  const { quickActions } = useAdminOverviewData();
   return (
     <div className="rounded-2xl border border-line bg-white dark:bg-surface p-4">
       <h3 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Quick Actions</h3>
@@ -157,14 +154,11 @@ const HEALTH_ICONS: Record<string, LucideIcon> = {
 
 export function SystemHealthPanel() {
   const comingSoon = useComingSoon();
+  const { systemHealth } = useAdminOverviewData();
   return (
     <div className="rounded-2xl border border-line bg-white dark:bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">System Health</h3>
-        <span className="flex items-center gap-1 text-[10px] font-medium text-[#1E9E56] dark:text-[#A7F3D0]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#1E9E56]" />
-          All Systems Operational
-        </span>
       </div>
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         {systemHealth.map((s) => {
@@ -183,7 +177,7 @@ export function SystemHealthPanel() {
                 <span className="text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">{s.label}</span>
               </div>
               <p className="mt-1 text-[13.5px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">{s.value}</p>
-              <p className="text-[10px] text-ink-muted">Uptime</p>
+              <p className="text-[10px] text-ink-muted">{HEALTH_SUBLABELS[s.key] ?? "Measured"}</p>
               <div className="mt-1">
                 <Sparkline points={s.trend} color="#1E9E56" width={72} height={14} />
               </div>

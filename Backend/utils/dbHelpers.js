@@ -119,7 +119,16 @@ function mapDbError(err) {
       if (constraint.includes("reference_document_versions")) {
         return httpError(409, "dependency_conflict", "That storage key or version label is already registered.");
       }
-      return httpError(409, "slot_taken", "This record conflicts with an existing one.");
+      if (constraint.includes("departments_name_key")) {
+        return httpError(409, "department_exists", "A department with this name already exists.");
+      }
+      if (constraint.includes("departments_slug_key")) {
+        return httpError(409, "department_exists", "A department with this slug already exists.");
+      }
+      if (constraint.includes("uq_department_services_name")) {
+        return httpError(409, "department_service_exists", "That service is already listed for this department.");
+      }
+      return httpError(409, "conflict", "This record conflicts with an existing one.");
     }
     case "23503":
       return httpError(409, "dependency_conflict", "A referenced record does not exist or is still in use.");

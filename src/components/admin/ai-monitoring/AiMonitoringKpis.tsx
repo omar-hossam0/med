@@ -15,7 +15,7 @@ import {
   SERVICE_STATE_LABEL,
   type AiSummary,
   type ServiceState,
-} from "@/lib/mock/aiMonitoring";
+} from "@/lib/admin/aiMonitoring";
 
 type Tone = "green" | "blue" | "violet" | "rose";
 
@@ -30,6 +30,7 @@ const SERVICE_STYLES: Record<ServiceState, string> = {
   operational: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
   degraded: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   unavailable: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
+  unknown: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
 };
 
 function change(current: number, previous: number) {

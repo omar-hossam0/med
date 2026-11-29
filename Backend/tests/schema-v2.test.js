@@ -88,6 +88,7 @@ const EXPECTED_TABLES = [
   "consultation_consents",
   "consultation_recordings",
   "consultations",
+  "department_services",
   "departments",
   "doctor_availability",
   "doctor_profiles",
@@ -146,14 +147,14 @@ async function checkSchema(client) {
   `);
   const tables = tableRows.map((r) => r.table_name);
 
-  expectEqual("physical base table count", tables.length, 42);
+  expectEqual("physical base table count", tables.length, 43);
 
   const missing = EXPECTED_TABLES.filter((t) => !tables.includes(t));
   const extra = tables.filter((t) => !EXPECTED_TABLES.includes(t));
   if (missing.length === 0 && extra.length === 0) {
-    ok("table inventory matches the 42-table target exactly");
+    ok("table inventory matches the 43-table target exactly");
   } else {
-    fail("table inventory matches the 42-table target exactly",
+    fail("table inventory matches the 43-table target exactly",
       `missing: ${missing.join(",") || "none"}; unexpected: ${extra.join(",") || "none"}`);
   }
 
@@ -168,11 +169,11 @@ async function checkSchema(client) {
   const { rows: history } = await client.query(
     "SELECT version FROM schema_migrations ORDER BY version"
   );
-  expectEqual("applied migration count", history.length, 13);
+  expectEqual("applied migration count", history.length, 14);
   expectEqual(
     "migration versions",
     history.map((r) => r.version).join(","),
-    "001,002,003,004,005,006,007,008,009,010,011,012,013"
+    "001,002,003,004,005,006,007,008,009,010,011,012,013,014"
   );
 
   const { rows: unvalidated } = await client.query(`

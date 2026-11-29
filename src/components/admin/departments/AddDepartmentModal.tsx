@@ -9,7 +9,7 @@ import {
   SELECTABLE_ICONS,
 } from "./DepartmentIcon";
 import { useDepartments } from "./DepartmentsProvider";
-import type { DepartmentIconKey } from "@/lib/mock/departments";
+import type { DepartmentIconKey } from "@/lib/admin/departments";
 import { cn } from "@/lib/cn";
 
 export function AddDepartmentModal({
@@ -27,6 +27,7 @@ export function AddDepartmentModal({
   const [selectedIcon, setSelectedIcon] = useState<DepartmentIconKey>("heart");
   const [showAllIcons, setShowAllIcons] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; description?: string }>({});
+  const [saving, setSaving] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -39,6 +40,7 @@ export function AddDepartmentModal({
       setSelectedIcon("heart");
       setShowAllIcons(false);
       setErrors({});
+      setSaving(false);
       previousFocus.current = document.activeElement as HTMLElement | null;
 
       const t = window.setTimeout(() => {
@@ -65,8 +67,10 @@ export function AddDepartmentModal({
     }
   }, [open, onClose]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+
     const newErrors: { name?: string; description?: string } = {};
 
     const cleanName = name.trim();
@@ -94,14 +98,17 @@ export function AddDepartmentModal({
       return;
     }
 
-    createDepartment({
+    setSaving(true);
+    const created = await createDepartment({
       name: cleanName,
       description: cleanDesc,
       icon: selectedIcon,
       status: "active",
     });
+    setSaving(false);
 
-    onClose();
+    // Stay open so the entered values survive a rejected request.
+    if (created) onClose();
   };
 
   const visibleIcons = showAllIcons
@@ -283,15 +290,17 @@ export function AddDepartmentModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+                  disabled={saving}
+                  className="h-9 rounded-xl border border-line px-4 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
+                  disabled={saving}
+                  className="h-9 rounded-xl bg-[#0A9189] dark:bg-primary px-5 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_4px_12px_rgba(10,145,137,0.25)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Create Department
+                  {saving ? "Creating…" : "Create Department"}
                 </button>
               </div>
             </form>

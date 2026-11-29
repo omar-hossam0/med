@@ -5,11 +5,12 @@ import { motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, LockKeyhole } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { tabMotion } from "@/components/transitions/tabs";
+import { adminExtraApi } from "@/lib/api/adminExtra";
 import {
   formatDateTime,
-  getReportEvents,
   type AiReport,
-} from "@/lib/mock/aiMonitoring";
+  type ReportEvent,
+} from "@/lib/admin/aiMonitoring";
 import { SideDrawer } from "./SideDrawer";
 import { ProcessingBadge, WorkflowBadge } from "./ui";
 
@@ -53,12 +54,37 @@ export function ReportDetailsDrawer({
 }) {
   const reduce = useReducedMotion();
   const [tab, setTab] = useState<DrawerTab>(initialTab);
+  const [events, setEvents] = useState<ReportEvent[]>([]);
+  const [eventsStatus, setEventsStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
 
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab, report?.id]);
 
-  const events = report ? getReportEvents(report) : [];
+  const reportId = report?.id ?? null;
+
+  useEffect(() => {
+    if (!open || !reportId) return;
+    let cancelled = false;
+    setEventsStatus("loading");
+    adminExtraApi.getAiReportEvents(reportId).then(
+      (response) => {
+        if (cancelled) return;
+        setEvents(response.events);
+        setEventsStatus("ready");
+      },
+      () => {
+        if (cancelled) return;
+        setEvents([]);
+        setEventsStatus("error");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, reportId]);
 
   return (
     <SideDrawer
@@ -192,6 +218,16 @@ export function ReportDetailsDrawer({
                   accent={report.failureCategory ? "red" : undefined}
                 />
               </dl>
+            ) : eventsStatus === "loading" ? (
+              <p className="py-6 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+                Loading the event timeline…
+              </p>
+            ) : events.length === 0 ? (
+              <p className="py-6 text-center text-[12px] text-[#7A8B9C] dark:text-foreground-muted">
+                {eventsStatus === "error"
+                  ? "The event timeline could not be loaded."
+                  : "No processing events recorded for this job."}
+              </p>
             ) : (
               <ol className="relative ml-1 space-y-3 border-l border-line pl-4">
                 {events.map((event) => {

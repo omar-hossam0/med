@@ -6,7 +6,7 @@ import { Users, CalendarDays, MoreHorizontal } from "lucide-react";
 import { DepartmentIcon } from "./DepartmentIcon";
 import { DepartmentActionsMenu } from "./DepartmentActionsMenu";
 import { useDepartments } from "./DepartmentsProvider";
-import type { Department } from "@/lib/mock/departments";
+import type { Department } from "@/lib/admin/departments";
 import { cn } from "@/lib/cn";
 
 export function DepartmentCard({ department }: { department: Department }) {
