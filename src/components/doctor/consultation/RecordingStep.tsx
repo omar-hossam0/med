@@ -1,42 +1,34 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   CalendarDays,
+  Check,
   FileText,
   Heart,
   Loader2,
   Mic,
   Pause,
   Play,
-  RotateCcw,
   Square,
 } from "lucide-react";
-import { formatPortalDate, type PortalPatient } from "@/lib/mock/doctorPortal";
-import { getPatientRecord } from "@/lib/mock/doctorPatients";
+import { useAudioRecorder } from "@/lib/audio/useAudioRecorder";
 import type { ConsultationState } from "@/lib/consultation/model";
+import { AudioWaveform } from "./AudioWaveform";
 import {
   ActionBar,
   Chip,
-  DangerButton,
-  DemoNote,
+  InfoNote,
+  Notice,
   OutlineButton,
   PrimaryButton,
   SecondaryButton,
+  DangerButton,
   StepCard,
   StepHeading,
 } from "./ui";
-import { cn } from "@/lib/cn";
-
-const BARS = 72;
-
-/** Deterministic bar heights so the waveform looks the same on every render. */
-const HEIGHTS = Array.from({ length: BARS }, (_, index) => {
-  const wave = Math.sin(index / 3.1) * 0.5 + Math.sin(index / 1.7) * 0.3 + Math.sin(index / 7) * 0.2;
-  return Math.round(10 + Math.abs(wave) * 30);
-});
 
 export function formatDuration(seconds: number) {
   const h = Math.floor(seconds / 3600);
@@ -45,65 +37,100 @@ export function formatDuration(seconds: number) {
   return [h, m, s].map((value) => String(value).padStart(2, "0")).join(":");
 }
 
+function ageFrom(dateOfBirth: string | null): number | null {
+  if (!dateOfBirth) return null;
+  const [year, month, day] = dateOfBirth.slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - year;
+  if (
+    now.getUTCMonth() + 1 < month ||
+    (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)
+  ) {
+    age -= 1;
+  }
+  return age >= 0 && age <= 130 ? age : null;
+}
+
 /**
  * Screen 03 — Audio Recording.
  *
- * No microphone is opened in this phase: the waveform and timer are labelled
- * demo pacing, and the transcript is generated from fixtures after "processing".
+ * The microphone is real: `useAudioRecorder` opens it, the waveform is driven
+ * by measured RMS, and stopping produces an in-memory blob. The backend stores
+ * metadata only — there is no upload endpoint and no storage provider — so the
+ * screen says exactly that and never implies the audio was saved.
  */
 export function RecordingStep({
   state,
-  patient,
-  onStart,
-  onPause,
-  onResume,
-  onStop,
-  onRetry,
+  busy,
+  actionError,
+  onRegister,
   onContinue,
   onBack,
-  onNotes,
   onViewProfile,
 }: {
   state: ConsultationState;
-  patient: PortalPatient;
-  onStart: () => void;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => void;
-  onRetry: () => void;
+  busy: string | null;
+  actionError: string | null;
+  onRegister: (metadata: {
+    storageProvider: string;
+    storageKey: string;
+    mimeType: string;
+    sizeBytes?: number;
+    durationSeconds?: number;
+    recordedStartedAt?: string;
+    recordedEndedAt?: string;
+  }) => Promise<boolean>;
   onContinue: () => void;
   onBack: () => void;
-  onNotes: (value: string) => void;
   onViewProfile: () => void;
 }) {
-  const { recording } = state;
-  const record = getPatientRecord(patient.id);
-  const active = recording.status === "recording";
-  const paused = recording.status === "paused";
-  const processing = recording.status === "processing";
-  const stopped = recording.status === "stopped";
+  const recorder = useAudioRecorder();
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
-  // Transcription finishing moves the doctor on, as the workflow describes.
-  const navigated = useRef(false);
+  const registered = state.recording.status === "registered";
+  const active = recorder.status === "recording";
+  const paused = recorder.status === "paused";
+  const stopped = recorder.status === "stopped";
+  const requesting = recorder.status === "requesting";
+  const blocked = ["denied", "unavailable", "unsupported", "error"].includes(
+    recorder.status,
+  );
+  const age = ageFrom(state.patient.dateOfBirth);
+
   useEffect(() => {
-    if (stopped && !navigated.current) {
-      navigated.current = true;
-      onContinue();
-    }
-  }, [stopped, onContinue]);
+    if (active && !startedAt) setStartedAt(new Date().toISOString());
+  }, [active, startedAt]);
 
-  if (processing) {
+  const save = async () => {
+    const ok = await onRegister({
+      storageProvider: "browser_memory",
+      storageKey: `local:${state.consultationId}:${Date.now()}`,
+      mimeType: recorder.mimeType ?? "audio/webm",
+      sizeBytes: recorder.blob?.size,
+      durationSeconds: Math.max(1, recorder.seconds),
+      recordedStartedAt: startedAt ?? undefined,
+      recordedEndedAt: new Date().toISOString(),
+    });
+    if (ok) setSaved(true);
+  };
+
+  if (!state.consent.audio) {
     return (
       <StepCard className="p-6 sm:p-10">
         <div className="mx-auto flex max-w-[420px] flex-col items-center text-center">
-          <span className="relative grid h-[76px] w-[76px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-[#F4F8F5]">
+          <span className="relative grid h-[76px] w-[76px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
             <span className="absolute inset-0 animate-pulseRing rounded-full border border-[#0A9189] dark:border-primary/30" />
             <Loader2 size={30} aria-hidden className="animate-spin" />
           </span>
-          <h2 className="mt-4 text-[16px] font-bold text-foreground">Transcribing audio…</h2>
+          <h2 className="mt-4 text-[16px] font-bold text-foreground">
+            Transcribing audio…
+          </h2>
           <p className="mt-1.5 text-[12px] leading-relaxed text-foreground-secondary">
-            The recording is being converted into a draft transcript. This usually takes a few
-            seconds — the result still needs your review and approval.
+            The recording is being converted into a draft transcript. This
+            usually takes a few seconds — the result still needs your review and
+            approval.
           </p>
           <div className="mt-4 flex items-center gap-1.5">
             {[0, 1, 2].map((index) => (
@@ -115,7 +142,8 @@ export function RecordingStep({
             ))}
           </div>
           <DemoNote>
-            Demo: transcription is simulated from fixture data. No speech-to-text engine is called.
+            Demo: transcription is simulated from fixture data. No
+            speech-to-text engine is called.
           </DemoNote>
           <button
             type="button"
@@ -125,6 +153,15 @@ export function RecordingStep({
             Stuck? Retry transcription
           </button>
         </div>
+        <ActionBar className="mt-4">
+          <OutlineButton onClick={onBack} className="mr-auto">
+            <ArrowLeft size={13} aria-hidden />
+            Back to consent
+          </OutlineButton>
+          <PrimaryButton onClick={onContinue} arrow>
+            Author transcript
+          </PrimaryButton>
+        </ActionBar>
       </StepCard>
     );
   }
@@ -135,15 +172,21 @@ export function RecordingStep({
         <div className="px-4 pt-4 sm:px-5">
           <StepHeading
             title="Consultation Recording"
+            description="Audio is captured in this browser tab. Only metadata is saved to the consultation; the audio itself is not uploaded."
             badge={
               active ? (
                 <Chip tone="red" dot>
                   Live
                 </Chip>
-              ) : stopped ? (
-                <Chip tone="green">Completed</Chip>
+              ) : registered || saved ? (
+                <Chip tone="green">
+                  <Check size={9} strokeWidth={3} aria-hidden />
+                  Metadata saved
+                </Chip>
               ) : paused ? (
                 <Chip tone="amber">Paused</Chip>
+              ) : stopped ? (
+                <Chip tone="amber">Not saved</Chip>
               ) : (
                 <Chip tone="gray">Ready</Chip>
               )
@@ -152,111 +195,140 @@ export function RecordingStep({
         </div>
 
         <div className="px-4 pb-4 pt-3.5 sm:px-5">
-          <div
-            className={cn(
-              "rounded-2xl bg-[#F2FBF9] dark:bg-surface-muted/50 dark:bg-primary dark:bg-primary/10 px-4 py-4 transition-colors duration-200",
-              active && "cw-wave-active",
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 text-[12.5px] font-semibold",
-                  active ? "text-[#E5484D] dark:text-[#FFC9D1]" : paused ? "text-[#C77A0A] dark:text-[#FCD34D]" : "text-primary",
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    active ? "animate-pulse bg-[#E5484D]" : paused ? "bg-[#C77A0A]" : "bg-primary",
-                  )}
-                />
-                {active ? "Recording…" : paused ? "Paused" : stopped ? "Recording complete" : "Ready to record"}
-              </span>
-              <span className="text-[12px] text-foreground-muted">
-                {active || paused ? "Demo pacing — no microphone is captured" : "Consent recorded"}
-              </span>
-            </div>
+          {registered ? (
+            <Notice tone="teal" title="Recording metadata is stored">
+              {state.recording.seconds > 0
+                ? `${formatDuration(state.recording.seconds)} · `
+                : ""}
+              {state.recording.mimeType ?? "audio"} · registered{" "}
+              {state.recording.createdAt
+                ? new Date(state.recording.createdAt).toLocaleString()
+                : "just now"}
+              . The audio file itself is not stored by this system.
+            </Notice>
+          ) : (
+            <>
+              <div className="rounded-2xl bg-[#F2FBF9] px-4 py-4 dark:bg-primary/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={
+                      active
+                        ? "inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#E5484D] dark:text-[#FFC9D1]"
+                        : paused
+                          ? "inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#C77A0A] dark:text-[#FCD34D]"
+                          : "inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-primary"
+                    }
+                  >
+                    <span
+                      aria-hidden
+                      className={
+                        active
+                          ? "h-2 w-2 animate-pulse rounded-full bg-[#E5484D]"
+                          : paused
+                            ? "h-2 w-2 rounded-full bg-[#C77A0A]"
+                            : "h-2 w-2 rounded-full bg-primary"
+                      }
+                    />
+                    {active
+                      ? "Recording…"
+                      : paused
+                        ? "Paused"
+                        : stopped
+                          ? "Stopped — not saved"
+                          : "Ready to record"}
+                  </span>
+                  <span className="text-[12px] text-foreground-muted">
+                    {recorder.deviceLabel ??
+                      (requesting
+                        ? "Requesting microphone…"
+                        : "Microphone not opened")}
+                  </span>
+                </div>
 
-            <div className="mt-3 flex h-[64px] items-center justify-center gap-[3px]" aria-hidden>
-              {HEIGHTS.map((height, index) => (
-                <span
-                  key={index}
-                  className="cw-wave-bar w-[3px] shrink-0 rounded-full bg-[#0A9189] dark:bg-primary-dark"
-                  style={{
-                    height,
-                    opacity: active ? 0.9 : paused ? 0.45 : 0.28,
-                    animationDelay: `${(index % 12) * 70}ms`,
-                    animationDuration: `${900 + (index % 5) * 120}ms`,
-                  }}
-                />
-              ))}
-            </div>
+                <AudioWaveform levelsRef={recorder.levelsRef} active={active} />
 
-            <p className="mt-3 text-center text-[19px] font-bold tabular-nums tracking-[0.04em] text-foreground">
-              {formatDuration(recording.seconds)}
-            </p>
-          </div>
+                <p className="mt-3 text-center text-[19px] font-bold tabular-nums tracking-[0.04em] text-foreground">
+                  {formatDuration(recorder.seconds)}
+                </p>
+              </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-            {recording.status === "idle" || recording.status === "stopped" ? (
-              <PrimaryButton onClick={onStart} size="lg">
-                <Mic size={14} aria-hidden />
-                {stopped ? "Record again" : "Start Recording"}
-              </PrimaryButton>
-            ) : null}
-            {active ? (
-              <SecondaryButton onClick={onPause} size="lg">
-                <Pause size={14} aria-hidden />
-                Pause
-              </SecondaryButton>
-            ) : null}
-            {paused ? (
-              <SecondaryButton onClick={onResume} size="lg">
-                <Play size={14} aria-hidden />
-                Resume
-              </SecondaryButton>
-            ) : null}
-            {active || paused ? (
-              <DangerButton onClick={onStop} size="lg">
-                <Square size={13} aria-hidden />
-                Stop
-              </DangerButton>
-            ) : null}
-            {stopped ? (
-              <OutlineButton onClick={onContinue} size="lg">
-                <FileText size={13} aria-hidden />
-                Review transcript
-              </OutlineButton>
-            ) : null}
-          </div>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                {recorder.status === "idle" || stopped ? (
+                  <PrimaryButton
+                    onClick={() => void recorder.start()}
+                    size="lg"
+                    disabled={requesting}
+                  >
+                    {requesting ? (
+                      <Loader2 size={14} className="animate-spin" aria-hidden />
+                    ) : (
+                      <Mic size={14} aria-hidden />
+                    )}
+                    {stopped ? "Record again" : "Start Recording"}
+                  </PrimaryButton>
+                ) : null}
+                {active ? (
+                  <SecondaryButton onClick={recorder.pause} size="lg">
+                    <Pause size={14} aria-hidden />
+                    Pause
+                  </SecondaryButton>
+                ) : null}
+                {paused ? (
+                  <SecondaryButton onClick={recorder.resume} size="lg">
+                    <Play size={14} aria-hidden />
+                    Resume
+                  </SecondaryButton>
+                ) : null}
+                {active || paused ? (
+                  <DangerButton onClick={recorder.stop} size="lg">
+                    <Square size={13} aria-hidden />
+                    Stop
+                  </DangerButton>
+                ) : null}
+                {stopped ? (
+                  <PrimaryButton
+                    onClick={() => void save()}
+                    disabled={busy === "recording"}
+                    size="lg"
+                  >
+                    {busy === "recording"
+                      ? "Saving…"
+                      : "Save recording metadata"}
+                  </PrimaryButton>
+                ) : null}
+              </div>
 
-          {recording.status === "idle" ? (
-            <p className="mt-3 text-center text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
-              Keep the microphone within reach and confirm the patient is comfortable before starting.
-            </p>
-          ) : null}
-        </div>
+              {recorder.error ? (
+                <div className="mt-3">
+                  <Notice tone="red" title={recorder.error.title}>
+                    {recorder.error.detail}
+                  </Notice>
+                </div>
+              ) : null}
 
-        <div className="border-t border-border px-4 py-3 sm:px-5">
-          <label
-            htmlFor="consultation-notes"
-            className="text-[12px] font-semibold uppercase tracking-[0.06em] text-foreground-muted"
-          >
-            Clinical notes (optional)
-          </label>
-          <textarea
-            id="consultation-notes"
-            value={state.notes}
-            onChange={(event) => onNotes(event.target.value)}
-            rows={2}
-            placeholder="Jot down anything you want to remember. Notes stay separate from the generated transcript."
-            className="mt-1.5 w-full resize-y rounded-xl border border-border bg-input-background px-3 py-2 text-[12px] leading-relaxed text-foreground outline-none transition placeholder:text-foreground-muted focus:border-primary focus:ring-2 focus:ring-primary/15"
-          />
-          <p className="mt-1.5 text-[11.5px] text-foreground-muted">
-            Manual notes are not approved clinical reports and are not sent to the AI.
-          </p>
+              {blocked ? (
+                <p className="mt-2 text-center text-[12px] text-foreground-muted">
+                  You can still author the transcript manually.
+                </p>
+              ) : null}
+
+              {actionError ? (
+                <div className="mt-3">
+                  <Notice tone="red" title="Metadata was not saved">
+                    {actionError}
+                  </Notice>
+                </div>
+              ) : null}
+
+              <div className="mt-3">
+                <InfoNote>
+                  Audio never leaves this tab. Saving registers provider, MIME
+                  type, size and duration so the consultation records that a
+                  recording exists; the file is discarded on reload.
+                </InfoNote>
+              </div>
+            </>
+          )}
         </div>
 
         <ActionBar className="mt-auto">
@@ -264,7 +336,7 @@ export function RecordingStep({
             <ArrowLeft size={13} aria-hidden />
             Back to consent
           </OutlineButton>
-          <PrimaryButton onClick={onContinue} disabled={!stopped} arrow>
+          <PrimaryButton onClick={onContinue} disabled={active || paused} arrow>
             Continue to Transcript
           </PrimaryButton>
         </ActionBar>
@@ -272,7 +344,9 @@ export function RecordingStep({
 
       <StepCard className="h-fit p-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-[13.5px] font-bold text-foreground">Patient Snapshot</h3>
+          <h3 className="text-[13.5px] font-bold text-foreground">
+            Patient Snapshot
+          </h3>
           <button
             type="button"
             onClick={onViewProfile}
@@ -285,41 +359,38 @@ export function RecordingStep({
         <ul className="mt-3 space-y-3">
           <SnapshotRow
             icon={Heart}
-            label="Conditions"
-            value={patient.conditions.join(", ") || "None recorded"}
+            label="Patient"
+            value={`${state.patientName}${age !== null ? ` · ${age}y` : ""}${
+              state.patient.gender ? ` · ${state.patient.gender}` : ""
+            }`}
           />
           <SnapshotRow
             icon={AlertTriangle}
-            label="Allergies"
-            value={patient.allergies.join(", ") || "None recorded"}
-          />
-          <SnapshotRow
-            icon={FileText}
-            label="Current Medications"
-            value={patient.medications.join("; ") || "None recorded"}
+            label="Active allergies"
+            value={state.patient.allergies.join(", ") || "None recorded"}
           />
           <SnapshotRow
             icon={CalendarDays}
-            label="Last Visit"
-            value={record?.lastVisit ? formatPortalDate(record.lastVisit) : "—"}
+            label="Visit reason"
+            value={state.reason}
+          />
+          <SnapshotRow
+            icon={FileText}
+            label="Transcript"
+            value={
+              state.transcript.id
+                ? `v${state.transcript.version} · ${state.transcript.status}`
+                : "Not created"
+            }
           />
         </ul>
 
-        <div className="mt-3 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted/50 dark:bg-surface-elevated/30 px-3 py-2">
+        <div className="mt-3 rounded-xl bg-[#F7FCFB] px-3 py-2 dark:bg-surface-elevated/30">
           <p className="text-[11.5px] leading-relaxed text-foreground-muted">
-            Read-only snapshot from the patient record. Opening the full profile does not change this
-            consultation.
+            Read-only snapshot from the consultation record. Opening the full
+            profile does not change this consultation.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-foreground-muted transition hover:text-foreground-secondary"
-        >
-          <RotateCcw size={9} aria-hidden />
-          Reset demo transcription
-        </button>
       </StepCard>
     </div>
   );
@@ -336,12 +407,16 @@ function SnapshotRow({
 }) {
   return (
     <li className="flex items-start gap-2.5">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-[#F4F8F5]">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
         <Icon size={13} aria-hidden />
       </span>
       <span className="min-w-0">
-        <span className="block text-[12px] font-semibold text-foreground">{label}</span>
-        <span className="mt-0.5 block text-[12px] leading-snug text-foreground-secondary">{value}</span>
+        <span className="block text-[12px] font-semibold text-foreground">
+          {label}
+        </span>
+        <span className="mt-0.5 block text-[12px] leading-snug text-foreground-secondary">
+          {value}
+        </span>
       </span>
     </li>
   );

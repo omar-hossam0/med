@@ -46,6 +46,10 @@ export type PortalAppointment = {
   reason: string;
   location: string;
   status: DoctorAppointmentStatus;
+  /** Present on the dashboard payload; used by the consultation workspace. */
+  patientName?: string;
+  patientReference?: string;
+  consultationId?: string | null;
 };
 
 export type PendingTask = {

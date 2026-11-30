@@ -32,7 +32,7 @@ import { useConsultationWorkflow } from "@/components/doctor/consultation/Consul
 import { DoctorCard } from "@/components/doctor/overview/OverviewSections";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { formatPortalDate } from "@/lib/mock/doctorPortal";
-import { resumeStep } from "@/lib/consultation/model";
+import { resumeStep } from "@/lib/consultation/server";
 import { PATIENT_TABS, patientTabUrl, resolveTab } from "@/lib/doctor/navigation";
 import {
   getPatientFollowUps,

@@ -115,6 +115,9 @@ export function toPortalAppointment(row: ApiTodayAppointment): PortalAppointment
     reason: row.reason ?? "Consultation",
     location: row.location ?? "",
     status: toUiStatus(row.status),
+    patientName: row.patientName,
+    patientReference: row.patientReference,
+    consultationId: row.consultationId,
   };
 }
 

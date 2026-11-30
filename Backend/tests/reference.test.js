@@ -44,7 +44,14 @@ describe("Reference knowledge / OCR / RAG (DB)", { skip: !DB_ENABLED }, () => {
       await pool.query(`DELETE FROM rag_queries WHERE question LIKE 'Fixture%'`);
       await pool.query(`DELETE FROM reference_chunks WHERE document_version_id IN (SELECT id FROM reference_document_versions WHERE document_id = $1)`, [documentId]);
       // Clear the reverse extraction link before removing the execution row.
-      await pool.query(`UPDATE reference_document_versions SET extraction_execution_id = NULL WHERE document_id = $1`, [documentId]);
+      // `normalized_text` must be cleared in the same statement: the table's
+      // CHECK requires extracted text to name its producing execution.
+      await pool.query(
+        `UPDATE reference_document_versions
+            SET extraction_execution_id = NULL, normalized_text = NULL
+          WHERE document_id = $1`,
+        [documentId]
+      );
       await pool.query(`DELETE FROM agent_executions WHERE reference_document_version_id IN (SELECT id FROM reference_document_versions WHERE document_id = $1)`, [documentId]);
       await pool.query(`DELETE FROM reference_document_versions WHERE document_id = $1`, [documentId]);
       await pool.query(`DELETE FROM reference_documents WHERE id = $1`, [documentId]);

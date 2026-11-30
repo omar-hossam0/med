@@ -1,183 +1,19 @@
 /**
- * Shared, typed selectors over the existing in-browser consultation state.
+ * Shared, typed selectors over the consultation snapshots the provider has
+ * loaded.
  *
  * These are read-only views. They deliberately do not create a second clinical
- * state machine: every queue, count and patient-history view reads the same
- * ConsultationState objects held by ConsultationWorkflowProvider.
+ * state machine: every follow-up and report row reads the same server-derived
+ * `ConsultationState` objects the consultation workspace renders.
  */
 
-import {
-  STEPS,
-  resumeStep,
-  type ConsultationState,
-  type ReportKey,
-  type StepKey,
-} from "./model";
+import type { ConsultationState, Report, ReportKey } from "./model";
 
 export type ConsultationEntry = {
   appointmentId: string;
   patientId: string;
   state: ConsultationState;
 };
-
-export type ReviewTaskCode =
-  | "transcript"
-  | "reports"
-  | "report1-publication"
-  | "record-updates"
-  | "follow-up"
-  | "processing";
-
-export type ReviewTask = {
-  code: ReviewTaskCode;
-  label: string;
-  status: string;
-  step: StepKey;
-};
-
-const TASK_PRIORITY: ReviewTaskCode[] = [
-  "transcript",
-  "processing",
-  "reports",
-  "report1-publication",
-  "record-updates",
-  "follow-up",
-];
-
-/** Outstanding clinical work for one consultation, in approval order. */
-export function getReviewTasks(state: ConsultationState): ReviewTask[] {
-  const tasks: ReviewTask[] = [];
-
-  if (state.recording.status === "failed" || state.generation.status === "failed") {
-    tasks.push({
-      code: "processing",
-      label: "Clinical processing needs attention",
-      status: "Needs attention",
-      step: state.generation.status === "failed" ? "reports" : "recording",
-    });
-  }
-
-  if (
-    state.recording.status === "stopped" &&
-    state.transcript.status !== "approved"
-  ) {
-    tasks.push({
-      code: "transcript",
-      label: "Transcript awaiting review",
-      status: state.transcript.status === "draft" ? "Awaiting Review" : "Draft",
-      step: "transcript",
-    });
-  }
-
-  const reportOrder: ReportKey[] = ["report1", "report2", "report3"];
-  const reportLabels: Record<ReportKey, string> = {
-    report1: "Report 1 awaiting review",
-    report2: "Report 2 awaiting review",
-    report3: "Report 3 awaiting review",
-  };
-  for (const key of reportOrder) {
-    const report = state.reports[key];
-    if (!report) continue;
-    if (report.status === "draft" || report.status === "rejected") {
-      tasks.push({
-        code: "reports",
-        label: reportLabels[key],
-        status: report.status === "rejected" ? "Correction required" : "Pending",
-        step: "reports",
-      });
-    }
-  }
-
-  if (state.reports.report1?.status === "approved") {
-    tasks.push({
-      code: "report1-publication",
-      label: "Report 1 awaiting publication",
-      status: "Awaiting Publication",
-      step: "reports",
-    });
-  }
-
-  if (
-    state.reports.report2?.status === "approved" &&
-    state.recordUpdates.status === "pending"
-  ) {
-    tasks.push({
-      code: "record-updates",
-      label: "Record updates awaiting review",
-      status: "Awaiting Approval",
-      step: "record-updates",
-    });
-  }
-
-  if (
-    state.recordUpdates.status === "applied" ||
-    state.recordUpdates.status === "deferred"
-  ) {
-    if (state.followUp.status === "recommended" || state.followUp.status === "accepted") {
-      tasks.push({
-        code: "follow-up",
-        label: "Follow-up recommendation awaiting review",
-        status: "Awaiting Review",
-        step: "follow-up",
-      });
-    }
-  }
-
-  return tasks.sort(
-    (a, b) => TASK_PRIORITY.indexOf(a.code) - TASK_PRIORITY.indexOf(b.code),
-  );
-}
-
-export type PendingConsultation = {
-  entry: ConsultationEntry;
-  task: ReviewTask;
-  /** Stage the doctor should land on when continuing review. */
-  resumeStep: StepKey;
-};
-
-/** All consultations with outstanding clinical work, earliest prerequisite first. */
-export function getPendingConsultations(
-  entries: ConsultationEntry[],
-): PendingConsultation[] {
-  const result: PendingConsultation[] = [];
-  for (const entry of entries) {
-    const task = getReviewTasks(entry.state)[0];
-    if (!task) continue;
-    result.push({ entry, task, resumeStep: task.step });
-  }
-  return result;
-}
-
-/** Started consultations that still have active work and are not completed. */
-export function getActiveConsultations(entries: ConsultationEntry[]): ConsultationEntry[] {
-  return entries.filter(
-    (entry) => entry.state.startedAt && !entry.state.completed,
-  );
-}
-
-/** Sessions explicitly marked complete. */
-export function getCompletedConsultations(entries: ConsultationEntry[]): ConsultationEntry[] {
-  return entries.filter((entry) => entry.state.completed);
-}
-
-export type ConsultationBuckets = {
-  today: number;
-  inProgress: number;
-  pendingReview: number;
-  completed: number;
-};
-
-export function getConsultationBuckets(
-  entries: ConsultationEntry[],
-  eligibleTodayCount: number,
-): ConsultationBuckets {
-  return {
-    today: eligibleTodayCount,
-    inProgress: getActiveConsultations(entries).length,
-    pendingReview: getPendingConsultations(entries).length,
-    completed: getCompletedConsultations(entries).length,
-  };
-}
 
 /* ------------------------------------------------------------------ */
 /* Follow-ups                                                          */
@@ -207,11 +43,7 @@ function statusForFollowUp(state: ConsultationState): DoctorFollowUpStatus | nul
     case "recommended":
     case "accepted":
       return "Awaiting Review";
-    case "proposed":
-      return state.followUp.sentAt
-        ? "Awaiting Confirmation"
-        : "Awaiting Patient Selection";
-    case "confirmed":
+    case "scheduled":
       return "Scheduled";
     case "declined":
       return "Declined";
@@ -225,17 +57,17 @@ export function getDoctorFollowUps(entries: ConsultationEntry[]): DoctorFollowUp
   const result: DoctorFollowUp[] = [];
   for (const entry of entries) {
     const status = statusForFollowUp(entry.state);
-    if (!status) continue;
+    const followUpId = entry.state.followUp.id;
+    if (!status || !followUpId) continue;
     const followUp = entry.state.followUp;
-    const selected = followUp.slots.find((slot) => slot.id === followUp.selectedSlotId);
     result.push({
-      id: `${entry.appointmentId}-follow-up`,
+      id: followUpId,
       appointmentId: entry.appointmentId,
       patientId: entry.patientId,
-      reason: followUp.reason,
+      reason: followUp.recommendation || "Follow-up recommendation",
       intervalWeeks: followUp.weeks,
-      recommendedDate: followUp.slots[0]?.date ?? null,
-      appointment: selected ? `${selected.date} · ${selected.time}` : null,
+      recommendedDate: followUp.dueOn,
+      appointment: null,
       status,
       source: "Consultation Workspace",
     });
@@ -261,7 +93,7 @@ export type PatientConsultationReport = {
   patientId: string;
   title: string;
   subtitle: string;
-  status: ConsultationState["reports"][ReportKey]["status"];
+  status: Report["status"];
   version: number;
   edited: boolean;
   body: string;
@@ -278,7 +110,7 @@ export function getPatientReports(
       const report = entry.state.reports[key];
       if (!report) continue;
       result.push({
-        id: `${entry.appointmentId}-${key}`,
+        id: report.id,
         key,
         appointmentId: entry.appointmentId,
         patientId: entry.patientId,
@@ -295,10 +127,6 @@ export function getPatientReports(
 }
 
 /** Report review always happens in the existing Reports step. */
-export function reportReviewStep(_report: PatientConsultationReport): StepKey {
+export function reportReviewStep(_report: PatientConsultationReport): "reports" {
   return "reports";
 }
-
-/** Re-exported for callers that need the canonical step order. */
-export const CONSULTATION_STEPS = STEPS;
-export { resumeStep };

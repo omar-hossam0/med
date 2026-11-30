@@ -8,6 +8,7 @@ const medicalRecordService = require("../services/medicalRecordService");
 const followUpService = require("../services/followUpService");
 const doctorDashboardService = require("../services/doctorDashboardService");
 const doctorPatientsService = require("../services/doctorPatientsService");
+const consultationWorkflowService = require("../services/consultationWorkflowService");
 
 module.exports = {
   getDashboard: handler(doctorDashboardService.getDashboard),
@@ -27,6 +28,7 @@ module.exports = {
 
   listConsultations: handler(consultationService.listConsultations),
   getConsultation: handler(consultationService.getConsultation),
+  getConsultationWorkflow: handler(consultationWorkflowService.getWorkflow),
   startConsultation: handler(consultationService.startConsultation),
   completeConsultation: handler(consultationService.completeConsultation),
   createConsent: handler(consultationService.createConsent, 201),

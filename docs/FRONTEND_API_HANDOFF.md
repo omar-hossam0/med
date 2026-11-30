@@ -62,7 +62,8 @@ Each should reuse the `ApiError` class and the cookie/CSRF helper from `src/lib/
 | Method | Path |
 |---|---|
 | GET | `/dashboard` — overview aggregate (counts, today's schedule, status split, pending tasks, recent patients) |
-| GET | `/patients` — directory of patients this doctor has seen (`?q=`, `?limit=`, `?offset=`) |
+| GET | `/patients` — directory of patients this doctor has seen (`?q=`, `?limit=`, `?offset=`); each row carries `lastDepartment` from the most recent visit |
+| GET | `/consultations/:id/workflow` — one snapshot for the six-step workspace: consultation + consents + recordings, transcript with versions, reports with versions, proposals, follow-ups, and the derived `gates` |
 | GET / PATCH | `/me` (credential fields read-only) |
 | GET / POST | `/availability`; PATCH `/availability/:id`; POST `/time-off`; DELETE `/time-off/:id` |
 | GET | `/appointments`; POST `/appointments/:id/start`, `/appointments/:id/complete` |
@@ -148,7 +149,7 @@ Labels use UTC to match the day-aligned KPI windows. Department values in the ov
 
 ## 5. Frontend components still mock-driven
 
-The admin dashboard, departments and AI monitoring pages are now **wired to the live API** through `src/lib/api/adminExtra.ts`:
+The admin dashboard, departments and AI monitoring pages are now **wired to the live API** through `src/lib/api/adminExtra.ts`. The doctor consultation workspace is wired through `src/lib/api/doctor.ts`; the Medical AI Assistant remains fixture-driven (`src/lib/medical-ai/mock-data.ts`) by request, so its RAG methods in `doctorApi` are currently unused.
 
 | Page | Provider | Notes |
 |---|---|---|

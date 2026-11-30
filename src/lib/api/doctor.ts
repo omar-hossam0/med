@@ -83,6 +83,8 @@ export type ApiPatientRow = {
   gender: string | null;
   primaryCondition: string | null;
   conditionGroup: string | null;
+  /** Department of the most recent visit with this doctor. */
+  lastDepartment?: string | null;
   firstVisit: string | null;
   lastVisit: string | null;
   nextFollowUp: string | null;
@@ -158,6 +160,7 @@ export type ApiRagCitation = {
   quotedText: string;
   source: "reference" | "patient_record";
   sourceLabel: string | null;
+  chunkId?: string | null;
   documentTitle: string | null;
   versionLabel: string | null;
   heading: string | null;
@@ -182,6 +185,175 @@ export type ApiRagConversation = {
   messages: number;
   startedAt: string | null;
   lastAt: string | null;
+};
+
+/* ------------------------------------------------------------------ */
+/* Consultation workflow                                               */
+/* ------------------------------------------------------------------ */
+
+export type ApiConsentType =
+  | "audio_recording"
+  | "transcription"
+  | "ai_assisted_documentation";
+
+export type ApiConsent = {
+  id: string;
+  consentType: ApiConsentType;
+  status: "granted" | "declined" | "revoked";
+  method: string | null;
+  grantedAt: string | null;
+  revokedAt: string | null;
+  revocationReason?: string | null;
+  createdAt?: string | null;
+};
+
+export type ApiRecording = {
+  id: string;
+  status: string;
+  storageProvider: string;
+  mimeType: string;
+  sizeBytes: number | null;
+  durationSeconds: number | null;
+  recordedStartedAt?: string | null;
+  recordedEndedAt?: string | null;
+  createdAt: string | null;
+  retentionExpiresAt: string | null;
+};
+
+export type ApiTranscriptVersion = {
+  id: string;
+  versionNumber: number;
+  contentFormat: string;
+  isDoctorEdited: boolean;
+  content: string;
+  reviewDecision: "approved" | "rejected" | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  createdAt: string | null;
+};
+
+export type ApiTranscript = {
+  id: string;
+  consultationId: string;
+  recordingId: string | null;
+  source: string;
+  language: string;
+  status: string;
+  createdAt: string | null;
+  latestVersionId: string | null;
+  approvedVersionId: string | null;
+  versions: ApiTranscriptVersion[];
+};
+
+export type ApiReportType =
+  | "report_1_patient_summary"
+  | "report_2_structured_profile"
+  | "report_3_medical_report";
+
+export type ApiReportVersion = {
+  id: string;
+  versionNumber: number;
+  contentSchemaVersion: string;
+  sourceTranscriptVersionId: string | null;
+  renderedText: string | null;
+  content: unknown;
+  reviewDecision: "approved" | "rejected" | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  createdAt: string | null;
+};
+
+export type ApiReport = {
+  id: string;
+  reportType: ApiReportType;
+  status: string;
+  publicationState: string;
+  publishedVersionId: string | null;
+  publishedAt: string | null;
+  createdAt: string | null;
+  versions: ApiReportVersion[];
+};
+
+export type ApiProposal = {
+  id: string;
+  patientUserId: string;
+  targetEntityType: string;
+  targetEntityId: string | null;
+  proposalType: "create" | "update" | "resolve" | "discontinue" | "correct";
+  proposedChanges: Record<string, unknown>;
+  rationale: string | null;
+  conflictDetected: boolean;
+  conflictDetails: Record<string, unknown> | null;
+  status: "proposed" | "approved" | "rejected" | "applied" | "superseded";
+  reviewedAt: string | null;
+  appliedAt: string | null;
+  createdAt: string | null;
+  sourceReportVersionId: string;
+};
+
+export type ApiAppointmentProposal = {
+  id: string;
+  followUpId: string | null;
+  doctorId: string;
+  consultationType: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  expiresAt: string | null;
+  status: string;
+  bookedAppointmentId: string | null;
+  createdAt: string | null;
+};
+
+export type ApiFollowUp = {
+  id: string;
+  patientUserId: string;
+  doctorUserId: string;
+  consultationId: string | null;
+  recommendation: string;
+  recommendedIntervalDays: number | null;
+  dueOn: string | null;
+  status: string;
+  createdAt: string | null;
+  appointmentProposals: ApiAppointmentProposal[];
+};
+
+export type ApiWorkflowGates = {
+  canRecordAudio: boolean;
+  canAuthorTranscript: boolean;
+  canReviewTranscript: boolean;
+  canGenerateReports: boolean;
+  canReviewReports: boolean;
+  canPublishReport1: boolean;
+  canReviewProposals: boolean;
+  canApplyProposals: boolean;
+  canAcceptFollowUp: boolean;
+  canDeclineFollowUp: boolean;
+};
+
+export type ApiConsultationWorkflow = {
+  consultation: {
+    id: string;
+    appointmentId: string | null;
+    patientUserId: string;
+    doctorUserId: string;
+    status: string;
+    startedAt: string | null;
+    endedAt: string | null;
+    createdAt: string | null;
+    patientName: string | null;
+    specialty: string | null;
+    appointmentReason: string | null;
+    scheduledStartAt: string | null;
+    patientProfile: { dateOfBirth: string | null; phone: string | null; gender: string | null };
+    activeAllergies: { id: string; allergen: string; severity: string | null; status: string }[];
+    consents: ApiConsent[];
+    recordings: ApiRecording[];
+  };
+  transcript: ApiTranscript | null;
+  reports: ApiReport[];
+  proposals: ApiProposal[];
+  followUps: ApiFollowUp[];
+  gates: ApiWorkflowGates;
 };
 
 /* ------------------------------------------------------------------ */
@@ -225,13 +397,19 @@ export const doctorApi = {
     request<{ appointment: ApiAppointment }>(`/api/doctor/appointments/${id}/complete`, { method: "POST" }),
 
   /* consultations */
-  listConsultations: (params: { status?: string } = {}) =>
+  listConsultations: (params: { status?: string; appointmentId?: string } = {}) =>
     request<{ consultations: ApiConsultationSummary[] }>(
-      `/api/doctor/consultations${queryString(params)}`,
+      `/api/doctor/consultations${queryString({
+        status: params.status,
+        appointment_id: params.appointmentId,
+      })}`,
     ),
 
   getConsultation: (id: string) =>
     request<{ consultation: Record<string, unknown> }>(`/api/doctor/consultations/${id}`),
+
+  getConsultationWorkflow: (id: string) =>
+    request<ApiConsultationWorkflow>(`/api/doctor/consultations/${id}/workflow`),
 
   startConsultation: (id: string) =>
     request<{ consultation: Record<string, unknown> }>(`/api/doctor/consultations/${id}/start`, {
@@ -244,26 +422,134 @@ export const doctorApi = {
     }),
 
   /* consent + recording */
-  createConsent: (consultationId: string, body: { consentType: string; method?: string }) =>
-    request<{ consent: Record<string, unknown> }>(
+  createConsent: (
+    consultationId: string,
+    body: {
+      consentType: ApiConsentType;
+      status: "granted" | "declined";
+      method: "in_person_verbal" | "patient_portal" | "written";
+      note?: string;
+    },
+  ) =>
+    request<{ consent: ApiConsent }>(
       `/api/doctor/consultations/${consultationId}/consents`,
-      { method: "POST", body: JSON.stringify(body) },
+      {
+        method: "POST",
+        body: JSON.stringify({
+          consent_type: body.consentType,
+          status: body.status,
+          method: body.method,
+          notes: body.note,
+        }),
+      },
     ),
 
   revokeConsent: (consultationId: string, consentId: string, body: { reason?: string } = {}) =>
-    request<{ consent: Record<string, unknown> }>(
+    request<{ consent: ApiConsent }>(
       `/api/doctor/consultations/${consultationId}/consents/${consentId}/revoke`,
-      { method: "POST", body: JSON.stringify(body) },
+      { method: "POST", body: JSON.stringify({ revocation_reason: body.reason }) },
     ),
 
   registerRecording: (
     consultationId: string,
-    body: { mimeType: string; sizeBytes: number; durationSeconds: number; storageKey?: string },
+    body: {
+      storageProvider: string;
+      storageKey: string;
+      mimeType: string;
+      sizeBytes?: number;
+      durationSeconds?: number;
+      recordedStartedAt?: string;
+      recordedEndedAt?: string;
+    },
   ) =>
-    request<{ recording: Record<string, unknown> }>(
+    request<{ recording: ApiRecording }>(
       `/api/doctor/consultations/${consultationId}/recordings`,
-      { method: "POST", body: JSON.stringify(body) },
+      {
+        method: "POST",
+        body: JSON.stringify({
+          storage_provider: body.storageProvider,
+          storage_key: body.storageKey,
+          mime_type: body.mimeType,
+          size_bytes: body.sizeBytes,
+          duration_seconds: body.durationSeconds,
+          recorded_started_at: body.recordedStartedAt,
+          recorded_ended_at: body.recordedEndedAt,
+        }),
+      },
     ),
+
+  /* transcripts */
+  listConsultationTranscripts: (consultationId: string) =>
+    request<{ transcripts: ApiTranscript[] }>(
+      `/api/doctor/consultations/${consultationId}/transcripts`,
+    ),
+
+  createTranscript: (body: { consultationId: string; content: string }) =>
+    request<{ transcript: ApiTranscript; version: ApiTranscriptVersion }>(
+      "/api/doctor/transcripts",
+      {
+        method: "POST",
+        body: JSON.stringify({ consultation_id: body.consultationId, content: body.content }),
+      },
+    ),
+
+  createTranscriptVersion: (transcriptId: string, content: string) =>
+    request<{ version: ApiTranscriptVersion }>(`/api/doctor/transcripts/${transcriptId}/versions`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
+
+  reviewTranscriptVersion: (
+    versionId: string,
+    body: { decision: "approved" | "rejected"; note?: string },
+  ) =>
+    request<{ version: ApiTranscriptVersion }>(
+      `/api/doctor/transcript-versions/${versionId}/review`,
+      { method: "POST", body: JSON.stringify({ decision: body.decision, note: body.note }) },
+    ),
+
+  /* reports */
+  reviewReportVersion: (
+    versionId: string,
+    body: { decision: "approved" | "rejected"; note?: string },
+  ) =>
+    request<{ version: ApiReportVersion }>(`/api/doctor/report-versions/${versionId}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: body.decision, note: body.note }),
+    }),
+
+  publishReport: (reportId: string, versionId?: string) =>
+    request<{ report: ApiReport }>(`/api/doctor/reports/${reportId}/publish`, {
+      method: "POST",
+      body: JSON.stringify({ version_id: versionId }),
+    }),
+
+  /* proposals + follow-ups */
+  reviewProposal: (
+    proposalId: string,
+    body: { decision: "approved" | "rejected"; note?: string },
+  ) =>
+    request<{ proposal: ApiProposal }>(`/api/doctor/proposals/${proposalId}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: body.decision, note: body.note }),
+    }),
+
+  applyProposal: (proposalId: string) =>
+    request<{ proposal: ApiProposal }>(`/api/doctor/proposals/${proposalId}/apply`, {
+      method: "POST",
+    }),
+
+  acceptFollowUp: (followUpId: string, note?: string) =>
+    request<{ followUp: ApiFollowUp }>(`/api/doctor/follow-ups/${followUpId}/accept`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+
+  declineFollowUp: (followUpId: string, note?: string) =>
+    request<{ followUp: ApiFollowUp }>(`/api/doctor/follow-ups/${followUpId}/decline`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
 
   /* patient chart */
   getPatientRecord: (patientId: string) =>

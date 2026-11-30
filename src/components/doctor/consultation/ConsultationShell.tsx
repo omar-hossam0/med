@@ -2,8 +2,8 @@
 
 import { Check, ChevronRight, Lock } from "lucide-react";
 import { Avatar } from "@/components/patient/ui";
-import { formatClock, type PortalAppointment, type PortalPatient } from "@/lib/mock/doctorPortal";
-import { STEPS, stepState, type ConsultationState, type StepKey } from "@/lib/consultation/model";
+import { STEPS, type ConsultationState, type StepKey } from "@/lib/consultation/model";
+import { stepState } from "@/lib/consultation/server";
 import { Chip, type Tone } from "./ui";
 import { cn } from "@/lib/cn";
 
@@ -14,36 +14,41 @@ const STATUS_TONE: Record<string, Tone> = {
   Completed: "green",
   Upcoming: "gray",
   Cancelled: "red",
+  in_progress: "blue",
+  scheduled: "gray",
+  completed: "green",
+  cancelled: "red",
 };
 
 /** Persistent identity bar: the patient must never change mid-workflow. */
 export function PatientContextHeader({
-  patient,
-  appointment,
+  name,
+  meta,
   reason,
+  status,
+  statusLabel,
   right,
 }: {
-  patient: PortalPatient;
-  appointment: PortalAppointment;
+  name: string;
+  meta: string;
   reason: string;
+  status: string;
+  statusLabel?: string;
   right?: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3.5 py-2.5 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">
-      <Avatar name={patient.name} size={36} />
+    <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E6EFEE] bg-white px-3.5 py-2.5 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)] dark:border-border dark:bg-surface">
+      <Avatar name={name} size={36} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-bold text-[#0F2D4A] dark:text-foreground">{patient.name}</p>
-        <p className="mt-0.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">
-          {patient.age} years · ID: {patient.mrn} · {formatClock(appointment.time)}
-        </p>
+        <p className="truncate text-[13px] font-bold text-[#0F2D4A] dark:text-foreground">{name}</p>
+        <p className="mt-0.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">{meta}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <div className="hidden text-right sm:block">
           <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{reason}</p>
-          <p className="mt-0.5 text-[12px] text-[#8A9AAA] dark:text-foreground-muted">{appointment.location}</p>
         </div>
-        <Chip tone={STATUS_TONE[appointment.status] ?? "gray"} dot>
-          {appointment.status}
+        <Chip tone={STATUS_TONE[status] ?? "gray"} dot>
+          {statusLabel ?? status.replace(/_/g, " ")}
         </Chip>
       </div>
       {right}
@@ -65,7 +70,7 @@ export function ConsultationStepper({
 }: {
   state: ConsultationState;
   current: StepKey | "completed";
-  onNavigate: (step: StepKey) => void;
+  onNavigate: (step: StepKey | "completed") => void;
 }) {
   return (
     <nav
@@ -106,15 +111,20 @@ export function ConsultationStepper({
         })}
         <li className="flex items-center">
           <span aria-hidden className="mx-1 h-4 w-px bg-[#EDF3F3]" />
-          <span
+          <button
+            type="button"
+            onClick={() => onNavigate("completed")}
+            aria-current={current === "completed" ? "step" : undefined}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold",
-              current === "completed" ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground" : "text-[#B6C2CE] dark:text-foreground-muted",
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-150",
+              current === "completed"
+                ? "bg-[#0A9189] text-white dark:bg-primary dark:text-primary-foreground"
+                : "text-[#5B6B7C] hover:bg-[#F5FAFA] dark:text-foreground-secondary dark:hover:bg-surface-hover",
             )}
           >
             <Check size={11} aria-hidden />
             Completed
-          </span>
+          </button>
         </li>
       </ol>
     </nav>

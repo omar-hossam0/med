@@ -239,12 +239,44 @@ export function ActionBar({
   );
 }
 
-export function DemoNote({ children }: { children: React.ReactNode }) {
+export function InfoNote({ children }: { children: React.ReactNode }) {
   return (
     <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-foreground-muted">
       <Info size={10} aria-hidden className="mt-[1px] shrink-0" />
       <span>{children}</span>
     </p>
+  );
+}
+
+/**
+ * Explicit state banner. Used for "not available yet", action failures and
+ * empty states so a missing backend capability is never rendered as a spinner
+ * or a fake success.
+ */
+export function Notice({
+  tone = "amber",
+  title,
+  children,
+}: {
+  tone?: "amber" | "red" | "teal" | "gray";
+  title: string;
+  children?: React.ReactNode;
+}) {
+  const styles = {
+    amber:
+      "border-[#F7E4BF] dark:border-[#FBBF24]/35 bg-[#FFF8EC] dark:bg-[#D98A0B]/20 text-[#8A6A1E] dark:text-[#FCD34D]",
+    red:
+      "border-[#FBD9DD] dark:border-[#FB7185]/35 bg-[#FFF5F6] dark:bg-[#E5484D]/20 text-[#8A3A3F] dark:text-[#FFC9D1]",
+    teal:
+      "border-[#C9EEE7] dark:border-primary/30 bg-[#F2FBF9] dark:bg-primary/10 text-[#0F5F5A] dark:text-primary-dark",
+    gray: "border-border bg-surface-muted/50 dark:bg-surface-elevated/30 text-foreground-secondary",
+  } as const;
+
+  return (
+    <div className={cn("rounded-xl border px-3 py-2.5", styles[tone])}>
+      <p className="text-[12.5px] font-semibold">{title}</p>
+      {children ? <div className="mt-1 text-[12px] leading-relaxed">{children}</div> : null}
+    </div>
   );
 }
 

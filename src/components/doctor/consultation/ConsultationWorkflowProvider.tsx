@@ -9,64 +9,89 @@ import {
   useRef,
   useState,
 } from "react";
-import { getPortalPatient } from "@/lib/mock/doctorPortal";
 import {
-  buildProposals,
-  buildReports,
-  buildSlots,
-  buildTranscript,
-  initialState,
-  type ConsultationState,
-  type ReportKey,
-  type ReportStatus,
-} from "@/lib/consultation/model";
+  doctorApi,
+  messageFor,
+  type ApiConsultationSummary,
+  type ApiConsultationWorkflow,
+  type ApiConsentType,
+} from "@/lib/api/doctor";
+import { toConsultationState } from "@/lib/consultation/server";
+import type { ConsultationState } from "@/lib/consultation/model";
+import type { ConsultationEntry } from "@/lib/consultation/selectors";
 
 /**
- * Consultation workflow state.
+ * Consultation workflow state, sourced from the server snapshot.
  *
- * Lives in the doctor layout so a consultation survives navigation between the
- * workspace list and a step. Keyed by appointment id, so every entry point
- * (Overview, My Schedule, Patients, sidebar) resolves the same record.
+ * Nothing clinical lives in React memory: the provider loads
+ * `GET /api/doctor/consultations/:id/workflow`, every action calls its own
+ * endpoint and then reloads the snapshot, so the stepper, the reports and the
+ * record updates cannot drift apart or survive a reload as a browser-only
+ * fiction.
  *
- * Nothing leaves the browser: no audio is captured, no transcript is stored
- * outside React memory, and the timers below are demo pacing, not real jobs.
+ * Failures are explicit. A failed action keeps the previous snapshot and sets
+ * `actionError`; a failed load keeps `status = "error"` instead of falling back
+ * to fixtures.
  */
 
-type Store = Record<string, ConsultationState>;
+type LoadStatus = "idle" | "loading" | "ready" | "error";
+
+type ConsentDecision = { audio: boolean; transcription: boolean; ai: boolean };
+
+type RecordingMetadata = {
+  storageProvider: string;
+  storageKey: string;
+  mimeType: string;
+  sizeBytes?: number;
+  durationSeconds?: number;
+  recordedStartedAt?: string;
+  recordedEndedAt?: string;
+};
 
 type Context = {
-  stateFor: (appointmentId: string) => ConsultationState;
-  /** All started consultations, as one stable read-only view for shared selectors. */
-  entries: () => { appointmentId: string; patientId: string; state: ConsultationState }[];
-  retryProcessing: (id: string) => void;
-  hasStarted: (appointmentId: string) => boolean;
-  ensure: (appointmentId: string, patientId: string, reason: string) => void;
-  setConsent: (id: string, patch: Partial<ConsultationState["consent"]>) => void;
-  recordConsent: (id: string) => void;
-  declineRecording: (id: string) => void;
-  startRecording: (id: string) => void;
-  pauseRecording: (id: string) => void;
-  resumeRecording: (id: string) => void;
-  stopRecording: (id: string) => void;
-  setRecordingSeconds: (id: string, seconds: number) => void;
-  seedDemoTranscript: (id: string) => void;
-  setTranscriptEntry: (id: string, entryId: string, text: string) => void;
-  saveTranscriptDraft: (id: string) => void;
-  approveTranscript: (id: string) => void;
-  startGeneration: (id: string) => void;
-  retryGeneration: (id: string) => void;
-  setReportBody: (id: string, key: ReportKey, body: string) => void;
-  setReportStatus: (id: string, key: ReportKey, status: ReportStatus) => void;
-  publishReport1: (id: string) => void;
-  toggleProposal: (id: string, proposalId: string) => void;
-  applyProposals: (id: string) => void;
-  rejectAllProposals: (id: string) => void;
-  deferUpdates: (id: string) => void;
-  setFollowUp: (id: string, patch: Partial<ConsultationState["followUp"]>) => void;
-  proposeSlots: (id: string) => void;
-  sendSlots: (id: string) => void;
-  setNotes: (id: string, notes: string) => void;
-  complete: (id: string) => void;
+  /** All consultations for this doctor, newest first. */
+  consultations: ApiConsultationSummary[];
+  consultationsStatus: LoadStatus;
+  consultationsError: string | null;
+  refreshConsultations: () => Promise<void>;
+
+  statusFor: (consultationId: string) => LoadStatus;
+  errorFor: (consultationId: string) => string | null;
+  workflowFor: (consultationId: string) => ApiConsultationWorkflow | null;
+  stateFor: (consultationId: string) => ConsultationState | null;
+  /** Snapshots loaded in this session, for cross-page selectors. */
+  entries: () => ConsultationEntry[];
+
+  ensure: (consultationId: string) => void;
+  reload: (consultationId: string) => Promise<void>;
+
+  busy: string | null;
+  actionError: string | null;
+  clearActionError: () => void;
+
+  recordConsents: (
+    consultationId: string,
+    decision: ConsentDecision,
+    mode: "granted" | "declined",
+  ) => Promise<boolean>;
+  revokeConsent: (consultationId: string, consentId: string, reason?: string) => Promise<boolean>;
+  registerRecording: (consultationId: string, metadata: RecordingMetadata) => Promise<boolean>;
+  saveTranscript: (consultationId: string, text: string) => Promise<boolean>;
+  approveTranscript: (consultationId: string, versionId: string) => Promise<boolean>;
+  reviewReport: (
+    consultationId: string,
+    versionId: string,
+    decision: "approved" | "rejected",
+  ) => Promise<boolean>;
+  publishReport1: (consultationId: string, reportId: string) => Promise<boolean>;
+  reviewProposal: (
+    consultationId: string,
+    proposalId: string,
+    decision: "approved" | "rejected",
+  ) => Promise<boolean>;
+  applyProposal: (consultationId: string, proposalId: string) => Promise<boolean>;
+  acceptFollowUp: (consultationId: string, followUpId: string) => Promise<boolean>;
+  declineFollowUp: (consultationId: string, followUpId: string) => Promise<boolean>;
 };
 
 const WorkflowContext = createContext<Context | null>(null);
@@ -79,286 +104,350 @@ export function useConsultationWorkflow(): Context {
   return value;
 }
 
+const CONSENT_TYPES: ApiConsentType[] = [
+  "audio_recording",
+  "transcription",
+  "ai_assisted_documentation",
+];
+
 export function ConsultationWorkflowProvider({ children }: { children: React.ReactNode }) {
-  const [store, setStore] = useState<Store>({});
+  const [workflows, setWorkflows] = useState<Record<string, ApiConsultationWorkflow>>({});
+  const [statuses, setStatuses] = useState<Record<string, LoadStatus>>({});
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [consultations, setConsultations] = useState<ApiConsultationSummary[]>([]);
+  const [consultationsStatus, setConsultationsStatus] = useState<LoadStatus>("idle");
+  const [consultationsError, setConsultationsError] = useState<string | null>(null);
+  const inFlight = useRef<Record<string, boolean>>({});
 
-  const patch = useCallback((id: string, update: (state: ConsultationState) => ConsultationState) => {
-    setStore((current) => {
-      const existing = current[id];
-      if (!existing) return current;
-      return { ...current, [id]: update(existing) };
-    });
-  }, []);
-
-  const ensure = useCallback((appointmentId: string, patientId: string, reason: string) => {
-    setStore((current) => {
-      if (current[appointmentId]) return current;
-      return {
+  const load = useCallback(async (consultationId: string) => {
+    if (!consultationId || inFlight.current[consultationId]) return;
+    inFlight.current[consultationId] = true;
+    setStatuses((current) => ({ ...current, [consultationId]: "loading" }));
+    try {
+      const snapshot = await doctorApi.getConsultationWorkflow(consultationId);
+      setWorkflows((current) => ({ ...current, [consultationId]: snapshot }));
+      setErrors((current) => ({ ...current, [consultationId]: null }));
+      setStatuses((current) => ({ ...current, [consultationId]: "ready" }));
+    } catch (err) {
+      setErrors((current) => ({
         ...current,
-        [appointmentId]: { ...initialState(appointmentId, patientId, reason), startedAt: new Date().toISOString() },
-      };
-    });
+        [consultationId]: messageFor(err, "The consultation could not be loaded."),
+      }));
+      setStatuses((current) => ({ ...current, [consultationId]: "error" }));
+    } finally {
+      inFlight.current[consultationId] = false;
+    }
   }, []);
 
-  /* -------------------------------------------------------------- */
-  /* Demo timers: recording clock, transcription, Agent 1 progress   */
-  /* -------------------------------------------------------------- */
-
-  const generatingIds = useMemo(
-    () => Object.values(store).filter((s) => s.generation.status === "running").map((s) => s.appointmentId),
-    [store],
+  const ensure = useCallback(
+    (consultationId: string) => {
+      if (!consultationId) return;
+      const status = statuses[consultationId];
+      if (status === "loading" || status === "ready" || inFlight.current[consultationId]) return;
+      void load(consultationId);
+    },
+    [load, statuses],
   );
+
+  const refreshList = useCallback(async () => {
+    try {
+      const payload = await doctorApi.listConsultations();
+      setConsultations(payload.consultations);
+    } catch {
+      // The visible error already covers the action that triggered this.
+    }
+  }, []);
+
+  /**
+   * Load the doctor's consultations and the snapshots of the active ones, so
+   * the workspace queues, the schedule follow-ups tab and the patient profile
+   * all read the same server state without each page fetching its own.
+   */
+  const refreshConsultations = useCallback(async () => {
+    setConsultationsStatus("loading");
+    setConsultationsError(null);
+    try {
+      const payload = await doctorApi.listConsultations();
+      setConsultations(payload.consultations);
+      setConsultationsStatus("ready");
+
+      const active = payload.consultations
+        .filter((item) => item.status === "in_progress" || item.status === "scheduled")
+        .slice(0, 10);
+      await Promise.all(
+        active.map(async (item) => {
+          try {
+            const snapshot = await doctorApi.getConsultationWorkflow(item.id);
+            setWorkflows((current) => ({ ...current, [item.id]: snapshot }));
+            setStatuses((current) => ({ ...current, [item.id]: "ready" }));
+          } catch {
+            // A single failure is reported when that consultation is opened.
+          }
+        }),
+      );
+    } catch (err) {
+      setConsultationsError(messageFor(err, "The consultation queues could not be loaded."));
+      setConsultationsStatus("error");
+    }
+  }, []);
 
   useEffect(() => {
-    if (generatingIds.length === 0) return;
-    const timer = window.setInterval(() => {
-      setStore((current) => {
-        const next: Store = { ...current };
-        for (const id of generatingIds) {
-          const state = next[id];
-          if (!state || state.generation.status !== "running") continue;
-          const progress = Math.min(100, state.generation.progress + 4);
-          const stage = Math.min(5, Math.floor(progress / 20));
-          if (progress >= 100) {
-            const patient = getPortalPatient(state.patientId);
-            next[id] = {
-              ...state,
-              generation: { status: "done", progress: 100, stage: 5 },
-              reports: patient
-                ? buildReports(patient, state.reason)
-                : state.reports,
-            };
-          } else {
-            next[id] = { ...state, generation: { ...state.generation, progress, stage } };
-          }
-        }
-        return next;
-      });
-    }, 320);
-    return () => window.clearInterval(timer);
-  }, [generatingIds]);
+    void refreshConsultations();
+  }, [refreshConsultations]);
 
-  const startGeneration = useCallback(
-    (id: string) => {
-      // Drafts are only materialised when generation finishes; a failed run
-      // must never leave "completed" reports behind.
-      patch(id, (state) => ({
-        ...state,
-        generation: { status: "running", progress: 0, stage: 0 },
-      }));
+  const reload = useCallback(
+    async (consultationId: string) => {
+      if (!consultationId) return;
+      await load(consultationId);
     },
-    [patch],
+    [load],
   );
 
-  const value = useMemo<Context>(() => {
-    const stateFor = (appointmentId: string) =>
-      store[appointmentId] ?? {
-        ...initialState(appointmentId, "", ""),
-      };
+  const run = useCallback(
+    async (
+      key: string,
+      consultationId: string,
+      action: () => Promise<unknown>,
+      fallback: string,
+    ) => {
+      setBusy(key);
+      setActionError(null);
+      try {
+        await action();
+        await load(consultationId);
+        // Keep the queue status in step with the mutation without re-fetching
+        // every workflow.
+        void refreshList();
+        return true;
+      } catch (err) {
+        setActionError(messageFor(err, fallback));
+        return false;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [load, refreshList],
+  );
 
-    return {
-      stateFor,
+  const recordConsents = useCallback(
+    (consultationId: string, decision: ConsentDecision, mode: "granted" | "declined") =>
+      run(
+        "consent",
+        consultationId,
+        async () => {
+          const values: Record<ApiConsentType, boolean> = {
+            audio_recording: mode === "granted" && decision.audio,
+            transcription: mode === "granted" && decision.transcription,
+            ai_assisted_documentation: mode === "granted" && decision.ai,
+          };
+          // A consent row is immutable and unique per scope. Skipping the ones
+          // already stored makes a retry after a partial network failure safe
+          // instead of failing with `consent_exists`.
+          const existing = new Set(
+            (workflows[consultationId]?.consultation.consents ?? []).map((consent) => consent.consentType),
+          );
+          for (const consentType of CONSENT_TYPES) {
+            if (existing.has(consentType)) continue;
+            await doctorApi.createConsent(consultationId, {
+              consentType,
+              status: values[consentType] ? "granted" : "declined",
+              method: "in_person_verbal",
+            });
+          }
+        },
+        "The consent decision could not be recorded.",
+      ),
+    [run, workflows],
+  );
+
+  const revokeConsent = useCallback(
+    (consultationId: string, consentId: string, reason?: string) =>
+      run(
+        "revoke-consent",
+        consultationId,
+        () => doctorApi.revokeConsent(consultationId, consentId, { reason }),
+        "The consent could not be revoked.",
+      ),
+    [run],
+  );
+
+  const registerRecording = useCallback(
+    (consultationId: string, metadata: RecordingMetadata) =>
+      run(
+        "recording",
+        consultationId,
+        () => doctorApi.registerRecording(consultationId, metadata),
+        "The recording metadata could not be saved.",
+      ),
+    [run],
+  );
+
+  const saveTranscript = useCallback(
+    (consultationId: string, text: string) =>
+      run(
+        "transcript",
+        consultationId,
+        async () => {
+          const existing = workflows[consultationId]?.transcript;
+          if (existing) {
+            await doctorApi.createTranscriptVersion(existing.id, text);
+          } else {
+            await doctorApi.createTranscript({ consultationId, content: text });
+          }
+        },
+        "The transcript could not be saved.",
+      ),
+    [run, workflows],
+  );
+
+  const approveTranscript = useCallback(
+    (consultationId: string, versionId: string) =>
+      run(
+        "approve-transcript",
+        consultationId,
+        () => doctorApi.reviewTranscriptVersion(versionId, { decision: "approved" }),
+        "The transcript could not be approved.",
+      ),
+    [run],
+  );
+
+  const reviewReport = useCallback(
+    (consultationId: string, versionId: string, decision: "approved" | "rejected") =>
+      run(
+        "review-report",
+        consultationId,
+        () => doctorApi.reviewReportVersion(versionId, { decision }),
+        "The report review could not be saved.",
+      ),
+    [run],
+  );
+
+  const publishReport1 = useCallback(
+    (consultationId: string, reportId: string) =>
+      run(
+        "publish-report",
+        consultationId,
+        () => doctorApi.publishReport(reportId),
+        "Report 1 could not be published.",
+      ),
+    [run],
+  );
+
+  const reviewProposal = useCallback(
+    (consultationId: string, proposalId: string, decision: "approved" | "rejected") =>
+      run(
+        "review-proposal",
+        consultationId,
+        () => doctorApi.reviewProposal(proposalId, { decision }),
+        "The proposal review could not be saved.",
+      ),
+    [run],
+  );
+
+  const applyProposal = useCallback(
+    (consultationId: string, proposalId: string) =>
+      run(
+        "apply-proposal",
+        consultationId,
+        () => doctorApi.applyProposal(proposalId),
+        "The proposal could not be applied to the record.",
+      ),
+    [run],
+  );
+
+  const acceptFollowUp = useCallback(
+    (consultationId: string, followUpId: string) =>
+      run(
+        "accept-follow-up",
+        consultationId,
+        () => doctorApi.acceptFollowUp(followUpId),
+        "The follow-up could not be accepted.",
+      ),
+    [run],
+  );
+
+  const declineFollowUp = useCallback(
+    (consultationId: string, followUpId: string) =>
+      run(
+        "decline-follow-up",
+        consultationId,
+        () => doctorApi.declineFollowUp(followUpId),
+        "The follow-up could not be declined.",
+      ),
+    [run],
+  );
+
+  const states = useMemo(() => {
+    const next: Record<string, ConsultationState> = {};
+    for (const [consultationId, workflow] of Object.entries(workflows)) {
+      next[consultationId] = toConsultationState(workflow);
+    }
+    return next;
+  }, [workflows]);
+
+  const value = useMemo<Context>(
+    () => ({
+      consultations,
+      consultationsStatus,
+      consultationsError,
+      refreshConsultations,
+      statusFor: (consultationId) => statuses[consultationId] ?? "idle",
+      errorFor: (consultationId) => errors[consultationId] ?? null,
+      workflowFor: (consultationId) => workflows[consultationId] ?? null,
+      stateFor: (consultationId) => states[consultationId] ?? null,
       entries: () =>
-        Object.entries(store).map(([appointmentId, state]) => ({
-          appointmentId,
-          patientId: state.patientId,
-          state,
-        })),
-      retryProcessing: (id) => startGeneration(id),
-      hasStarted: (appointmentId) => Boolean(store[appointmentId]),
+        Object.values(states)
+          .filter((state) => Boolean(state.appointmentId))
+          .map((state) => ({
+            appointmentId: state.appointmentId,
+            patientId: state.patientId,
+            state,
+          })),
       ensure,
-      setConsent: (id, next) =>
-        patch(id, (state) => ({ ...state, consent: { ...state.consent, ...next } })),
-      recordConsent: (id) =>
-        patch(id, (state) => ({
-          ...state,
-          consent: { ...state.consent, recordedAt: new Date().toISOString(), declined: false },
-        })),
-      declineRecording: (id) =>
-        patch(id, (state) => ({
-          ...state,
-          consent: { audio: false, transcription: false, ai: false, declined: true, recordedAt: new Date().toISOString() },
-        })),
-      startRecording: (id) =>
-        patch(id, (state) =>
-          state.consent.audio
-            ? { ...state, recording: { status: "recording", seconds: 0 } }
-            : state,
-        ),
-      pauseRecording: (id) =>
-        patch(id, (state) =>
-          state.recording.status === "recording"
-            ? { ...state, recording: { ...state.recording, status: "paused" } }
-            : state,
-        ),
-      resumeRecording: (id) =>
-        patch(id, (state) =>
-          state.recording.status === "paused"
-            ? { ...state, recording: { ...state.recording, status: "recording" } }
-            : state,
-        ),
-      stopRecording: (id) =>
-        patch(id, (state) =>
-          ["recording", "paused"].includes(state.recording.status)
-            ? { ...state, recording: { ...state.recording, status: "stopped" } }
-            : state,
-        ),
-      setRecordingSeconds: (id, seconds) =>
-        patch(id, (state) =>
-          state.recording.seconds === seconds
-            ? state
-            : { ...state, recording: { ...state.recording, seconds } },
-        ),
-      /**
-       * Speech-to-text is not connected in this phase. The workflow demo needs
-       * transcript text, so it is inserted on an explicit doctor action and is
-       * labelled as placeholder content — never generated automatically.
-       */
-      seedDemoTranscript: (id) =>
-        patch(id, (state) => {
-          const patient = getPortalPatient(state.patientId);
-          if (!patient) return state;
-          return {
-            ...state,
-            transcript: {
-              ...state.transcript,
-              entries: buildTranscript(patient, state.reason),
-            },
-          };
-        }),
-      setTranscriptEntry: (id, entryId, text) =>
-        patch(id, (state) => ({
-          ...state,
-          transcript: {
-            ...state.transcript,
-            dirty: true,
-            entries: state.transcript.entries.map((entry) =>
-              entry.id === entryId ? { ...entry, text } : entry,
-            ),
-          },
-        })),
-      saveTranscriptDraft: (id) =>
-        patch(id, (state) => ({
-          ...state,
-          transcript: { ...state.transcript, dirty: false, version: state.transcript.version + 1 },
-        })),
-      approveTranscript: (id) =>
-        patch(id, (state) =>
-          state.transcript.entries.length === 0 || state.transcript.dirty
-            ? state
-            : { ...state, transcript: { ...state.transcript, status: "approved" } },
-        ),
-      startGeneration,
-      retryGeneration: (id) => startGeneration(id),
-      setReportBody: (id, key, body) =>
-        patch(id, (state) => ({
-          ...state,
-          reports: {
-            ...state.reports,
-            [key]: { ...state.reports[key], body, edited: true },
-          },
-        })),
-      setReportStatus: (id, key, status) =>
-        patch(id, (state) => {
-          const report = state.reports[key];
-          if (!report) return state;
-          return {
-            ...state,
-            reports: {
-              ...state.reports,
-              [key]: { ...report, status },
-            },
-            recordUpdates:
-              key === "report2" && status === "approved"
-                ? {
-                    ...state.recordUpdates,
-                    proposals: state.recordUpdates.proposals.length
-                      ? state.recordUpdates.proposals
-                      : (() => {
-                          const patient = getPortalPatient(state.patientId);
-                          return patient ? buildProposals(patient) : [];
-                        })(),
-                  }
-                : state.recordUpdates,
-          };
-        }),
-      publishReport1: (id) =>
-        patch(id, (state) =>
-          state.reports.report1?.status === "approved"
-            ? { ...state, reports: { ...state.reports, report1: { ...state.reports.report1, status: "published" } } }
-            : state,
-        ),
-      toggleProposal: (id, proposalId) =>
-        patch(id, (state) => ({
-          ...state,
-          recordUpdates: {
-            ...state.recordUpdates,
-            proposals: state.recordUpdates.proposals.map((proposal) =>
-              proposal.id === proposalId ? { ...proposal, selected: !proposal.selected } : proposal,
-            ),
-          },
-        })),
-      applyProposals: (id) =>
-        patch(id, (state) => {
-          const patient = getPortalPatient(state.patientId);
-          const canApply =
-            state.reports.report2?.status === "approved" &&
-            state.recordUpdates.proposals.some((p) => p.selected && !p.applied);
-          if (!canApply) return state;
-          return {
-            ...state,
-            recordUpdates: {
-              status: "applied",
-              appliedAt: new Date().toISOString(),
-              proposals: state.recordUpdates.proposals.map((proposal) =>
-                proposal.selected ? { ...proposal, applied: true } : proposal,
-              ),
-            },
-            // Record proposals are demo text: nothing is written to a record.
-            patientId: patient?.id ?? state.patientId,
-          };
-        }),
-      rejectAllProposals: (id) =>
-        patch(id, (state) => ({
-          ...state,
-          recordUpdates: {
-            ...state.recordUpdates,
-            status: "deferred",
-            proposals: state.recordUpdates.proposals.map((proposal) => ({
-              ...proposal,
-              selected: false,
-            })),
-          },
-        })),
-      deferUpdates: (id) =>
-        patch(id, (state) => ({
-          ...state,
-          recordUpdates: { ...state.recordUpdates, status: "deferred" },
-        })),
-      setFollowUp: (id, next) =>
-        patch(id, (state) => ({ ...state, followUp: { ...state.followUp, ...next } })),
-      proposeSlots: (id) =>
-        patch(id, (state) => ({
-          ...state,
-          followUp: {
-            ...state.followUp,
-            status: "proposed",
-            slots: state.followUp.slots.length ? state.followUp.slots : buildSlots(),
-          },
-        })),
-      sendSlots: (id) =>
-        patch(id, (state) =>
-          state.followUp.selectedSlotId
-            ? {
-                ...state,
-                followUp: { ...state.followUp, status: "proposed", sentAt: new Date().toISOString() },
-              }
-            : state,
-        ),
-      setNotes: (id, notes) => patch(id, (state) => ({ ...state, notes })),
-      complete: (id) => patch(id, (state) => ({ ...state, completed: true })),
-    };
-  }, [store, ensure, patch, startGeneration]);
+      reload,
+      busy,
+      actionError,
+      clearActionError: () => setActionError(null),
+      recordConsents,
+      revokeConsent,
+      registerRecording,
+      saveTranscript,
+      approveTranscript,
+      reviewReport,
+      publishReport1,
+      reviewProposal,
+      applyProposal,
+      acceptFollowUp,
+      declineFollowUp,
+    }),
+    [
+      consultations,
+      consultationsStatus,
+      consultationsError,
+      refreshConsultations,
+      statuses,
+      errors,
+      workflows,
+      states,
+      ensure,
+      reload,
+      busy,
+      actionError,
+      recordConsents,
+      revokeConsent,
+      registerRecording,
+      saveTranscript,
+      approveTranscript,
+      reviewReport,
+      publishReport1,
+      reviewProposal,
+      applyProposal,
+      acceptFollowUp,
+      declineFollowUp,
+    ],
+  );
 
   return <WorkflowContext.Provider value={value}>{children}</WorkflowContext.Provider>;
 }

@@ -151,11 +151,11 @@ and audited. Request bodies are snake_case, responses are camelCase.
 |---|---|
 | Baseline | `POST /api/auth/register`, `login`, `activate`; `GET /api/auth/me`; `POST /api/auth/logout`; `GET /api/admin/check`; `GET /api/patient/check`; `GET /api/admin/users`, `/users/:id`; `POST /api/admin/users`; `PATCH /api/admin/users/:id`, `/users/:id/status`; `POST /api/admin/users/:id/invitations`; `GET /api/admin/doctors-staff`, `/doctors-staff/:id`, `/reference-data`; `PATCH /api/admin/doctors-staff/:id`; `POST /api/admin/doctors-staff/:id/verification` |
 | Patient | `GET/PATCH /api/patient/profile`; `GET /api/patient/doctors`, `/doctors/:id`, `/departments`, `/dashboard`; `GET /api/patient/availability/slots`; `GET /api/patient/appointments`, `/appointments/:id`, `/appointments/:id/timeline`; `POST /api/patient/appointments`, `/appointments/:id/reschedule`, `/appointments/:id/cancel`; `GET /api/patient/medical-records`, `/medical-records/:type/:id`, `/lab-results`, `/lab-results/:id`, `/prescriptions`, `/prescriptions/:id`, `/medications`, `/reports`, `/reports/:id`, `/transcripts/:id`, `/follow-ups`; `POST /api/patient/appointment-proposals/:id/select` |
-| Doctor | `GET/PATCH /api/doctor/me`; `GET/POST /api/doctor/availability`; `PATCH /api/doctor/availability/:id`; `POST /api/doctor/time-off`; `DELETE /api/doctor/time-off/:id`; `GET /api/doctor/appointments`; `POST /api/doctor/appointments/:id/start`, `/complete`; `GET /api/doctor/consultations`, `/consultations/:id`; `POST /api/doctor/consultations/:id/start`, `/complete`, `/consents`, `/consents/:consentId/revoke`, `/recordings`; `PATCH /api/doctor/consultations/:id/recordings/:recordingId`; `GET /api/doctor/consultations/:id/transcripts`, `/reports`; `GET /api/doctor/transcripts/:id`, `/reports/:id`, `/reports/:id/versions/:versionId`, `/proposals/:id`; `POST /api/doctor/transcripts`, `/transcripts/:id/versions`, `/transcript-versions/:id/review`, `/reports/:id/versions`, `/report-versions/:id/review`, `/reports/:id/publish`, `/reports/:id/withdraw`; `GET /api/doctor/patients/:id/proposals`, `/record`, `/follow-ups`; `POST /api/doctor/patients/:id/record-entries`, `/proposals/:id/review`, `/proposals/:id/apply`, `/follow-ups/:id/accept`, `/decline`, `/proposals` |
+| Doctor | `GET/PATCH /api/doctor/me`; `GET /api/doctor/dashboard`, `/patients`; `GET/POST /api/doctor/availability`; `PATCH /api/doctor/availability/:id`; `POST /api/doctor/time-off`; `DELETE /api/doctor/time-off/:id`; `GET /api/doctor/appointments`; `POST /api/doctor/appointments/:id/start`, `/complete`; `GET /api/doctor/consultations`, `/consultations/:id`, `/consultations/:id/workflow`; `POST /api/doctor/consultations/:id/start`, `/complete`, `/consents`, `/consents/:consentId/revoke`, `/recordings`; `PATCH /api/doctor/consultations/:id/recordings/:recordingId`; `GET /api/doctor/consultations/:id/transcripts`, `/reports`; `GET /api/doctor/transcripts/:id`, `/reports/:id`, `/reports/:id/versions/:versionId`, `/proposals/:id`; `POST /api/doctor/transcripts`, `/transcripts/:id/versions`, `/transcript-versions/:id/review`, `/reports/:id/versions`, `/report-versions/:id/review`, `/reports/:id/publish`, `/reports/:id/withdraw`; `GET /api/doctor/patients/:id/proposals`, `/record`, `/follow-ups`; `POST /api/doctor/patients/:id/record-entries`, `/proposals/:id/review`, `/proposals/:id/apply`, `/follow-ups/:id/accept`, `/decline`, `/proposals` |
 | Staff | `GET /api/staff/me`, `/dashboard`, `/patients/:id`, `/appointments`, `/appointments/:id`; `PATCH /api/staff/appointments/:id/schedule`, `/notes`; `POST /api/staff/appointments/:id/confirm`, `/check-in`, `/start`, `/complete`, `/no-show`; `POST /api/staff/appointment-proposals/:id/book` |
 | Notifications | `GET /api/notifications`, `/notifications/unread-count`; `PATCH /api/notifications/:id/read` |
 | Admin extensions | `GET /api/admin/dashboard`; `GET /api/admin/ai/reports`, `/summary`, `/daily-series`, `/doctors/ranking`, `/health`, `/activities`, `/reports/:id/events`; `GET /api/admin/departments`; `POST /api/admin/departments`; `PATCH /api/admin/departments/:id`; `PUT /api/admin/departments/:id/doctors`, `/services` |
-| Reference / RAG | `GET /api/reference/documents`, `/documents/:id`, `/versions/:id/chunks`, `/rag/queries/:id`; `POST /api/reference/documents`, `/versions`, `/versions/:id/extraction`, `/quality-review`, `/approve`, `/index`, `/rag/query` |
+| Reference / RAG | `GET /api/reference/documents`, `/documents/:id`, `/versions/:id/chunks`, `/rag/queries/:id`, `/rag/conversations`, `/rag/conversations/:id`; `POST /api/reference/documents`, `/versions`, `/versions/:id/extraction`, `/quality-review`, `/approve`, `/index`, `/rag/query` |
 | Internal agents | `POST /api/internal/agents/transcription`, `/reports`, `/profile-organization`, `/follow-up-scheduling`, `/extraction` — `x-service-token` only |
 
 See `docs/FRONTEND_API_HANDOFF.md` for response shapes and `docs/API_DECISIONS.md`
@@ -185,7 +185,9 @@ database/
     ├── 010_followups_proposals.sql
     ├── 011_medical_records.sql
     ├── 012_reference_knowledge.sql
-    └── 013_audit_identity_reference.sql
+    ├── 013_audit_identity_reference.sql
+    ├── 014_department_management.sql       # department metadata, services, doctor membership
+    └── 015_rag_conversations.sql           # patient-scoped RAG threads and record citations
 ```
 
 ### Tables
@@ -193,7 +195,7 @@ database/
 | Group | Tables |
 |---|---|
 | Identity (001) | `users`, `roles`, `user_roles`, `permissions`, `role_permissions`, `sessions` |
-| Profiles / workforce (003, 004) | `patient_profiles`, `specialties`, `doctor_profiles`, `clinic_locations`, `departments`, `staff_profiles` |
+| Profiles / workforce (003, 004, 014) | `patient_profiles`, `specialties`, `doctor_profiles`, `clinic_locations`, `departments`, `staff_profiles`, `department_services` |
 | Lifecycle / audit (005, 006, 013) | `user_invitations`, `notifications`, `audit_logs` (+ views `v_appointment_status_timeline`, `v_security_events`) |
 | Scheduling (007) | `doctor_availability`, `doctor_time_off`, `appointments`, `care_relationships` |
 | Consultations (008) | `consultations`, `consultation_consents`, `consultation_recordings`, `transcripts`, `transcript_versions`, `agent_executions` |

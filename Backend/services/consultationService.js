@@ -7,7 +7,7 @@
 const pool = require("../config/db");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
-const { Validator } = require("../utils/validators");
+const { Validator, UUID_REGEX } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const { assertUuid, iso, dateOnly, withTransaction } = require("../utils/dbHelpers");
 
@@ -34,6 +34,12 @@ function consultationSummary(row) {
 }
 
 async function listConsultations({ actorId, query }) {
+  // Optional appointment filter: the consultation page is keyed by appointment
+  // id, and a doctor may open a visit that is not in today's dashboard slice.
+  const appointmentId =
+    typeof query.appointment_id === "string" && UUID_REGEX.test(query.appointment_id)
+      ? query.appointment_id
+      : null;
   const { rows } = await pool.query(
     `SELECT c.*, a.reason AS appointment_reason, a.scheduled_start_at,
             s.name AS specialty, u.full_name AS patient_name
@@ -43,8 +49,9 @@ async function listConsultations({ actorId, query }) {
        JOIN users u              ON u.id = c.patient_user_id
       WHERE c.doctor_user_id = $1
         AND ($2::text IS NULL OR c.status = $2)
+        AND ($3::uuid IS NULL OR c.appointment_id = $3)
       ORDER BY c.created_at DESC`,
-    [actorId, query.status || null]
+    [actorId, query.status || null, appointmentId]
   );
   return { consultations: rows.map(consultationSummary) };
 }

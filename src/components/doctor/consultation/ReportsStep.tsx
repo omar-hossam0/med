@@ -1,21 +1,20 @@
 "use client";
 
-import { useState } from "react";
 import {
   ArrowLeft,
-  Check,
+  ArrowRight,
   CheckCheck,
   Database,
   FileCheck2,
   FileText,
-  Send,
   UploadCloud,
 } from "lucide-react";
 import type { ConsultationState, ReportKey } from "@/lib/consultation/model";
 import {
   ActionBar,
   Chip,
-  DemoNote,
+  InfoNote,
+  Notice,
   OutlineButton,
   PrimaryButton,
   StepCard,
@@ -25,11 +24,22 @@ import {
 import { ReportReviewPanel } from "./ReportReviewPanel";
 import { cn } from "@/lib/cn";
 
-const META: Record<ReportKey, { title: string; subtitle: string; description: string; tone: Tone; icon: typeof FileText; accent: string }> = {
+const META: Record<
+  ReportKey,
+  {
+    title: string;
+    subtitle: string;
+    description: string;
+    tone: Tone;
+    icon: typeof FileText;
+    accent: string;
+  }
+> = {
   report1: {
     title: "Report 1",
     subtitle: "Patient-friendly Summary",
-    description: "Plain-language explanation for the patient (diagnosis, treatment, tests, instructions).",
+    description:
+      "Plain-language explanation for the patient. Only this report can be published to them.",
     tone: "teal",
     icon: FileCheck2,
     accent: "#0A9189",
@@ -37,7 +47,8 @@ const META: Record<ReportKey, { title: string; subtitle: string; description: st
   report2: {
     title: "Report 2",
     subtitle: "Structured Medical Profile",
-    description: "Structured clinical data to update the patient's medical record (via Agent 2).",
+    description:
+      "Structured clinical data used by Agent 2 to propose medical-record updates.",
     tone: "blue",
     icon: Database,
     accent: "#3B6EF6",
@@ -45,7 +56,8 @@ const META: Record<ReportKey, { title: string; subtitle: string; description: st
   report3: {
     title: "Report 3",
     subtitle: "Medical Report",
-    description: "Detailed clinical report for medical use.",
+    description:
+      "Doctor-facing clinical report. Its purpose and destination are not specified yet.",
     tone: "purple",
     icon: FileText,
     accent: "#8B5CF6",
@@ -62,54 +74,111 @@ const STATUS_LABEL: Record<string, { label: string; tone: Tone }> = {
 };
 
 /**
- * Screen 06 — Reports Review & Approval.
+ * Screen 06 — Reports.
  *
- * Approval is per report and never automatic. Report 1 additionally needs an
- * explicit publish step before the patient can see it; reports 2 and 3 have no
- * patient-facing action at all.
+ * Report generation is deliberately absent: no model provider is configured, so
+ * the screen states that instead of animating progress. When a worker has
+ * created drafts, review and publication work against the real endpoints.
+ * Report 3 stays unavailable by product decision.
  */
 export function ReportsStep({
   state,
+  busy,
+  actionError,
+  reviewKey,
   onOpenReview,
-  onApproveSelected,
-  onPublishReport1,
+  onCloseReview,
   onContinue,
   onBack,
-  reviewKey,
-  onCloseReview,
 }: {
   state: ConsultationState;
+  busy: string | null;
+  actionError: string | null;
+  reviewKey: ReportKey | null;
   onOpenReview: (key: ReportKey) => void;
-  onApproveSelected: (keys: ReportKey[]) => void;
-  onPublishReport1: () => void;
+  onCloseReview: () => void;
   onContinue: () => void;
   onBack: () => void;
-  reviewKey: ReportKey | null;
-  onCloseReview: () => void;
 }) {
-  const [selected, setSelected] = useState<ReportKey[]>([]);
   const reports = ORDER.map((key) => state.reports[key]).filter(Boolean);
+  const approvedCount = reports.filter((report) =>
+    ["approved", "published"].includes(report!.status),
+  ).length;
+  const canContinue = Boolean(state.reports.report2?.approvedVersionId);
 
-  const selectable = reports.filter((report) => report.status === "draft").map((report) => report.key);
-  const allSelected = selectable.length > 0 && selectable.every((key) => selected.includes(key));
-  const canContinue = state.reports.report2?.status === "approved";
-  const approvedCount = reports.filter((report) => ["approved", "published"].includes(report.status)).length;
+  if (reports.length === 0) {
+    return (
+      <StepCard className="flex flex-col">
+        <div className="px-4 pt-4 sm:px-5">
+          <StepHeading
+            title="Reports"
+            description="Agent 1 drafts three reports from the approved transcript. That service is not configured in this deployment."
+            badge={
+              <Chip tone="amber" dot>
+                Not available yet
+              </Chip>
+            }
+          />
+        </div>
 
-  const toggle = (key: ReportKey) =>
-    setSelected((current) =>
-      current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
+        <div className="space-y-3 px-4 py-4 sm:px-5">
+          <Notice tone="amber" title="Report generation is not available yet">
+            No model provider is configured, so Agent 1 cannot produce Report 1,
+            Report 2 or Report 3. No draft was created and nothing is waiting
+            for review.
+          </Notice>
+
+          <div className="rounded-xl border border-border bg-surface-muted/40 px-3 py-2.5 dark:bg-surface-elevated/30">
+            <p className="text-[12px] font-semibold text-foreground">
+              What is ready
+            </p>
+            <ul className="mt-1 space-y-1 text-[12px] leading-relaxed text-foreground-secondary">
+              <li>
+                • Approved transcript v{state.transcript.version} is stored and
+                immutable.
+              </li>
+              <li>
+                • The review, publish and record-update endpoints are wired and
+                wait for a draft.
+              </li>
+              <li>
+                • When a worker creates the drafts, they appear here for review.
+              </li>
+            </ul>
+          </div>
+
+          <InfoNote>
+            This screen will not simulate generation. A report exists only when
+            the agent service has actually produced one.
+          </InfoNote>
+        </div>
+
+        <ActionBar className="mt-auto">
+          <OutlineButton onClick={onBack} className="mr-auto">
+            <ArrowLeft size={13} aria-hidden />
+            Back to transcript
+          </OutlineButton>
+          <PrimaryButton onClick={onContinue} disabled={!canContinue} arrow>
+            Record Updates
+          </PrimaryButton>
+        </ActionBar>
+      </StepCard>
     );
+  }
 
   return (
     <>
       <StepCard className="flex flex-col">
         <div className="px-4 pt-4 sm:px-5">
           <StepHeading
-            title="Generated Reports (Drafts)"
-            description="Review, edit, and approve the AI-generated reports. Each report has its own review."
+            title="Reports"
+            description="Review each report against the approved transcript. Report 1 can be published to the patient after approval."
             badge={
-              <Chip tone={approvedCount === 3 ? "green" : "amber"} dot>
-                {approvedCount}/3 approved
+              <Chip
+                tone={approvedCount === reports.length ? "green" : "amber"}
+                dot
+              >
+                {approvedCount}/{reports.length} approved
               </Chip>
             }
             action={
@@ -117,7 +186,7 @@ export function ReportsStep({
                 type="button"
                 onClick={() => setSelected(allSelected ? [] : selectable)}
                 disabled={selectable.length === 0}
-                className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light disabled:text-[#B6C2CE] dark:text-foreground-muted"
+                className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark disabled:text-[#B6C2CE] dark:text-foreground-muted"
               >
                 {allSelected ? "Clear selection" : "Select all drafts"}
               </button>
@@ -126,80 +195,119 @@ export function ReportsStep({
         </div>
 
         <div className="grid gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-3">
-          {reports.map((report) => {
-            const meta = META[report.key];
+          {ORDER.map((key) => {
+            const report = state.reports[key];
+            const meta = META[key];
             const Icon = meta.icon;
+            const disabled = key === "report3";
+
+            if (!report) {
+              return (
+                <article
+                  key={key}
+                  className="flex flex-col rounded-2xl border border-dashed border-border/60 bg-surface-muted/30 p-3.5 dark:border-border/30"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className="grid h-10 w-10 place-items-center rounded-xl opacity-60"
+                      style={{
+                        backgroundColor: `${meta.accent}14`,
+                        color: meta.accent,
+                      }}
+                    >
+                      <Icon size={19} aria-hidden />
+                    </span>
+                    <Chip tone="gray" dot>
+                      Missing
+                    </Chip>
+                  </div>
+                  <h3 className="mt-2.5 text-[13px] font-bold text-foreground">
+                    {meta.title}
+                  </h3>
+                  <p className="text-[12.5px] font-semibold text-foreground-secondary">
+                    {meta.subtitle}
+                  </p>
+                  <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-foreground-muted">
+                    Agent 1 did not create this report.
+                  </p>
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-2.5 h-8 cursor-not-allowed rounded-full bg-surface-muted text-[12.5px] font-semibold text-foreground-muted"
+                  >
+                    Not available yet
+                  </button>
+                </article>
+              );
+            }
+
             const status = STATUS_LABEL[report.status];
-            const isSelected = selected.includes(report.key);
 
             return (
               <article
-                key={report.key}
+                key={key}
                 className={cn(
-                  "flex flex-col rounded-2xl border border-border bg-surface p-3.5 transition-colors duration-150",
-                  isSelected
-                    ? "border-primary ring-1 ring-primary/20"
-                    : "border-border/50 dark:border-border/30 hover:border-primary/50",
+                  "flex flex-col rounded-2xl border border-border bg-surface p-3.5",
+                  disabled && "opacity-80",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span
                     className="grid h-10 w-10 place-items-center rounded-xl"
-                    style={{ backgroundColor: `${meta.accent}14`, color: meta.accent }}
+                    style={{
+                      backgroundColor: `${meta.accent}14`,
+                      color: meta.accent,
+                    }}
                   >
                     <Icon size={19} aria-hidden />
                   </span>
-                  {report.status === "draft" ? (
-                    <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] font-semibold text-foreground-muted">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggle(report.key)}
-                        className="peer sr-only"
-                        aria-label={`Select ${meta.title} for approval`}
-                      />
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "grid h-4 w-4 place-items-center rounded-[4px] border transition peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--focus-ring)]",
-                          isSelected ? "border-primary bg-primary text-white" : "border-border/50 dark:border-border/30 text-transparent",
-                        )}
-                      >
-                        <Check size={10} strokeWidth={3} aria-hidden />
-                      </span>
-                      Select
-                    </label>
-                  ) : (
-                    <Chip tone={status.tone} dot>
-                      {status.label}
-                    </Chip>
-                  )}
+                  <Chip tone={status.tone} dot>
+                    {status.label}
+                  </Chip>
                 </div>
 
-                <h3 className="mt-2.5 text-[13px] font-bold text-foreground">{meta.title}</h3>
-                <p className="text-[12.5px] font-semibold text-foreground-secondary">{meta.subtitle}</p>
+                <h3 className="mt-2.5 text-[13px] font-bold text-foreground">
+                  {meta.title}
+                </h3>
+                <p className="text-[12.5px] font-semibold text-foreground-secondary">
+                  {meta.subtitle}
+                </p>
                 <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-foreground-muted">
                   {meta.description}
                 </p>
 
                 <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-foreground-muted">
-                  <span>v{report.version}</span>
-                  {report.edited ? <span>· edited</span> : null}
-                  {report.status === "draft" ? <span>· awaiting review</span> : null}
+                  <span>v{report.version || "—"}</span>
+                  {report.status === "draft" ? (
+                    <span>· awaiting review</span>
+                  ) : null}
+                  {report.publicationState === "withdrawn" ? (
+                    <span>· withdrawn</span>
+                  ) : null}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onOpenReview(report.key)}
-                  className="mt-2.5 h-8 rounded-full bg-primary text-[12.5px] font-semibold text-primary-foreground transition hover:bg-primary-hover"
-                >
-                  Review
-                </button>
-
-                {report.key === "report1" && report.status === "approved" ? (
+                {disabled ? (
                   <button
                     type="button"
-                    onClick={onPublishReport1}
+                    disabled
+                    className="mt-2.5 h-8 cursor-not-allowed rounded-full bg-surface-muted text-[12.5px] font-semibold text-foreground-muted"
+                  >
+                    Not available yet
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onOpenReview(key)}
+                    className="mt-2.5 h-8 rounded-full bg-primary text-[12.5px] font-semibold text-primary-foreground transition hover:bg-primary-hover"
+                  >
+                    {report.status === "draft" ? "Review" : "View"}
+                  </button>
+                )}
+
+                {key === "report1" && report.status === "approved" ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenReview("report1")}
                     className="mt-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 text-[12px] font-semibold text-primary transition hover:bg-primary/20"
                   >
                     <UploadCloud size={12} aria-hidden />
@@ -211,10 +319,18 @@ export function ReportsStep({
           })}
         </div>
 
+        {actionError ? (
+          <div className="mx-4 mb-3 sm:mx-5">
+            <Notice tone="red" title="The report action failed">
+              {actionError}
+            </Notice>
+          </div>
+        ) : null}
+
         {!canContinue ? (
-          <p className="mx-4 mb-3 rounded-xl bg-[#FFF8EC] dark:bg-[#D98A0B]/20 dark:bg-[#C77A0A]/10 px-3 py-2 text-[12px] leading-relaxed text-[#8A6A1E] dark:text-[#FCD34D]/80 sm:mx-5">
-            Report 2 must be approved before Agent 2 can prepare medical-record updates. Report 1 and
-            Report 3 can be reviewed in any order.
+          <p className="mx-4 mb-3 rounded-xl bg-[#FFF8EC] px-3 py-2 text-[12px] leading-relaxed text-[#8A6A1E] dark:bg-[#C77A0A]/10 dark:text-[#FCD34D]/80 sm:mx-5">
+            Report 2 must be approved before record updates can be reviewed.
+            Report 3 stays unavailable until its purpose is specified.
           </p>
         ) : null}
 
@@ -223,20 +339,11 @@ export function ReportsStep({
             <ArrowLeft size={13} aria-hidden />
             Back
           </OutlineButton>
-          <DemoNote>
-            <span className="mr-2">Drafts are AI-assisted. Nothing is published automatically.</span>
-          </DemoNote>
-          <PrimaryButton
-            onClick={() => onApproveSelected(selected)}
-            disabled={selected.length === 0}
-            size="md"
-          >
-            <CheckCheck size={13} aria-hidden />
-            Approve Selected ({selected.length})
-          </PrimaryButton>
+          <InfoNote>Nothing is published automatically.</InfoNote>
           <PrimaryButton onClick={onContinue} disabled={!canContinue} arrow>
-            <Send size={12} aria-hidden />
+            <CheckCheck size={12} aria-hidden />
             Record Updates
+            <ArrowRight size={11} aria-hidden />
           </PrimaryButton>
         </ActionBar>
       </StepCard>
@@ -244,6 +351,7 @@ export function ReportsStep({
       <ReportReviewPanel
         state={state}
         reportKey={reviewKey}
+        busy={busy}
         onClose={onCloseReview}
       />
     </>

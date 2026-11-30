@@ -134,6 +134,19 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
     async (appointmentId: string) => {
       try {
         await doctorApi.startAppointment(appointmentId);
+        // Starting the appointment is not the same as starting the clinical
+        // encounter. Move the consultation to in_progress too, so the
+        // workspace does not ask the doctor to start the visit twice.
+        try {
+          const payload = await doctorApi.listConsultations({ appointmentId });
+          const consultation = payload.consultations[0];
+          if (consultation && consultation.status === "scheduled") {
+            await doctorApi.startConsultation(consultation.id);
+          }
+        } catch {
+          // The appointment transition already succeeded; the consultation
+          // page reports any remaining state.
+        }
         setActiveAppointmentId(appointmentId);
         await load();
         return true;

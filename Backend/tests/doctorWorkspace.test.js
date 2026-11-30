@@ -30,6 +30,7 @@ describe("Doctor workspace (DB)", { skip: !DB_ENABLED }, () => {
   let doctorSession;
   let otherDoctorSession;
   let appointmentId;
+  let consultationId;
 
   before(async () => {
     references = await fixtures.referenceIds();
@@ -68,12 +69,13 @@ describe("Doctor workspace (DB)", { skip: !DB_ENABLED }, () => {
        VALUES ($1, $2, $3, 'in_progress') RETURNING id`,
       [appointmentId, patient.id, doctor.id]
     );
+    consultationId = consultation.rows[0].id;
 
     await pool.query(
       `INSERT INTO medical_reports
          (consultation_id, patient_user_id, doctor_user_id, report_type)
        VALUES ($1, $2, $3, 'report_1_patient_summary')`,
-      [consultation.rows[0].id, patient.id, doctor.id]
+      [consultationId, patient.id, doctor.id]
     );
 
     await pool.query(
@@ -175,6 +177,8 @@ describe("Doctor workspace (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(row.name, "Fixture workspace Patient");
     assert.equal(row.primaryCondition, "Fixture Hypertension");
     assert.equal(row.conditionGroup, "Hypertension");
+    assert.ok("lastDepartment" in row, "the directory must expose the last department for the AI picker");
+    assert.ok(row.lastDepartment === null || typeof row.lastDepartment === "string");
     assert.ok(row.lastVisit, "the visit date must be present");
     assert.ok(row.visits >= 1);
 
@@ -206,6 +210,115 @@ describe("Doctor workspace (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(paged.status, 200);
     assert.ok(paged.body.patients.length <= 1);
     assert.equal(paged.body.pagination.limit, 1);
+  });
+
+  it("finds a consultation by appointment id for the consultation page", async () => {
+    const response = await fixtures.api(
+      baseUrl,
+      `/api/doctor/consultations?appointment_id=${appointmentId}`,
+      { session: doctorSession }
+    );
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.consultations.length, 1);
+    assert.equal(response.body.consultations[0].id, consultationId);
+    assert.equal(response.body.consultations[0].appointmentId, appointmentId);
+  });
+
+  it("GET /api/doctor/consultations/:id/workflow returns one snapshot with honest gates", async () => {
+    const response = await fixtures.api(
+      baseUrl,
+      `/api/doctor/consultations/${consultationId}/workflow`,
+      { session: doctorSession }
+    );
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+
+    const body = response.body;
+    assert.equal(body.consultation.id, consultationId);
+    assert.equal(body.consultation.patientUserId, patient.id);
+    assert.equal(body.consultation.status, "in_progress");
+    assert.deepEqual(body.consultation.consents, []);
+    assert.deepEqual(body.consultation.recordings, []);
+    assert.equal(body.transcript, null);
+    assert.equal(body.reports.length, 1);
+    assert.equal(body.reports[0].reportType, "report_1_patient_summary");
+    assert.deepEqual(body.reports[0].versions, []);
+    assert.deepEqual(body.proposals, []);
+    assert.deepEqual(body.followUps, []);
+
+    // No provider is configured: the API must say so rather than imply a run.
+    assert.equal(body.gates.canGenerateReports, false);
+    assert.equal(body.gates.canRecordAudio, false);
+    assert.equal(body.gates.canAuthorTranscript, false);
+    assert.equal(body.gates.canReviewTranscript, false);
+    assert.equal(body.gates.canReviewReports, false);
+    assert.equal(body.gates.canPublishReport1, false);
+    assert.equal(body.gates.canReviewProposals, false);
+    assert.equal(body.gates.canAcceptFollowUp, false);
+  });
+
+  it("the workflow snapshot is refused to a doctor without access", async () => {
+    const denied = await fixtures.api(
+      baseUrl,
+      `/api/doctor/consultations/${consultationId}/workflow`,
+      { session: otherDoctorSession }
+    );
+    assert.equal(denied.status, 403);
+    assert.equal(denied.body.code, "clinical_access_denied");
+  });
+
+  it("recording consent unlocks recording and authoring, never generation", async () => {
+    const consent = await fixtures.api(
+      baseUrl,
+      `/api/doctor/consultations/${consultationId}/consents`,
+      {
+        method: "POST",
+        session: doctorSession,
+        body: { consent_type: "audio_recording", status: "granted", method: "in_person_verbal" },
+      }
+    );
+    assert.equal(consent.status, 201, JSON.stringify(consent.body));
+
+    const workflow = await fixtures.api(
+      baseUrl,
+      `/api/doctor/consultations/${consultationId}/workflow`,
+      { session: doctorSession }
+    );
+    assert.equal(workflow.status, 200);
+    assert.equal(workflow.body.consultation.consents.length, 1);
+    assert.equal(workflow.body.gates.canRecordAudio, true);
+    assert.equal(workflow.body.gates.canAuthorTranscript, true);
+    assert.equal(workflow.body.gates.canGenerateReports, false);
+  });
+
+  it("a manual transcript can be authored and approved, and the gates follow", async () => {
+    const created = await fixtures.api(baseUrl, "/api/doctor/transcripts", {
+      method: "POST",
+      session: doctorSession,
+      body: {
+        consultation_id: consultationId,
+        content: "Doctor: How have you been?\nPatient: Better, but the evening readings are still high.",
+      },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const versionId = created.body.version.id;
+
+    const approved = await fixtures.api(
+      baseUrl,
+      `/api/doctor/transcript-versions/${versionId}/review`,
+      { method: "POST", session: doctorSession, body: { decision: "approved" } }
+    );
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+
+    const workflow = await fixtures.api(
+      baseUrl,
+      `/api/doctor/consultations/${consultationId}/workflow`,
+      { session: doctorSession }
+    );
+    assert.equal(workflow.status, 200);
+    assert.equal(workflow.body.transcript.status, "approved");
+    assert.equal(workflow.body.transcript.approvedVersionId, versionId);
+    assert.equal(workflow.body.gates.canReviewTranscript, false);
+    assert.equal(workflow.body.gates.canGenerateReports, false);
   });
 
   it("RAG answers a patient-scoped question from that patient's record", async () => {
