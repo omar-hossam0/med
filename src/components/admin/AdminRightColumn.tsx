@@ -33,7 +33,7 @@ export function DateQuotePanel() {
   const { today } = useAdminOverviewData();
   return (
     <div className="flex items-center gap-2 rounded-2xl border border-line bg-white dark:bg-surface px-3.5 py-2.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary shadow-soft">
-      <Calendar size={14} className="text-[#0A9189] dark:text-primary-dark" />
+      <Calendar size={14} className="text-[#0A9189] dark:text-[#F4F8F5]" />
       {today}
     </div>
   );
@@ -47,7 +47,7 @@ const NOTIF_ICONS: Record<NotifIcon, LucideIcon> = {
   check: CheckCircle2,
 };
 const TONES: Record<KpiTone, { bg: string; fg: string }> = {
-  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-primary-dark" },
+  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-[#F4F8F5]" },
   blue: { bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   violet: { bg: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20", fg: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
   amber: { bg: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20", fg: "text-[#E09A1B]" },
@@ -64,7 +64,7 @@ export function NotificationsPanel() {
         <button
           type="button"
           onClick={() => comingSoon("All notifications")}
-          className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+          className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
         >
           See All
         </button>
@@ -129,7 +129,7 @@ export function QuickActionsPanel() {
               onClick={() => comingSoon(q.label)}
               className="flex items-center gap-1.5 rounded-xl border border-line/70 p-2 text-left transition hover:border-primary/30 hover:bg-surface-subtle"
             >
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                 <Icon size={14} />
               </span>
               <span className="min-w-0 flex-1 text-[12px] font-medium leading-tight text-[#0F2D4A] dark:text-foreground">

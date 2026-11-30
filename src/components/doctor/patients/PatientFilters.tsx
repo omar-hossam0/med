@@ -67,7 +67,7 @@ export function PatientsToolbar({
             "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[12.5px] font-semibold transition",
             panelOpen || count > 0
               ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78] dark:hover:bg-primary-hover"
-              : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+              : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
           )}
         >
           <SlidersHorizontal size={14} aria-hidden />
@@ -119,7 +119,7 @@ export function PatientFilterChips({
       <button
         type="button"
         onClick={onClearAll}
-        className="ml-auto rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+        className="ml-auto rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
       >
         Clear All
       </button>
@@ -129,7 +129,7 @@ export function PatientFilterChips({
 
 function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1.5 text-[12.5px] font-medium text-[#0A9189] dark:text-primary-dark">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1.5 text-[12.5px] font-medium text-[#0A9189] dark:text-[#F4F8F5]">
       {label}
       <button
         type="button"
@@ -246,7 +246,7 @@ export function PatientFilterPanel({
       <div className="mt-4">
         <div className="flex items-center justify-between">
           <p className="text-[12px] font-semibold text-[#33475B] dark:text-foreground">Age Range</p>
-          <span className="rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
+          <span className="rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
             {draft.ageMin} – {draft.ageMax} years
           </span>
         </div>

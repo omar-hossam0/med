@@ -46,7 +46,7 @@ export function RescheduleSuccessDialog({
 
   return (
     <div className="fixed inset-0 z-[80]" role="presentation">
-      <div className="absolute inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/35" aria-hidden />
+      <div className="absolute inset-0 modal-scrim" aria-hidden />
       <div className="absolute inset-0 grid place-items-center p-4">
         <div
           role="dialog"
@@ -77,7 +77,7 @@ export function RescheduleSuccessDialog({
           </p>
 
           <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-[#EAFBF5] dark:bg-primary/10 px-3.5 py-3 text-left">
-            <CalendarDays size={16} aria-hidden className="mt-0.5 shrink-0 text-[#0A9189] dark:text-primary-dark" />
+            <CalendarDays size={16} aria-hidden className="mt-0.5 shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
             <p className="text-[12.5px] leading-relaxed text-[#3F6B63] dark:text-foreground-secondary">
               The schedule has been updated in this demo session. Patient notification requires
               backend integration.

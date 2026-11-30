@@ -48,6 +48,22 @@ const activationLimiter = rateLimit({
 });
 
 /**
+ * Account-security mutations (password change, session revocation, sign-out of
+ * all devices). Every call verifies a password or invalidates credentials, so
+ * the ceiling is deliberately low.
+ */
+const securityActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Too Many Requests",
+    message: "Too many security changes. Please wait 15 minutes before trying again.",
+  },
+});
+
+/**
  * Clinical reads are cheap but sensitive. The ceiling is deliberately generous
  * for a clinician's working day while still bounding automated scraping.
  */
@@ -102,6 +118,7 @@ module.exports = {
   loginRateLimiter,
   adminActionLimiter,
   activationLimiter,
+  securityActionLimiter,
   clinicalReadLimiter,
   agentRunLimiter,
   ragQueryLimiter,

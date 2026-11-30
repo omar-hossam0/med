@@ -60,7 +60,7 @@ export default function StaffDetailsPage() {
         </p>
         <Link
           href="/admin/doctors-staff"
-          className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark hover:underline"
+          className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
         >
           <ArrowLeft size={14} />
           Back to Doctors &amp; Staff

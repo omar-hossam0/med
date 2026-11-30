@@ -124,7 +124,7 @@ export function ManageServicesModal({
       <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto p-4 sm:p-6">
         {/* Backdrop */}
         <motion.div
-          className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
+          className="fixed inset-0 modal-scrim"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -180,7 +180,7 @@ export function ManageServicesModal({
               />
               <button
                 type="submit"
-                className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#E6FAF7] dark:bg-primary/20 px-3.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
+                className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#E6FAF7] dark:bg-primary/20 px-3.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
               >
                 <Plus size={14} />
                 Add
@@ -240,7 +240,7 @@ export function ManageServicesModal({
                         <button
                           type="button"
                           onClick={() => handleStartEdit(index)}
-                          className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-white dark:hover:bg-surface-hover dark:bg-surface hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                          className="grid h-7 w-7 place-items-center rounded-lg text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-white dark:hover:bg-surface-hover dark:bg-surface hover:text-[#0A9189] dark:hover:text-primary-light"
                           title="Edit service"
                         >
                           <Pencil size={13} />

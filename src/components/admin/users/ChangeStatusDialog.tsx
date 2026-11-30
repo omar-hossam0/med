@@ -106,7 +106,7 @@ export function ChangeStatusDialog({
                   className={cn(
                     "rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition",
                     status === option
-                      ? "border-[#0A9189] dark:border-primary bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                      ? "border-[#0A9189] dark:border-primary bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
                       : "border-line text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle",
                   )}
                 >

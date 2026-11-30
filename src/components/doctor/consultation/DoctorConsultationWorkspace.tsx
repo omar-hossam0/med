@@ -149,7 +149,7 @@ export function DoctorConsultationWorkspace() {
               onClick={() => router.replace(consultationUrl(key))}
               className={
                 tab === key
-                  ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-3 py-1.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark"
+                  ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-3 py-1.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                   : "rounded-full px-3 py-1.5 text-[12.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
               }
             >

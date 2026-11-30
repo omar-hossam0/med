@@ -34,7 +34,7 @@ import { cn } from "@/lib/cn";
 const PAGE_SIZE = 8;
 
 const ROLE_BADGE: Record<UserRole, string> = {
-  patient: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  patient: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   doctor: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
   staff: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]",
 };
@@ -193,7 +193,7 @@ export function UsersManagement() {
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition",
                   tab === t.key
-                    ? "bg-[#E6FAF7] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-primary-dark"
+                    ? "bg-[#E6FAF7] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                     : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle hover:text-navy dark:hover:text-foreground",
                 )}
               >
@@ -220,7 +220,7 @@ export function UsersManagement() {
                 className={cn(
                   "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition",
                   status !== "all"
-                    ? "border-[#0A9189] dark:border-primary/40 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                    ? "border-[#0A9189] dark:border-primary/40 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
                     : "border-line text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle",
                 )}
               >
@@ -257,7 +257,7 @@ export function UsersManagement() {
                         setFilterOpen(false);
                         resetPage();
                       }}
-                      className="mt-1 w-full rounded-lg border-t border-line pt-1.5 text-left text-[12.5px] font-medium text-[#0A9189] dark:text-primary-dark"
+                      className="mt-1 w-full rounded-lg border-t border-line pt-1.5 text-left text-[12.5px] font-medium text-[#0A9189] dark:text-[#F4F8F5]"
                     >
                       Reset filters
                     </button>
@@ -469,7 +469,7 @@ export function UsersManagement() {
 
 /* ---------------- Stat card ---------------- */
 const TONES = {
-  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-primary-dark", line: "#0A9189" },
+  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-[#F4F8F5]", line: "#0A9189" },
   blue: { bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]", line: "#3B6EF6" },
   violet: { bg: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20", fg: "text-[#8B5CF6] dark:text-[#DDD6FE]", line: "#8B5CF6" },
   amber: { bg: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20", fg: "text-[#E09A1B]", line: "#E09A1B" },

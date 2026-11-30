@@ -28,10 +28,13 @@ type Props = ButtonProps | AnchorProps;
 const variantClasses: Record<Variant, string> = {
   primary:
     "bg-teal-grad text-white shadow-tealGlow hover:brightness-110 hover:translate-y-[-1px] active:translate-y-0",
+  /* Secondary/tertiary labels are light text in Dark Mode. Emerald stays on
+     the ring, border and icon — a green label on a green surface is the
+     combination this pass removed. */
   secondary:
-    "bg-surface text-primary-dark border border-primary/20 ring-1 ring-primary/5 hover:border-primary/40 hover:bg-primary-50 dark:text-primary-light dark:border-border-strong dark:hover:bg-surface-hover",
+    "bg-surface text-primary-dark border border-primary/20 ring-1 ring-primary/5 hover:border-primary/40 hover:bg-primary-50 dark:text-foreground dark:border-border-strong dark:hover:bg-surface-hover dark:hover:text-white",
   tertiary:
-    "bg-transparent text-primary-dark hover:text-primary",
+    "bg-transparent text-primary-dark hover:text-primary dark:text-foreground dark:hover:text-primary-light",
   white:
     "bg-white text-[#00645F] hover:bg-[#EAF8F8] dark:bg-surface-elevated dark:text-foreground dark:border dark:border-border-strong dark:hover:bg-surface-hover",
 };

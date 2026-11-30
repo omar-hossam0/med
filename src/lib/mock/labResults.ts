@@ -60,6 +60,7 @@ export type LabCounts = {
   total: number;
   normal: number;
   attention: number;
+  pending: number;
 };
 
 /**
@@ -72,6 +73,7 @@ export function getLabCounts(list: LabResult[] = labResults): LabCounts {
     total: list.length,
     normal: list.filter((lab) => lab.status === "Normal").length,
     attention: list.filter((lab) => lab.status === "Abnormal").length,
+    pending: list.filter((lab) => lab.status === "Pending").length,
   };
 }
 
@@ -85,6 +87,7 @@ export const LAB_STATUS_LABEL: Record<LabStatusFilter, string> = {
   all: "All Results",
   Normal: "Normal",
   Abnormal: "Abnormal",
+  Pending: "Pending",
 };
 
 export function filterLabResults(

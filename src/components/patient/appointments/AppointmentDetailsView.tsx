@@ -26,9 +26,9 @@ import {
   dateParts,
   formatLongDate,
   formatTimeRange,
-  getDoctor,
   type Appointment,
 } from "@/lib/mock/appointments";
+import type { Doctor } from "@/lib/mock/doctors";
 import { ASSETS } from "@/lib/constants";
 import { DoctorPortrait } from "../DoctorPortrait";
 import { StatusBadge } from "../ui";
@@ -45,6 +45,7 @@ export function AppointmentDetailsView({
   onCancel,
   onBookAgain,
   onNotify,
+  doctor: doctorProp,
 }: {
   appointment: Appointment;
   onBack: () => void;
@@ -52,11 +53,13 @@ export function AppointmentDetailsView({
   onCancel: () => void;
   onBookAgain: (doctorId: string) => void;
   onNotify: (message: string) => void;
+  /** Real directory record resolved by the module. */
+  doctor?: Doctor | null;
 }) {
   const reduce = useReducedMotion();
   const [tab, setTab] = useState<DetailTab>("Overview");
 
-  const doctor = getDoctor(appointment.doctorId);
+  const doctor = doctorProp;
   const parts = dateParts(appointment.startsAt);
   const isUpcoming = appointment.status === "Upcoming";
   const isOnline = appointment.consultationType === "Online";
@@ -86,7 +89,7 @@ export function AppointmentDetailsView({
       "PRODID:-//Medora Healthcare//Patient Appointments//EN",
       "CALSCALE:GREGORIAN",
       "BEGIN:VEVENT",
-      `UID:${appointment.id}@medora.demo`,
+      `UID:${appointment.id}@medora`,
       `DTSTAMP:${stamp(new Date())}`,
       `DTSTART:${stamp(start)}`,
       `DTEND:${stamp(end)}`,
@@ -107,7 +110,7 @@ export function AppointmentDetailsView({
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-    onNotify("Calendar invite downloaded (demo).");
+    onNotify("Calendar invite downloaded.");
   };
 
   return (
@@ -115,7 +118,7 @@ export function AppointmentDetailsView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+        className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
       >
         <ArrowLeft size={14} /> Back to Appointments
       </button>
@@ -132,7 +135,7 @@ export function AppointmentDetailsView({
             Review your appointment information and manage this visit.
           </p>
         </div>
-        <StatusBadge status={appointment.status} size="md" />
+        <StatusBadge status={appointment.statusLabel ?? appointment.status} size="md" />
       </div>
 
       {/* Actions */}
@@ -142,7 +145,7 @@ export function AppointmentDetailsView({
             <button
               type="button"
               onClick={onReschedule}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
             >
               <CalendarDays size={13} /> Reschedule
             </button>
@@ -156,7 +159,7 @@ export function AppointmentDetailsView({
             <button
               type="button"
               onClick={handleCalendarDownload}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
             >
               <Download size={13} /> Add to Calendar
             </button>
@@ -177,8 +180,8 @@ export function AppointmentDetailsView({
       {/* Summary card */}
       <div className="mt-3 grid gap-4 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)] md:grid-cols-[96px_minmax(0,1fr)_220px] md:items-center">
         <div className="grid w-[84px] place-items-center rounded-xl bg-[#F4FCFA] dark:bg-primary/10 px-2 py-3">
-          <span className="text-[28px] font-bold leading-none text-[#0A9189] dark:text-primary-dark">{parts.day}</span>
-          <span className="mt-1 text-[12px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-primary-dark">
+          <span className="text-[28px] font-bold leading-none text-[#0A9189] dark:text-[#F4F8F5]">{parts.day}</span>
+          <span className="mt-1 text-[12px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-[#F4F8F5]">
             {parts.month}
           </span>
           <span className="text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">{parts.year}</span>
@@ -197,7 +200,7 @@ export function AppointmentDetailsView({
               </p>
               <p className="truncate text-[12.5px] text-[#8A99A8] dark:text-foreground-muted">{doctor?.specialty}</p>
               <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-                <Star size={10} className="fill-[#0A9189] text-[#0A9189] dark:text-primary-dark" />
+                <Star size={10} className="fill-[#0A9189] text-[#0A9189] dark:text-[#F4F8F5]" />
                 <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{doctor?.rating}</span>
                 <span className="text-[#9AA9B8] dark:text-foreground-muted">({doctor?.reviews} reviews)</span>
               </p>
@@ -275,7 +278,7 @@ export function AppointmentDetailsView({
                 onClick={() => setTab(item)}
                 className={cn(
                   "relative shrink-0 px-3 pb-2.5 pt-1 text-[12.5px] font-medium transition-colors",
-                  active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                  active ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item}
@@ -309,7 +312,7 @@ export function AppointmentDetailsView({
                   {(doctor?.tags ?? []).map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-md bg-[#F4FCFA] dark:bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-[#0A9189] dark:text-primary-dark"
+                      className="rounded-md bg-[#F4FCFA] dark:bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-[#0A9189] dark:text-[#F4F8F5]"
                     >
                       {tag}
                     </span>
@@ -372,7 +375,7 @@ export function AppointmentDetailsView({
                   {isOnline ? "Online consultation" : "Clinic location"}
                 </h3>
                 <p className="mt-1 flex items-start gap-1.5 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-                  <MapPin size={13} className="mt-0.5 shrink-0 text-[#0A9189] dark:text-primary-dark" />
+                  <MapPin size={13} className="mt-0.5 shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
                   {address}
                 </p>
                 {!isOnline && (
@@ -382,7 +385,7 @@ export function AppointmentDetailsView({
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
+                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
                     >
                       <MapPin size={12} /> View on Map
                     </a>
@@ -390,7 +393,7 @@ export function AppointmentDetailsView({
                 )}
                 {isOnline && (
                   <p className="mt-2 rounded-lg bg-[#F3FAFD] dark:bg-[#3B6EF6]/10 px-2.5 py-2 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-                    No meeting link is generated in this demo. In production, Medora would
+                    No meeting link has been issued for this appointment yet.
                     send a secure link after confirmation.
                   </p>
                 )}
@@ -425,7 +428,7 @@ export function AppointmentDetailsView({
                     key={tip}
                     className="flex items-start gap-2 rounded-lg border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted px-2.5 py-2 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary"
                   >
-                    <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-[#0A9189] dark:text-primary-dark" />
+                    <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
                     {tip}
                   </li>
                 ))}
@@ -450,7 +453,7 @@ export function AppointmentDetailsView({
                 <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Cancellation</p>
                 <p className="mt-0.5">
                   Cancellations made less than 12 hours before the visit may be recorded as
-                  a missed appointment. No fee is charged in this demo.
+                  a missed appointment. No fee is charged.
                 </p>
               </div>
               <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
@@ -461,7 +464,7 @@ export function AppointmentDetailsView({
                 </p>
               </div>
               <p className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
-                Policy text is demo content for this frontend phase.
+                Contact the clinic if you need to change a confirmed appointment.
               </p>
             </div>
           )}
@@ -470,7 +473,7 @@ export function AppointmentDetailsView({
 
       <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2">
         <p className="flex items-center gap-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
-          <Stethoscope size={12} className="text-[#0A9189] dark:text-primary-dark" />
+          <Stethoscope size={12} className="text-[#0A9189] dark:text-[#F4F8F5]" />
           Need to change something else? Contact the clinic and quote {appointment.reference}.
         </p>
         <button
@@ -496,7 +499,7 @@ function InfoTile({
 }) {
   return (
     <div className="flex items-start gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-2.5">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
         <Icon size={13} />
       </span>
       <div className="min-w-0">

@@ -53,14 +53,15 @@ export function HeroSection() {
                 size="lg"
                 title="Jump to the How It Works section (demo video coming soon)"
               >
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground">
-                  <Play
-                    size={11}
-                    className="translate-x-[1px]"
-                    fill="currentColor"
-                  />
+                <span className="inline-flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+                  >
+                    <Play size={11} className="translate-x-px" fill="currentColor" />
+                  </span>
+                  <span>Watch Video</span>
                 </span>
-                Watch Video
               </Button>
             </div>
           </HeroReveal>

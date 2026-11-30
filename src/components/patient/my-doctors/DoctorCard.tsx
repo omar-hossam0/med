@@ -59,18 +59,25 @@ export function DoctorCard({
           {doctor.specialty}
         </p>
 
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-          <span className="inline-flex items-center gap-1">
-            <Star size={12} className="fill-[#F5A623] text-[#F5A623]" />
-            <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{doctor.rating.toFixed(1)}</span>
-            <span className="text-[#8A99A8] dark:text-foreground-muted">({doctor.reviews} reviews)</span>
-          </span>
-        </div>
+        {/* Ratings and review counts only render when real reviews exist.
+            There is no review table yet, so the block is omitted entirely
+            rather than printing a fabricated "0.0 (0 reviews)". */}
+        {doctor.reviews > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+            <span className="inline-flex items-center gap-1">
+              <Star size={12} className="fill-[#F5A623] text-[#F5A623]" />
+              <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{doctor.rating.toFixed(1)}</span>
+              <span className="text-[#8A99A8] dark:text-foreground-muted">({doctor.reviews} reviews)</span>
+            </span>
+          </div>
+        )}
 
-        <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-          <BriefcaseMedical size={12} className="shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
-          {doctor.years}+ years experience
-        </p>
+        {doctor.years > 0 && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+            <BriefcaseMedical size={12} className="shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
+            {doctor.years}+ years experience
+          </p>
+        )}
 
         <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
           <MapPin size={12} className="mt-[1px] shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
@@ -85,7 +92,7 @@ export function DoctorCard({
         <button
           type="button"
           onClick={onView}
-          className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-[#E6F9F6] dark:bg-primary/10 px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D7F4EF] dark:hover:bg-primary/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
+          className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-[#E6F9F6] dark:bg-primary/10 px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D7F4EF] dark:hover:bg-primary/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
         >
           View Details
         </button>
@@ -98,7 +105,7 @@ export function DoctorCard({
             "grid h-9 w-9 shrink-0 place-items-center rounded-lg border transition",
             favorite
               ? "border-[#F8D6DC] bg-[#FFF5F6] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]"
-              : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#9AA9B8] dark:text-foreground-muted hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+              : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#9AA9B8] dark:text-foreground-muted hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
           )}
         >
           <Bookmark size={14} fill={favorite ? "currentColor" : "none"} />

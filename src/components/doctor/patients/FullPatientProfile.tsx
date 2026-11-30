@@ -64,7 +64,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 const LAB_TONE: Record<PatientLab["status"], string> = {
-  Normal: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  Normal: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   High: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   Low: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
 };
@@ -157,7 +157,7 @@ export function FullPatientProfile({
         <button
           type="button"
           onClick={() => router.push("/doctor/patients")}
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <ArrowLeft size={13} aria-hidden />
           Back to Patients
@@ -179,7 +179,7 @@ export function FullPatientProfile({
       <button
         type="button"
         onClick={() => router.push("/doctor/patients")}
-        className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+        className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
       >
         <ArrowLeft size={13} aria-hidden />
         Back to Patients
@@ -569,7 +569,7 @@ function VisitsTab({
                 }`,
               )
             }
-            className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+            className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
           >
             Open Consultation
           </button>
@@ -588,7 +588,7 @@ function VisitsTab({
                 <span className="min-w-0 flex-1 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
                   {visit.title}
                 </span>
-                <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                   {visit.status}
                 </span>
               </div>
@@ -689,7 +689,7 @@ function LabsTab({
                 onClick={() => setFilter(key)}
                 className={
                   filter === key
-                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark"
+                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                     : "rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
                 }
               >
@@ -757,7 +757,7 @@ function MedicationsTab({ record }: { record: PatientRecord }) {
       <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
         {items.map((medication) => (
           <li key={medication.id} className="flex flex-wrap items-center gap-2 py-2.5">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <Pill size={13} aria-hidden />
             </span>
             <button
@@ -773,7 +773,7 @@ function MedicationsTab({ record }: { record: PatientRecord }) {
                 {formatPortalDate(medication.started)}
               </span>
             </button>
-            <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-primary-dark">
+            <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
               {medication.status}
             </span>
           </li>
@@ -868,7 +868,7 @@ function ReportsTab({
                 onClick={() => setFilter(key)}
                 className={
                   filter === key
-                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark"
+                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                     : "rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
                 }
               >
@@ -908,7 +908,7 @@ function ReportsTab({
                 <button
                   type="button"
                   onClick={() => setViewing(report)}
-                  className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+                  className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
                 >
                   View Report
                 </button>
@@ -991,7 +991,7 @@ function FollowUpsTab({
                 <button
                   type="button"
                   onClick={() => onOpenConsultation(item.appointmentId)}
-                  className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+                  className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
                 >
                   Open Consultation
                 </button>
@@ -1029,7 +1029,7 @@ function DocumentsTab({ record }: { record: PatientRecord }) {
             const Icon = DOC_ICON[document.type] ?? FileText;
             return (
               <li key={document.id} className="flex items-center gap-2.5 py-2.5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F1F7F6] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F1F7F6] dark:bg-surface-muted text-[#0A9189] dark:text-[#F4F8F5]">
                   <Icon size={14} aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -1126,7 +1126,7 @@ function SectionHeader({
         <button
           type="button"
           onClick={onAction}
-          className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+          className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
         >
           {action}
         </button>
@@ -1160,7 +1160,7 @@ function MenuItem({
       onClick={onClick}
       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
     >
-      <Icon size={12} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+      <Icon size={12} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
       {label}
     </button>
   );

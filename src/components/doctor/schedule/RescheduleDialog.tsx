@@ -215,7 +215,7 @@ function SelectShell({
       <Icon
         size={14}
         aria-hidden
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#0A9189] dark:text-primary-dark"
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#0A9189] dark:text-[#F4F8F5]"
       />
       {children}
       <ChevronDown

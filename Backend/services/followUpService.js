@@ -11,7 +11,7 @@ const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const { assertUuid, iso, withTransaction } = require("../utils/dbHelpers");
 const { serializeFollowUp, serializeAppointmentProposal } = require("../utils/clinicalSerializers");
-const { assertSlotFree, ensureCareRelationship, ensureConsultation, markFollowUpScheduled, fetchAppointment } = require("./schedulingService");
+const { assertSlotFree, ensureCareRelationship, ensureConsultation, markFollowUpScheduled, fetchAppointment, notifyStaff } = require("./schedulingService");
 const { serializeAppointment } = require("../utils/patientSerializers");
 
 async function loadFollowUp(executor, ctx, id, { forUpdate = false } = {}) {
@@ -141,6 +141,22 @@ async function createProposals(ctx) {
       metadata: { proposal_ids: proposalIds },
       context: ctx.context,
     });
+
+    // A proposal is only useful if the patient knows it exists. Without this
+    // notification the patient had to poll GET /api/patient/follow-ups.
+    await client.query(
+      `INSERT INTO notifications
+         (recipient_user_id, category, channel, title, body,
+          related_entity_type, related_entity_id, status)
+       VALUES ($1, 'appointment', 'in_app', $2, $3, 'follow_up', $4, 'sent')`,
+      [
+        followUp.patient_user_id,
+        "Follow-up slots proposed",
+        `Your doctor proposed ${proposalIds.length} follow-up appointment slot${proposalIds.length === 1 ? "" : "s"}. Review and choose one in Follow-ups.`,
+        id,
+      ]
+    );
+
     return { proposalIds, followUpId: id };
   });
 }
@@ -198,6 +214,16 @@ async function selectProposal(ctx) {
       metadata: { follow_up_id: proposal.follow_up_id },
       context: ctx.context,
     });
+
+    // Selection is not a booking: staff still has to convert it. Tell the
+    // front desk so the request does not sit unnoticed.
+    await notifyStaff(client, {
+      title: "Follow-up slot selected",
+      body: "A patient selected a proposed follow-up slot. Book it to confirm the appointment.",
+      entityId: id,
+      entityType: "appointment_proposal",
+    });
+
     return { proposal: serializeAppointmentProposal(rows[0]) };
   });
 }

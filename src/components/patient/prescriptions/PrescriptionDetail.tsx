@@ -18,6 +18,7 @@ import {
   getPrescriptionMeta,
   getPrescriptionRecord,
   type Medication,
+  type PrescriptionRecord,
 } from "@/lib/mock/prescriptions";
 import { getVisit } from "@/lib/mock/medicalRecords";
 import { EmptyState, MoreMenu, SectionCard, Toast, type ToastState, type ToastTone } from "@/components/patient/medical-records/ui";
@@ -27,9 +28,18 @@ import { cn } from "@/lib/cn";
 
 type DetailTab = "medications" | "instructions" | "visit" | "files";
 
-export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string }) {
+export function PrescriptionDetail({
+  prescriptionId,
+  prescription: prescriptionProp,
+  medications: medicationsProp,
+}: {
+  prescriptionId: string;
+  /** Real record from GET /api/patient/prescriptions/:id. */
+  prescription?: PrescriptionRecord | null;
+  medications?: Medication[];
+}) {
   const router = useRouter();
-  const prescription = getPrescriptionRecord(prescriptionId);
+  const prescription = prescriptionProp ?? getPrescriptionRecord(prescriptionId);
 
   const [tab, setTab] = useState<DetailTab>("medications");
   const [drawerMedicationId, setDrawerMedicationId] = useState<string | null>(null);
@@ -73,7 +83,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
     );
   }
 
-  const medications = getPrescriptionMedications(prescription.id);
+  const medications = medicationsProp ?? getPrescriptionMedications(prescription.id);
   const { doctor, facility, specialty } = getPrescriptionMeta(prescription);
   const visit = getVisit(prescription.relatedVisitId);
   const hasFiles = prescription.fileIds.length > 0;
@@ -114,7 +124,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[12.5px] font-semibold transition",
                 hasFiles
-                  ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                  ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                   : "cursor-not-allowed border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#A8B6C4] dark:text-foreground-muted",
               )}
               aria-disabled={!hasFiles}
@@ -153,7 +163,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold transition",
                     selected
-                      ? "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                      ? "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
                       : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                   )}
                 >
@@ -162,7 +172,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                     <span
                       className={cn(
                         "rounded-full px-1.5 py-[1px] text-[10px] font-bold",
-                        selected ? "bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark" : "bg-[#F1F6F6] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
+                        selected ? "bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5]" : "bg-[#F1F6F6] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary",
                       )}
                     >
                       {item.count}
@@ -251,7 +261,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                   <button
                     type="button"
                     onClick={openVisit}
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     Open in Medical Records
                   </button>
@@ -307,7 +317,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
                     <button
                       type="button"
                       onClick={openVisit}
-                      className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+                      className="text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
                     >
                       {visit.title}
                     </button>
@@ -319,7 +329,7 @@ export function PrescriptionDetail({ prescriptionId }: { prescriptionId: string 
               <InfoRow label="Notes" value={prescription.notes ?? "—"} />
             </dl>
             <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#F7FCFB] dark:bg-surface-muted p-2 text-[11.5px] leading-relaxed text-[#7187A6] dark:text-foreground-muted">
-              <Stethoscope size={11} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark" />
+              <Stethoscope size={11} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
               Prescriptions are written by your care team and are read-only for patients.
             </p>
           </SectionCard>
@@ -365,7 +375,7 @@ function MedicationCard({
         <button
           type="button"
           onClick={onViewDetails}
-          className="shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
+          className="shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
         >
           View Details
         </button>

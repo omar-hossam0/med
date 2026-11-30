@@ -61,7 +61,7 @@ export function FilePreviewItem({
           type="button"
           onClick={onPreview}
           aria-label={`Preview ${file.name}`}
-          className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <Eye size={13} aria-hidden />
         </button>
@@ -69,7 +69,7 @@ export function FilePreviewItem({
           type="button"
           onClick={onDownload}
           aria-label={`Download ${file.name}`}
-          className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <Download size={13} aria-hidden />
         </button>

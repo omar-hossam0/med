@@ -63,7 +63,7 @@ export function MedoraLogo({
   const markWidth = Math.round((markHeight * ASSETS.mark.width) / ASSETS.mark.height);
 
   return (
-    <span className={cn("inline-flex select-none items-center", className)}>
+    <span data-brand-logo="" className={cn("inline-flex select-none items-center", className)}>
       <Image
         src={asset.src}
         alt={alt ?? "Medora Healthcare"}

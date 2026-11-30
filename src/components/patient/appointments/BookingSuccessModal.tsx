@@ -12,26 +12,27 @@ import {
 import {
   formatLongDate,
   formatTimeRange,
-  getDoctor,
   type Appointment,
 } from "@/lib/mock/appointments";
 import { DoctorPortrait } from "../DoctorPortrait";
 import { ModalShell } from "./ModalShell";
 
 /**
- * Booking confirmation overlay. Shown only after a valid local demo booking
+ * Booking request overlay. Shown only after the backend accepted the request.
  * has been created. Copy deliberately avoids claiming a real confirmed visit.
  */
 export function BookingSuccessModal({
   appointment,
   onViewAll,
   onBookAnother,
+  doctor: doctorProp,
 }: {
   appointment: Appointment | null;
   onViewAll: () => void;
   onBookAnother: () => void;
+  doctor?: { name: string; specialty: string; photoUrl: string | null } | null;
 }) {
-  const doctor = getDoctor(appointment?.doctorId);
+  const doctor = doctorProp;
 
   return (
     <ModalShell
@@ -84,25 +85,25 @@ export function BookingSuccessModal({
                 Appointment Booked Successfully!
               </h2>
               <p className="mt-1 max-w-[340px] text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-                Your appointment has been added to your Medora appointments. This is a demo
-                booking, so no real visit was reserved.
+                Your request was submitted and is waiting for the clinic to confirm it.
+                You will see the confirmed time in your appointments list.
               </p>
             </div>
 
             <div className="mt-4 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_8px_26px_-26px_rgba(15,45,74,0.4)]">
               <div className="flex items-center gap-2.5">
                 <DoctorPortrait
-                name={doctor.name}
-                photoUrl={doctor.photoUrl}
+                name={doctor?.name ?? "Doctor"}
+                photoUrl={doctor?.photoUrl ?? null}
                 size={38}
               />
                 <div className="min-w-0">
                   <p className="truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                    {doctor.name}
+                    {doctor?.name ?? "Doctor"}
                   </p>
-                  <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor.specialty}</p>
+                  <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor?.specialty ?? ""}</p>
                 </div>
-                <span className="ml-auto shrink-0 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#0A9189] dark:text-primary-dark">
+                <span className="ml-auto shrink-0 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#0A9189] dark:text-[#F4F8F5]">
                   {appointment.status}
                 </span>
               </div>
@@ -162,7 +163,7 @@ export function BookingSuccessModal({
               <button
                 type="button"
                 onClick={onBookAnother}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F1FBFA]"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
               >
                 <CalendarPlus size={13} />
                 Book Another Appointment

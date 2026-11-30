@@ -34,7 +34,7 @@ function WorkspaceHome() {
       </div>
 
       <div className="w-full max-w-[520px] rounded-2xl border border-[#E5ECEC] bg-surface p-6 shadow-soft dark:border-border">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#0A9189] dark:text-primary-dark">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#0A9189] dark:text-[#F4F8F5]">
           Medora
         </p>
 

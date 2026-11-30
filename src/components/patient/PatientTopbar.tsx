@@ -1,26 +1,48 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Menu, Search, Bell, ChevronDown } from "lucide-react";
-import { patient } from "@/lib/mock/patient";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Menu, Search, Bell } from "lucide-react";
 import { formatPersonName } from "@/lib/format";
 import { useAuth } from "@/lib/auth-context";
-import { Avatar } from "./ui";
-import { useComingSoon } from "./ComingSoon";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { cn } from "@/lib/cn";
+import { AccountMenu } from "@/components/ui/AccountMenu";
+import { Popover } from "@/components/ui/Popover";
+import { usePatientData } from "@/lib/patient/PatientDataProvider";
+import { notificationApi } from "@/lib/api/patient";
 
 export function PatientTopbar({ onMenu }: { onMenu: () => void }) {
   const [query, setQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const { user, logout } = useAuth();
-  const comingSoon = useComingSoon();
+  const router = useRouter();
 
-  const displayName = formatPersonName(user?.full_name) || patient.fullName;
+  const displayName = formatPersonName(user?.full_name) || "Patient";
   const roleLabel = user?.roles?.length
     ? user.roles[0].charAt(0).toUpperCase() + user.roles[0].slice(1)
-    : patient.role;
+    : "Patient";
+
+  // Real notifications from the shared endpoint.
+  const {
+    notifications,
+    unreadCount,
+    applyNotificationRead,
+    refreshNotifications,
+  } = usePatientData();
+  const [bellOpen, setBellOpen] = useState(false);
+  const bellRef = useRef<HTMLButtonElement>(null);
+
+  const openNotification = async (id: string, isUnread: boolean) => {
+    setBellOpen(false);
+    if (!isUnread) return;
+    try {
+      await notificationApi.markRead(id);
+      applyNotificationRead(id);
+    } catch {
+      refreshNotifications();
+    }
+  };
 
   // Make the ⌘K hint in the search field functional.
   useEffect(() => {
@@ -71,84 +93,133 @@ export function PatientTopbar({ onMenu }: { onMenu: () => void }) {
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <ThemeToggle size="sm" />
         <button
+          ref={bellRef}
           type="button"
-          onClick={() => comingSoon("Notifications")}
-          aria-label="Notifications"
+          onClick={() => setBellOpen((value) => !value)}
+          aria-label={
+            unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"
+          }
+          aria-haspopup="dialog"
+          aria-expanded={bellOpen}
           className="relative grid h-9 w-9 place-items-center rounded-full text-ink-secondary transition hover:bg-surface-hover hover:text-foreground"
         >
           <Bell size={18} />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#E5484D] ring-2 ring-[var(--topbar-bg)]" />
+          {/* The badge only exists when the backend reports unread items. */}
+          {unreadCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#E5484D] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-[var(--topbar-bg)]">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </button>
 
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((value) => !value)}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1.5 transition hover:bg-surface-hover sm:pr-2"
-          >
-            <Avatar name={displayName} size={36} />
-            <span className="hidden text-left leading-tight sm:block">
-              <span className="block max-w-[150px] truncate text-[13.5px] font-semibold text-foreground">
-                {displayName}
+        <Popover
+          open={bellOpen}
+          onClose={() => setBellOpen(false)}
+          anchorRef={bellRef}
+          align="end"
+          role="dialog"
+          ariaLabel="Notifications"
+          width={320}
+          estimatedHeight={340}
+          className="p-1.5"
+        >
+          <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
+            <p className="text-[13px] font-semibold text-foreground">Notifications</p>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-[#FDECEF] px-2 py-[1px] text-[10.5px] font-semibold text-[#C0353B] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]">
+                {unreadCount} new
               </span>
-              <span className="block text-[12.5px] text-ink-muted">{roleLabel}</span>
-            </span>
-            <ChevronDown
-              size={15}
-              className={cn("text-ink-muted transition-transform", menuOpen && "rotate-180")}
-            />
-          </button>
+            )}
+          </div>
+          <div aria-hidden className="mx-2 mb-1 h-px bg-[var(--menu-border)]" />
 
-          {menuOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setMenuOpen(false)}
-                aria-hidden
-              />
-              <div
-                role="menu"
-                className="absolute right-0 z-20 mt-2 w-48 overflow-hidden rounded-xl border border-border bg-surface-elevated py-1 shadow-pop"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    comingSoon("Profile");
-                  }}
-                  className="block w-full px-4 py-2 text-left text-[13px] text-ink-secondary transition hover:bg-surface-hover hover:text-foreground"
-                >
-                  Profile
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    comingSoon("Settings");
-                  }}
-                  className="block w-full px-4 py-2 text-left text-[13px] text-ink-secondary transition hover:bg-surface-hover hover:text-foreground"
-                >
-                  Settings
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void logout();
-                  }}
-                  className="block w-full border-t border-border px-4 py-2 text-left text-[13px] font-medium text-[#E5484D] dark:text-[#FFC9D1] transition hover:bg-[#FDECEF] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20 dark:text-[#FFC9D1] dark:hover:bg-[#FB7185]/15"
-                >
-                  Sign out
-                </button>
-              </div>
-            </>
+          {notifications.length === 0 ? (
+            <p className="px-3 py-6 text-center text-[12px] text-foreground-secondary">
+              You have no notifications yet.
+            </p>
+          ) : (
+            <ul className="max-h-[300px] overflow-y-auto">
+              {notifications.map((notification) => {
+                const isUnread = notification.status !== "read";
+                const href =
+                  notification.relatedEntityType === "appointment" &&
+                  notification.relatedEntityId
+                    ? `/patient/appointments?appointment=${encodeURIComponent(notification.relatedEntityId)}`
+                    : notification.relatedEntityType === "medical_report" &&
+                        notification.relatedEntityId
+                      ? `/patient/medical-records?report=${encodeURIComponent(notification.relatedEntityId)}`
+                      : null;
+                const inner = (
+                  <>
+                    <span
+                      className={
+                        isUnread
+                          ? "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#3B6EF6]"
+                          : "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-transparent"
+                      }
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={
+                          isUnread
+                            ? "block text-[12.5px] font-semibold text-foreground"
+                            : "block text-[12.5px] font-medium text-foreground"
+                        }
+                      >
+                        {notification.title}
+                      </span>
+                      <span className="mt-0.5 block text-[11.5px] leading-snug text-foreground-secondary">
+                        {notification.body}
+                      </span>
+                      <span className="mt-0.5 block text-[10.5px] text-foreground-muted">
+                        {notification.createdAt
+                          ? new Date(notification.createdAt).toLocaleString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : ""}
+                      </span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={notification.id}>
+                    {href ? (
+                      <Link
+                        href={href}
+                        onClick={() => void openNotification(notification.id, isUnread)}
+                        className="flex w-full items-start gap-2 rounded-[10px] px-2.5 py-2 text-left transition hover:bg-[var(--menu-hover)]"
+                      >
+                        {inner}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void openNotification(notification.id, isUnread)}
+                        className="flex w-full items-start gap-2 rounded-[10px] px-2.5 py-2 text-left transition hover:bg-[var(--menu-hover)]"
+                      >
+                        {inner}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
+        </Popover>
+
+        <AccountMenu
+          name={displayName}
+          subtitle={roleLabel}
+          onProfile={() => router.push("/patient/profile")}
+          onSettings={() => router.push("/patient/settings")}
+          onSignOut={() => {
+            void logout();
+          }}
+        />
       </div>
     </header>
   );

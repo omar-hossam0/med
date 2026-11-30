@@ -47,7 +47,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type AccountType = "doctor" | "staff";
 
 /* icon accent colours from the approved design */
-const TEAL = "text-[#0A9189] dark:text-primary-dark";
+const TEAL = "text-[#0A9189] dark:text-[#F4F8F5]";
 const BLUE = "text-[#3B6EF6] dark:text-[#BFDBFE]";
 const VIOLET = "text-[#8B5CF6] dark:text-[#DDD6FE]";
 const AMBER = "text-[#E09A1B]";
@@ -270,7 +270,7 @@ export function AddUserForm() {
             <Link
               href="/admin/users"
               aria-label="Back to Users"
-              className="grid h-7 w-7 place-items-center rounded-lg text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+              className="grid h-7 w-7 place-items-center rounded-lg text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
             >
               <ArrowLeft size={18} />
             </Link>
@@ -305,7 +305,7 @@ export function AddUserForm() {
                   <span
                     className={cn(
                       "hidden whitespace-nowrap text-[12.5px] md:inline",
-                      current ? "font-semibold text-[#0F2D4A] dark:text-foreground" : completed ? "text-[#0A9189] dark:text-primary-dark" : "text-[#9AA9B8] dark:text-foreground-muted",
+                      current ? "font-semibold text-[#0F2D4A] dark:text-foreground" : completed ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#9AA9B8] dark:text-foreground-muted",
                     )}
                   >
                     {label}
@@ -641,7 +641,7 @@ export function AddUserForm() {
                     <ul className="space-y-1">
                       {permissionLabels.map((l) => (
                         <li key={l} className="flex items-center gap-1.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-                          <Check size={11} className="text-[#0A9189] dark:text-primary-dark" /> {l}
+                          <Check size={11} className="text-[#0A9189] dark:text-[#F4F8F5]" /> {l}
                         </li>
                       ))}
                     </ul>
@@ -698,7 +698,7 @@ export function AddUserForm() {
         {/* Right info card */}
         <aside className="relative min-w-0 self-start overflow-hidden rounded-2xl border border-line bg-[linear-gradient(180deg,#FFFFFF_0%,#F4FCFA_55%,#E7F9F4_100%)] p-4 pb-14 shadow-soft dark:bg-[linear-gradient(180deg,#2E5B4D_0%,#1F4238_55%,#19372E_100%)] dark:shadow-card">
           <div className="relative z-10">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <Users size={18} />
             </span>
             <h3 className="mt-2.5 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">{roleLabel} Account</h3>
@@ -767,7 +767,7 @@ export function AddUserForm() {
       {success && (
         <div className="fixed bottom-6 left-1/2 z-[90] w-[min(92vw,520px)] -translate-x-1/2 rounded-xl border border-[#0A9189] dark:border-primary/30 bg-white dark:bg-surface p-4 shadow-pop">
           <div className="flex items-start gap-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <Check size={16} />
             </span>
             <div className="min-w-0 flex-1">
@@ -799,7 +799,7 @@ export function AddUserForm() {
               )}
               <Link
                 href="/admin/users"
-                className="mt-2 inline-block text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+                className="mt-2 inline-block text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
               >
                 Go to Users
               </Link>
@@ -871,7 +871,7 @@ function Field({
 }
 
 const TYPE_TONE = {
-  teal: { box: "bg-white dark:bg-surface border border-[#0A9189] dark:border-primary/45 text-[#0A9189] dark:text-primary-dark", active: "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground border-transparent" },
+  teal: { box: "bg-white dark:bg-surface border border-[#0A9189] dark:border-primary/45 text-[#0A9189] dark:text-[#F4F8F5]", active: "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground border-transparent" },
   violet: { box: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE] border-transparent", active: "bg-[#8B5CF6] text-white border-transparent" },
 } as const;
 
@@ -935,7 +935,7 @@ function ReviewSection({
     <div className="rounded-xl border border-line p-3">
       <div className="mb-1.5 flex items-center justify-between">
         <p className="text-[12px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted">{title}</p>
-        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark hover:underline">
+        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0A9189] dark:text-[#F4F8F5] hover:underline">
           <Pencil size={10} /> Edit
         </button>
       </div>

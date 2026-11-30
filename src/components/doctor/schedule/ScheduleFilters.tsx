@@ -74,7 +74,7 @@ export function ScheduleToolbar({
           "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[12.5px] font-semibold transition",
           open || count > 0
             ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78] dark:hover:bg-primary-hover"
-            : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+            : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
         )}
       >
         <SlidersHorizontal size={14} aria-hidden />
@@ -122,7 +122,7 @@ export function ActiveFilterChips({
       <button
         type="button"
         onClick={onClearAll}
-        className="ml-auto rounded-full border border-[#E6EFEE] dark:border-border px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+        className="ml-auto rounded-full border border-[#E6EFEE] dark:border-border px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
       >
         Clear All
       </button>
@@ -140,7 +140,7 @@ function Chip({
   onRemove: () => void;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1.5 text-[12.5px] font-medium text-[#0A9189] dark:text-primary-dark">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2.5 py-1.5 text-[12.5px] font-medium text-[#0A9189] dark:text-[#F4F8F5]">
       {icon}
       {label}
       <button
@@ -238,7 +238,7 @@ export function FilterPanel({
       <div className="mt-3">
         <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA] dark:text-foreground-muted">Date</p>
         <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#E6EFEE] dark:border-border px-2.5 py-1.5 text-[12.5px] font-medium text-[#33475B] dark:text-foreground">
-          <CalendarDays size={12} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+          <CalendarDays size={12} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
           {formatShortDate(selectedDate)}
         </div>
       </div>
@@ -321,7 +321,7 @@ function Toggle({
       className={cn(
         "rounded-full border px-2.5 py-1.5 text-[12.5px] font-medium transition",
         active
-          ? "border-[#0A9189] dark:border-primary bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+          ? "border-[#0A9189] dark:border-primary bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
           : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
       )}
     >

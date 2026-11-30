@@ -85,7 +85,7 @@ export function LabResultRow({
       onClick={() => onOpen(lab.id)}
       className="group flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors duration-150 hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:bg-[#F7FCFB] dark:bg-surface-muted focus-visible:outline-none"
     >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark transition-transform duration-150 group-hover:scale-[1.04]">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] transition-transform duration-150 group-hover:scale-[1.04]">
         <FlaskConical size={14} aria-hidden />
       </span>
 
@@ -101,7 +101,7 @@ export function LabResultRow({
       <ChevronRight
         size={14}
         aria-hidden
-        className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+        className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
       />
     </button>
   );

@@ -312,7 +312,7 @@ export function ReportsTable({
             aria-current={tab === item.key ? "page" : undefined}
             className={cn(
               "relative pb-2 text-[12.5px] font-semibold transition",
-              tab === item.key ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7A8B9C] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+              tab === item.key ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#7A8B9C] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
             )}
           >
             {item.label} ({item.count.toLocaleString("en-US")})
@@ -344,7 +344,7 @@ export function ReportsTable({
             className="h-8 w-full rounded-lg border border-line bg-[#FAFDFD] dark:bg-surface-muted pl-8 pr-3 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:bg-white dark:bg-surface focus:ring-2 focus:ring-[#0A9189]/15"
           />
         </label>
-        <span className="hidden items-center gap-1 rounded-full bg-[#F1FBF9] dark:bg-primary/10 px-2 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark sm:inline-flex">
+        <span className="hidden items-center gap-1 rounded-full bg-[#F1FBF9] dark:bg-primary/10 px-2 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] sm:inline-flex">
           <ShieldCheck size={10} />
           Restricted fields only
         </span>
@@ -403,7 +403,7 @@ export function ReportsTable({
           className={cn(
             "mt-[19px] inline-flex h-8 items-center justify-center gap-1.5 self-start rounded-lg border px-2.5 text-[12px] font-semibold transition sm:col-span-1",
             advancedOpen || activeFilterCount > 0
-              ? "border-[#0A9189] dark:border-primary/30 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+              ? "border-[#0A9189] dark:border-primary/30 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
               : "border-line bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle",
           )}
         >
@@ -457,7 +457,7 @@ export function ReportsTable({
 
       {selected.size > 0 && (
         <div className="mx-3.5 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CFE9E5] dark:border-primary/30 bg-[#F1FBF9] dark:bg-primary/10 px-2.5 py-1.5">
-          <p className="text-[12px] font-medium text-[#0A9189] dark:text-primary-dark">
+          <p className="text-[12px] font-medium text-[#0A9189] dark:text-[#F4F8F5]">
             {selected.size} record{selected.size === 1 ? "" : "s"} selected
           </p>
           <div className="flex items-center gap-1.5">
@@ -529,7 +529,7 @@ export function ReportsTable({
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="mt-2 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+                    className="mt-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
                   >
                     Clear all filters
                   </button>
@@ -594,7 +594,7 @@ export function ReportsTable({
                       type="button"
                       onClick={() => onView(report, "details")}
                       aria-label={`View operational details for ${report.id}`}
-                      className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                      className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                     >
                       <Eye size={13} />
                     </button>

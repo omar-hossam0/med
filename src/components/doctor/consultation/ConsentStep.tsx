@@ -90,7 +90,7 @@ export function ConsentStep({
 
         <div className="hidden place-items-center lg:grid">
           <div className="relative grid h-[132px] w-[132px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10">
-            <div className="grid h-[86px] w-[86px] place-items-center rounded-full border border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30 bg-surface/60 text-[#0A9189] dark:text-primary-dark">
+            <div className="grid h-[86px] w-[86px] place-items-center rounded-full border border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30 bg-surface/60 text-[#0A9189] dark:text-[#F4F8F5]">
               <FileText size={34} aria-hidden />
             </div>
             <span className="absolute bottom-2 right-2 grid h-8 w-8 place-items-center rounded-full bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground ring-4 ring-[var(--background)]">
@@ -99,7 +99,7 @@ export function ConsentStep({
             <ShieldCheck
               size={15}
               aria-hidden
-              className="absolute -left-1 top-3 text-[#0A9189] dark:text-primary-dark/40"
+              className="absolute -left-1 top-3 text-[#0A9189] dark:text-[#F4F8F5]/40"
             />
           </div>
         </div>

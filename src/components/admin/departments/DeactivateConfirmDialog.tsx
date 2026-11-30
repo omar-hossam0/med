@@ -65,7 +65,7 @@ export function DeactivateConfirmDialog({
       <div className="fixed inset-0 z-[110] grid place-items-center p-4">
         {/* Backdrop */}
         <motion.div
-          className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
+          className="fixed inset-0 modal-scrim"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -89,7 +89,7 @@ export function DeactivateConfirmDialog({
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full",
                 isDeactivating
                   ? "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#EF4444] dark:text-[#FB7185]"
-                  : "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+                  : "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
               )}
             >
               {isDeactivating ? <AlertCircle size={20} /> : <CheckCircle2 size={20} />}

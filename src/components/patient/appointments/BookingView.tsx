@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
@@ -27,15 +27,13 @@ import {
   dateFromKey,
   formatLongDate,
   formatSlotTime,
-  getAvailableSlots,
-  getDoctor,
-  isSlotAvailable,
   startOfMonth,
   type Appointment,
   type BookingDraft,
   type ConsultationType,
 } from "@/lib/mock/appointments";
-import { doctorWorksOn } from "@/lib/mock/doctors";
+import type { Doctor } from "@/lib/mock/doctors";
+import { patientApi, describeApiError, type AvailabilitySlot } from "@/lib/api/patient";
 import { DoctorPortrait } from "../DoctorPortrait";
 import { Calendar } from "./Calendar";
 import { STEP_TRANSITION } from "@/components/transitions/stepper";
@@ -57,6 +55,8 @@ const STEP_ITEMS: { number: Step; label: string }[] = [
 export function BookingView({
   appointments,
   today,
+  doctor,
+  doctorLoading = false,
   initialDoctorId,
   onBack,
   onChangeDoctor,
@@ -64,15 +64,18 @@ export function BookingView({
 }: {
   appointments: Appointment[];
   today: Date;
+  /** Real directory record resolved by the module from the API. */
+  doctor: Doctor | null;
+  doctorLoading?: boolean;
   initialDoctorId?: string;
   onBack: () => void;
   onChangeDoctor: () => void;
-  onConfirm: (draft: BookingDraft) => void;
+  /** Resolves to an error message, or null when the request was accepted. */
+  onConfirm: (draft: BookingDraft) => Promise<string | null>;
 }) {
   const reduce = useReducedMotion();
   const requestedDoctorId = initialDoctorId?.trim() || undefined;
-  const doctor = getDoctor(requestedDoctorId);
-  const invalidDoctor = Boolean(requestedDoctorId) && !doctor;
+  const invalidDoctor = Boolean(requestedDoctorId) && !doctor && !doctorLoading;
 
   const [consultationType, setConsultationType] = useState<ConsultationType>(() =>
     doctor && !doctor.supportsInPerson && doctor.supportsOnline ? "Online" : "In-Person",
@@ -85,16 +88,53 @@ export function BookingView({
   const [month, setMonth] = useState(() => startOfMonth(today));
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
 
-  const slots = useMemo(() => {
-    if (!doctor || !dateKey) return [];
-    return getAvailableSlots({
-      doctor,
-      dateKey,
-      consultationType,
-      appointments,
-      now: new Date(),
-    });
-  }, [doctor, dateKey, consultationType, appointments]);
+  /**
+   * Availability comes from `GET /api/patient/availability/slots`.
+   *
+   * The backend is the only scheduling authority — this view never generates
+   * or guesses a slot. An empty array is an honest "no slots that day".
+   */
+  const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+
+  const loadSlots = useCallback(
+    async (date: string, type: ConsultationType) => {
+      if (!doctor) return [] as AvailabilitySlot[];
+      const res = await patientApi.getSlots({
+        doctor_id: doctor.id,
+        date,
+        consultation_type: type === "Online" ? "online" : "in_person",
+      });
+      return res.slots;
+    },
+    [doctor],
+  );
+
+  useEffect(() => {
+    if (!doctor || !dateKey) {
+      setSlots([]);
+      return;
+    }
+    let alive = true;
+    setSlotsLoading(true);
+    setSlotsError(null);
+    loadSlots(dateKey, consultationType)
+      .then((next) => {
+        if (alive) setSlots(next);
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        setSlots([]);
+        setSlotsError(describeApiError(err).message);
+      })
+      .finally(() => {
+        if (alive) setSlotsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [doctor, dateKey, consultationType, loadSlots]);
 
   const selectedSlot = slots.find((slot) => slot.time === time);
   const canContinue = Boolean(
@@ -106,13 +146,17 @@ export function BookingView({
   const typeSupported = (type: ConsultationType) =>
     Boolean(doctor && (type === "Online" ? doctor.supportsOnline : doctor.supportsInPerson));
 
+  /** True when the doctor has a real availability window on that weekday. */
+  const worksOn = (date: Date) =>
+    Boolean(doctor && (doctor.weekly[date.getDay()]?.length ?? 0) > 0);
+
   const chooseType = (nextType: ConsultationType) => {
     if (!typeSupported(nextType)) return;
     setConsultationType(nextType);
     setTime(null);
     setStep(1);
     setValidationMessage(null);
-    if (doctor && dateKey && !doctorWorksOn(doctor, dateFromKey(dateKey), nextType)) {
+    if (doctor && dateKey && !worksOn(dateFromKey(dateKey))) {
       setDateKey(null);
     }
   };
@@ -134,19 +178,13 @@ export function BookingView({
     setStep(next);
   };
 
-  const handleConfirm = () => {
-    if (!doctor || !dateKey || !time) return;
+  const [submitting, setSubmitting] = useState(false);
 
-    const stillAvailable = isSlotAvailable({
-      doctor,
-      dateKey,
-      time,
-      consultationType,
-      appointments,
-      now: new Date(),
-    });
+  const handleConfirm = async () => {
+    if (!doctor || !dateKey || !time || submitting) return;
 
-    if (!stillAvailable) {
+    const slot = slots.find((item) => item.time === time);
+    if (!slot || !slot.available) {
       setTime(null);
       setStep(1);
       setValidationMessage(
@@ -155,14 +193,35 @@ export function BookingView({
       return;
     }
 
-    onConfirm({
-      doctorId: doctor.id,
-      consultationType,
-      dateKey,
-      time,
-      reason,
-      notes,
-    });
+    setSubmitting(true);
+    setValidationMessage(null);
+    try {
+      // The backend re-validates the interval inside its own transaction, so a
+      // stale slot here surfaces as `409 slot_taken` rather than a fake success.
+      const error = await onConfirm({
+        doctorId: doctor.id,
+        consultationType,
+        dateKey,
+        time,
+        reason,
+        notes,
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+      });
+      if (error) {
+        setValidationMessage(error);
+        setTime(null);
+        setStep(1);
+        try {
+          const fresh = await loadSlots(dateKey, consultationType);
+          setSlots(fresh);
+        } catch {
+          /* keep the current list; the message already explains the conflict */
+        }
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -171,12 +230,12 @@ export function BookingView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
         >
           <ArrowLeft size={14} /> Back to Appointments
         </button>
-        <span className="inline-flex items-center gap-1 rounded-full border border-[#CFE9E5] dark:border-border bg-white dark:bg-surface px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0A9189] dark:text-primary-dark">
-          Demo booking
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#CFE9E5] dark:border-border bg-white dark:bg-surface px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0A9189] dark:text-[#F4F8F5]">
+          Request only
         </span>
       </div>
 
@@ -228,7 +287,7 @@ export function BookingView({
                   <button
                     type="button"
                     onClick={onChangeDoctor}
-                    className="inline-flex h-7 items-center gap-1 rounded-full border border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E1F9F4]"
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E1F9F4]"
                   >
                     Change Doctor
                   </button>
@@ -317,11 +376,7 @@ export function BookingView({
                             selected={dateKey}
                             onSelect={chooseDate}
                             minDate={today}
-                            isDateDisabled={(date) =>
-                              doctorWorksOn(doctor, date, consultationType)
-                                ? false
-                                : true
-                            }
+                            isDateDisabled={(date) => !worksOn(date)}
                             compact
                           />
                           <p className="mt-1.5 px-1 text-center text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
@@ -384,7 +439,7 @@ export function BookingView({
                                       active
                                         ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_6px_14px_-8px_rgba(10,145,137,0.9)]"
                                         : slot.available
-                                          ? "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                                          ? "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light"
                                           : "cursor-not-allowed border-[#EEF4F4] dark:border-border bg-[#F8FBFA] dark:bg-surface-muted text-[#C4D0D6] line-through",
                                     )}
                                   >
@@ -401,7 +456,7 @@ export function BookingView({
 
                   <div className="mt-3 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3.5">
                     <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#0F2D4A] dark:text-foreground">
-                      <Lightbulb size={14} className="text-[#0A9189] dark:text-primary-dark" />
+                      <Lightbulb size={14} className="text-[#0A9189] dark:text-[#F4F8F5]" />
                       Preparation Tips
                     </p>
                     <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -410,7 +465,7 @@ export function BookingView({
                           key={tip}
                           className="flex items-start gap-1.5 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary"
                         >
-                          <Check size={10} className="mt-[2px] shrink-0 text-[#0A9189] dark:text-primary-dark" />
+                          <Check size={10} className="mt-[2px] shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
                           {tip}
                         </li>
                       ))}
@@ -438,7 +493,7 @@ export function BookingView({
                 >
                   <div className="mt-4 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_12px_32px_-30px_rgba(15,45,74,0.45)]">
                     <div className="flex items-center gap-2">
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                         <Info size={15} />
                       </span>
                       <div>
@@ -456,7 +511,7 @@ export function BookingView({
 
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#D7F1EC] bg-[#F4FCFA] dark:bg-primary/10 px-2.5 py-2 text-[12px] text-[#33475B] dark:text-foreground">
                       <span className="inline-flex items-center gap-1 font-semibold text-[#0F2D4A] dark:text-foreground">
-                        <Stethoscope size={11} className="text-[#0A9189] dark:text-primary-dark" />
+                        <Stethoscope size={11} className="text-[#0A9189] dark:text-[#F4F8F5]" />
                         {doctor.name}
                       </span>
                       <span>
@@ -466,7 +521,7 @@ export function BookingView({
                       <button
                         type="button"
                         onClick={() => goToStep(1)}
-                        className="ml-auto text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+                        className="ml-auto text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
                       >
                         Edit
                       </button>
@@ -538,7 +593,7 @@ export function BookingView({
                 >
                   <div className="mt-4 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_12px_32px_-30px_rgba(15,45,74,0.45)]">
                     <div className="flex items-center gap-2">
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                         <ClipboardCheck size={15} />
                       </span>
                       <div>
@@ -598,9 +653,8 @@ export function BookingView({
                     </dl>
 
                     <div className="mt-3 rounded-xl bg-[#F4FCFA] dark:bg-primary/10 px-3 py-2 text-[11.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-                      Demo confirmation only. No real clinic booking is created, and no
-                      payment is taken. Upcoming appointments can be rescheduled or cancelled
-                      from this module.
+                      This submits an appointment request. The clinic confirms it, and you
+                      can reschedule or cancel it from your appointments list once confirmed.
                     </div>
                   </div>
 
@@ -622,8 +676,8 @@ export function BookingView({
               <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_12px_32px_-30px_rgba(15,45,74,0.45)]">
                 <div className="flex items-center justify-between">
                   <h2 className="text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">Booking Summary</h2>
-                  <span className="rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#0A9189] dark:text-primary-dark">
-                    Demo
+                  <span className="rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#0A9189] dark:text-[#F4F8F5]">
+                    Request
                   </span>
                 </div>
 
@@ -685,7 +739,7 @@ export function BookingView({
 
                 <div className="mt-3 border-t border-[#EEF4F4] dark:border-border pt-2.5">
                   <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                    <Lightbulb size={11} className="text-[#0A9189] dark:text-primary-dark" />
+                    <Lightbulb size={11} className="text-[#0A9189] dark:text-[#F4F8F5]" />
                     Preparation
                   </p>
                   <p className="mt-1 text-[10px] leading-relaxed text-[#8A99A8] dark:text-foreground-muted">
@@ -696,7 +750,7 @@ export function BookingView({
 
               <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4">
                 <div className="flex items-start gap-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                     <Info size={14} />
                   </span>
                   <div>
@@ -711,14 +765,14 @@ export function BookingView({
                 <button
                   type="button"
                   onClick={onBack}
-                  className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                  className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light"
                 >
                   View My Appointments
                 </button>
               </div>
 
               <p className="px-1 text-center text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-                Demo booking — no real appointment is created and no payment is taken.
+                Requests are reviewed by the clinic. No payment is taken here.
               </p>
             </aside>
           </div>
@@ -762,7 +816,7 @@ function StepIndicator({
                     active
                       ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_4px_10px_-4px_rgba(10,145,137,0.8)]"
                       : done
-                        ? "bg-[#D7F4EF] text-[#0A9189] dark:text-primary-dark"
+                        ? "bg-[#D7F4EF] text-[#0A9189] dark:text-[#F4F8F5]"
                         : "bg-[#EDF3F3] text-[#9AA9B8] dark:text-foreground-muted",
                   )}
                 >
@@ -772,7 +826,7 @@ function StepIndicator({
                   className={cn(
                     "text-[12.5px] font-semibold transition-colors sm:text-[12px]",
                     active
-                      ? "text-[#0A9189] dark:text-primary-dark"
+                      ? "text-[#0A9189] dark:text-[#F4F8F5]"
                       : done
                         ? "text-[#33475B] dark:text-foreground"
                         : "text-[#9AA9B8] dark:text-foreground-muted",
@@ -833,7 +887,7 @@ function ConsultationCard({
         className={cn(
           "grid h-10 w-10 shrink-0 place-items-center rounded-lg",
           active
-            ? "bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark"
+            ? "bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5]"
             : enabled
               ? "bg-[#F1F7F7] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary"
               : "bg-[#F1F5F5] dark:bg-surface-muted text-[#B9C6CC]",
@@ -845,7 +899,7 @@ function ConsultationCard({
         <span
           className={cn(
             "block text-[12.5px] font-semibold",
-            active ? "text-[#0A9189] dark:text-primary-dark" : enabled ? "text-[#0F2D4A] dark:text-foreground" : "text-[#9AA9B8] dark:text-foreground-muted",
+            active ? "text-[#0A9189] dark:text-[#F4F8F5]" : enabled ? "text-[#0F2D4A] dark:text-foreground" : "text-[#9AA9B8] dark:text-foreground-muted",
           )}
         >
           {title}
@@ -958,7 +1012,7 @@ function DoctorGate({
 }) {
   return (
     <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-5 py-10 text-center shadow-[0_16px_40px_-38px_rgba(15,45,74,0.5)]">
-      <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+      <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
         {invalid ? <Info size={21} /> : <Search size={20} />}
       </span>
       <h2 className="mt-3 text-[16px] font-semibold text-[#0F2D4A] dark:text-foreground">
@@ -966,7 +1020,7 @@ function DoctorGate({
       </h2>
       <p className="mx-auto mt-1.5 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
         {invalid
-          ? "The selected doctor is not part of the current demo roster. Please choose an available doctor from My Doctors."
+          ? "That doctor is no longer available in the directory. Please choose an available doctor from My Doctors."
           : "New appointments start from My Doctors. Choose a department or search for a doctor, then press Book Appointment on the profile."}
       </p>
       <div className="mt-4 flex flex-col-reverse justify-center gap-2 sm:flex-row">

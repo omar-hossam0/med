@@ -126,7 +126,7 @@ export function EditDepartmentModal({
       <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto p-4 sm:p-6">
         {/* Backdrop */}
         <motion.div
-          className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40 backdrop-blur-[2px]"
+          className="fixed inset-0 modal-scrim"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -286,7 +286,7 @@ export function EditDepartmentModal({
               <button
                 type="button"
                 onClick={() => setShowAllIcons((v) => !v)}
-                className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
               >
                 {showAllIcons ? (
                   <>

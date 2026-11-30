@@ -74,7 +74,7 @@ function Modal({
         tabIndex={-1}
         aria-label="Close dialog"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/35"
+        className="modal-scrim absolute inset-0 cursor-default"
       />
       <div
         ref={panelRef}
@@ -189,7 +189,7 @@ export function PrescriptionPickerDialog({
                       onClick={() => onSelect(prescription)}
                       className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
                     >
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                         <Pill size={13} aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -257,7 +257,7 @@ export function ScheduleDialog({
                 key={`${slot.medication.id}-${slot.time}`}
                 className="flex items-center gap-2.5 px-3 py-2.5"
               >
-                <span className="inline-flex w-[62px] shrink-0 items-center gap-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                <span className="inline-flex w-[62px] shrink-0 items-center gap-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                   <Clock size={11} aria-hidden />
                   {formatTime12h(slot.time)}
                 </span>
@@ -279,7 +279,7 @@ export function ScheduleDialog({
                       "inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11.5px] font-semibold transition",
                       on
                         ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
-                        : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+                        : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
                     )}
                   >
                     {on ? <Check size={10} aria-hidden /> : null}
@@ -337,7 +337,7 @@ export function AddMedicationDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+            className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
           >
             Cancel
           </button>

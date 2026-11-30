@@ -247,7 +247,7 @@ function DocumentPreview({
         <button
           type="button"
           onClick={onPreview}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <Eye size={12} aria-hidden />
           Preview
@@ -255,7 +255,7 @@ function DocumentPreview({
         <button
           type="button"
           onClick={onDownload}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <Download size={12} aria-hidden />
           Download
@@ -352,7 +352,7 @@ function ReportPreview({
         <button
           type="button"
           onClick={onDownload}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border text-[12px] font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <Download size={12} aria-hidden />
           Download

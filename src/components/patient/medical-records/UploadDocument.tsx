@@ -166,7 +166,7 @@ export function UploadDocument({
           <button
             type="button"
             onClick={onBack}
-            className="mb-1 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+            className="mb-1 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
           >
             <ArrowLeft size={12} aria-hidden />
             Back to Medical Records
@@ -185,7 +185,7 @@ export function UploadDocument({
 
       {status === "success" ? (
         <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-[#D7EFEA] bg-[#F7FCFB] dark:bg-surface-muted px-4 py-10 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
             <CheckCircle2 size={24} aria-hidden />
           </span>
           <h3 className="mt-3 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">
@@ -266,7 +266,7 @@ export function UploadDocument({
                     <button
                       type="button"
                       onClick={() => inputRef.current?.click()}
-                      className="mt-2 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+                      className="mt-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
                     >
                       Choose a different file
                     </button>
@@ -278,7 +278,7 @@ export function UploadDocument({
                         "grid h-12 w-12 place-items-center rounded-full",
                         dragging
                           ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
-                          : "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+                          : "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
                       )}
                     >
                       <CloudUpload size={22} aria-hidden />
@@ -290,7 +290,7 @@ export function UploadDocument({
                     <button
                       type="button"
                       onClick={() => inputRef.current?.click()}
-                      className="mt-2 h-8 rounded-lg border border-[#BFE8E2] dark:border-border bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                      className="mt-2 h-8 rounded-lg border border-[#BFE8E2] dark:border-border bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                     >
                       Browse files
                     </button>

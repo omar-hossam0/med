@@ -5,16 +5,14 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, CheckCircle2, X } from "lucide-react";
 import {
-  buildAppointments,
-  combineDateAndTime,
   formatLongDate,
-  formatTime,
-  getDoctor,
-  isSlotAvailable,
-  nextReference,
   type Appointment,
   type BookingDraft,
 } from "@/lib/mock/appointments";
+import type { Doctor } from "@/lib/mock/doctors";
+import { patientApi, describeApiError, type AvailabilitySlot } from "@/lib/api/patient";
+import { toUiAppointments, toUiAppointment, toUiDoctors } from "@/lib/patient/adapters";
+import { usePatientData } from "@/lib/patient/PatientDataProvider";
 import { AppointmentsList } from "./AppointmentsList";
 import { AppointmentDetailsView } from "./AppointmentDetailsView";
 import { BookingView } from "./BookingView";
@@ -22,6 +20,7 @@ import { BookingSuccessModal } from "./BookingSuccessModal";
 import { CancelModal } from "./CancelModal";
 import { RescheduleModal } from "./RescheduleModal";
 import { STEP_TRANSITION } from "@/components/transitions/stepper";
+import { ErrorPanel } from "@/components/patient/states";
 
 type View = "list" | "book" | "details";
 
@@ -35,10 +34,13 @@ type View = "list" | "book" | "details";
 export function AppointmentsModule() {
   const reduce = useReducedMotion();
   const router = useRouter();
+  const { refreshDashboard } = usePatientData();
 
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [view, setView] = useState<View>("list");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -53,14 +55,27 @@ export function AppointmentsModule() {
   const appointmentsRef = useRef<Appointment[]>(appointments);
   appointmentsRef.current = appointments;
 
-  /* ---------------- Boot: client-only dates + history ---------------- */
+  /* ---------------- Load real appointments + directory ---------------- */
+  const reload = useCallback(async () => {
+    try {
+      const [listRes, doctorsRes] = await Promise.all([
+        patientApi.listAppointments({ limit: 200 }),
+        patientApi.listDoctors(),
+      ]);
+      const mapped = toUiAppointments(listRes.appointments);
+      setAppointments(mapped);
+      appointmentsRef.current = mapped;
+      setDoctors(toUiDoctors(doctorsRes.doctors));
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(describeApiError(err).message);
+    }
+  }, []);
+
   useEffect(() => {
     const nowDate = new Date();
-    const initial = buildAppointments(nowDate);
 
     setNow(nowDate);
-    setAppointments(initial);
-    appointmentsRef.current = initial;
 
     const applyFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
@@ -71,8 +86,8 @@ export function AppointmentsModule() {
           params.get("doctor") ?? params.get("doctorId") ?? undefined,
         );
         setView("book");
-      } else if (nextView === "details") {
-        const id = params.get("id");
+      } else if (nextView === "details" || params.get("appointment")) {
+        const id = params.get("appointment") ?? params.get("id");
         if (id && appointmentsRef.current.some((item) => item.id === id)) {
           setSelectedId(id);
           setView("details");
@@ -90,10 +105,10 @@ export function AppointmentsModule() {
 
     applyFromUrl();
     window.addEventListener("popstate", applyFromUrl);
-    setReady(true);
+    void reload().finally(() => setReady(true));
 
     return () => window.removeEventListener("popstate", applyFromUrl);
-  }, []);
+  }, [reload]);
 
   /* ---------------- Feedback toast ---------------- */
   const showToast = useCallback((message: string) => {
@@ -190,103 +205,85 @@ export function AppointmentsModule() {
     setCancelId(id);
   };
 
-  /* ---------------- Demo mutations ---------------- */
-  const handleBook = (draft: BookingDraft) => {
-    if (!now) return;
+  /* ---------------- Real mutations ---------------- */
 
-    const doctor = getDoctor(draft.doctorId);
-    if (!doctor) {
-      showToast("Select a doctor before confirming your booking.");
-      return;
+  const handleBook = async (draft: BookingDraft): Promise<string | null> => {
+    if (!draft.startsAt || !draft.endsAt) {
+      return "The selected slot has expired. Please choose another time.";
     }
-
-    const available = isSlotAvailable({
-      doctor,
-      dateKey: draft.dateKey,
-      time: draft.time,
-      consultationType: draft.consultationType,
-      appointments,
-      now: new Date(),
-    });
-
-    if (!available) {
-      showToast("That time is no longer available. Please choose another slot.");
-      return;
+    try {
+      const res = await patientApi.createAppointment({
+        doctor_id: draft.doctorId,
+        consultation_type: draft.consultationType === "Online" ? "online" : "in_person",
+        requested_start_at: draft.startsAt,
+        requested_end_at: draft.endsAt,
+        reason: draft.reason || undefined,
+        patient_notes: draft.notes || undefined,
+      });
+      const created = toUiAppointment(res.appointment);
+      setAppointments((current) => [created, ...current]);
+      appointmentsRef.current = [created, ...appointmentsRef.current];
+      setSuccessId(created.id);
+      refreshDashboard();
+      return null;
+    } catch (err) {
+      return describeApiError(err).message;
     }
-
-    const appointment: Appointment = {
-      id: `apt-${Date.now().toString(36)}`,
-      reference: nextReference(appointments, now),
-      doctorId: draft.doctorId,
-      startsAt: combineDateAndTime(draft.dateKey, draft.time),
-      durationMinutes: 30,
-      consultationType: draft.consultationType,
-      status: "Upcoming",
-      reason: draft.reason || undefined,
-      notes: draft.notes || undefined,
-    };
-
-    setAppointments((current) => [appointment, ...current]);
-    setSuccessId(appointment.id);
   };
 
-  const handleReschedule = (dateKey: string, time: string) => {
+  const handleReschedule = async (
+    dateKey: string,
+    time: string,
+    slot: AvailabilitySlot,
+  ) => {
     if (!rescheduleTarget) return;
-
-    const doctor = getDoctor(rescheduleTarget.doctorId);
-    if (!doctor) return;
-
-    const available = isSlotAvailable({
-      doctor,
-      dateKey,
-      time,
-      consultationType: rescheduleTarget.consultationType,
-      appointments,
-      now: new Date(),
-      ignoreAppointmentId: rescheduleTarget.id,
-    });
-
-    if (!available) {
-      showToast("That time is no longer available. Please choose another slot.");
-      return;
+    try {
+      const res = await patientApi.rescheduleAppointment(rescheduleTarget.id, {
+        version: rescheduleTarget.version ?? 1,
+        requested_start_at: slot.startsAt,
+        requested_end_at: slot.endsAt,
+        reason: "Patient requested a new slot",
+      });
+      const replacement = toUiAppointment(res.appointment);
+      // The original is preserved by the backend as `rescheduled`; the
+      // replacement is a new appointment with its own identifier.
+      setAppointments((current) => [
+        replacement,
+        ...current.map((item) =>
+          item.id === rescheduleTarget.id
+            ? { ...item, status: "Cancelled" as const, statusLabel: "Rescheduled" }
+            : item,
+        ),
+      ]);
+      setRescheduleId(null);
+      refreshDashboard();
+      showToast(
+        `New slot requested for ${formatLongDate(replacement.startsAt)} at ${time}. Awaiting confirmation.`,
+      );
+    } catch (err) {
+      showToast(describeApiError(err).message);
     }
-
-    const startsAt = combineDateAndTime(dateKey, time);
-    setAppointments((current) =>
-      current.map((item) =>
-        item.id === rescheduleTarget.id ? { ...item, startsAt } : item,
-      ),
-    );
-    setRescheduleId(null);
-    showToast(
-      `Appointment rescheduled to ${formatLongDate(startsAt)} at ${formatTime(
-        time,
-      )} (demo).`,
-    );
   };
 
-  const handleCancel = (reason: string, notes: string) => {
+  const handleCancel = async (reason: string, notes: string) => {
     if (!cancelTarget) return;
-    if (cancelTarget.status !== "Upcoming") {
+    try {
+      const res = await patientApi.cancelAppointment(cancelTarget.id, {
+        version: cancelTarget.version ?? 1,
+        cancellation_reason: reason,
+        notes: notes || undefined,
+      });
+      const updated = toUiAppointment(res.appointment);
+      setAppointments((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
       setCancelId(null);
-      showToast("This appointment can no longer be cancelled.");
-      return;
+      refreshDashboard();
+      showToast("Appointment cancelled.");
+    } catch (err) {
+      setCancelId(null);
+      showToast(describeApiError(err).message);
     }
-
-    const detail = [reason, notes].filter(Boolean).join(" — ");
-    setAppointments((current) =>
-      current.map((item) =>
-        item.id === cancelTarget.id
-          ? {
-              ...item,
-              status: "Cancelled",
-              cancellationReason: detail || "Cancelled by patient",
-            }
-          : item,
-      ),
-    );
-    setCancelId(null);
-    showToast("Appointment cancelled (demo). The clinic was not notified.");
   };
 
   const successViewAll = () => {
@@ -321,7 +318,19 @@ export function AppointmentsModule() {
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={reduce ? { duration: 0 } : STEP_TRANSITION}
         >
-          {view === "list" && (
+          {view === "list" && loadError && appointments.length === 0 && (
+            <div className="mt-3">
+              <ErrorPanel
+                message={loadError}
+                onRetry={() => {
+                  setLoadError(null);
+                  void reload();
+                }}
+              />
+            </div>
+          )}
+
+          {view === "list" && !(loadError && appointments.length === 0) && (
             <AppointmentsList
               appointments={appointments}
               today={today}
@@ -338,6 +347,9 @@ export function AppointmentsModule() {
               key={bookingKey}
               appointments={appointments}
               today={today}
+              doctor={
+                doctors.find((item) => item.id === bookDoctorId) ?? null
+              }
               initialDoctorId={bookDoctorId}
               onBack={backToList}
               onChangeDoctor={changeDoctor}
@@ -349,6 +361,7 @@ export function AppointmentsModule() {
             (selectedAppointment ? (
               <AppointmentDetailsView
                 appointment={selectedAppointment}
+                doctor={doctors.find((item) => item.id === selectedAppointment.doctorId) ?? null}
                 onBack={backToList}
                 onReschedule={() => openReschedule(selectedAppointment.id)}
                 onCancel={() => openCancel(selectedAppointment.id)}
@@ -364,8 +377,12 @@ export function AppointmentsModule() {
       <RescheduleModal
         key={rescheduleId ?? "closed"}
         appointment={rescheduleTarget}
-        appointments={appointments}
         today={today}
+        doctor={
+          rescheduleTarget
+            ? doctors.find((item) => item.id === rescheduleTarget.doctorId) ?? null
+            : null
+        }
         onClose={() => setRescheduleId(null)}
         onConfirm={handleReschedule}
       />
@@ -373,12 +390,22 @@ export function AppointmentsModule() {
       <CancelModal
         key={cancelId ?? "closed"}
         appointment={cancelTarget}
+        doctor={
+          cancelTarget
+            ? doctors.find((item) => item.id === cancelTarget.doctorId) ?? null
+            : null
+        }
         onClose={() => setCancelId(null)}
         onConfirm={handleCancel}
       />
 
       <BookingSuccessModal
         appointment={successTarget}
+        doctor={
+          successTarget
+            ? doctors.find((item) => item.id === successTarget.doctorId) ?? null
+            : null
+        }
         onViewAll={successViewAll}
         onBookAnother={successBookAnother}
       />
@@ -394,7 +421,7 @@ export function AppointmentsModule() {
             aria-live="polite"
             className="fixed bottom-5 right-5 z-[120] flex max-w-[330px] items-start gap-2.5 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-pop"
           >
-            <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+            <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <CheckCircle2 size={14} />
             </span>
             <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-[#33475B] dark:text-foreground">
@@ -425,8 +452,8 @@ function MissingAppointment({ onBack }: { onBack: () => void }) {
         Appointment not found
       </h1>
       <p className="mx-auto mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-        This appointment may have been cancelled or is not available in the current demo
-        session.
+        This appointment may have been cancelled, rescheduled, or may not belong to
+        your account.
       </p>
       <button
         type="button"

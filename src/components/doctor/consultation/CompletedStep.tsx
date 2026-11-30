@@ -384,7 +384,7 @@ function SummaryBlock({
   return (
     <div className="rounded-xl border border-[#EDF3F3] dark:border-border p-3">
       <p className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#8A9AAA] dark:text-foreground-muted">
-        <Icon size={11} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+        <Icon size={11} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
         {title}
       </p>
       <div className="mt-1.5">{children}</div>

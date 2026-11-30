@@ -178,7 +178,7 @@ export function PrescriptionFilterBar({
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
           >
             <SlidersHorizontal size={12} aria-hidden />
             Reset
@@ -212,7 +212,7 @@ export function PrescriptionRow({
       onClick={() => onOpen(prescription.id)}
       className="group flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:bg-[#F7FCFB] dark:bg-surface-muted focus-visible:outline-none"
     >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
         <Pill size={14} aria-hidden />
       </span>
 
@@ -234,7 +234,7 @@ export function PrescriptionRow({
       <ChevronRight
         size={14}
         aria-hidden
-        className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+        className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
       />
     </button>
   );
@@ -289,7 +289,7 @@ export function MedicationRow({
       <ChevronRight
         size={14}
         aria-hidden
-        className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+        className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
       />
     </button>
   );

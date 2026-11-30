@@ -12,13 +12,15 @@
 
 export type ConsultationType = "In-Person" | "Online";
 
-export type DepartmentId =
-  | "cardiology"
-  | "dermatology"
-  | "pediatrics"
-  | "orthopedics"
-  | "general-medicine"
-  | "neurology";
+/**
+ * Department identifier.
+ *
+ * Was a closed union of six demo slugs. The real directory now comes from the
+ * database, where departments are administrator-managed and can be added at any
+ * time, so the identifier is an open slug string. The demo departments below
+ * still satisfy it.
+ */
+export type DepartmentId = string;
 
 export type DepartmentIcon =
   | "heart"

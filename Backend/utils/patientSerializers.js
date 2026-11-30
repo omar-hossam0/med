@@ -24,6 +24,30 @@ const UI_CONSULTATION_TYPE = {
   online: "Online",
 };
 
+/**
+ * Patient-facing label for each persisted status.
+ *
+ * `status` stays the coarse bucket the appointments tabs are built on
+ * (Upcoming / Completed / Cancelled). `statusLabel` carries the real
+ * workflow state so a pending request is never presented as a confirmed
+ * booking. Both are derived from the same persisted column — nothing here
+ * invents a state.
+ */
+const APPOINTMENT_STATUS_LABEL = {
+  requested: "Awaiting confirmation",
+  pending_confirmation: "Awaiting confirmation",
+  confirmed: "Confirmed",
+  checked_in: "Checked in",
+  in_progress: "In progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  no_show: "Did not attend",
+  rescheduled: "Rescheduled",
+};
+
+/** True only while the request has not been accepted by staff yet. */
+const PENDING_CONFIRMATION_STATUSES = ["requested", "pending_confirmation"];
+
 const DB_CONSULTATION_TYPE = {
   "In-Person": "in_person",
   Online: "online",
@@ -77,6 +101,12 @@ function serializeAppointment(
     consultationType: toUiConsultationType(row.consultation_type),
     status: toUiAppointmentStatus(row.status),
     rawStatus: row.status,
+    /** Precise, patient-safe workflow label ("Awaiting confirmation", …). */
+    statusLabel: APPOINTMENT_STATUS_LABEL[row.status] || toUiAppointmentStatus(row.status),
+    /** True while the appointment is still only a request. */
+    pendingConfirmation: PENDING_CONFIRMATION_STATUSES.includes(row.status),
+    /** True once staff accepted the request (confirmed or later). */
+    confirmed: ["confirmed", "checked_in", "in_progress", "completed"].includes(row.status),
     version: row.version,
     reason: row.reason || undefined,
     notes: row.patient_notes || undefined,
@@ -239,6 +269,8 @@ function serializeDashboardAppointment(row) {
 module.exports = {
   UI_APPOINTMENT_STATUS,
   UI_CONSULTATION_TYPE,
+  APPOINTMENT_STATUS_LABEL,
+  PENDING_CONFIRMATION_STATUSES,
   appointmentReference,
   toUiAppointmentStatus,
   toUiConsultationType,

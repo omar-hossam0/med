@@ -24,11 +24,11 @@ import { cn } from "@/lib/cn";
 type NavItem = { label: string; icon: LucideIcon; href?: string; iconClass: string };
 
 const NAV: NavItem[] = [
-  { label: "Overview", icon: LayoutDashboard, href: "/admin/dashboard", iconClass: "text-[#0A9189] dark:text-primary-dark" },
-  { label: "Users", icon: Users, href: "/admin/users", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Overview", icon: LayoutDashboard, href: "/admin/dashboard", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
+  { label: "Users", icon: Users, href: "/admin/users", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "Doctors & Staff", icon: Stethoscope, href: "/admin/doctors-staff", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { label: "Departments", icon: Building2, href: "/admin/departments", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
-  { label: "AI Monitoring", icon: BrainCircuit, href: "/admin/ai-monitoring", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "AI Monitoring", icon: BrainCircuit, href: "/admin/ai-monitoring", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "Analytics", icon: BarChart3, iconClass: "text-[#1E9E56] dark:text-[#A7F3D0]" },
   { label: "Audit Logs", icon: ScrollText, iconClass: "text-[#6366F1] dark:text-[#818CF8]" },
   { label: "System Settings", icon: Settings, iconClass: "text-[#64748B] dark:text-foreground-muted" },
@@ -159,7 +159,7 @@ function SidebarBody({
             collapsed ? "mx-auto h-10 w-10 justify-center p-0" : "w-full gap-2.5 p-2.5",
           )}
         >
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-primary-dark">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-[#F4F8F5]">
             <Headset size={15} />
           </span>
           {!collapsed && (
@@ -195,7 +195,7 @@ function NavRow({
     "relative flex items-center overflow-hidden rounded-xl transition-colors",
     collapsed ? "mx-auto h-9 w-9 justify-center gap-0 px-0" : "h-9 w-full gap-2.5 px-2.5",
     active
-      ? "bg-[#E6FAF7] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-primary-dark"
+      ? "bg-[#E6FAF7] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-white"
       : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-surface-subtle hover:text-foreground dark:text-foreground-secondary dark:hover:bg-surface-hover dark:hover:text-foreground",
   );
 
@@ -203,7 +203,7 @@ function NavRow({
     <>
       <Icon
         size={16}
-        className={cn("shrink-0", active ? "text-[#0A9189] dark:text-primary-dark" : item.iconClass)}
+        className={cn("shrink-0", active ? "text-[#0A9189] dark:text-[#F4F8F5]" : item.iconClass)}
       />
       <span
         className={cn(

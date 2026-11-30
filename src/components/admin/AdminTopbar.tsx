@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Menu, Search, Bell, ChevronDown, PanelLeft } from "lucide-react";
+import { Menu, Search, Bell, PanelLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { Avatar } from "./ui";
 import { useComingSoon } from "./ComingSoon";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { AccountMenu } from "@/components/ui/AccountMenu";
 import { cn } from "@/lib/cn";
 
 export function AdminTopbar({
@@ -18,7 +18,6 @@ export function AdminTopbar({
   onToggleCollapse: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const comingSoon = useComingSoon();
   const { user, logout } = useAuth();
 
@@ -84,79 +83,19 @@ export function AdminTopbar({
           <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#E5484D] ring-2 ring-[var(--topbar-bg)]" />
         </button>
 
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-full py-0.5 pl-0.5 pr-1.5 transition hover:bg-surface-hover"
-          >
-            <Avatar name={displayName} size={30} />
-            <span className="hidden text-left leading-tight sm:block">
-              <span className="block max-w-[140px] truncate text-[12px] font-semibold text-foreground">
-                {displayName}
-              </span>
-              <span className="block text-[12px] text-ink-muted">{roleLabel}</span>
-            </span>
-            <ChevronDown
-              size={14}
-              className={cn("text-ink-muted transition-transform", menuOpen && "rotate-180")}
-            />
-          </button>
-
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} aria-hidden />
-              <div
-                role="menu"
-                className="absolute right-0 z-20 mt-2 w-52 overflow-hidden rounded-xl border border-border bg-surface-elevated py-1 shadow-pop"
-              >
-                <div className="border-b border-border px-3.5 pb-2 pt-1.5">
-                  <p className="truncate text-[12px] font-semibold text-foreground">{displayName}</p>
-                  {displayEmail && (
-                    <p className="truncate text-[12.5px] text-ink-muted">{displayEmail}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    comingSoon("Profile");
-                  }}
-                  title="Coming soon"
-                  className="block w-full px-3.5 py-2 text-left text-[13.5px] text-ink-secondary transition hover:bg-surface-hover hover:text-foreground"
-                >
-                  Profile
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    comingSoon("Settings");
-                  }}
-                  title="Coming soon"
-                  className="block w-full px-3.5 py-2 text-left text-[13.5px] text-ink-secondary transition hover:bg-surface-hover hover:text-foreground"
-                >
-                  Settings
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void logout();
-                  }}
-                  className="block w-full border-t border-border px-3.5 py-2 text-left text-[13.5px] font-medium text-[#E5484D] dark:text-[#FFC9D1] transition hover:bg-[#FDECEF] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20 dark:text-[#FFC9D1] dark:hover:bg-[#FB7185]/15"
-                >
-                  Sign out
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+        <AccountMenu
+          name={displayName}
+          subtitle={roleLabel}
+          email={displayEmail || undefined}
+          avatarSize={30}
+          nameClassName="text-[12px]"
+          subtitleClassName="text-[12px]"
+          onProfile={() => comingSoon("Profile")}
+          onSettings={() => comingSoon("Settings")}
+          onSignOut={() => {
+            void logout();
+          }}
+        />
       </div>
     </header>
   );

@@ -82,7 +82,7 @@ export function ConsultationRun({
       <div className="space-y-3">
         <Link
           href="/doctor/consultation"
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <ArrowLeft size={13} aria-hidden />
           Back to Consultation Workspace
@@ -104,7 +104,7 @@ export function ConsultationRun({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/doctor/consultation"
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <ArrowLeft size={13} aria-hidden />
           Consultation Workspace

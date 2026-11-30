@@ -142,7 +142,7 @@ export function MedicationDrawer({
         aria-label="Close medication details"
         onClick={onClose}
         className={cn(
-          "absolute inset-0 cursor-default bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/35 transition-opacity duration-200",
+          "modal-scrim absolute inset-0 cursor-default transition-opacity duration-200",
           visible ? "opacity-100" : "opacity-0",
         )}
       />
@@ -175,7 +175,7 @@ export function MedicationDrawer({
         <div className="flex-1 overflow-y-auto px-4 py-3">
           <div className="rounded-xl border border-[#EDF3F3] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
             <div className="flex items-start gap-2.5">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                 <Pill size={16} aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -280,7 +280,7 @@ export function MedicationDrawer({
             <button
               type="button"
               onClick={() => onViewPrescription(prescription.id)}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
             >
               <FileText size={13} aria-hidden />
               View Prescription

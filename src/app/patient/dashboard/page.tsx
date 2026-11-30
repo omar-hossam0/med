@@ -3,13 +3,13 @@ import { DashboardGreeting } from "@/components/patient/DashboardGreeting";
 import { DashboardStats } from "@/components/patient/DashboardStats";
 import {
   RecentAppointmentsCard,
-  HealthSummaryCard,
+  FollowUpsCard,
   QuickActionsCard,
 } from "@/components/patient/DashboardPanels";
 import {
   RecentLabResultsCard,
   MyDoctorsCard,
-  MessagesCard,
+  NotificationsCard,
 } from "@/components/patient/DashboardLowerPanels";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 
@@ -30,7 +30,7 @@ export default function PatientDashboardPage() {
         className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-12"
       >
         <RecentAppointmentsCard />
-        <HealthSummaryCard />
+        <FollowUpsCard />
         <QuickActionsCard />
       </RevealOnScroll>
 
@@ -41,7 +41,7 @@ export default function PatientDashboardPage() {
         <RecentLabResultsCard />
         <MyDoctorsCard />
         <div className="h-full md:col-span-2 xl:col-span-1">
-          <MessagesCard />
+          <NotificationsCard />
         </div>
       </RevealOnScroll>
     </div>

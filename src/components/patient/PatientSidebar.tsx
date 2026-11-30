@@ -19,7 +19,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MedoraLogo } from "@/components/ui/MedoraLogo";
-import { unreadMessageCount } from "@/lib/mock/patient";
 import { useComingSoon } from "./ComingSoon";
 import { cn } from "@/lib/cn";
 
@@ -32,24 +31,35 @@ type NavItem = {
 };
 
 const PRIMARY_NAV: NavItem[] = [
-  { label: "Home", icon: House, href: "/patient/dashboard", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Home", icon: House, href: "/patient/dashboard", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "Appointments", icon: CalendarDays, href: "/patient/appointments", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
   { label: "My Doctors", icon: Users, href: "/patient/my-doctors", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { label: "Medical Records", icon: FileText, href: "/patient/medical-records", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
-  { label: "Prescriptions", icon: Pill, href: "/patient/prescriptions", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Prescriptions", icon: Pill, href: "/patient/prescriptions", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "Lab Results", icon: FlaskConical, href: "/patient/lab-results", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
+  // Messaging has no backend table yet, so it carries no badge and opens an
+  // honest "not available" notice instead of a fabricated conversation list.
   {
     label: "Messages",
     icon: MessageSquare,
-    badge: unreadMessageCount,
     iconClass: "text-[#5B6B7C] dark:text-foreground-muted",
   },
   { label: "Billing & Payments", icon: CreditCard, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
 ];
 
 const ACCOUNT_NAV: NavItem[] = [
-  { label: "Profile", icon: User, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
-  { label: "Settings", icon: Settings, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
+  {
+    label: "Profile",
+    icon: User,
+    href: "/patient/profile",
+    iconClass: "text-[#5B6B7C] dark:text-foreground-muted",
+  },
+  {
+    label: "Settings",
+    icon: Settings,
+    href: "/patient/settings",
+    iconClass: "text-[#5B6B7C] dark:text-foreground-muted",
+  },
 ];
 
 export function PatientSidebar({
@@ -158,7 +168,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           onClick={() => comingSoon("Contact Support")}
           className="flex w-full items-center gap-2.5 rounded-xl bg-[#EAFBF8] dark:bg-primary/20 p-2.5 text-left transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary-50 dark:hover:bg-primary-100"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-primary-dark">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-[#F4F8F5]">
             <Headset size={17} />
           </span>
           <span className="min-w-0 flex-1">
@@ -187,7 +197,7 @@ function NavRow({
   const cls = cn(
     "group relative flex h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] transition-colors",
     active
-      ? "bg-[#E7FBF8] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-primary-dark"
+      ? "bg-[#E7FBF8] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-white"
       : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] hover:text-[#0F2D4A] dark:hover:bg-surface-hover dark:hover:text-foreground",
   );
 
@@ -200,7 +210,7 @@ function NavRow({
         size={17}
         className={cn(
           "shrink-0",
-          active ? "text-[#0A9189] dark:text-primary-dark" : item.iconClass,
+          active ? "text-[#0A9189] dark:text-[#F4F8F5]" : item.iconClass,
         )}
       />
       <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>

@@ -139,7 +139,7 @@ export function ImagingView({
           type="button"
           onClick={download}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
             compact ? "h-7 px-2 text-[11.5px]" : "h-8 px-2.5 text-[12px]",
           )}
         >
@@ -161,7 +161,7 @@ export function ImagingView({
                 onClick={() => setTab(item)}
                 className={cn(
                   "relative shrink-0 px-2 py-2 text-[12px] font-semibold transition-colors",
-                  selected ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                  selected ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item}
@@ -330,7 +330,7 @@ export function ImagingView({
           <div className="space-y-2.5">
             <div className="rounded-xl border border-[#E1F1ED] bg-[#F7FCFB] dark:bg-surface-muted p-3">
               <div className="flex items-center gap-1.5">
-                <ImageIcon size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+                <ImageIcon size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
                 <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   Examination
                 </h3>
@@ -371,7 +371,7 @@ export function ImagingView({
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
               <div className="flex items-center gap-1.5">
-                <ScanLine size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+                <ScanLine size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
                 <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Study</h3>
               </div>
               <div className="mt-1.5 divide-y divide-[#F0F5F5]">
@@ -383,7 +383,7 @@ export function ImagingView({
             </div>
             <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
               <div className="flex items-center gap-1.5">
-                <Hospital size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+                <Hospital size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
                 <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   Facility
                 </h3>
@@ -416,7 +416,7 @@ export function ImagingView({
                 <button
                   type="button"
                   onClick={() => onOpenVisit(relatedVisit.id)}
-                  className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                  className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                 >
                   View Visit
                 </button>

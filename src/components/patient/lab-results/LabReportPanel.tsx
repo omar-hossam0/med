@@ -35,7 +35,7 @@ export function LabReportPanel({ lab, file }: { lab: LabResult; file?: MedicalFi
   if (!file) {
     return (
       <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
           <FileText size={22} aria-hidden />
         </span>
         <h3 className="mt-3 text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">
@@ -73,7 +73,7 @@ export function LabReportPanel({ lab, file }: { lab: LabResult; file?: MedicalFi
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3.5 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition-[background-color,border-color] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3.5 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,border-color] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
           >
             <Eye size={13} aria-hidden />
             View Report
@@ -148,7 +148,7 @@ function ReportPreview({
         tabIndex={-1}
         aria-label="Close report preview"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/35"
+        className="modal-scrim absolute inset-0 cursor-default"
       />
       <div
         role="dialog"
@@ -204,7 +204,7 @@ function ReportPreview({
                       {row.value} <span className="font-normal text-[#7187A6] dark:text-foreground-muted">{row.unit}</span>
                     </td>
                     <td className="py-1.5 pr-2 text-[12px] text-[#7187A6] dark:text-foreground-muted">{row.referenceRange}</td>
-                    <td className="py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">{row.status}</td>
+                    <td className="py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">{row.status}</td>
                   </tr>
                 ))}
               </tbody>

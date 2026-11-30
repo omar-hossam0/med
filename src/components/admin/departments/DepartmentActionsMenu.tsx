@@ -71,7 +71,7 @@ export function DepartmentActionsMenu({
         <Link
           href={`/admin/departments/${department.id}`}
           onClick={onClose}
-          className="flex items-center gap-2.5 px-3.5 py-2 text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+          className="flex items-center gap-2.5 px-3.5 py-2 text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[var(--menu-hover)]"
         >
           <Eye size={14} className="text-[#7A8B9C] dark:text-foreground-muted" />
           <span>View Details</span>
@@ -81,7 +81,7 @@ export function DepartmentActionsMenu({
         <button
           type="button"
           onClick={handleEdit}
-          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[var(--menu-hover)]"
         >
           <Pencil size={14} className="text-[#7A8B9C] dark:text-foreground-muted" />
           <span>Edit Department</span>
@@ -91,7 +91,7 @@ export function DepartmentActionsMenu({
         <button
           type="button"
           onClick={handleManageDoctors}
-          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[var(--menu-hover)]"
         >
           <Users size={14} className="text-[#7A8B9C] dark:text-foreground-muted" />
           <span>Manage Doctors</span>
@@ -101,7 +101,7 @@ export function DepartmentActionsMenu({
         <button
           type="button"
           onClick={handleManageServices}
-          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[var(--menu-hover)]"
         >
           <Layers size={14} className="text-[#7A8B9C] dark:text-foreground-muted" />
           <span>Manage Services</span>
@@ -111,7 +111,7 @@ export function DepartmentActionsMenu({
         <button
           type="button"
           onClick={handleDuplicate}
-          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle"
+          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[var(--menu-hover)]"
         >
           <Copy size={14} className="text-[#7A8B9C] dark:text-foreground-muted" />
           <span>Duplicate Department</span>
@@ -132,8 +132,8 @@ export function DepartmentActionsMenu({
             </>
           ) : (
             <>
-              <CheckCircle size={14} className="text-[#0A9189] dark:text-primary-dark" />
-              <span className="text-[#0A9189] dark:text-primary-dark">Activate Department</span>
+              <CheckCircle size={14} className="text-[#0A9189] dark:text-[#F4F8F5]" />
+              <span className="text-[#0A9189] dark:text-[#F4F8F5]">Activate Department</span>
             </>
           )}
         </button>

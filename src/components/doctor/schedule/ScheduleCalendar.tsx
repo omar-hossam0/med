@@ -92,7 +92,7 @@ export function ScheduleCalendar({
                 isWeekend && !isSelected && "text-[#8A9AAA] dark:text-foreground-muted",
                 isToday &&
                   !isSelected &&
-                  "font-bold text-[#0A9189] dark:text-primary-dark ring-1 ring-inset ring-[#BFE8E2] dark:ring-border-strong",
+                  "font-bold text-[#0A9189] dark:text-[#F4F8F5] ring-1 ring-inset ring-[#BFE8E2] dark:ring-border-strong",
                 isSelected &&
                   "bg-[#0A9189] dark:bg-primary font-semibold text-white dark:text-primary-foreground shadow-[0_8px_16px_-10px_rgba(10,145,137,0.9)]",
               )}

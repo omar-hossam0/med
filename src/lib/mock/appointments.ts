@@ -37,6 +37,15 @@ export type Appointment = {
   reason?: string;
   notes?: string;
   cancellationReason?: string;
+  /**
+   * Precise persisted workflow state from the API ("Awaiting confirmation",
+   * "Confirmed", "Checked in", …). `status` remains the coarse tab bucket.
+   */
+  statusLabel?: string;
+  /** True while the request has not been accepted by staff yet. */
+  pendingConfirmation?: boolean;
+  /** Backend optimistic-concurrency token, required for reschedule/cancel. */
+  version?: number;
 };
 
 export type BookingDraft = {
@@ -46,6 +55,13 @@ export type BookingDraft = {
   time: string;
   reason: string;
   notes: string;
+  /**
+   * Exact slot boundaries returned by the availability endpoint. The backend
+   * validates these, so they are carried through instead of being rebuilt from
+   * a local date + time string.
+   */
+  startsAt?: string;
+  endsAt?: string;
 };
 
 /* ------------------------------------------------------------------ */

@@ -207,7 +207,7 @@ export function DoctorsStaffDirectory() {
                     className={cn(
                       "relative -mb-px flex items-center gap-1.5 pb-3 pt-3 text-[13.5px] transition",
                       active
-                        ? "border-b-2 border-[#0A9189] dark:border-primary font-bold text-[#0A9189] dark:text-primary-dark"
+                        ? "border-b-2 border-[#0A9189] dark:border-primary font-bold text-[#0A9189] dark:text-[#F4F8F5]"
                         : "border-b-2 border-transparent font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                     )}
                   >
@@ -215,7 +215,7 @@ export function DoctorsStaffDirectory() {
                     <span
                       className={cn(
                         "text-[12px]",
-                        active ? "font-semibold text-[#0A9189] dark:text-primary-dark" : "text-[#7A8B9C] dark:text-foreground-muted",
+                        active ? "font-semibold text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#7A8B9C] dark:text-foreground-muted",
                       )}
                     >
                       ({tabCount(t.key)})
@@ -414,7 +414,7 @@ export function DoctorsStaffDirectory() {
                         <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">{m.email}</p>
                       </td>
                       <td className="py-2.5">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
                           {m.kind === "doctor"
                             ? VERIFICATION_LABEL[m.verification]
@@ -425,7 +425,7 @@ export function DoctorsStaffDirectory() {
                         <div className="inline-flex items-center gap-1.5">
                           <Link
                             href={memberDetailHref(m)}
-                            className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
+                            className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
                           >
                             <Eye size={12} />
                             View
@@ -514,7 +514,7 @@ export function DoctorsStaffDirectory() {
 const TONES = {
   teal: {
     bg: "bg-[#E6FAF7] dark:bg-primary/20",
-    fg: "text-[#0A9189] dark:text-primary-dark",
+    fg: "text-[#0A9189] dark:text-[#F4F8F5]",
   },
   blue: {
     bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20",

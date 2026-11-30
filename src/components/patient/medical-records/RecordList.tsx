@@ -100,7 +100,7 @@ export function RecordListItem({
         <ChevronRight
           size={14}
           aria-hidden
-          className="shrink-0 text-[#B3C0CC] transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+          className="shrink-0 text-[#B3C0CC] transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
         />
       )}
     </>
@@ -144,7 +144,7 @@ export function RecordListItem({
         }}
         onKeyDown={(event) => event.stopPropagation()}
         aria-label={`Open ${entry.title}`}
-        className="absolute right-1.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-white dark:hover:bg-surface-hover dark:bg-surface hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+        className="absolute right-1.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-white dark:hover:bg-surface-hover dark:bg-surface hover:text-[#0A9189] dark:hover:text-primary-light"
       >
         <ChevronRight size={14} aria-hidden />
       </button>

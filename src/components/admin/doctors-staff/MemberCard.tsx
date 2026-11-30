@@ -25,20 +25,20 @@ import { useComingSoon } from "@/components/admin/ComingSoon";
 import { cn } from "@/lib/cn";
 
 const VERIFICATION_BADGE: Record<VerificationStatus, string> = {
-  verified: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  verified: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   rejected: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
 };
 
 const ACCOUNT_BADGE: Record<AccountStatus, string> = {
-  active: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  active: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   inactive: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
   pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   suspended: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
 };
 
 const DUTY_BADGE: Record<DutyStatus, string> = {
-  "on-duty": "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  "on-duty": "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   "on-leave": "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
   off: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
 };
@@ -144,7 +144,7 @@ export function MemberCard({ member }: { member: DirectoryMember }) {
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={`Actions for ${member.name}`}
             aria-expanded={menuOpen}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-surface-subtle hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
+            className="grid h-6 w-6 shrink-0 place-items-center rounded text-[#7A8B9C] dark:text-foreground-muted transition hover:bg-[var(--menu-hover)] hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
             <MoreVertical size={14} />
           </button>
@@ -167,14 +167,14 @@ export function MemberCard({ member }: { member: DirectoryMember }) {
       <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Link
           href={memberDetailHref(member)}
-          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
         >
           View Details
         </Link>
         <button
           type="button"
           onClick={() => comingSoon(`Edit ${member.name}`)}
-          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
         >
           Edit
         </button>
@@ -191,7 +191,7 @@ export function MemberCard({ member }: { member: DirectoryMember }) {
         <Link
           href={memberDetailHref(member)}
           onClick={() => setMenuOpen(false)}
-          className="block px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
+          className="block px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[var(--menu-hover)]"
         >
           View Details
         </Link>
@@ -201,7 +201,7 @@ export function MemberCard({ member }: { member: DirectoryMember }) {
             setMenuOpen(false);
             comingSoon(`Edit ${member.name}`);
           }}
-          className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
+          className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[var(--menu-hover)]"
         >
           Edit
         </button>
@@ -211,7 +211,7 @@ export function MemberCard({ member }: { member: DirectoryMember }) {
             setMenuOpen(false);
             comingSoon("Change Status");
           }}
-          className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
+          className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[var(--menu-hover)]"
         >
           Change Status
         </button>

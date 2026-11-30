@@ -15,7 +15,11 @@ export type MedicalDoctor = {
 };
 
 export type VisitStatus = "Completed" | "Cancelled" | "Scheduled";
-export type LabStatus = "Normal" | "Abnormal";
+/**
+ * "Pending" is a first-class state: an ordered test with no final analyte is
+ * NOT a normal result and must never be displayed as one.
+ */
+export type LabStatus = "Normal" | "Abnormal" | "Pending";
 export type PrescriptionStatus = "Active" | "Completed";
 export type ReportStatus = "Completed" | "Draft";
 export type DocumentStatus =

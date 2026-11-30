@@ -253,7 +253,7 @@ export function DoctorSchedule() {
 
         <div className="flex shrink-0 items-center gap-2">
           <span className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
-            <CalendarDays size={14} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+            <CalendarDays size={14} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
             {formatLongDate(selectedDate)}
           </span>
           <div className="flex items-center gap-0.5 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-0.5">
@@ -323,7 +323,7 @@ export function DoctorSchedule() {
                   className={cn(
                     "relative inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[12.5px] font-semibold transition",
                     active
-                      ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark"
+                      ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5]"
                       : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                   )}
                 >
@@ -341,7 +341,7 @@ export function DoctorSchedule() {
                 <button
                   type="button"
                   onClick={() => setSelected([])}
-                  className="font-semibold text-[#0A9189] dark:text-primary-dark transition hover:underline"
+                  className="font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:underline"
                 >
                   Clear
                 </button>
@@ -379,7 +379,7 @@ export function DoctorSchedule() {
               <FollowUpsTab followUps={followUps} />
             ) : visible.length === 0 ? (
               <div className="grid place-items-center rounded-xl border border-dashed border-[#E0ECEA] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted px-4 py-10 text-center">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-[#EFFAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+                <span className="grid h-11 w-11 place-items-center rounded-full bg-[#EFFAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                   <SearchX size={18} aria-hidden />
                 </span>
                 <p className="mt-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
@@ -395,7 +395,7 @@ export function DoctorSchedule() {
                     <button
                       type="button"
                       onClick={clearAll}
-                      className="h-8 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                      className="h-8 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
                     >
                       Clear search &amp; filters
                     </button>

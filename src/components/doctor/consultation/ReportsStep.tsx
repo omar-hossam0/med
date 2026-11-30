@@ -117,7 +117,7 @@ export function ReportsStep({
                 type="button"
                 onClick={() => setSelected(allSelected ? [] : selectable)}
                 disabled={selectable.length === 0}
-                className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark disabled:text-[#B6C2CE] dark:text-foreground-muted"
+                className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light disabled:text-[#B6C2CE] dark:text-foreground-muted"
               >
                 {allSelected ? "Clear selection" : "Select all drafts"}
               </button>

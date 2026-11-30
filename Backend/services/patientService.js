@@ -23,6 +23,7 @@ const {
   serializeDoctor,
   serializeDoctorDepartment,
   serializeDashboardAppointment,
+  serializeNotification,
   toDbConsultationType,
 } = require("../utils/patientSerializers");
 const { labStatusFromFlag } = require("../utils/clinicalSerializers");
@@ -224,94 +225,173 @@ const QUICK_ACTIONS = [
   { key: "records", label: "Access Medical Records", icon: "folder" },
 ];
 
+/**
+ * Counters are computed in SQL with explicit status filters so the dashboard
+ * never counts a cancelled or superseded row, and never counts a pending
+ * request as a confirmed appointment.
+ */
+const DASHBOARD_COUNTS_SQL = `
+  SELECT
+    (SELECT count(*) FROM appointments
+      WHERE patient_user_id = $1
+        AND status IN ('confirmed', 'checked_in', 'in_progress'))::int AS confirmed_upcoming,
+    (SELECT count(*) FROM appointments
+      WHERE patient_user_id = $1
+        AND status IN ('requested', 'pending_confirmation'))::int AS pending_requests,
+    (SELECT count(*) FROM consultations
+      WHERE patient_user_id = $1 AND status = 'completed')::int AS completed_visits,
+    (SELECT count(*) FROM medical_reports
+      WHERE patient_user_id = $1
+        AND report_type = 'report_1_patient_summary'
+        AND publication_state = 'published'
+        AND published_version_id IS NOT NULL)::int AS published_reports,
+    (SELECT count(*) FROM patient_medications
+      WHERE patient_user_id = $1
+        AND superseded_by_id IS NULL AND status = 'active')::int AS active_medications,
+    (SELECT count(*) FROM test_orders tor
+      WHERE tor.patient_user_id = $1
+        AND EXISTS (
+          SELECT 1 FROM test_results tr
+           WHERE tr.test_order_id = tor.id
+             AND tr.result_status <> 'preliminary'
+             AND tr.superseded_by_id IS NULL))::int AS resulted_labs,
+    (SELECT count(*) FROM notifications
+      WHERE recipient_user_id = $1 AND status <> 'read')::int AS unread_notifications,
+    (SELECT count(*) FROM follow_ups
+      WHERE patient_user_id = $1
+        AND status IN ('recommended', 'accepted', 'scheduling'))::int AS open_follow_ups,
+    (SELECT count(*) FROM appointment_proposals
+      WHERE patient_user_id = $1 AND status = 'proposed'
+        AND (expires_at IS NULL OR expires_at > now()))::int AS pending_proposals
+`;
+
+const UPCOMING_STATUSES = ["requested", "pending_confirmation", "confirmed", "checked_in", "in_progress"];
+
 async function getDashboard({ actorId, user }) {
   const userId = actorId;
 
-  const [appointments, medications, labs, careTeam, records, reports] = await Promise.all([
-    pool.query(
-      `SELECT a.*, s.name AS specialty, u.full_name AS doctor_full_name,
-              cl.name AS location_name, cl.address_line1, cl.city
-         FROM appointments a
-         JOIN specialties s ON s.id = a.specialty_id
-         JOIN users u       ON u.id = a.doctor_user_id
-         LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
-        WHERE a.patient_user_id = $1
-        ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST
-        LIMIT 20`,
-      [userId]
-    ),
-    pool.query(
-      `SELECT id, medication_name, dosage, status, started_on, ended_on
-         FROM patient_medications
-        WHERE patient_user_id = $1 AND superseded_by_id IS NULL AND status = 'active'
-        ORDER BY recorded_at DESC`,
-      [userId]
-    ),
-    pool.query(
-      `SELECT tr.id AS result_id, tr.abnormal_flag, tr.resulted_at,
-              tor.id AS order_id, tor.test_name, tor.completed_at, tor.ordered_at
-         FROM test_orders tor
-         JOIN test_results tr ON tr.test_order_id = tor.id
-        WHERE tor.patient_user_id = $1
-          AND tr.result_status <> 'preliminary'
-          AND tr.superseded_by_id IS NULL
-        ORDER BY tr.resulted_at DESC
-        LIMIT 20`,
-      [userId]
-    ),
-    pool.query(
-      `SELECT DISTINCT ON (u.id) u.id, u.full_name, s.name AS specialty
-         FROM care_relationships cr
-         JOIN users u          ON u.id = cr.doctor_user_id
-         LEFT JOIN doctor_profiles dp ON dp.user_id = u.id
-         LEFT JOIN specialties s      ON s.id = dp.specialty_id
-        WHERE cr.patient_user_id = $1
-          AND cr.status = 'active'
-          AND (cr.expires_at IS NULL OR cr.expires_at > now())
-        ORDER BY u.id, cr.granted_at DESC`,
-      [userId]
-    ),
-    pool.query(
-      `SELECT c.id, s.name AS specialty, u.full_name AS doctor_full_name,
-              c.ended_at, c.started_at, c.created_at
-         FROM consultations c
-         LEFT JOIN appointments a ON a.id = c.appointment_id
-         LEFT JOIN specialties s  ON s.id = a.specialty_id
-         JOIN users u             ON u.id = c.doctor_user_id
-        WHERE c.patient_user_id = $1 AND c.status = 'completed'
-        ORDER BY c.ended_at DESC NULLS LAST
-        LIMIT 10`,
-      [userId]
-    ),
-    pool.query(
-      `SELECT id, consultation_id, report_type, created_at, published_at
-         FROM medical_reports
-        WHERE patient_user_id = $1
-          AND report_type = 'report_1_patient_summary'
-          AND publication_state = 'published'
-        ORDER BY published_at DESC NULLS LAST
-        LIMIT 10`,
-      [userId]
-    ),
-  ]);
+  const [appointments, medications, labs, careTeam, records, reports, next, counts, notes, followUps] =
+    await Promise.all([
+      pool.query(
+        `SELECT a.*, s.name AS specialty, u.full_name AS doctor_full_name,
+                cl.name AS location_name, cl.address_line1, cl.city
+           FROM appointments a
+           JOIN specialties s ON s.id = a.specialty_id
+           JOIN users u       ON u.id = a.doctor_user_id
+           LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
+          WHERE a.patient_user_id = $1
+          ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST
+          LIMIT 20`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT id, medication_name, dosage, status, started_on, ended_on
+           FROM patient_medications
+          WHERE patient_user_id = $1 AND superseded_by_id IS NULL AND status = 'active'
+          ORDER BY recorded_at DESC`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT tr.id AS result_id, tr.abnormal_flag, tr.resulted_at,
+                tor.id AS order_id, tor.test_name, tor.completed_at, tor.ordered_at
+           FROM test_orders tor
+           JOIN test_results tr ON tr.test_order_id = tor.id
+          WHERE tor.patient_user_id = $1
+            AND tr.result_status <> 'preliminary'
+            AND tr.superseded_by_id IS NULL
+          ORDER BY tr.resulted_at DESC
+          LIMIT 20`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT DISTINCT ON (u.id) u.id, u.full_name, s.name AS specialty
+           FROM care_relationships cr
+           JOIN users u          ON u.id = cr.doctor_user_id
+           LEFT JOIN doctor_profiles dp ON dp.user_id = u.id
+           LEFT JOIN specialties s      ON s.id = dp.specialty_id
+          WHERE cr.patient_user_id = $1
+            AND cr.status = 'active'
+            AND (cr.expires_at IS NULL OR cr.expires_at > now())
+          ORDER BY u.id, cr.granted_at DESC`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT c.id, s.name AS specialty, u.full_name AS doctor_full_name,
+                c.ended_at, c.started_at, c.created_at
+           FROM consultations c
+           LEFT JOIN appointments a ON a.id = c.appointment_id
+           LEFT JOIN specialties s  ON s.id = a.specialty_id
+           JOIN users u             ON u.id = c.doctor_user_id
+          WHERE c.patient_user_id = $1 AND c.status = 'completed'
+          ORDER BY c.ended_at DESC NULLS LAST
+          LIMIT 10`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT id, consultation_id, report_type, created_at, published_at
+           FROM medical_reports
+          WHERE patient_user_id = $1
+            AND report_type = 'report_1_patient_summary'
+            AND publication_state = 'published'
+            AND published_version_id IS NOT NULL
+          ORDER BY published_at DESC NULLS LAST
+          LIMIT 10`,
+        [userId]
+      ),
+      // The nearest upcoming appointment, computed in SQL. The previous
+      // implementation searched a DESC-ordered slice, so "next" was actually
+      // the furthest future appointment.
+      pool.query(
+        `SELECT a.*, s.name AS specialty, u.full_name AS doctor_full_name,
+                cl.name AS location_name, cl.address_line1, cl.city
+           FROM appointments a
+           JOIN specialties s ON s.id = a.specialty_id
+           JOIN users u       ON u.id = a.doctor_user_id
+           LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
+          WHERE a.patient_user_id = $1
+            AND a.status = ANY($2::varchar[])
+            AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= now()
+          ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) ASC
+          LIMIT 1`,
+        [userId, UPCOMING_STATUSES]
+      ),
+      pool.query(DASHBOARD_COUNTS_SQL, [userId]),
+      pool.query(
+        `SELECT id, category, title, body, status, created_at, related_entity_type, related_entity_id
+           FROM notifications
+          WHERE recipient_user_id = $1
+          ORDER BY created_at DESC
+          LIMIT 5`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT f.id, f.status, f.recommendation, f.due_on, f.recommended_interval_days,
+                f.doctor_user_id, u.full_name AS doctor_full_name
+           FROM follow_ups f
+           JOIN users u ON u.id = f.doctor_user_id
+          WHERE f.patient_user_id = $1
+            AND f.status IN ('recommended', 'accepted', 'scheduling', 'scheduled')
+          ORDER BY f.created_at DESC
+          LIMIT 10`,
+        [userId]
+      ),
+    ]);
 
+  const stats = counts.rows[0];
   const appointmentRows = appointments.rows;
-  const upcoming = appointmentRows.filter((row) =>
-    ["requested", "pending_confirmation", "confirmed", "checked_in", "in_progress"].includes(row.status)
-  );
-  const next = upcoming.find((row) => {
-    const at = new Date(row.scheduled_start_at || row.requested_start_at);
-    return !Number.isNaN(at.getTime()) && at.getTime() >= Date.now();
-  }) || upcoming[0] || null;
+  const nextRow = next.rows[0] || null;
 
-  const nextAppointment = next
+  const nextAppointment = nextRow
     ? {
-        doctor: next.doctor_full_name,
-        specialty: next.specialty,
-        date: dateOnly(next.scheduled_start_at || next.requested_start_at),
-        time: timeLabel(next.scheduled_start_at || next.requested_start_at),
-        location: next.location_name || "",
-        address: next.address_line1 || "",
+        id: nextRow.id,
+        doctor: nextRow.doctor_full_name,
+        specialty: nextRow.specialty,
+        date: dateOnly(nextRow.scheduled_start_at || nextRow.requested_start_at),
+        time: timeLabel(nextRow.scheduled_start_at || nextRow.requested_start_at),
+        location: nextRow.location_name || "",
+        address: nextRow.address_line1 || "",
+        status: nextRow.status,
+        pendingConfirmation: ["requested", "pending_confirmation"].includes(nextRow.status),
       }
     : null;
 
@@ -386,11 +466,45 @@ async function getDashboard({ actorId, user }) {
       careTeam: careTeam.rows.map((row) => ({ id: row.id, name: row.full_name, specialty: row.specialty || "" })),
       patientMessages: [],
       unreadMessageCount: 0,
+      // Real notification summary — previously the dashboard had no access to
+      // the notifications table and always reported zero.
+      notifications: {
+        unreadCount: stats.unread_notifications,
+        recent: notes.rows.map(serializeNotification),
+      },
+      // A recommendation, a proposal and a booked appointment are three
+      // different states; each is reported separately.
+      followUps: {
+        count: stats.open_follow_ups,
+        pendingProposals: stats.pending_proposals,
+        items: followUps.rows.map((row) => ({
+          id: row.id,
+          doctor: row.doctor_full_name || "",
+          recommendation: row.recommendation,
+          dueOn: dateOnly(row.due_on),
+          recommendedIntervalDays: row.recommended_interval_days || null,
+          status: row.status,
+        })),
+      },
+      counts: {
+        confirmedUpcomingAppointments: stats.confirmed_upcoming,
+        pendingRequests: stats.pending_requests,
+        completedVisits: stats.completed_visits,
+        publishedReports: stats.published_reports,
+        activeMedications: stats.active_medications,
+        resultedLabs: stats.resulted_labs,
+        openFollowUps: stats.open_follow_ups,
+        pendingProposals: stats.pending_proposals,
+        unreadNotifications: stats.unread_notifications,
+      },
       dashboardStats: [
-        { key: "appointments", label: "Upcoming Appointments", value: upcoming.length, icon: "calendar", tone: "teal" },
-        { key: "records", label: "Medical Records", value: medicalRecords.length, icon: "file", tone: "blue" },
-        { key: "prescriptions", label: "Active Prescriptions", value: activePrescriptions.length, icon: "pill", tone: "amber" },
-        { key: "labs", label: "Lab Results", value: labResults.length, icon: "flask", tone: "violet" },
+        // "Upcoming Appointments" counts only accepted appointments; pending
+        // requests are reported separately so a request is never presented as
+        // a confirmed booking.
+        { key: "appointments", label: "Upcoming Appointments", value: stats.confirmed_upcoming, icon: "calendar", tone: "teal" },
+        { key: "records", label: "Medical Records", value: stats.completed_visits + stats.published_reports, icon: "file", tone: "blue" },
+        { key: "prescriptions", label: "Active Prescriptions", value: stats.active_medications, icon: "pill", tone: "amber" },
+        { key: "labs", label: "Lab Results", value: stats.resulted_labs, icon: "flask", tone: "violet" },
       ],
     },
   };

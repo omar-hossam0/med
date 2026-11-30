@@ -110,7 +110,7 @@ export function LabResultView({
             type="button"
             onClick={download}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+              "inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface font-semibold text-[#33475B] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
               compact ? "h-7 px-2 text-[11.5px]" : "h-8 px-2.5 text-[12px]",
             )}
           >
@@ -146,7 +146,7 @@ export function LabResultView({
                 onClick={() => setTab(item)}
                 className={cn(
                   "relative shrink-0 px-2 py-2 text-[12px] font-semibold transition-colors",
-                  selected ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                  selected ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item}
@@ -199,7 +199,7 @@ export function LabResultView({
                     <button
                       type="button"
                       onClick={() => onOpenVisit(relatedVisit.id)}
-                      className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                      className="h-7 shrink-0 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                     >
                       View Visit
                     </button>
@@ -273,7 +273,7 @@ function LabDetails({ lab }: { lab: LabResult }) {
     <div className="grid gap-3 md:grid-cols-2">
       <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
         <div className="flex items-center gap-1.5">
-          <FlaskConical size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <FlaskConical size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
           <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Specimen</h3>
         </div>
         <div className="mt-1.5 divide-y divide-[#F0F5F5]">
@@ -285,7 +285,7 @@ function LabDetails({ lab }: { lab: LabResult }) {
       </div>
       <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
         <div className="flex items-center gap-1.5">
-          <Hospital size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <Hospital size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
           <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Laboratory</h3>
         </div>
         <div className="mt-1.5 divide-y divide-[#F0F5F5]">
@@ -354,7 +354,7 @@ function TrendChart({ trend }: { trend: LabTrend }) {
     <div className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Activity size={12} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <Activity size={12} className="text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
           <h3 className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{trend.label}</h3>
         </div>
         <span className="text-[10px] text-[#8A99A8] dark:text-foreground-muted">{trend.unit}</span>

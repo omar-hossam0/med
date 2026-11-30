@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, FlaskConical, ShieldAlert, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, FlaskConical, ShieldAlert, type LucideIcon } from "lucide-react";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import type { LabCounts, LabStatus } from "@/lib/mock/labResults";
 import { cn } from "@/lib/cn";
@@ -27,7 +27,7 @@ export function LabResultsHeader({
           <button
             type="button"
             onClick={back.onClick}
-            className="mb-1 inline-flex items-center gap-1.5 rounded text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition-colors duration-150 hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A9189]/30"
+            className="mb-1 inline-flex items-center gap-1.5 rounded text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition-colors duration-150 hover:text-[#0A9189] dark:hover:text-primary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A9189]/30"
           >
             <ArrowLeft size={13} aria-hidden />
             {back.label}
@@ -50,8 +50,10 @@ export function LabResultsHeader({
 /* ------------------------------------------------------------------ */
 
 const STATUS_TONE: Record<LabStatus, { pill: string; icon: LucideIcon }> = {
-  Normal: { pill: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark border-[#C6EFE7]", icon: CheckCircle2 },
+  Normal: { pill: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] border-[#C6EFE7]", icon: CheckCircle2 },
   Abnormal: { pill: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#B4700A] dark:text-[#FCD34D] border-[#FBE3B6] dark:border-[#D98A0B]/40", icon: ShieldAlert },
+  // An ordered test with no result yet — never styled like a normal result.
+  Pending: { pill: "bg-[#F1F5F9] dark:bg-surface-muted text-[#5B6B7C] dark:text-foreground-secondary border-[#E2E8F0] dark:border-border", icon: Clock },
 };
 
 export function LabStatusBadge({ status, className }: { status: LabStatus; className?: string }) {
@@ -92,7 +94,7 @@ const STAT_ITEMS: {
     key: "normal",
     label: "Normal Results",
     icon: CheckCircle2,
-    iconTone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+    iconTone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   },
   {
     key: "attention",

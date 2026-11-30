@@ -30,7 +30,7 @@ export function DepartmentCard({ department }: { department: Department }) {
               className={cn(
                 "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold",
                 department.status === "active"
-                  ? "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                  ? "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
                   : "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
               )}
             >
@@ -72,7 +72,7 @@ export function DepartmentCard({ department }: { department: Department }) {
         {/* Stats Row */}
         <div className="mt-3.5 flex items-center justify-between border-t border-line/50 pt-3 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
           <div className="flex items-center gap-1.5">
-            <Users size={13} className="text-[#0A9189] dark:text-primary-dark" />
+            <Users size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" />
             <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
               {department.assignedDoctorIds.length}
             </span>
@@ -92,14 +92,14 @@ export function DepartmentCard({ department }: { department: Department }) {
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Link
           href={`/admin/departments/${department.id}`}
-          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
         >
           View Details
         </Link>
         <button
           type="button"
           onClick={() => openEditModal(department)}
-          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
         >
           Edit
         </button>

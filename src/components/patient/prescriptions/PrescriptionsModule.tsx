@@ -12,11 +12,12 @@ import {
   getPrescriptionRecord,
   getTodaySchedule,
   matchesDateRange,
-  medications as seedMedications,
-  prescriptionRecords,
   type Medication,
   type PrescriptionRecord,
 } from "@/lib/mock/prescriptions";
+import { patientApi } from "@/lib/api/patient";
+import { useResource } from "@/lib/patient/useResource";
+import { ErrorPanel } from "@/components/patient/states";
 import {
   PRESCRIPTION_TABS,
   PrescriptionStats,
@@ -135,14 +136,26 @@ export function PrescriptionsModule() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  /** Real prescriptions and medications from the patient API. */
+  const resource = useResource(() => patientApi.listPrescriptions(), []);
+  const prescriptionRecords = useMemo<PrescriptionRecord[]>(
+    () =>
+      (resource.data?.prescriptionRecords ?? []).map((record) => ({
+        ...record,
+        // A record without a prescriber shows no doctor rather than a fake one.
+        doctorId: record.doctorId ?? "",
+      })),
+    [resource.data],
+  );
+
   const allMedications = useMemo(
-    () => [...seedMedications, ...extraMedications],
-    [extraMedications],
+    () => [...(resource.data?.medications ?? []), ...extraMedications],
+    [resource.data, extraMedications],
   );
 
   const counts = useMemo(
     () => getPrescriptionCounts(prescriptionRecords, allMedications),
-    [allMedications],
+    [prescriptionRecords, allMedications],
   );
 
   const schedule = useMemo(() => getTodaySchedule(allMedications), [allMedications]);
@@ -191,7 +204,7 @@ export function PrescriptionsModule() {
 
       return haystack.includes(term);
     });
-  }, [tab, activeFilters]);
+  }, [tab, activeFilters, prescriptionRecords]);
 
   const filteredMedications = useMemo(() => {
     const term = activeFilters.search.trim().toLowerCase();
@@ -219,12 +232,12 @@ export function PrescriptionsModule() {
 
   const downloadablePrescriptions = useMemo(
     () => prescriptionRecords.filter((prescription) => prescription.fileIds.length > 0),
-    [],
+    [prescriptionRecords],
   );
 
   const visitPrescriptions = useMemo(
     () => prescriptionRecords.filter((prescription) => Boolean(prescription.relatedVisitId)),
-    [],
+    [prescriptionRecords],
   );
 
   /* -------------------------------------------------------------- */
@@ -296,6 +309,10 @@ export function PrescriptionsModule() {
       />
 
       <PrescriptionStats counts={counts} />
+
+      {resource.error && prescriptionRecords.length === 0 && (
+        <ErrorPanel message={resource.error.message} onRetry={resource.reload} />
+      )}
 
       <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_286px]">
         <section className="min-w-0 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)]">

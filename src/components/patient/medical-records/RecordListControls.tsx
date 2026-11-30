@@ -89,8 +89,8 @@ export function RecordListControls({
           className={cn(
             "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-semibold transition",
             panelOpen || count > 0
-              ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark"
-              : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+              ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-[#F4F8F5]"
+              : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
           )}
         >
           <SlidersHorizontal size={14} aria-hidden />
@@ -159,7 +159,7 @@ export function RecordListControls({
             <button
               type="button"
               onClick={() => onFiltersChange(EMPTY_RECORD_FILTERS)}
-              className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+              className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
             >
               <RotateCcw size={11} aria-hidden />
               Clear filters

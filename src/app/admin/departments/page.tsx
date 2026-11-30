@@ -64,7 +64,7 @@ function DepartmentsContent() {
     <div className="min-w-0 space-y-3">
       <div className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-white dark:bg-surface p-5 shadow-soft sm:flex-row sm:items-center">
         <div>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#0A9189] dark:text-primary-dark">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#0A9189] dark:text-[#F4F8F5]">
             Administration
           </p>
           <h1 className="mt-1 text-xl font-bold text-[#0F2D4A] dark:text-foreground">Departments</h1>
@@ -104,7 +104,7 @@ function DepartmentsContent() {
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-[12px] font-semibold transition",
                   tab === value
-                    ? "bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark shadow-sm"
+                    ? "bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5] shadow-sm"
                     : "text-[#7A8B9C] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
@@ -154,7 +154,7 @@ function DepartmentsContent() {
                 type="button"
                 onClick={() => setView("grid")}
                 aria-label="Grid view"
-                className={cn("grid h-7 w-7 place-items-center rounded-lg", view === "grid" && "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark")}
+                className={cn("grid h-7 w-7 place-items-center rounded-lg", view === "grid" && "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]")}
               >
                 <Grid2X2 size={14} />
               </button>
@@ -162,7 +162,7 @@ function DepartmentsContent() {
                 type="button"
                 onClick={() => setView("list")}
                 aria-label="List view"
-                className={cn("grid h-7 w-7 place-items-center rounded-lg", view === "list" && "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark")}
+                className={cn("grid h-7 w-7 place-items-center rounded-lg", view === "list" && "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]")}
               >
                 <List size={15} />
               </button>
@@ -205,7 +205,7 @@ function DepartmentsContent() {
           <div className="mt-4 rounded-xl border border-dashed border-line px-4 py-12 text-center">
             <p className="text-sm font-semibold text-[#0F2D4A] dark:text-foreground">No departments found</p>
             <p className="mt-1 text-xs text-[#7A8B9C] dark:text-foreground-muted">Try changing the search or filters.</p>
-            <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#0A9189] dark:text-primary-dark hover:underline">
+            <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline">
               Clear filters
             </button>
           </div>
@@ -234,7 +234,7 @@ function SummaryCard({
   tone: "teal" | "green" | "blue" | "violet";
 }) {
   const styles = {
-    teal: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+    teal: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
     green: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
     blue: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
     violet: "bg-[#F4F0FF] dark:bg-[#8B5CF6]/15 text-[#7C3AED] dark:text-[#DDD6FE]",

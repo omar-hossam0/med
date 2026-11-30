@@ -53,14 +53,14 @@ export function AppointmentQuickView({
               <button
                 type="button"
                 onClick={() => patient && onViewPatient(patient.id)}
-                className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light"
               >
                 View Patient
               </button>
               <button
                 type="button"
                 onClick={onReschedule}
-                className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                className="rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2 py-2.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground transition-[border-color,color,background-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light"
               >
                 Reschedule
               </button>

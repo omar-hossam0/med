@@ -1,212 +1,300 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   ChevronRight,
-  ChevronDown,
-  Heart,
-  Weight,
-  Droplets,
-  Activity,
   CalendarPlus,
   Pill,
   FlaskConical,
   FolderOpen,
-  Smartphone,
+  CalendarClock,
+  CalendarCheck,
+  ArrowRight,
   type LucideIcon,
 } from "lucide-react";
+import { usePatientData } from "@/lib/patient/PatientDataProvider";
+import { useResource } from "@/lib/patient/useResource";
 import {
-  recentAppointments,
-  vitals,
-  quickActions,
-  type VitalTone,
-  type QuickIcon,
-} from "@/lib/mock/patient";
-import { Avatar, StatusBadge, Sparkline } from "./ui";
-import { useComingSoon } from "./ComingSoon";
+  describeApiError,
+  patientApi,
+  type AppointmentProposal,
+  type FollowUp,
+} from "@/lib/api/patient";
+import { Avatar, StatusBadge } from "./ui";
+import { EmptyPanel, ErrorPanel, InlineSkeleton, SectionSkeleton } from "./states";
 import { cn } from "@/lib/cn";
+
+const CARD =
+  "flex h-full flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]";
 
 /* ---------------- Recent Appointments ---------------- */
 export function RecentAppointmentsCard() {
-  const comingSoon = useComingSoon();
+  const { dashboard, loading } = usePatientData();
+  const appointments = dashboard?.recentAppointments ?? [];
+
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)] xl:col-span-5">
+    <div className={cn(CARD, "xl:col-span-5")}>
       <div className="flex items-center justify-between">
-        <h3 className="text-[15px] font-semibold text-[#0F2D4A] dark:text-foreground">Recent Appointments</h3>
-        <button
-          type="button"
-          onClick={() => comingSoon("All appointments")}
-          className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:underline"
+        <h3 className="text-[15px] font-semibold text-[#0F2D4A] dark:text-foreground">
+          Recent Appointments
+        </h3>
+        <Link
+          href="/patient/appointments"
+          className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:underline"
         >
           See All
-        </button>
+        </Link>
       </div>
 
-      <ul className="mt-1.5 flex-1">
-        {recentAppointments.map((appointment) => (
-          <li key={appointment.id} className="border-b border-[#EEF4F4] dark:border-border last:border-0">
-            <button
-              type="button"
-              onClick={() => comingSoon("Appointment details")}
-              className="flex w-full items-center gap-2.5 py-2.5 text-left transition hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
+      {loading && !dashboard ? (
+        <div className="mt-3">
+          <SectionSkeleton rows={3} />
+        </div>
+      ) : appointments.length === 0 ? (
+        <EmptyPanel
+          className="mt-3 flex-1"
+          icon={CalendarClock}
+          title="No appointments yet"
+          description="Once you request a visit it will appear here with its confirmation status."
+        />
+      ) : (
+        <ul className="mt-1.5 flex-1">
+          {appointments.map((appointment) => (
+            <li
+              key={appointment.id}
+              className="border-b border-[#EEF4F4] dark:border-border last:border-0"
             >
-              <Avatar name={appointment.doctor} size={34} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                  {appointment.doctor}
+              <Link
+                href={`/patient/appointments?appointment=${encodeURIComponent(appointment.id)}`}
+                className="flex w-full items-center gap-2.5 py-2.5 text-left transition hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
+              >
+                <Avatar name={appointment.doctor || "Doctor"} size={34} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    {appointment.doctor || "Doctor"}
+                  </span>
+                  <span className="block truncate text-[12px] text-ink-muted">
+                    {appointment.specialty}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[10px] text-ink-muted sm:hidden">
+                    {appointment.date} · {appointment.time}
+                  </span>
                 </span>
-                <span className="block truncate text-[12px] text-ink-muted">
-                  {appointment.specialty}
+                <span className="hidden shrink-0 text-right sm:block">
+                  <span className="block text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
+                    {appointment.date}
+                  </span>
+                  <span className="block text-[11.5px] text-ink-muted">
+                    {appointment.time}
+                  </span>
                 </span>
-                <span className="mt-0.5 block truncate text-[10px] text-ink-muted sm:hidden">
-                  {appointment.date} · {appointment.time}
-                </span>
-              </span>
-              <span className="hidden shrink-0 text-right sm:block">
-                <span className="block text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-                  {appointment.date}
-                </span>
-                <span className="block text-[11.5px] text-ink-muted">{appointment.time}</span>
-              </span>
-              <StatusBadge status={appointment.status} />
-              <ChevronRight size={13} className="shrink-0 text-ink-muted" />
-            </button>
-          </li>
-        ))}
-      </ul>
+                <StatusBadge status={appointment.status} />
+                <ChevronRight size={13} className="shrink-0 text-ink-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-/* ---------------- Health Summary ---------------- */
-const VITAL_ICONS: Record<string, LucideIcon> = {
-  heart: Heart,
-  weight: Weight,
-  droplet: Droplets,
-  activity: Activity,
-};
-const VITAL_TONES: Record<VitalTone, { bg: string; fg: string; line: string }> = {
-  rose: { bg: "bg-[#FDECEF] dark:bg-[#E5484D]/20", fg: "text-[#E5484D] dark:text-[#FFC9D1]", line: "#E5484D" },
-  blue: { bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]", line: "#3B6EF6" },
-  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-primary-dark", line: "#0A9189" },
-  violet: { bg: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20", fg: "text-[#8B5CF6] dark:text-[#DDD6FE]", line: "#8B5CF6" },
+/* ---------------- Follow-ups (real recommendations + proposals) ---------------- */
+
+const FOLLOW_UP_LABEL: Record<string, string> = {
+  recommended: "Recommended",
+  accepted: "Accepted",
+  scheduling: "Slots proposed",
+  scheduled: "Booked",
+  completed: "Completed",
+  declined: "Declined",
+  cancelled: "Cancelled",
 };
 
-const HEALTH_RANGES = ["Last 3 Months", "Last 6 Months", "Last 12 Months"] as const;
+function formatSlot(iso: string | null) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
-export function HealthSummaryCard() {
-  const comingSoon = useComingSoon();
-  const [range, setRange] = useState<(typeof HEALTH_RANGES)[number]>("Last 6 Months");
+export function FollowUpsCard() {
+  const [reloadKey, setReloadKey] = useState(0);
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const resource = useResource(
+    () => patientApi.listFollowUps(),
+    [reloadKey],
+  );
+
+  const followUps: FollowUp[] = resource.data?.followUps ?? [];
+  const proposals: AppointmentProposal[] = resource.data?.proposals ?? [];
+  const openProposals = proposals.filter(
+    (proposal) => proposal.status === "proposed",
+  );
+
+  const select = async (proposal: AppointmentProposal) => {
+    setSelectingId(proposal.id);
+    setActionError(null);
+    try {
+      await patientApi.selectProposal(proposal.id);
+      setReloadKey((value) => value + 1);
+    } catch (err) {
+      setActionError(describeApiError(err).message);
+    } finally {
+      setSelectingId(null);
+    }
+  };
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)] xl:col-span-4">
+    <div className={cn(CARD, "xl:col-span-4")}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[15px] font-semibold text-[#0F2D4A] dark:text-foreground">Your Health Summary</h3>
-        <label className="relative inline-flex shrink-0 items-center">
-          <span className="sr-only">Health summary period</span>
-          <select
-            value={range}
-            onChange={(event) =>
-              setRange(event.target.value as (typeof HEALTH_RANGES)[number])
-            }
-            className="h-7 appearance-none rounded-full border border-[#E2ECEA] bg-white dark:bg-surface pl-2.5 pr-6 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary outline-none transition hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary focus:ring-2 focus:ring-[#0A9189]/15"
-          >
-            {HEALTH_RANGES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={11}
-            aria-hidden
-            className="pointer-events-none absolute right-2 text-[#8A99A8] dark:text-foreground-muted"
+        <h3 className="text-[15px] font-semibold text-[#0F2D4A] dark:text-foreground">
+          Follow-up Plan
+        </h3>
+        {openProposals.length > 0 && (
+          <span className="rounded-full bg-[#FFF6E5] px-2 py-[3px] text-[11px] font-semibold text-[#C77A0A] dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]">
+            {openProposals.length} slot{openProposals.length === 1 ? "" : "s"}
+          </span>
+        )}
+      </div>
+
+      {resource.loading && !resource.data ? (
+        <div className="mt-3">
+          <SectionSkeleton rows={2} />
+        </div>
+      ) : resource.error ? (
+        <div className="mt-3">
+          <ErrorPanel
+            compact
+            message={resource.error.message}
+            onRetry={resource.reload}
           />
-        </label>
-      </div>
-
-      <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-        {vitals.map((vital) => {
-          const Icon = VITAL_ICONS[vital.icon];
-          const tone = VITAL_TONES[vital.tone];
-          return (
-            <div
-              key={vital.key}
-              className="rounded-xl border border-[#EBF2F1] bg-white dark:bg-surface p-2.5"
-            >
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={cn(
-                    "grid h-7 w-7 shrink-0 place-items-center rounded-full",
-                    tone.bg,
-                    tone.fg,
-                  )}
-                >
-                  <Icon size={14} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block whitespace-nowrap text-[14px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
-                    {vital.value}
-                    <span className="ml-0.5 text-[10px] font-medium text-ink-muted">
-                      {vital.unit}
-                    </span>
+        </div>
+      ) : followUps.length === 0 ? (
+        <EmptyPanel
+          className="mt-3 flex-1"
+          icon={CalendarCheck}
+          title="No follow-up recommendations"
+          description="Your doctor can recommend a follow-up after a consultation. It will appear here."
+        />
+      ) : (
+        <div className="mt-2.5 flex-1 space-y-2">
+          {followUps.slice(0, 3).map((followUp) => {
+            const related = openProposals.filter(
+              (proposal) => proposal.followUpId === followUp.id,
+            );
+            return (
+              <div
+                key={followUp.id}
+                className="rounded-xl border border-[#EBF2F1] p-2.5 dark:border-border"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 flex-1 text-[12.5px] font-medium leading-snug text-[#0F2D4A] dark:text-foreground">
+                    {followUp.recommendation}
+                  </p>
+                  <span className="shrink-0 rounded-full bg-[#F1F6F6] px-2 py-[2px] text-[10.5px] font-semibold text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">
+                    {FOLLOW_UP_LABEL[followUp.status] ?? followUp.status}
                   </span>
-                  <span className="mt-1 block truncate text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-                    {vital.label}
-                  </span>
-                </span>
-              </div>
-              <div className="mt-1.5 flex justify-center">
-                <Sparkline points={vital.trend} color={tone.line} width={128} height={22} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                </div>
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  {followUp.dueOn ? `Due ${followUp.dueOn}` : ""}
+                  {followUp.dueOn && followUp.recommendedIntervalDays
+                    ? " · "
+                    : ""}
+                  {followUp.recommendedIntervalDays
+                    ? `Every ${followUp.recommendedIntervalDays} days`
+                    : ""}
+                </p>
 
-      <button
-        type="button"
-        onClick={() => comingSoon("Health metrics")}
-        className="mt-2.5 flex w-full items-center gap-2 rounded-xl bg-[#EAFBF8] dark:bg-primary/20 px-3 py-2 text-left transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-            All Health Metrics
-          </span>
-          <span className="block text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">
-            View your detailed health information
-          </span>
-        </span>
-        <ChevronRight size={13} className="shrink-0 text-[#5B6B7C] dark:text-foreground-secondary" />
-      </button>
+                {related.length > 0 && (
+                  <div className="mt-2 space-y-1.5">
+                    {related.map((proposal) => (
+                      <button
+                        key={proposal.id}
+                        type="button"
+                        disabled={selectingId !== null}
+                        onClick={() => void select(proposal)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#CFE9E5] bg-[#F7FEFC] px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[#0A9189] transition hover:bg-[#EAFBF8] disabled:opacity-60 dark:border-primary/40 dark:bg-primary/10 dark:text-[#F4F8F5] dark:hover:bg-primary/20"
+                      >
+                        <span className="truncate">
+                          {selectingId === proposal.id
+                            ? "Selecting…"
+                            : formatSlot(proposal.startsAt)}
+                        </span>
+                        <ArrowRight size={12} aria-hidden className="shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {actionError && (
+            <p className="rounded-lg bg-[#FDECEF] px-2.5 py-1.5 text-[11px] font-medium text-[#C0353B] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]">
+              {actionError}
+            </p>
+          )}
+
+          <p className="pt-0.5 text-[10.5px] leading-snug text-ink-muted">
+            Selecting a slot does not book it — the front desk confirms the
+            appointment.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
 /* ---------------- Quick Actions ---------------- */
-const QUICK_ICONS: Record<QuickIcon, LucideIcon> = {
+const QUICK_ICONS: Record<string, LucideIcon> = {
   "calendar-plus": CalendarPlus,
   pill: Pill,
   flask: FlaskConical,
   folder: FolderOpen,
 };
 
+const QUICK_HREFS: Record<string, string> = {
+  book: "/patient/appointments?view=book",
+  prescriptions: "/patient/prescriptions",
+  labs: "/patient/lab-results",
+  records: "/patient/medical-records",
+};
+
 export function QuickActionsCard() {
-  const comingSoon = useComingSoon();
+  const { dashboard } = usePatientData();
+  const actions = dashboard?.quickActions ?? [];
+
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)] lg:col-span-2 xl:col-span-3">
-      <h3 className="text-[15px] font-semibold text-[#0F2D4A] dark:text-foreground">Quick Actions</h3>
+    <div className={cn(CARD, "lg:col-span-2 xl:col-span-3")}>
+      <h3 className="text-[15px] font-semibold text-[#0F2D4A] dark:text-foreground">
+        Quick Actions
+      </h3>
       <div className="mt-2.5 grid grid-cols-2 gap-2">
-        {quickActions.map((action) => {
-          const Icon = QUICK_ICONS[action.icon];
+        {actions.length === 0 && (
+          <>
+            <InlineSkeleton className="h-[46px] rounded-xl" />
+            <InlineSkeleton className="h-[46px] rounded-xl" />
+          </>
+        )}
+        {actions.map((action) => {
+          const Icon = QUICK_ICONS[action.icon] ?? FolderOpen;
           return (
-            <button
+            <Link
               key={action.key}
-              type="button"
-              onClick={() => comingSoon(action.label)}
+              href={QUICK_HREFS[action.key] ?? "/patient/dashboard"}
               className="group flex items-center gap-1.5 rounded-xl border border-[#EBF2F1] p-2 text-left transition hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
             >
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                 <Icon size={14} />
               </span>
               <span className="min-w-0 flex-1 text-[12px] font-medium leading-tight text-[#0F2D4A] dark:text-foreground">
@@ -216,7 +304,7 @@ export function QuickActionsCard() {
                 size={10}
                 className="shrink-0 text-ink-muted transition group-hover:translate-x-0.5"
               />
-            </button>
+            </Link>
           );
         })}
       </div>
@@ -233,15 +321,12 @@ export function QuickActionsCard() {
         <div className="relative flex items-center gap-2.5">
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] font-semibold leading-snug text-[#0F2D4A] dark:text-foreground">
-              Manage your health on the go
+              Everything in one place
             </p>
             <p className="mt-0.5 text-[11.5px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
-              Access Medora from your phone or computer.
+              Your appointments, records and results stay in sync with the clinic.
             </p>
           </div>
-          <span className="grid h-11 w-9 shrink-0 place-items-center rounded-lg border border-white/70 bg-white/80 text-[#0A9189] dark:border-border dark:bg-surface-elevated dark:text-primary-dark shadow-sm">
-            <Smartphone size={20} />
-          </span>
         </div>
       </div>
     </div>

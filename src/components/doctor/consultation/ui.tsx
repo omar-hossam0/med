@@ -112,7 +112,7 @@ export function SecondaryButton({
       className={cn(
         BASE,
         SIZES[size],
-        "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 disabled:bg-[#F1F6F6] dark:bg-surface-muted disabled:text-[#A8B6C4] dark:text-foreground-muted dark:bg-primary-50 dark:text-primary-dark dark:hover:bg-primary-100 dark:disabled:bg-surface-muted dark:disabled:text-foreground-muted",
+        "bg-[#EAFBF7] text-[#0A9189] hover:bg-[#DDF7F2] dark:bg-primary/20 dark:text-[#F4F8F5] dark:hover:bg-primary/30 disabled:bg-[#F1F6F6] disabled:text-[#A8B6C4] dark:disabled:bg-surface-muted dark:disabled:text-foreground-muted",
         className,
       )}
     >
@@ -172,8 +172,8 @@ export function DangerButton({
 export type Tone = "teal" | "green" | "amber" | "red" | "blue" | "purple" | "gray";
 
 const TONES: Record<Tone, string> = {
-  teal: "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark dark:bg-primary dark:bg-primary/20 dark:text-primary-dark",
-  green: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark dark:bg-[#10B981]/20 dark:text-[#A7F3D0]",
+  teal: "bg-[#EAFBF7] text-[#0A9189] dark:bg-primary/20 dark:text-[#F4F8F5]",
+  green: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-[#10B981]/20 dark:text-[#A7F3D0]",
   amber: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
   red: "bg-[#FDEEF1] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1] dark:bg-danger/20 dark:text-[#FFC9D1]",
   blue: "bg-[#EAF1FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-info/20 dark:text-[#CFFAFE]",

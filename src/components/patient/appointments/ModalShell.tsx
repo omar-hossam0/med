@@ -90,7 +90,7 @@ export function ModalShell({
       {open && (
         <div className="fixed inset-0 z-[110] grid place-items-center p-3 sm:p-4">
           <motion.div
-            className="fixed inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/45 backdrop-blur-[2px]"
+            className="fixed inset-0 modal-scrim"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

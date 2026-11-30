@@ -175,10 +175,17 @@ async function getMedicalRecordFeed({ actorId, query }) {
         type: "lab",
         id: order.id,
         title: order.test_name || "Lab result",
-        subtitle: `${results.length} observation${results.length === 1 ? "" : "s"}`,
+        subtitle: results.length
+          ? `${results.length} observation${results.length === 1 ? "" : "s"}`
+          : "Awaiting result",
         facility: order.location_name || "",
         date: dateOnly(order.completed_at || order.ordered_at) || "",
-        status: results.some((row) => ["low", "high", "critical_low", "critical_high"].includes(row.abnormal_flag)) ? "Abnormal" : "Normal",
+        // An order with no final analyte is pending, never "Normal".
+        status: results.length === 0
+          ? "Pending"
+          : results.some((row) => ["low", "high", "critical_low", "critical_high"].includes(row.abnormal_flag))
+            ? "Abnormal"
+            : "Normal",
       })
     ),
     ...reports.map((row) =>
@@ -286,7 +293,7 @@ async function listLabResults({ actorId, query }) {
   const groups = await loadLabGroups(pool, actorId);
   const labs = groups.map(({ order, results }) => serializeLabResult(order, results));
   let filtered = labs;
-  if (query.status === "Normal" || query.status === "Abnormal") {
+  if (["Normal", "Abnormal", "Pending"].includes(query.status)) {
     filtered = filtered.filter((lab) => lab.status === query.status);
   }
   if (typeof query.search === "string" && query.search.trim()) {
@@ -299,6 +306,7 @@ async function listLabResults({ actorId, query }) {
       total: labs.length,
       normal: labs.filter((lab) => lab.status === "Normal").length,
       attention: labs.filter((lab) => lab.status === "Abnormal").length,
+      pending: labs.filter((lab) => lab.status === "Pending").length,
     },
   };
 }
@@ -310,11 +318,23 @@ async function getLabResult({ actorId, params }) {
   if (!match) throw httpError(404, "not_found", "Lab result not found.");
   const trends = await buildTrends(pool, actorId, match.results);
   const lab = serializeLabResult(match.order, match.results, trends);
-  const reports = await loadPublishedReports(pool, actorId);
+  // Only link a published report that belongs to the SAME consultation. The
+  // previous implementation attached the patient's newest report, which
+  // presented two unrelated records as if they were related.
+  const reportId = match.order.consultation_id
+    ? (await pool.query(
+        `SELECT id FROM medical_reports
+          WHERE patient_user_id = $1 AND consultation_id = $2
+            AND report_type = 'report_1_patient_summary'
+            AND publication_state = 'published'
+          LIMIT 1`,
+        [actorId, match.order.consultation_id]
+      )).rows[0]?.id
+    : undefined;
   return {
     labResult: {
       ...lab,
-      reportId: reports[0]?.id || undefined,
+      reportId,
       observations: match.results.map(serializeLabObservation),
     },
   };

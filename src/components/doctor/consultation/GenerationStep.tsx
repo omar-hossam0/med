@@ -83,7 +83,7 @@ export function GenerationStep({
                 running && pulse ? "opacity-60" : "opacity-100",
               )}
             />
-            <span className="relative grid h-[76px] w-[76px] place-items-center rounded-2xl border border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30 bg-surface text-[#0A9189] dark:text-primary-dark shadow-[0_10px_30px_-20px_rgba(10,145,137,0.6)]">
+            <span className="relative grid h-[76px] w-[76px] place-items-center rounded-2xl border border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30 bg-surface text-[#0A9189] dark:text-[#F4F8F5] shadow-[0_10px_30px_-20px_rgba(10,145,137,0.6)]">
               <Cpu size={30} aria-hidden />
             </span>
           </div>
@@ -135,7 +135,7 @@ export function GenerationStep({
                     className={cn(
                       "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full",
                       complete
-                        ? "bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark"
+                        ? "bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-[#F4F8F5]"
                         : active
                           ? "text-primary"
                           : "border border-border/50 dark:border-border/30 text-transparent",
@@ -203,7 +203,7 @@ export function GenerationStep({
           </div>
 
           {done ? (
-            <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[#0A9189] dark:text-primary-dark">
+            <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[#0A9189] dark:text-[#F4F8F5]">
               <Sparkles size={11} aria-hidden />
               Each draft needs its own review before it can be used.
               <ArrowRight size={10} aria-hidden />

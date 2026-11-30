@@ -85,7 +85,7 @@ export function PatientContextBar({
         <button
           type="button"
           onClick={onChangePatient}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#087F78]/25 bg-[#E7FBF8] px-3.5 text-[12px] font-semibold text-[#087F78] transition hover:border-[#087F78]/50 hover:bg-[#DDF7F2] dark:border-primary/40 dark:bg-primary/15 dark:text-primary-dark dark:hover:bg-primary/25"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#087F78]/25 bg-[#E7FBF8] px-3.5 text-[12px] font-semibold text-[#087F78] transition hover:border-[#087F78]/50 hover:bg-[#DDF7F2] dark:border-primary/40 dark:bg-primary/15 dark:text-[#F4F8F5] dark:hover:bg-primary/25"
         >
           <UserRound size={13} aria-hidden />
           Change Patient

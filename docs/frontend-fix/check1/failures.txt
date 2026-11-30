@@ -1,0 +1,36 @@
+GREEN-ON-GREEN doctor-dashboard @1920 dark: 3 -> "Healthcare" | "View Full Schedule" | "View All"
+DARK-TEXT doctor-dashboard @1920 light: "Overview" rgb(8, 127, 120) on rgb(231,251,248) | "My Schedule" rgb(91, 107, 124) on rgb(255,255,255) | "Patients" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN doctor-dashboard @1440 dark: 3 -> "Healthcare" | "View Full Schedule" | "View All"
+DARK-TEXT doctor-dashboard @1440 light: "Overview" rgb(8, 127, 120) on rgb(231,251,248) | "My Schedule" rgb(91, 107, 124) on rgb(255,255,255) | "Patients" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN doctor-dashboard @1280 dark: 3 -> "Healthcare" | "View Full Schedule" | "View All"
+DARK-TEXT doctor-dashboard @1280 light: "Overview" rgb(8, 127, 120) on rgb(231,251,248) | "My Schedule" rgb(91, 107, 124) on rgb(255,255,255) | "Patients" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN doctor-dashboard @1024 dark: 3 -> "Healthcare" | "View Full Schedule" | "View All"
+DARK-TEXT doctor-dashboard @1024 light: "Overview" rgb(8, 127, 120) on rgb(231,251,248) | "My Schedule" rgb(91, 107, 124) on rgb(255,255,255) | "Patients" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN doctor-dashboard @768 dark: 3 -> "Healthcare" | "View Full Schedule" | "View All"
+DARK-TEXT doctor-dashboard @768 light: "Overview" rgb(8, 127, 120) on rgb(231,251,248) | "My Schedule" rgb(91, 107, 124) on rgb(255,255,255) | "Patients" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN doctor-dashboard @390 dark: 3 -> "Healthcare" | "View Full Schedule" | "View All"
+DARK-TEXT doctor-dashboard @390 light: "Overview" rgb(8, 127, 120) on rgb(231,251,248) | "My Schedule" rgb(91, 107, 124) on rgb(255,255,255) | "Patients" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN admin-dashboard @1920 dark: 2 -> "Healthcare" | "Welcome Back"
+DARK-TEXT admin-dashboard @1920 light: "Back to Home" rgb(15, 23, 42) on rgb(255,255,255) | "Sign Up" rgb(15, 23, 42) on rgb(255,255,255) | "Welcome Back" rgb(0, 100, 95) on rgb(240,250,250)
+GREEN-ON-GREEN admin-dashboard @1440 dark: 2 -> "Healthcare" | "Welcome Back"
+DARK-TEXT admin-dashboard @1440 light: "Back to Home" rgb(15, 23, 42) on rgb(255,255,255) | "Sign Up" rgb(15, 23, 42) on rgb(255,255,255) | "Welcome Back" rgb(0, 100, 95) on rgb(240,250,250)
+GREEN-ON-GREEN admin-dashboard @1280 dark: 2 -> "Healthcare" | "Welcome Back"
+DARK-TEXT admin-dashboard @1280 light: "Back to Home" rgb(15, 23, 42) on rgb(255,255,255) | "Sign Up" rgb(15, 23, 42) on rgb(255,255,255) | "Welcome Back" rgb(0, 100, 95) on rgb(240,250,250)
+GREEN-ON-GREEN admin-dashboard @1024 dark: 2 -> "Healthcare" | "Welcome Back"
+DARK-TEXT admin-dashboard @1024 light: "Back to Home" rgb(15, 23, 42) on rgb(255,255,255) | "Sign Up" rgb(15, 23, 42) on rgb(255,255,255) | "Welcome Back" rgb(0, 100, 95) on rgb(240,250,250)
+GREEN-ON-GREEN admin-dashboard @768 dark: 2 -> "Healthcare" | "Welcome Back"
+DARK-TEXT admin-dashboard @768 light: "Back to Home" rgb(15, 23, 42) on rgb(255,255,255) | "Sign Up" rgb(15, 23, 42) on rgb(255,255,255) | "Welcome Back" rgb(0, 100, 95) on rgb(240,250,250)
+GREEN-ON-GREEN admin-dashboard @390 dark: 2 -> "Healthcare" | "Welcome Back"
+DARK-TEXT admin-dashboard @390 light: "Back to Home" rgb(15, 23, 42) on rgb(255,255,255) | "Sign Up" rgb(15, 23, 42) on rgb(255,255,255) | "Welcome Back" rgb(0, 100, 95) on rgb(240,250,250)
+GREEN-ON-GREEN patient-dashboard @1920 dark: 7 -> "Healthcare" | "Demo data" | "Your Health Matters"
+DARK-TEXT patient-dashboard @1920 light: "Appointments" rgb(91, 107, 124) on rgb(255,255,255) | "My Doctors" rgb(91, 107, 124) on rgb(255,255,255) | "Medical Records" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN patient-dashboard @1440 dark: 7 -> "Healthcare" | "Demo data" | "Your Health Matters"
+DARK-TEXT patient-dashboard @1440 light: "Appointments" rgb(91, 107, 124) on rgb(255,255,255) | "My Doctors" rgb(91, 107, 124) on rgb(255,255,255) | "Medical Records" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN patient-dashboard @1280 dark: 7 -> "Healthcare" | "Demo data" | "Your Health Matters"
+DARK-TEXT patient-dashboard @1280 light: "Appointments" rgb(91, 107, 124) on rgb(255,255,255) | "My Doctors" rgb(91, 107, 124) on rgb(255,255,255) | "Medical Records" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN patient-dashboard @1024 dark: 7 -> "Healthcare" | "Demo data" | "Your Health Matters"
+DARK-TEXT patient-dashboard @1024 light: "Appointments" rgb(91, 107, 124) on rgb(255,255,255) | "My Doctors" rgb(91, 107, 124) on rgb(255,255,255) | "Medical Records" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN patient-dashboard @768 dark: 7 -> "Healthcare" | "Demo data" | "Your Health Matters"
+DARK-TEXT patient-dashboard @768 light: "Appointments" rgb(91, 107, 124) on rgb(255,255,255) | "My Doctors" rgb(91, 107, 124) on rgb(255,255,255) | "Medical Records" rgb(91, 107, 124) on rgb(255,255,255)
+GREEN-ON-GREEN patient-dashboard @390 dark: 7 -> "Healthcare" | "Demo data" | "Your Health Matters"
+DARK-TEXT patient-dashboard @390 light: "Appointments" rgb(91, 107, 124) on rgb(255,255,255) | "My Doctors" rgb(91, 107, 124) on rgb(255,255,255) | "Medical Records" rgb(91, 107, 124) on rgb(255,255,255)

@@ -82,7 +82,7 @@ export function ProcessingHealthPanel({ health }: { health: AiServiceHealth }) {
     <Panel className="overflow-hidden">
       <div className="flex items-center justify-between gap-2 px-3.5 pb-1 pt-3.5">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Activity size={14} className="shrink-0 text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <Activity size={14} className="shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
           <h2 className="truncate text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
             AI Processing Health
           </h2>
@@ -157,7 +157,7 @@ const ACTIVITY_TONES: Record<ActivityType, string> = {
   generated: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
   approved: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
   failed: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
-  retry: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  retry: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   health: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]",
   maintenance: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
 };
@@ -212,7 +212,7 @@ export function RecentActivityPanel({
         <button
           type="button"
           onClick={onSeeAll}
-          className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:underline"
+          className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:underline"
         >
           See All
         </button>

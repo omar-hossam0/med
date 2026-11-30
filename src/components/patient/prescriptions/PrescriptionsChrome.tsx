@@ -35,7 +35,7 @@ export function PrescriptionsHeader({
           <button
             type="button"
             onClick={back.onClick}
-            className="mb-1 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+            className="mb-1 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
           >
             <ArrowLeft size={13} aria-hidden />
             {back.label}
@@ -58,7 +58,7 @@ export function PrescriptionsHeader({
 /* ------------------------------------------------------------------ */
 
 const STATUS_TONE: Record<PrescriptionStatus | MedicationStatus, string> = {
-  Active: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark border-[#C6EFE7]",
+  Active: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] border-[#C6EFE7]",
   Completed: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE] border-[#D8E3FF]",
   Expired: "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1] border-[#FFD3DC]",
 };
@@ -102,7 +102,7 @@ const STAT_ITEMS: {
     label: "Active Prescriptions",
     hint: "Currently in use",
     icon: ClipboardList,
-    iconTone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+    iconTone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   },
   {
     key: "totalPrescriptions",

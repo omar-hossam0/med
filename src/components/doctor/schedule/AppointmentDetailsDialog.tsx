@@ -183,7 +183,7 @@ function SummaryChip({
 }) {
   return (
     <li className="inline-flex items-center gap-1.5 rounded-full border border-[#E6EFEE] dark:border-border px-3 py-1.5 text-[12px] font-medium text-[#33475B] dark:text-foreground">
-      <Icon size={13} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+      <Icon size={13} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
       {label}
     </li>
   );
@@ -200,7 +200,7 @@ function DetailRow({
 }) {
   return (
     <div className="flex items-start gap-3 py-2.5">
-      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F2FAF8] dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
+      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F2FAF8] dark:bg-primary/10 text-[#0A9189] dark:text-[#F4F8F5]">
         <Icon size={14} aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -236,7 +236,7 @@ function ActionButton({
         "inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border px-3 text-[12.5px] font-semibold transition",
         disabled
           ? "cursor-not-allowed border-[#EDF3F3] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted text-[#A8B6C4] dark:text-foreground-muted"
-          : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+          : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light",
       )}
     >
       <Icon size={15} aria-hidden />

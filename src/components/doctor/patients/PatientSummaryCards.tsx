@@ -10,7 +10,7 @@ const CARDS: {
   icon: LucideIcon;
   tone: string;
 }[] = [
-  { key: "total", label: "Total Patients", icon: Users, tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" },
+  { key: "total", label: "Total Patients", icon: Users, tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]" },
   {
     key: "seenThisWeek",
     label: "Seen This Week",

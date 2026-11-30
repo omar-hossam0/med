@@ -31,7 +31,7 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
   if (!trend) {
     return (
       <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
           <TrendingUp size={22} aria-hidden />
         </span>
         <h3 className="mt-3 text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">
@@ -75,7 +75,7 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
                   "rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-[background-color,color,border-color] duration-150",
                   active
                     ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
-                    : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+                    : "border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
                 )}
               >
                 {option}
@@ -98,7 +98,7 @@ export function LabTrends({ trends }: { trends: LabTrend[] }) {
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F2F7F7] dark:border-border pt-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">
-              <Activity size={11} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+              <Activity size={11} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
               {points.length} measurement{points.length === 1 ? "" : "s"} in this range
             </span>
             {latest ? (

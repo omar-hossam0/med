@@ -166,7 +166,7 @@ export function VisitView({
               type="button"
               onClick={() => onViewReport(visit.reportId!)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border border-[#BFE8E2] dark:border-border bg-white dark:bg-surface font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
+                "inline-flex items-center gap-1.5 rounded-lg border border-[#BFE8E2] dark:border-border bg-white dark:bg-surface font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
                 compact ? "h-7 px-2 text-[11.5px]" : "h-8 px-2.5 text-[12px]",
               )}
             >
@@ -207,7 +207,7 @@ export function VisitView({
               role="tab"
               className={cn(
                 "relative shrink-0 px-2 py-2 text-[12px] font-semibold transition-colors",
-                selected ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                selected ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#7187A6] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
               )}
             >
               {item}
@@ -284,7 +284,7 @@ export function VisitView({
                   <button
                     type="button"
                     onClick={() => onOpenPrescription(prescription.id)}
-                    className="h-7 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                    className="h-7 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     View Prescription
                   </button>
@@ -321,7 +321,7 @@ export function VisitView({
                   <button
                     type="button"
                     onClick={() => onOpenLab(lab.id)}
-                    className="h-7 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                    className="h-7 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     View Result
                   </button>
@@ -384,7 +384,7 @@ function VisitSummary({
     <div className="space-y-3">
       <div className="rounded-xl border border-[#E1F1ED] bg-[#F7FCFB] dark:bg-surface-muted p-3">
         <div className="flex items-center gap-1.5">
-          <FileText size={13} className="text-[#0A9189] dark:text-primary-dark" aria-hidden />
+          <FileText size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />
           <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Visit Summary</h3>
         </div>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
@@ -412,7 +412,7 @@ function VisitSummary({
             icon={Weight}
             label="Weight"
             value={visit.vitals.weight}
-            tone="bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+            tone="bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
           />
           <VitalCard
             icon={Heart}
@@ -436,7 +436,7 @@ function VisitSummary({
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] dark:border-border p-3 sm:flex-row sm:items-center">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
           <CalendarClock size={15} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -448,7 +448,7 @@ function VisitSummary({
         <button
           type="button"
           onClick={onBookFollowUp}
-          className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-[#BFE8E2] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
+          className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-[#BFE8E2] dark:border-border px-2.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
         >
           Book Follow-up
         </button>

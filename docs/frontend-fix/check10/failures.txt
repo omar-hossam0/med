@@ -1,0 +1,6 @@
+GREEN-ON-GREEN landing @1920 dark: 16 -> "Live" | "Step 01" | "Step 02"
+GREEN-ON-GREEN landing @1440 dark: 16 -> "Live" | "Step 01" | "Step 02"
+GREEN-ON-GREEN landing @1280 dark: 16 -> "Live" | "Step 01" | "Step 02"
+GREEN-ON-GREEN landing @1024 dark: 16 -> "Live" | "Step 01" | "Step 02"
+GREEN-ON-GREEN landing @768 dark: 16 -> "Live" | "Step 01" | "Step 02"
+GREEN-ON-GREEN landing @390 dark: 16 -> "Live" | "Step 01" | "Step 02"

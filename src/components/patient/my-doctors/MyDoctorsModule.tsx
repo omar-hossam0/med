@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  FEATURED_DEPARTMENT_IDS,
-  getDoctor,
-  type DepartmentId,
-} from "@/lib/mock/doctors";
+import { patientApi } from "@/lib/api/patient";
+import { useResource } from "@/lib/patient/useResource";
+import { toUiDepartments, toUiDoctors } from "@/lib/patient/adapters";
+import { FEATURED_DEPARTMENT_IDS, type DepartmentId } from "@/lib/mock/doctors";
 import {
   DoctorDirectory,
   EMPTY_DIRECTORY_FILTERS,
@@ -14,41 +13,56 @@ import {
 } from "./DoctorDirectory";
 import { DoctorProfileView } from "./DoctorProfileView";
 
-const DEFAULT_DEPARTMENT: DepartmentId = "cardiology";
-
 /**
  * Client orchestrator for /patient/my-doctors.
  *
- * The directory and the public doctor profile share one mounted module, so
- * returning from a profile keeps the department, search and filter state.
- * The selected doctor is mirrored in the URL (`?doctor=<id>`) for deep links
- * and browser back/forward, matching the Appointments module's approach.
+ * Data now comes from `GET /api/patient/doctors` and
+ * `GET /api/patient/departments`. The backend returns the full verified roster
+ * (no pagination), so search and filtering stay client-side and instant — the
+ * same behaviour the approved UI already had.
+ *
+ * The selected doctor is mirrored in the URL (`?doctor=<id>`) for deep links and
+ * browser back/forward.
  */
 export function MyDoctorsModule() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [doctorId, setDoctorId] = useState<string | null>(null);
-  const [department, setDepartment] = useState<DepartmentId | null>(DEFAULT_DEPARTMENT);
+  const [department, setDepartment] = useState<DepartmentId | null>(null);
   const [showAllDepartments, setShowAllDepartments] = useState(false);
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<DirectoryFilters>(EMPTY_DIRECTORY_FILTERS);
   const [panelOpen, setPanelOpen] = useState(false);
 
+  const directory = useResource(
+    async () => {
+      const [doctorsRes, departmentsRes] = await Promise.all([
+        patientApi.listDoctors(),
+        patientApi.listDepartments(),
+      ]);
+      return {
+        doctors: toUiDoctors(doctorsRes.doctors),
+        departments: toUiDepartments(departmentsRes.departments),
+      };
+    },
+    [],
+  );
+
+  const doctors = useMemo(() => directory.data?.doctors ?? [], [directory.data]);
+  const departments = useMemo(
+    () => directory.data?.departments ?? [],
+    [directory.data],
+  );
+
+  const activeDoctor = useMemo(
+    () => doctors.find((doctor) => doctor.id === doctorId) ?? null,
+    [doctors, doctorId],
+  );
+
   const applyFromUrl = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
-    const id = params.get("doctor");
-    const doctor = getDoctor(id);
-
-    if (doctor) {
-      setDoctorId(doctor.id);
-      setDepartment(doctor.departmentId);
-      if (!FEATURED_DEPARTMENT_IDS.includes(doctor.departmentId)) {
-        setShowAllDepartments(true);
-      }
-    } else {
-      setDoctorId(null);
-    }
+    setDoctorId(params.get("doctor"));
   }, []);
 
   useEffect(() => {
@@ -60,6 +74,23 @@ export function MyDoctorsModule() {
     return () => window.removeEventListener("popstate", onPopState);
   }, [applyFromUrl]);
 
+  // Once the roster arrives, follow the URL's doctor into their department.
+  useEffect(() => {
+    if (!activeDoctor) return;
+    if (!department) setDepartment(activeDoctor.departmentId || null);
+    if (
+      activeDoctor.departmentId &&
+      !FEATURED_DEPARTMENT_IDS.includes(activeDoctor.departmentId)
+    ) {
+      setShowAllDepartments(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDoctor?.id]);
+
+  /**
+   * Favorites have no backend store yet, so this is deliberately session-local
+   * and the button says so. It is never presented as saved to the account.
+   */
   const toggleFavorite = useCallback((id: string) => {
     setFavorites((current) => {
       const next = new Set(current);
@@ -70,11 +101,7 @@ export function MyDoctorsModule() {
   }, []);
 
   const openDoctor = useCallback((id: string) => {
-    const doctor = getDoctor(id);
-    if (!doctor) return;
-
     setDoctorId(id);
-    setDepartment(doctor.departmentId);
     window.history.pushState(
       { doctorId: id },
       "",
@@ -95,8 +122,6 @@ export function MyDoctorsModule() {
     },
     [router],
   );
-
-  const activeDoctor = useMemo(() => getDoctor(doctorId), [doctorId]);
 
   if (!ready) {
     return <MyDoctorsSkeleton />;
@@ -123,6 +148,11 @@ export function MyDoctorsModule() {
 
   return (
     <DoctorDirectory
+      doctors={doctors}
+      departments={departments}
+      loading={directory.loading}
+      error={directory.error?.message ?? null}
+      onRetry={directory.reload}
       department={department}
       showAllDepartments={showAllDepartments}
       favorites={favorites}

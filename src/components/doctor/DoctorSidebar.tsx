@@ -34,11 +34,11 @@ type NavItem = {
  * focusable items that explain their availability.
  */
 const PRIMARY_NAV: NavItem[] = [
-  { label: "Overview", icon: LayoutDashboard, href: "/doctor/dashboard", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Overview", icon: LayoutDashboard, href: "/doctor/dashboard", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "My Schedule", icon: CalendarDays, href: "/doctor/appointments", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
   { label: "Patients", icon: Users, href: "/doctor/patients", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { label: "Consultation Workspace", icon: Stethoscope, href: "/doctor/consultation", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
-  { label: "Medical AI Assistant", icon: Brain, href: "/doctor/medical-ai", iconClass: "text-[#0A9189] dark:text-primary-dark" },
+  { label: "Medical AI Assistant", icon: Brain, href: "/doctor/medical-ai", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
 ];
 
 const ACCOUNT_NAV: NavItem[] = [
@@ -140,7 +140,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           onClick={() => comingSoon("Contact Support")}
           className="flex w-full items-center gap-2.5 rounded-xl bg-[#EAFBF8] dark:bg-primary/20 p-2.5 text-left transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary-50 dark:hover:bg-primary-100"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-primary-dark">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-[#F4F8F5]">
             <Headset size={17} />
           </span>
           <span className="min-w-0 flex-1">
@@ -169,7 +169,7 @@ function NavRow({
   const cls = cn(
     "group relative flex h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] transition-colors duration-150",
     active
-      ? "bg-[#E7FBF8] dark:bg-primary/20 font-semibold text-[#087F78] dark:text-primary-dark"
+      ? "bg-[#E7FBF8] dark:bg-primary/20 font-semibold text-[#087F78] dark:text-white"
       : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] hover:text-[#0F2D4A] dark:hover:bg-surface-hover dark:hover:text-foreground",
   );
 

@@ -4,17 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileQuestion, Upload } from "lucide-react";
 import {
-  buildRecordEntries,
   documents as seedDocuments,
-  getImagingResult,
-  getLabResult,
-  getMedicalReport,
-  getPrescription,
-  getVisit,
   isWithinRange,
-  imagingResults,
-  labResults,
-  medicalReports,
   prescriptions,
   visits,
   type DocumentCategory,
@@ -23,6 +14,11 @@ import {
   type MedicalRecordEntry,
   type MedicalReport,
 } from "@/lib/mock/medicalRecords";
+import { patientApi, type RecordType } from "@/lib/api/patient";
+import { toUiLabResult } from "@/lib/patient/adapters";
+import { toUiPrescription, toUiReport, toUiVisit } from "@/lib/patient/recordAdapters";
+import { SectionSkeleton } from "@/components/patient/states";
+import { useResource } from "@/lib/patient/useResource";
 import {
   MedicalRecordsHeader,
   MedicalRecordsStats,
@@ -100,29 +96,22 @@ function isTabKey(value: string | null): value is PageKey {
 function parseUrl(): { tab: PageKey; detail: DetailState | null } {
   const params = new URLSearchParams(window.location.search);
 
-  const detailChecks: { type: DetailType; found: boolean; id: string }[] = [
-    { type: "visit", found: Boolean(getVisit(params.get("visit"))), id: params.get("visit") ?? "" },
-    {
-      type: "prescription",
-      found: Boolean(getPrescription(params.get("prescription"))),
-      id: params.get("prescription") ?? "",
-    },
-    { type: "lab", found: Boolean(getLabResult(params.get("lab"))), id: params.get("lab") ?? "" },
-    {
-      type: "imaging",
-      found: Boolean(getImagingResult(params.get("imaging"))),
-      id: params.get("imaging") ?? "",
-    },
-    {
-      type: "report",
-      found: Boolean(getMedicalReport(params.get("report"))),
-      id: params.get("report") ?? "",
-    },
+  // The identifier is taken at face value and resolved through the authorized
+  // API. Previously each candidate was validated against a fixture, so a real
+  // record id could never produce a deep link.
+  const candidates: { type: DetailType; param: string }[] = [
+    { type: "visit", param: "visit" },
+    { type: "prescription", param: "prescription" },
+    { type: "lab", param: "lab" },
+    { type: "imaging", param: "imaging" },
+    { type: "report", param: "report" },
   ];
 
-  const detail = detailChecks.find((check) => check.found);
-  if (detail) {
-    return { tab: DETAIL_PARENT[detail.type], detail: { type: detail.type, id: detail.id } };
+  for (const candidate of candidates) {
+    const id = params.get(candidate.param);
+    if (id) {
+      return { tab: DETAIL_PARENT[candidate.type], detail: { type: candidate.type, id } };
+    }
   }
 
   const tabParam = params.get("tab");
@@ -328,22 +317,50 @@ export function MedicalRecordsModule() {
 
   /* ------------------------------ data ------------------------------- */
 
-  const entries = useMemo(() => buildRecordEntries(documents), [documents]);
+  /**
+   * Real record feed from GET /api/patient/medical-records.
+   *
+   * `imaging` and `documents` are 0 because the schema has no table for them —
+   * that is a true zero, not a missing fetch.
+   */
+  const feed = useResource(() => patientApi.getMedicalRecords(), []);
 
-  const counts: MedicalCounts = useMemo(
-    () => ({
-      overview: entries.length,
-      // Approved reference shows Total Records as visits + prescriptions + labs.
-      total: visits.length + prescriptions.length + labResults.length,
-      visits: visits.length,
-      prescriptions: prescriptions.length,
-      "lab-results": labResults.length,
-      imaging: imagingResults.length,
-      documents: documents.length,
-      reports: medicalReports.length,
-    }),
-    [documents.length, entries.length],
+  /**
+   * Detail record, resolved through the authorized endpoint. Fixture lookups
+   * are gone: a real id from the feed opens its real record, and an id the
+   * patient does not own returns 404.
+   */
+  /** Published Report 1 only — the endpoint enforces approval + publication. */
+  const reportsFeed = useResource(() => patientApi.listReports(), []);
+  const publishedReports = useMemo(
+    () => (reportsFeed.data?.reports ?? []).map((report) => toUiReport(report as never)),
+    [reportsFeed.data],
   );
+
+  const detailRecord = useResource(
+    async () => {
+      if (!detail) return null;
+      if (detail.type === "imaging") return null;
+      const res = await patientApi.getRecord(detail.type as RecordType, detail.id);
+      return res.record;
+    },
+    [detail?.type, detail?.id],
+  );
+  const entries = useMemo(() => feed.data?.entries ?? [], [feed.data]);
+
+  const counts: MedicalCounts = useMemo(() => {
+    const stats = feed.data?.stats;
+    return {
+      overview: stats?.total ?? 0,
+      total: (stats?.visits ?? 0) + (stats?.prescriptions ?? 0) + (stats?.labs ?? 0),
+      visits: stats?.visits ?? 0,
+      prescriptions: stats?.prescriptions ?? 0,
+      "lab-results": stats?.labs ?? 0,
+      imaging: 0,
+      documents: 0,
+      reports: stats?.reports ?? 0,
+    };
+  }, [feed.data]);
 
   const filtered = useCallback(
     (source: MedicalRecordEntry[], key: string): MedicalRecordEntry[] => {
@@ -551,8 +568,42 @@ export function MedicalRecordsModule() {
   /* Detail screens ---------------------------------------------------- */
 
   if (detail) {
+    const record = detailRecord.data;
+
+    if (detailRecord.loading && !record) {
+      return (
+        <div className="space-y-2.5">
+          {detailBack()}
+          <SectionSkeleton rows={3} />
+        </div>
+      );
+    }
+
+    if (detailRecord.error) {
+      return (
+        <MissingRecord
+          onBack={closeDetail}
+          message={
+            detailRecord.error.status === 404
+              ? "This record is not available in your account."
+              : detailRecord.error.message
+          }
+        />
+      );
+    }
+
+    if (detail.type === "imaging") {
+      // No imaging table exists, so the endpoint cannot return a record.
+      return (
+        <MissingRecord
+          onBack={closeDetail}
+          message="Imaging results are not available in Medora yet."
+        />
+      );
+    }
+
     if (detail.type === "visit") {
-      const visit = getVisit(detail.id);
+      const visit = record ? toUiVisit(record) : null;
       if (!visit) {
         return (
           <MissingRecord
@@ -579,7 +630,7 @@ export function MedicalRecordsModule() {
     }
 
     if (detail.type === "prescription") {
-      const prescription = getPrescription(detail.id);
+      const prescription = record ? toUiPrescription(record) : null;
       if (!prescription) {
         return (
           <MissingRecord
@@ -602,7 +653,7 @@ export function MedicalRecordsModule() {
     }
 
     if (detail.type === "lab") {
-      const lab = getLabResult(detail.id);
+      const lab = record ? toUiLabResult(record as never) : null;
       if (!lab) {
         return (
           <MissingRecord
@@ -624,30 +675,7 @@ export function MedicalRecordsModule() {
       );
     }
 
-    if (detail.type === "imaging") {
-      const imaging = getImagingResult(detail.id);
-      if (!imaging) {
-        return (
-          <MissingRecord
-            onBack={closeDetail}
-            message="This imaging result could not be found in your records."
-          />
-        );
-      }
-      return (
-        <div className="space-y-2.5">
-          {detailBack()}
-          <ImagingView
-            imaging={imaging}
-            onOpenVisit={(id) => openDetail("visit", id, "imaging")}
-            onToast={(message) => notify(message, "info")}
-          />
-          <Toast toast={toast} onClose={() => setToast(null)} />
-        </div>
-      );
-    }
-
-    const report = getMedicalReport(detail.id);
+    const report = record ? toUiReport(record) : null;
     if (!report) {
       return (
         <MissingRecord
@@ -857,7 +885,7 @@ export function MedicalRecordsModule() {
 
       {tab === "reports" && (
         <ReportsList
-          reports={medicalReports}
+          reports={publishedReports}
           onView={(id) => openDetail("report", id, "reports")}
           onOpenVisit={(id) => openDetail("visit", id, "reports")}
           onDownload={downloadReport}
@@ -896,7 +924,7 @@ function MissingRecord({
           <button
             type="button"
             onClick={onBack}
-            className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+            className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
           >
             Back to Medical Records
           </button>

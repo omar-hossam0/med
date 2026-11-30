@@ -42,7 +42,7 @@ export function QuickActionsPanel({
       label: "Download Prescription",
       hint: "Download a copy of your prescription",
       icon: Download,
-      tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+      tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
       onClick: onDownload,
     },
     {
@@ -96,7 +96,7 @@ export function QuickActionsPanel({
                 <ChevronRight
                   size={13}
                   aria-hidden
-                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
                 />
               </button>
             </li>
@@ -138,7 +138,7 @@ export function TodaysMedicationsPanel({
         <button
           type="button"
           onClick={onViewAll}
-          className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#088078] dark:hover:text-primary-light dark:text-primary-dark"
+          className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#088078] dark:hover:text-primary-light"
         >
           View All
         </button>

@@ -96,7 +96,7 @@ export function RecordingStep({
     return (
       <StepCard className="p-6 sm:p-10">
         <div className="mx-auto flex max-w-[420px] flex-col items-center text-center">
-          <span className="relative grid h-[76px] w-[76px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
+          <span className="relative grid h-[76px] w-[76px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-[#F4F8F5]">
             <span className="absolute inset-0 animate-pulseRing rounded-full border border-[#0A9189] dark:border-primary/30" />
             <Loader2 size={30} aria-hidden className="animate-spin" />
           </span>
@@ -336,7 +336,7 @@ function SnapshotRow({
 }) {
   return (
     <li className="flex items-start gap-2.5">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-[#F4F8F5]">
         <Icon size={13} aria-hidden />
       </span>
       <span className="min-w-0">

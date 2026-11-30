@@ -106,7 +106,7 @@ export function DoctorProfileView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[24px] items-center gap-1.5 rounded-lg px-1 py-1 font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex min-h-[24px] items-center gap-1.5 rounded-lg px-1 py-1 font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
         >
           <ArrowLeft size={13} /> My Doctors
         </button>
@@ -114,7 +114,7 @@ export function DoctorProfileView({
         <button
           type="button"
           onClick={() => onSelectDepartment(doctor.departmentId)}
-          className="min-h-[24px] rounded-lg px-1 py-1 font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="min-h-[24px] rounded-lg px-1 py-1 font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           {doctor.department}
         </button>
@@ -135,7 +135,7 @@ export function DoctorProfileView({
             />
             {doctor.verified && (
               <span
-                title="Verification status is demo data"
+                title="Verification status is set by clinic administration"
                 className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground ring-2 ring-white"
               >
                 <ShieldCheck size={14} />
@@ -163,25 +163,36 @@ export function DoctorProfileView({
             </p>
 
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-              <span className="inline-flex items-center gap-1">
-                <Star size={12} className="fill-[#F5A623] text-[#F5A623]" />
-                <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
-                  {doctor.rating.toFixed(1)}
+              {/* Only real persisted facts render. No review table exists, so a
+                  rating is never printed; experience/languages appear only when
+                  the doctor profile actually has them. */}
+              {doctor.reviews > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Star size={12} className="fill-[#F5A623] text-[#F5A623]" />
+                  <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
+                    {doctor.rating.toFixed(1)}
+                  </span>
+                  <span className="text-[#8A99A8] dark:text-foreground-muted">({doctor.reviews} reviews)</span>
                 </span>
-                <span className="text-[#8A99A8] dark:text-foreground-muted">({doctor.reviews} reviews)</span>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <BriefcaseMedical size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
-                {doctor.years}+ years experience
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Building2 size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
-                {doctor.clinic}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Languages size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
-                {doctor.languages.join(", ")}
-              </span>
+              )}
+              {doctor.years > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <BriefcaseMedical size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
+                  {doctor.years}+ years experience
+                </span>
+              )}
+              {doctor.clinic && (
+                <span className="inline-flex items-center gap-1">
+                  <Building2 size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
+                  {doctor.clinic}
+                </span>
+              )}
+              {doctor.languages.length > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Languages size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
+                  {doctor.languages.join(", ")}
+                </span>
+              )}
             </div>
 
             <div className="mt-3 flex items-center gap-2">
@@ -233,7 +244,7 @@ export function DoctorProfileView({
                 onClick={() => setTab(item.id)}
                 className={cn(
                   "relative inline-flex items-center gap-1.5 px-3 py-2.5 text-[12px] font-semibold transition-colors",
-                  active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                  active ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 <Icon size={13} />
@@ -286,7 +297,7 @@ export function DoctorProfileView({
                       key={item}
                       className="flex items-start gap-2 text-[12.5px] leading-snug text-[#33475B] dark:text-foreground"
                     >
-                      <span className="mt-[1px] grid h-[17px] w-[17px] shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+                      <span className="mt-[1px] grid h-[17px] w-[17px] shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                         <Check size={10} strokeWidth={3} />
                       </span>
                       {item}
@@ -308,7 +319,7 @@ export function DoctorProfileView({
                   <button
                     type="button"
                     onClick={() => setTab("reviews")}
-                    className="inline-flex min-h-[24px] shrink-0 items-center px-1 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+                    className="inline-flex min-h-[24px] shrink-0 items-center px-1 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
                   >
                     View All Reviews
                   </button>
@@ -323,7 +334,7 @@ export function DoctorProfileView({
                       <Stars rating={doctor.rating} />
                     </div>
                     <p className="mt-1.5 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
-                      Based on {doctor.reviews} demo reviews
+                      Based on {doctor.reviews} patient reviews
                     </p>
                   </div>
 
@@ -344,15 +355,20 @@ export function DoctorProfileView({
             <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4">
               <h2 className="text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">Medical Services</h2>
               <p className="mt-1 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
-                Services offered by {doctor.name} in this demo profile.
+                Services recorded on {doctor.name}&apos;s profile.
               </p>
+              {doctor.services.length === 0 && (
+                <p className="mt-3 rounded-xl border border-dashed border-[#DCE8E6] bg-[#FBFEFD] px-3 py-4 text-center text-[12px] text-[#5B6B7C] dark:border-border dark:bg-surface-subtle/60 dark:text-foreground-secondary">
+                  No services have been listed for this doctor yet.
+                </p>
+              )}
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {doctor.services.map((item) => (
                   <li
                     key={item}
                     className="flex items-start gap-2 rounded-xl border border-[#EEF4F4] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted px-2.5 py-2 text-[12.5px] text-[#33475B] dark:text-foreground"
                   >
-                    <Check size={12} className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark" />
+                    <Check size={12} className="mt-[1px] shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
                     {item}
                   </li>
                 ))}
@@ -362,7 +378,7 @@ export function DoctorProfileView({
             <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4">
               <h2 className="text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">Specialty Categories</h2>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2.5 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                <span className="rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2.5 py-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                   {doctor.specialty}
                 </span>
                 {doctor.tags.map((tag) => (
@@ -375,8 +391,7 @@ export function DoctorProfileView({
                 ))}
               </div>
               <p className="mt-3 text-[12px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-                Service information is demo data. Discuss your specific needs with the
-                doctor during the consultation.
+                Discuss your specific needs with the doctor during the consultation.
               </p>
             </div>
           </div>
@@ -437,7 +452,7 @@ export function DoctorProfileView({
 
               <div className="rounded-2xl border border-[#D7F1EC] bg-[#F4FCFA] dark:bg-primary/10 p-4">
                 <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                  <Clock size={13} className="text-[#0A9189] dark:text-primary-dark" />
+                  <Clock size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" />
                   Ready to choose a time?
                 </p>
                 <p className="mt-1 text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
@@ -471,7 +486,7 @@ export function DoctorProfileView({
               <div>
                 <Stars rating={doctor.rating} size={14} />
                 <p className="mt-1 text-[12px] text-[#8A99A8] dark:text-foreground-muted">
-                  Based on {doctor.reviews} demo reviews
+                  Based on {doctor.reviews} patient reviews
                 </p>
               </div>
             </div>
@@ -483,7 +498,7 @@ export function DoctorProfileView({
             </div>
 
             <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-              Patient-facing demo reviews only. No confidential consultation details are
+              Patient-facing reviews only. No confidential consultation details are
               shown, and this feedback is not a verified clinical quality measure.
             </p>
           </div>
@@ -494,7 +509,7 @@ export function DoctorProfileView({
             <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4">
               <h2 className="text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">Clinic Location</h2>
               <div className="mt-3 flex items-start gap-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                   <Building2 size={19} />
                 </span>
                 <div className="min-w-0">
@@ -511,7 +526,7 @@ export function DoctorProfileView({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CFE9E5] dark:border-border bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                    className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CFE9E5] dark:border-border bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     <MapPin size={11} /> Open in Maps
                   </a>
@@ -542,7 +557,7 @@ export function DoctorProfileView({
                 </div>
               </dl>
               <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-                Public clinic information for demo purposes. No private contact details are
+                Public clinic information only. No private contact details are
                 shown.
               </p>
             </div>
@@ -558,10 +573,10 @@ function AvailableDaysCard({ doctor, days }: { doctor: Doctor; days: Date[] }) {
     <div className="mt-3 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_10px_30px_-30px_rgba(15,45,74,0.4)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">
-          <CalendarDays size={14} className="text-[#0A9189] dark:text-primary-dark" />
+          <CalendarDays size={14} className="text-[#0A9189] dark:text-[#F4F8F5]" />
           Available Days
         </h2>
-        <span className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">In-person clinic hours (demo)</span>
+        <span className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">In-person clinic hours</span>
       </div>
 
       <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
@@ -624,7 +639,7 @@ function FactTile({
 }) {
   return (
     <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-[#F8FCFB] dark:bg-surface-muted p-2.5">
-      <span className="grid h-7 w-7 place-items-center rounded-full bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark ring-1 ring-[#E6EFEE] dark:ring-border-strong">
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5] ring-1 ring-[#E6EFEE] dark:ring-border-strong">
         <Icon size={13} />
       </span>
       <p className="mt-1.5 text-[12.5px] font-semibold leading-snug text-[#0F2D4A] dark:text-foreground">{value}</p>
@@ -698,7 +713,7 @@ function TypeRow({
       <span
         className={cn(
           "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
-          enabled ? "bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" : "bg-[#F1F5F5] dark:bg-surface-muted text-[#B9C6CC]",
+          enabled ? "bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]" : "bg-[#F1F5F5] dark:bg-surface-muted text-[#B9C6CC]",
         )}
       >
         <Icon size={14} />
@@ -714,7 +729,7 @@ function TypeRow({
         </p>
         <p className="text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">{enabled ? hint : "Not offered by this doctor"}</p>
       </div>
-      {enabled && <Check size={12} className="shrink-0 text-[#0A9189] dark:text-primary-dark" />}
+      {enabled && <Check size={12} className="shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />}
     </div>
   );
 }

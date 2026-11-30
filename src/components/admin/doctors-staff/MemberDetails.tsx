@@ -123,7 +123,7 @@ export function MemberDetails({
       {/* Back link */}
       <Link
         href="/admin/doctors-staff"
-        className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A9189] dark:text-primary-dark transition hover:underline"
+        className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0A9189] dark:text-[#F4F8F5] transition hover:underline"
       >
         <ArrowLeft size={14} />
         Back to Doctors &amp; Staff
@@ -175,7 +175,7 @@ export function MemberDetails({
                 className={cn(
                   "-mb-px whitespace-nowrap border-b-2 py-2.5 text-[12.5px] transition",
                   active
-                    ? "border-[#0A9189] dark:border-primary font-semibold text-[#0A9189] dark:text-primary-dark"
+                    ? "border-[#0A9189] dark:border-primary font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                     : "border-transparent font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:text-navy dark:hover:text-foreground",
                 )}
               >
@@ -215,7 +215,7 @@ export function MemberDetails({
                     type="button"
                     onClick={() => void handleVerify("verified")}
                     disabled={verifyBusy !== null || member.verification === "verified"}
-                    className="inline-flex h-7 items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#D5F5EF] disabled:opacity-50"
+                    className="inline-flex h-7 items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] disabled:opacity-50"
                   >
                     {verifyBusy === "verified" ? "Verifying…" : "Verify licence"}
                   </button>
@@ -344,7 +344,7 @@ function OverviewTab({ member }: { member: DirectoryMember }) {
         <AvailabilityGrid availability={isDoctor(member) ? member.availability : []} />
         {isStaff(member) && (
           <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-            <Clock size={12} className="text-[#0A9189] dark:text-primary-dark" />
+            <Clock size={12} className="text-[#0A9189] dark:text-[#F4F8F5]" />
             Standard shift: {member.shift}
           </p>
         )}

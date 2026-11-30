@@ -289,7 +289,7 @@ function ChecklistItem({ done, children }: { done: boolean; children: React.Reac
       <span
         className={cn(
           "mt-[1px] grid h-4 w-4 shrink-0 place-items-center rounded-full",
-          done ? "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" : "border border-[#DDE9E8] text-transparent",
+          done ? "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]" : "border border-[#DDE9E8] text-transparent",
         )}
       >
         <Check size={10} strokeWidth={3} aria-hidden />

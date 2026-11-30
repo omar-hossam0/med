@@ -58,7 +58,7 @@ export function StartConsultationDialog({
       {record ? (
         <div className="space-y-3.5">
           <div className="flex flex-col items-center text-center">
-            <span className="grid h-[74px] w-[74px] place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+            <span className="grid h-[74px] w-[74px] place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <span className="grid h-[54px] w-[54px] place-items-center rounded-full border border-[#C9EEE7]">
                 <Stethoscope size={26} aria-hidden />
               </span>
@@ -71,7 +71,7 @@ export function StartConsultationDialog({
           </div>
 
           <div className="flex items-start gap-2.5 rounded-2xl bg-[#EAFBF7] dark:bg-primary/20 p-3">
-            <ClipboardList size={16} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark" />
+            <ClipboardList size={16} aria-hidden className="mt-[1px] shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
             <p className="text-[12.5px] leading-relaxed text-[#33475B] dark:text-foreground">
               This will open the Consultation Workspace to document the visit, review history, and
               add clinical notes.
@@ -80,11 +80,11 @@ export function StartConsultationDialog({
 
           {appointment ? (
             <div className="flex items-center gap-2 rounded-xl border border-[#E6EFEE] dark:border-border px-3 py-2 text-[12px] text-[#4A5C6E] dark:text-foreground-secondary">
-              <CalendarClock size={12} aria-hidden className="shrink-0 text-[#0A9189] dark:text-primary-dark" />
+              <CalendarClock size={12} aria-hidden className="shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
               <span className="min-w-0 flex-1 truncate">
                 Linked appointment · {formatClock(appointment.time)} · {appointment.reason}
               </span>
-              <span className="shrink-0 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2 py-[2px] text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark">
+              <span className="shrink-0 rounded-full bg-[#EAFBF7] dark:bg-primary/20 px-2 py-[2px] text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                 {appointment.status}
               </span>
             </div>

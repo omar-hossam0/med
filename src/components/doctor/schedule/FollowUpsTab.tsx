@@ -14,13 +14,13 @@ const SUMMARIES = [
   { key: "Awaiting Review", label: "Pending Recommendations", icon: Clock3, tone: "text-[#C77A0A] dark:text-[#FCD34D]" },
   { key: "Awaiting Patient Selection", label: "Awaiting Patient Selection", icon: Users, tone: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { key: "Awaiting Confirmation", label: "Awaiting Confirmation", icon: ShieldCheck, tone: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
-  { key: "Scheduled", label: "Scheduled Follow-ups", icon: CalendarClock, tone: "text-[#0A9189] dark:text-primary-dark" },
+  { key: "Scheduled", label: "Scheduled Follow-ups", icon: CalendarClock, tone: "text-[#0A9189] dark:text-[#F4F8F5]" },
 ] as const;
 
 function statusTone(status: DoctorFollowUp["status"]): string {
   switch (status) {
     case "Scheduled":
-      return "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark";
+      return "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]";
     case "Declined":
       return "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]";
     case "Awaiting Review":
@@ -122,7 +122,7 @@ export function FollowUpsTab({ followUps }: { followUps: DoctorFollowUp[] }) {
                         <button
                           type="button"
                           onClick={() => setSelected(item)}
-                          className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
+                          className="rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
                         >
                           View Details
                         </button>

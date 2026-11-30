@@ -64,7 +64,7 @@ export function PhotoUpload({ id, value, onChange }: Props) {
           type="button"
           onClick={openPicker}
           aria-label={value ? "Replace profile photo" : "Upload profile photo"}
-          className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[#0A9189] dark:border-primary/25 bg-white dark:bg-surface text-[#7A8B9C] dark:text-foreground-muted transition hover:border-[#0A9189] dark:border-primary/55 hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+          className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[#0A9189] dark:border-primary/25 bg-white dark:bg-surface text-[#7A8B9C] dark:text-foreground-muted transition hover:border-[#0A9189] dark:border-primary/55 hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           {value ? (
             <motion.img
@@ -86,7 +86,7 @@ export function PhotoUpload({ id, value, onChange }: Props) {
           <button
             type="button"
             onClick={openPicker}
-            className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:opacity-80"
+            className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:opacity-80"
           >
             <ImageUp size={14} aria-hidden />
             {value ? "Replace Profile Photo" : "Upload Profile Photo"}

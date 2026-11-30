@@ -46,7 +46,7 @@ export function BackLink({
     <button
       type="button"
       onClick={onClick}
-      className="mb-1 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+      className="mb-1 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
     >
       <ArrowLeft size={13} aria-hidden />
       {label}
@@ -116,7 +116,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
         <Icon size={22} aria-hidden />
       </span>
       <h3 className="mt-3 text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{title}</h3>
@@ -175,7 +175,7 @@ export function MoreMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
-        className="grid h-8 w-8 place-items-center rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+        className="grid h-8 w-8 place-items-center rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
       >
         <MoreHorizontal size={16} aria-hidden />
       </button>
@@ -200,7 +200,7 @@ export function MoreMenu({
                   "flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] font-medium transition",
                   action.danger
                     ? "text-[#E5484D] dark:text-[#FFC9D1] hover:bg-[#FFF5F6] dark:bg-[#E5484D]/20"
-                    : "text-[#33475B] dark:text-foreground hover:bg-[#F6FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+                    : "text-[#33475B] dark:text-foreground hover:bg-[#F6FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light",
                 )}
               >
                 {Icon ? <Icon size={13} aria-hidden /> : null}
@@ -239,7 +239,7 @@ export function Toast({
     toast.tone === "success" ? CheckCircle2 : toast.tone === "error" ? AlertTriangle : Info;
   const tone =
     toast.tone === "success"
-      ? "bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+      ? "bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
       : toast.tone === "error"
         ? "bg-[#FFF1F3] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]"
         : "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]";

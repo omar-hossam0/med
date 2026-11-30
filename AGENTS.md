@@ -121,3 +121,30 @@ When creating or changing a component:
 5. Prefer centralized token or shared-component fixes over page-specific overrides.
 
 Do not defer Dark Mode correction to a separate later task. A component that only works in one theme is incomplete.
+
+## 12. Permanent frontend development rules (from the global bug-fix pass)
+
+These are binding for all future frontend work. See
+`GLOBAL_FRONTEND_BUG_FIX_REPORT.md` for the audit that produced them.
+
+1. **Both themes, always.** Every new component must render correctly in Light Mode and Emerald Night Dark Mode. No component is "done" until both are verified in the running app.
+2. **Shared semantic tokens only.** Colours come from the CSS variables in `src/app/globals.css` and the Tailwind mapping in `tailwind.config.ts`. No page-specific palettes, no second `ThemeProvider`, no third theme.
+3. **Preserve the original Medora logo.** Never restyle, recolour, replace or re-letter it. The Dark Mode wordmark is intentionally teal — that is brand, not a text-colour defect.
+4. **No black or dark foreground text in Dark Mode.** Dark-on-dark is a defect even when it "looks intentional".
+5. **Green is an accent, not the default text colour.** Do not write `dark:text-primary-dark` (or any emerald utility) for ordinary labels, headings, links, nav items or button text. Emerald belongs on: brand marks, primary button backgrounds, selected surfaces, icons, progress indicators, focus rings, decorative graphics and meaningful success states. Never green text on a green surface.
+6. **Use the shared animated Select** (`src/components/ui/SelectField.tsx`) for single-choice and multi-choice fields. Do not clone the trigger/listbox/keyboard logic into a new component. Specialized controls (calendar date picker, time picker, searchable patient picker, contextual action menu) keep their own behaviour but must share the visual identity and respect the same motion budget (150–220 ms).
+7. **A text input is not a select.** Never apply dropdown-specific styling, chevrons or option lists to ordinary text fields.
+8. **No duplicate focus rings and no rectangular focus frames.** A focused control gets exactly one indicator that follows its own border radius. Text fields use the shared `.medora-field` treatment (brighter border + soft halo). Do not add a second container, a parent `focus-within` ring and a child ring at the same time, or a square outline around a rounded element.
+9. **Keep accessible keyboard focus.** Never use `* { outline: none }`. The base focus system lives in `globals.css`; containers that are focused programmatically (`[role="listbox"]`, `[role="dialog"]`, `[role="menu"]`, `[tabindex="-1"]`) are excluded on purpose, not by accident.
+10. **Decorative footer waves stay inside the Footer.** They are scoped to the footer element (`position: relative/absolute`, `overflow: hidden`). Never mount decorative artwork on `<body>` or in a fixed layer.
+11. **No globally mounted decorative assets.** A decorative layer that is not part of a specific section must not exist. `background-attachment: fixed` on `<body>` is prohibited.
+12. **Hero compositions must contain exactly one subject.** Before layering images, open the assets and check what each one already contains. Never place a cutout of a person over a photograph that already contains that person. If a clean background plate does not exist, ship a single-image composition and report the missing asset.
+13. **Verify responsive behaviour before calling a component complete.** Check at minimum 1920, 1440, 1280, 1024, 768, 390 and 360 px wide in both themes, and confirm there is no horizontal overflow.
+14. **Reuse shared components.** One `AccountMenu` for every role's topbar, one `SelectField` for every select, one `Popover` positioning system. Do not create role-specific duplicates of the same dropdown.
+15. **Floating surfaces are opaque.** Menus, selects and popovers use the `menu-surface` / `--menu-*` tokens. Text-heavy menus must never be translucent or faded.
+
+### Verification tooling
+
+- `node scripts/verify-frontend.mjs` renders every implemented route at six viewports in both themes and reports horizontal overflow, dark-on-dark text and green-on-green text, plus screenshots. It requires the dev server (`BASE_URL`, default `http://localhost:3111`).
+- `node scripts/audit-theme.mjs` performs the deeper contrast audit and writes `docs/emerald-night/`.
+- Both mock `/api/auth/me` through the temporary `public/__audit-sw.js` helper so protected routes can be inspected without the backend.

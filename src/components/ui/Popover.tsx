@@ -22,6 +22,11 @@ type Props = {
   width?: number;
   estimatedHeight?: number;
   className?: string;
+  /** `end` aligns the panel's right edge with the anchor's right edge. */
+  align?: "start" | "end";
+  /** ARIA role for the floating surface (menus are not dialogs). */
+  role?: "dialog" | "menu" | "listbox";
+  ariaLabel?: string;
 };
 
 /**
@@ -38,6 +43,9 @@ export function Popover({
   width,
   estimatedHeight = 300,
   className,
+  align = "start",
+  role = "dialog",
+  ariaLabel,
 }: Props) {
   const reduce = useReducedMotion();
   const popRef = useRef<HTMLDivElement>(null);
@@ -58,7 +66,7 @@ export function Popover({
       const popH = popRef.current?.offsetHeight ?? estimatedHeight;
       const popW = width ?? (matchWidth ? r.width : (popRef.current?.offsetWidth ?? 280));
 
-      let left = r.left;
+      let left = align === "end" ? r.right - popW : r.left;
       left = Math.max(8, Math.min(left, window.innerWidth - popW - 8));
 
       let top = r.bottom + 8;
@@ -77,7 +85,7 @@ export function Popover({
       window.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
     };
-  }, [open, anchorRef, matchWidth, width, estimatedHeight]);
+  }, [open, anchorRef, matchWidth, width, estimatedHeight, align]);
 
   // Outside click + Escape.
   useEffect(() => {
@@ -106,7 +114,8 @@ export function Popover({
       {open && (
         <motion.div
           ref={popRef}
-          role="dialog"
+          role={role}
+          aria-label={ariaLabel}
           initial={reduce ? false : { opacity: 0, y: -6, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
@@ -118,10 +127,7 @@ export function Popover({
             width: pos?.width,
             visibility: pos ? "visible" : "hidden",
           }}
-          className={cn(
-            "z-[120] rounded-2xl border border-line bg-surface-elevated text-foreground shadow-pop",
-            className,
-          )}
+          className={cn("z-[120] menu-surface rounded-[14px] text-foreground", className)}
         >
           {children}
         </motion.div>

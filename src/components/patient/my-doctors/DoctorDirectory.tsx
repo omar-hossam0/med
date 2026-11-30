@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   Baby,
   Bone,
@@ -16,11 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  DEPARTMENTS,
   FEATURED_DEPARTMENT_IDS,
-  LOCATIONS,
-  departmentCount,
-  doctors,
   worksOnDay,
   worksThisWeek,
   type Department,
@@ -29,6 +25,7 @@ import {
   type Doctor,
 } from "@/lib/mock/doctors";
 import { DoctorCard } from "./DoctorCard";
+import { ErrorPanel } from "@/components/patient/states";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { cn } from "@/lib/cn";
 
@@ -46,7 +43,7 @@ const TONES: Record<DepartmentTone, { bg: string; text: string }> = {
   amber: { bg: "bg-[#FFF2DF] dark:bg-[#FCD34D]/15", text: "text-[#E29A2D] dark:text-[#FCD34D]" },
   violet: { bg: "bg-[#F2EAFE] dark:bg-[#8B5CF6]/20", text: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
   blue: { bg: "bg-[#E8F0FF] dark:bg-[#3B6EF6]/20", text: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
-  teal: { bg: "bg-[#E2F8F5] dark:bg-primary/15", text: "text-[#0A9189] dark:text-primary-dark" },
+  teal: { bg: "bg-[#E2F8F5] dark:bg-primary/15", text: "text-[#0A9189] dark:text-[#F4F8F5]" },
   indigo: { bg: "bg-[#EAEDFF] dark:bg-[#3B6EF6]/15", text: "text-[#4C5BD4] dark:text-[#BFDBFE]" },
 };
 
@@ -77,7 +74,12 @@ const AVAILABILITY_OPTIONS = [
 ] as const;
 
 export function DoctorDirectory({
+  doctors,
+  departments,
   department,
+  loading,
+  error,
+  onRetry,
   showAllDepartments,
   favorites,
   query,
@@ -91,7 +93,13 @@ export function DoctorDirectory({
   onToggleFavorite,
   onViewDoctor,
 }: {
+  /** Real directory rows, already mapped to the UI view-model. */
+  doctors: Doctor[];
+  departments: Department[];
   department: DepartmentId | null;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   showAllDepartments: boolean;
   favorites: Set<string>;
   query: string;
@@ -107,7 +115,19 @@ export function DoctorDirectory({
 }) {
   const today = useMemo(() => new Date(), []);
 
-  const activeDepartment = DEPARTMENTS.find((item) => item.id === department);
+  /** Real per-department counts over the full directory (never a hardcoded number). */
+  const departmentCount = useCallback(
+    (id: DepartmentId) => doctors.filter((doctor) => doctor.departmentId === id).length,
+    [doctors],
+  );
+
+  /** Locations actually present in the directory. */
+  const locations = useMemo(
+    () => [...new Set(doctors.map((doctor) => doctor.city).filter(Boolean))].sort(),
+    [doctors],
+  );
+
+  const activeDepartment = departments.find((item) => item.id === department);
   const activeFilterCount =
     (filters.location !== "all" ? 1 : 0) +
     (filters.consultation !== "all" ? 1 : 0) +
@@ -145,7 +165,7 @@ export function DoctorDirectory({
 
       return true;
     });
-  }, [department, normalizedQuery, filters, today]);
+  }, [doctors, department, normalizedQuery, filters, today]);
 
   const featuredDoctors = visibleDoctors.filter((doctor) => doctor.featured);
   const otherDoctors = visibleDoctors.filter((doctor) => !doctor.featured);
@@ -167,8 +187,8 @@ export function DoctorDirectory({
   };
 
   const shownDepartments = showAllDepartments
-    ? DEPARTMENTS
-    : DEPARTMENTS.filter((item) => FEATURED_DEPARTMENT_IDS.includes(item.id));
+    ? departments
+    : departments.filter((item) => FEATURED_DEPARTMENT_IDS.includes(item.id as DepartmentId));
 
   const resultTitle = department
     ? featuredDoctors.length
@@ -231,8 +251,8 @@ export function DoctorDirectory({
             className={cn(
               "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-[12.5px] font-semibold transition",
               panelOpen || activeFilterCount > 0
-                ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark"
-                : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark",
+                ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-[#F4F8F5]"
+                : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#0F2D4A] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light",
             )}
           >
             <SlidersHorizontal size={15} />
@@ -260,7 +280,7 @@ export function DoctorDirectory({
                 }
                 options={[
                   { value: "all", label: "All locations" },
-                  ...LOCATIONS.map((city) => ({ value: city, label: city })),
+                  ...locations.map((city) => ({ value: city, label: city })),
                 ]}
               />
               <FilterSelect
@@ -296,7 +316,7 @@ export function DoctorDirectory({
               <button
                 type="button"
                 onClick={resetEverything}
-                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
               >
                 <RotateCcw size={12} />
                 Reset all filters
@@ -316,7 +336,7 @@ export function DoctorDirectory({
             type="button"
             onClick={onToggleShowAllDepartments}
             aria-expanded={showAllDepartments}
-            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
           >
             {showAllDepartments ? "Show Less" : "View All"}
           </button>
@@ -346,7 +366,7 @@ export function DoctorDirectory({
                 <span
                   className={cn(
                     "text-[12.5px] font-bold tracking-[-0.01em]",
-                    active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#0F2D4A] dark:text-foreground",
+                    active ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#0F2D4A] dark:text-foreground",
                   )}
                 >
                   {item.name}
@@ -361,9 +381,36 @@ export function DoctorDirectory({
       </div>
 
       {/* Results */}
-      {visibleDoctors.length === 0 ? (
+      {error ? (
+        <div className="mt-5">
+          <ErrorPanel message={error} onRetry={onRetry} />
+        </div>
+      ) : loading && doctors.length === 0 ? (
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              aria-busy="true"
+              className="h-[320px] animate-pulse rounded-2xl border border-[#E6EFEE] bg-white dark:border-border dark:bg-surface"
+            />
+          ))}
+        </div>
+      ) : doctors.length === 0 ? (
         <div className="mt-5 rounded-2xl border border-dashed border-[#D9E7E5] bg-white dark:bg-surface px-5 py-12 text-center">
-          <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
+            <Search size={20} />
+          </span>
+          <h2 className="mt-3 text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">
+            No doctors are available yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+            Doctors appear here once an administrator verifies their profile.
+            Nothing is shown until a real account exists.
+          </p>
+        </div>
+      ) : visibleDoctors.length === 0 ? (
+        <div className="mt-5 rounded-2xl border border-dashed border-[#D9E7E5] bg-white dark:bg-surface px-5 py-12 text-center">
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
             <Search size={20} />
           </span>
           <h2 className="mt-3 text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">
@@ -449,7 +496,7 @@ function DoctorGroup({
           <button
             type="button"
             onClick={onViewAll}
-            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
           >
             View All
           </button>
@@ -458,7 +505,7 @@ function DoctorGroup({
           <button
             type="button"
             onClick={onReset}
-            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+            className="shrink-0 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
           >
             Reset Filters
           </button>

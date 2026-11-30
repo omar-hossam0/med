@@ -109,6 +109,12 @@ export function SignUpPage() {
           full_name: `${firstName.trim()} ${lastName.trim()}`,
           email: email.trim(),
           password,
+          // Optional demographics: the backend persists them into
+          // patient_profiles when present. Omitted values stay unset and are
+          // completed later from My Profile.
+          ...(phone.trim() ? { phone: phone.trim() } : {}),
+          ...(dob ? { date_of_birth: dob } : {}),
+          ...(gender ? { gender } : {}),
         }),
       });
 
@@ -144,10 +150,10 @@ export function SignUpPage() {
     setErrors((p) => ({ ...p, [k]: undefined }));
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-surface-subtle dark:bg-transparent xl:h-screen xl:overflow-hidden xl:p-4">
-      <div className="relative mx-auto min-h-screen w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border xl:h-full xl:min-h-0 xl:rounded-[28px] xl:shadow-pop">
+    <div className="h-[100svh] w-full overflow-hidden bg-surface-subtle p-2 dark:bg-transparent sm:p-3 xl:p-4">
+      <div className="relative mx-auto h-full w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border sm:rounded-[24px] lg:rounded-[28px] lg:shadow-pop">
         {/* ---------- Right: clinic image (identical to Login) ---------- */}
-        <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_100%)] xl:block">
+        <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_100%)] lg:block">
           <Image
             src={ASSETS.loginBg}
             alt="Modern Medora healthcare clinic interior with daylight, teal seating, plants and reception"
@@ -162,18 +168,18 @@ export function SignUpPage() {
         </div>
 
         {/* ---------- Wave divider (shared with Login) ---------- */}
-        <LoginWave className="absolute inset-y-0 left-[36%] z-[1] hidden w-[24%] xl:block" />
+        <LoginWave className="absolute inset-y-0 left-[36%] z-[1] hidden w-[24%] lg:block" />
 
         {/* ---------- Left: form ---------- */}
-        <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1648px] xl:h-full xl:min-h-0">
-          <div className="flex w-full xl:h-full xl:w-[44%]">
-            <div className="w-full px-5 py-8 sm:px-8 sm:py-10 xl:my-auto xl:py-4">
+        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1648px]">
+          <div className="flex h-full w-full lg:w-[44%]">
+            <div className="my-auto w-full px-4 py-3 sm:px-8 sm:py-5 lg:py-4">
               <div className="signup-content mx-auto w-full max-w-[500px]">
                 {/* Back to Home + Theme Toggle */}
                 <div className="login-reveal flex items-center justify-between gap-2" style={reveal(0)}>
                   <TransitionLink
                     href="/"
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-primary/60 hover:bg-primary-50"
                   >
                     <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
                       <ArrowLeft size={12} />
@@ -187,7 +193,7 @@ export function SignUpPage() {
 
                 {/* Logo + Sign In */}
                 <div
-                  className="login-reveal mt-4 flex items-center justify-between gap-4"
+                  className="login-reveal mt-2.5 flex items-center justify-between gap-3 sm:mt-3"
                   style={reveal(1)}
                 >
                   <TransitionLink
@@ -195,7 +201,7 @@ export function SignUpPage() {
                     aria-label="Medora — back to home"
                     className="-m-1 rounded p-1 transition hover:opacity-90"
                   >
-                    <MedoraLogo variant="primary" height={30} />
+                    <MedoraLogo variant="primary" height={26} />
                   </TransitionLink>
 
                   <div className="flex items-center gap-2.5">
@@ -204,7 +210,7 @@ export function SignUpPage() {
                     </span>
                     <TransitionLink
                       href="/login"
-                      className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-4 py-2 text-[13px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                      className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-4 py-2 text-[13px] font-semibold text-foreground transition hover:border-primary/60 hover:bg-primary-50"
                     >
                       Sign In
                       <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
@@ -215,7 +221,7 @@ export function SignUpPage() {
                 </div>
 
                 {/* Badge */}
-                <div className="login-reveal mt-4" style={reveal(2)}>
+                <div className="login-reveal mt-3 lg:mt-2.5" style={reveal(2)}>
                   <span className="eyebrow">
                     <span className="eyebrow-dot" />
                     Join Medora
@@ -224,7 +230,7 @@ export function SignUpPage() {
 
                 {/* Heading */}
                 <h1
-                  className="login-reveal mt-3 text-[26px] font-bold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-[30px] xl:text-[32px]"
+                  className="login-reveal mt-1.5 text-[24px] font-bold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-[30px] lg:text-[28px] xl:text-[32px]"
                   style={reveal(3)}
                 >
                   Create your patient account
@@ -243,10 +249,10 @@ export function SignUpPage() {
                 <form
                   onSubmit={onSubmit}
                   noValidate
-                  className="login-reveal mt-4"
+                  className="login-reveal mt-3"
                   style={reveal(5)}
                 >
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="signup-fields grid grid-cols-2 gap-1.5 sm:gap-2">
                     <AuthField
                       id="su-first"
                       label="First Name"
@@ -290,7 +296,7 @@ export function SignUpPage() {
                     <AuthField
                       id="su-phone"
                       label="Phone Number (Optional)"
-                      placeholder="Phone Number (Optional)"
+                      placeholder="Phone (optional)"
                       Icon={Phone}
                       type="tel"
                       value={phone}
@@ -305,7 +311,7 @@ export function SignUpPage() {
                     <DateField
                       id="su-dob"
                       label="Date of Birth (Optional)"
-                      placeholder="Date of Birth (Optional)"
+                      placeholder="Date of birth"
                       value={dob}
                       onChange={setDob}
                     />
@@ -330,6 +336,7 @@ export function SignUpPage() {
                       }}
                       error={errors.password}
                       autoComplete="new-password"
+                      className="signup-field-wide"
                       trailing={
                         <TogglePw shown={showPw} onToggle={() => setShowPw((v) => !v)} />
                       }
@@ -347,6 +354,7 @@ export function SignUpPage() {
                       }}
                       error={errors.confirm}
                       autoComplete="new-password"
+                      className="signup-field-wide"
                       trailing={
                         <TogglePw
                           shown={showConfirm}
@@ -357,15 +365,15 @@ export function SignUpPage() {
                   </div>
 
                   {/* Password requirements */}
-                  <div className="mt-2 rounded-xl bg-primary-50/70 p-3 ring-1 ring-primary-100/60">
-                    <p className="text-[12.5px] font-semibold text-foreground">
+                  <div className="signup-password-rules mt-1.5 rounded-xl bg-primary-50/70 p-2 ring-1 ring-primary-100/60 sm:mt-2 sm:p-2.5">
+                    <p className="text-[11.5px] font-semibold text-foreground sm:text-[12.5px]">
                       Password must contain:
                     </p>
-                    <ul className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+                    <ul className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 sm:mt-1.5 sm:gap-x-4 sm:gap-y-1">
                       {reqs.map((r) => (
                         <li
                           key={r.label}
-                          className="flex items-center gap-2 text-[12.5px]"
+                          className="flex items-center gap-1.5 text-[10.5px] sm:gap-2 sm:text-[12.5px]"
                         >
                           <span
                             aria-hidden
@@ -391,8 +399,8 @@ export function SignUpPage() {
                   </div>
 
                   {/* Terms */}
-                  <div className="mt-2.5">
-                    <label className="flex cursor-pointer items-start gap-2 text-[12px] leading-relaxed text-ink-secondary">
+                  <div className="mt-1.5 sm:mt-2">
+                    <label className="flex cursor-pointer items-start gap-1.5 text-[10.5px] leading-snug text-ink-secondary sm:gap-2 sm:text-[12px]">
                       <input
                         type="checkbox"
                         checked={agree}
@@ -420,7 +428,7 @@ export function SignUpPage() {
                           onClick={() =>
                             showNotice("Terms of Service are coming soon.")
                           }
-                          className="font-medium text-primary-dark underline underline-offset-2 transition hover:text-primary"
+                          className="font-medium text-[#0A9189] underline underline-offset-2 transition hover:text-[#087F78] dark:text-[#B9DFFF] dark:hover:text-white"
                         >
                           Terms of Service
                         </button>{" "}
@@ -430,7 +438,7 @@ export function SignUpPage() {
                           onClick={() =>
                             showNotice("Privacy Policy is coming soon.")
                           }
-                          className="font-medium text-primary-dark underline underline-offset-2 transition hover:text-primary"
+                          className="font-medium text-[#0A9189] underline underline-offset-2 transition hover:text-[#087F78] dark:text-[#B9DFFF] dark:hover:text-white"
                         >
                           Privacy Policy
                         </button>
@@ -455,7 +463,7 @@ export function SignUpPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="group mt-3 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-6 text-[15px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+                    className="group mt-2 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-5 text-[14px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)] sm:mt-2.5 sm:h-[48px] sm:text-[15px]"
                   >
                     {isSubmitting ? "Creating Account..." : "Create Account"}
                     <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20 transition-transform group-hover:translate-x-0.5">
@@ -464,7 +472,7 @@ export function SignUpPage() {
                   </button>
 
                   {/* OR */}
-                  <div className="flex items-center gap-3 py-1">
+                  <div className="flex items-center gap-3 py-0.5">
                     <span className="h-px flex-1 bg-line" />
                     <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-muted">
                       Or
@@ -478,7 +486,7 @@ export function SignUpPage() {
                     onClick={() =>
                       showNotice("Google sign-up is coming in a future phase.")
                     }
-                    className="inline-flex h-[50px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[14px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="inline-flex h-[40px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[12px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-[44px] sm:text-[14px]"
                   >
                     <GoogleIcon />
                     Continue with Google
@@ -489,7 +497,7 @@ export function SignUpPage() {
           </div>
 
           {/* spacer over the image on desktop */}
-          <div className="hidden xl:block xl:w-[56%]" aria-hidden />
+          <div className="hidden lg:block lg:w-[56%]" aria-hidden />
         </div>
       </div>
 
@@ -538,6 +546,7 @@ function AuthField({
   error,
   autoComplete,
   trailing,
+  className,
 }: {
   id: string;
   label: string;
@@ -549,9 +558,11 @@ function AuthField({
   error?: string;
   autoComplete?: string;
   trailing?: React.ReactNode;
+  /** Extra classes on the field wrapper (used for the narrow-screen span). */
+  className?: string;
 }) {
   return (
-    <div>
+    <div className={className}>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
@@ -572,11 +583,11 @@ function AuthField({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={cn(
-            "h-[50px] w-full rounded-[14px] border bg-input-background pl-10 text-[13.5px] text-foreground outline-none transition-all placeholder:text-input-placeholder",
+            "medora-field h-[50px] w-full rounded-[14px] border bg-input-background pl-10 text-[13.5px] text-foreground outline-none transition-all placeholder:text-input-placeholder",
             trailing ? "pr-11" : "pr-3.5",
             error
-              ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100 dark:border-[#FB7185]/60 dark:focus:ring-[#FB7185]/20"
-              : "border-input-border hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/10",
+              ? "border-red-300 dark:border-[#FB7185]/60"
+              : "border-input-border hover:border-primary/40",
           )}
         />
         {trailing && (

@@ -15,7 +15,7 @@ export function RecentAppointmentsTable() {
         <button
           type="button"
           onClick={() => comingSoon("All appointments")}
-          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
         >
           See All
         </button>
@@ -89,7 +89,7 @@ export function RecentUsersTable() {
         <button
           type="button"
           onClick={() => comingSoon("User directory")}
-          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
         >
           See All
         </button>

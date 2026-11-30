@@ -16,7 +16,7 @@ import { DoctorOverlay } from "./DoctorOverlay";
 import { cn } from "@/lib/cn";
 
 const LAB_TONE: Record<string, string> = {
-  Normal: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  Normal: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   High: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   Low: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
 };
@@ -162,7 +162,7 @@ export function PatientQuickProfile({
               icon={Pill}
               label="Current Medications"
               values={patient.medications}
-              tone="bg-[#E6F9F5] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+              tone="bg-[#E6F9F5] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
               empty="None recorded"
             />
           </ul>
@@ -188,7 +188,7 @@ export function PatientQuickProfile({
                 <button
                   type="button"
                   onClick={onOpenFullProfile}
-                  className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+                  className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
                 >
                   View All
                 </button>
@@ -224,7 +224,7 @@ export function PatientQuickProfile({
                 <button
                   type="button"
                   onClick={onReviewLabs}
-                  className="text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:text-[#087F78] dark:hover:text-primary-light dark:text-primary-dark"
+                  className="text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:text-[#087F78] dark:hover:text-primary-light"
                 >
                   View All
                 </button>

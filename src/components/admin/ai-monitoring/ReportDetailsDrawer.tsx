@@ -32,7 +32,7 @@ function DetailRow({
         className={cn(
           "text-right text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground",
           accent === "red" && "text-[#E5484D] dark:text-[#FFC9D1]",
-          accent === "teal" && "text-[#0A9189] dark:text-primary-dark",
+          accent === "teal" && "text-[#0A9189] dark:text-[#F4F8F5]",
         )}
       >
         {value}
@@ -151,7 +151,7 @@ export function ReportDetailsDrawer({
                 onClick={() => setTab(key)}
                 className={cn(
                   "relative px-2.5 pb-2 pt-1 text-[12.5px] font-semibold transition",
-                  tab === key ? "text-[#0A9189] dark:text-primary-dark" : "text-[#7A8B9C] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                  tab === key ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#7A8B9C] dark:text-foreground-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {label}

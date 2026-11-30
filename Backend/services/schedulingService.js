@@ -62,7 +62,8 @@ function overlaps(aStart, aEnd, bStart, bEnd) {
 
 async function doctorContext(executor, doctorId) {
   const { rows } = await executor.query(
-    `SELECT u.id, u.status, dp.verification_status, cl.timezone
+    `SELECT u.id, u.status, dp.verification_status, dp.specialty_id,
+            dp.primary_location_id, cl.timezone
        FROM users u
        JOIN doctor_profiles dp ON dp.user_id = u.id
        LEFT JOIN clinic_locations cl ON cl.id = dp.primary_location_id
@@ -71,6 +72,92 @@ async function doctorContext(executor, doctorId) {
   );
   if (rows.length === 0) throw httpError(404, "not_found", "Doctor not found.");
   return rows[0];
+}
+
+/**
+ * Blocking intervals for one doctor inside [start, end): time off, live
+ * appointments and live proposals. Shared by slot generation and by the
+ * confirmation re-check so both always agree on what "occupied" means.
+ */
+async function blockingIntervals(executor, {
+  doctorId,
+  start,
+  end,
+  excludeAppointmentId = null,
+  excludeProposalId = null,
+}) {
+  const [timeOff, appointments, proposals] = await Promise.all([
+    executor.query(
+      `SELECT starts_at, ends_at FROM doctor_time_off
+        WHERE doctor_user_id = $1 AND starts_at < $3 AND ends_at > $2`,
+      [doctorId, start, end]
+    ),
+    executor.query(
+      `SELECT COALESCE(scheduled_start_at, requested_start_at) AS starts_at,
+              COALESCE(scheduled_end_at, requested_end_at) AS ends_at
+         FROM appointments
+        WHERE doctor_user_id = $1
+          AND status <> ALL($2::varchar[])
+          AND id IS DISTINCT FROM $3::uuid
+          AND COALESCE(scheduled_start_at, requested_start_at) < $5
+          AND COALESCE(scheduled_end_at, requested_end_at) > $4`,
+      [doctorId, BLOCKING_STATUSES, excludeAppointmentId, start, end]
+    ),
+    executor.query(
+      `SELECT proposed_start_at AS starts_at, proposed_end_at AS ends_at
+         FROM appointment_proposals
+        WHERE doctor_user_id = $1
+          AND status = ANY($2::varchar[])
+          AND id IS DISTINCT FROM $3::uuid
+          AND proposed_start_at < $5
+          AND proposed_end_at > $4`,
+      [doctorId, LIVE_PROPOSAL_STATUSES, excludeProposalId, start, end]
+    ),
+  ]);
+
+  return [...timeOff.rows, ...appointments.rows, ...proposals.rows]
+    .map((row) => ({
+      start: new Date(row.starts_at).getTime(),
+      end: new Date(row.ends_at).getTime(),
+    }))
+    .filter((range) => Number.isFinite(range.start) && Number.isFinite(range.end));
+}
+
+/**
+ * Confirmation-time guard.
+ *
+ * Slot lists are advisory: between the patient's request and the staff
+ * confirmation the doctor may have been deactivated, gone on leave or been
+ * given another appointment. Confirming therefore re-checks the *interval*
+ * itself rather than trusting the earlier availability result. The one-hour
+ * lead time is intentionally not applied here — staff may confirm an
+ * appointment that is starting shortly.
+ */
+async function assertNoSchedulingConflict(executor, {
+  doctorId,
+  startAt,
+  endAt,
+  excludeAppointmentId = null,
+}) {
+  const start = new Date(startAt);
+  const end = new Date(endAt);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+    throw httpError(400, "validation_error", "A valid start and end time are required.");
+  }
+
+  const doctor = await doctorContext(executor, doctorId);
+  if (doctor.status !== "active" || doctor.verification_status !== "verified") {
+    throw httpError(409, "dependency_conflict", "The doctor is no longer available for booking.");
+  }
+
+  const blocked = await blockingIntervals(executor, {
+    doctorId, start, end, excludeAppointmentId,
+  });
+  if (blocked.some((range) => overlaps(start.getTime(), end.getTime(), range.start, range.end))) {
+    throw httpError(409, "slot_taken", "The doctor is no longer free at that time. Choose another slot.");
+  }
+
+  return { start, end, timezone: doctor.timezone || DEFAULT_TIMEZONE };
 }
 
 /**
@@ -98,7 +185,7 @@ async function generateSlots(executor, {
   const dayEnd = zonedTimeToUtc(year, month, day + 1, 0, 0, timezone);
   const leadTime = Date.now() + 60 * 60 * 1000;
 
-  const [windows, timeOff, appointments, proposals] = await Promise.all([
+  const [windows, blocked] = await Promise.all([
     executor.query(
       `SELECT da.*, cl.timezone AS window_timezone
          FROM doctor_availability da
@@ -112,41 +199,14 @@ async function generateSlots(executor, {
         ORDER BY da.start_time`,
       [doctorId, weekday, date, consultationType]
     ),
-    executor.query(
-      `SELECT starts_at, ends_at FROM doctor_time_off
-        WHERE doctor_user_id = $1 AND starts_at < $3 AND ends_at > $2`,
-      [doctorId, dayStart, dayEnd]
-    ),
-    executor.query(
-      `SELECT COALESCE(scheduled_start_at, requested_start_at) AS starts_at,
-              COALESCE(scheduled_end_at, requested_end_at) AS ends_at
-         FROM appointments
-        WHERE doctor_user_id = $1
-          AND status <> ALL($2::varchar[])
-          AND id IS DISTINCT FROM $3::uuid
-          AND COALESCE(scheduled_start_at, requested_start_at) < $5
-          AND COALESCE(scheduled_end_at, requested_end_at) > $4`,
-      [doctorId, BLOCKING_STATUSES, excludeAppointmentId, dayStart, dayEnd]
-    ),
-    executor.query(
-      `SELECT proposed_start_at AS starts_at, proposed_end_at AS ends_at
-         FROM appointment_proposals
-        WHERE doctor_user_id = $1
-          AND status = ANY($2::varchar[])
-          AND id IS DISTINCT FROM $3::uuid
-          AND proposed_start_at < $5
-          AND proposed_end_at > $4`,
-      [doctorId, LIVE_PROPOSAL_STATUSES, excludeProposalId, dayStart, dayEnd]
-    ),
+    blockingIntervals(executor, {
+      doctorId,
+      start: dayStart,
+      end: dayEnd,
+      excludeAppointmentId,
+      excludeProposalId,
+    }),
   ]);
-
-  const blocked = [
-    ...timeOff.rows,
-    ...appointments.rows,
-    ...proposals.rows,
-  ]
-    .map((row) => ({ start: new Date(row.starts_at).getTime(), end: new Date(row.ends_at).getTime() }))
-    .filter((range) => Number.isFinite(range.start) && Number.isFinite(range.end));
 
   const slots = [];
   const seen = new Set();
@@ -269,7 +329,7 @@ async function notify(client, recipientUserId, { category, title, body, entityTy
   );
 }
 
-async function notifyStaff(client, { title, body, entityId }) {
+async function notifyStaff(client, { title, body, entityId, entityType = "appointment" }) {
   const { rows } = await client.query(
     `SELECT u.id FROM users u
       JOIN user_roles ur ON ur.user_id = u.id
@@ -277,7 +337,7 @@ async function notifyStaff(client, { title, body, entityId }) {
      WHERE u.status = 'active'`
   );
   for (const row of rows) {
-    await notify(client, row.id, { category: "appointment", title, body, entityType: "appointment", entityId });
+    await notify(client, row.id, { category: "appointment", title, body, entityType, entityId });
   }
 }
 
@@ -377,23 +437,57 @@ async function applyTransition(client, ctx, id, {
 
 /* --------------------------------- patient -------------------------------- */
 
+/**
+ * Appointment tabs are coarse buckets over the persisted status. Filtering and
+ * paging happen in SQL so a patient with a long history never causes an
+ * unbounded read.
+ */
+const PATIENT_TABS = {
+  upcoming: ["requested", "pending_confirmation", "confirmed", "checked_in", "in_progress"],
+  completed: ["completed"],
+  cancelled: ["cancelled", "no_show", "rescheduled"],
+};
+
+function tabStatuses(tab) {
+  if (!tab) return null;
+  const key = String(tab).trim().toLowerCase();
+  return PATIENT_TABS[key] || null;
+}
+
 async function listPatientAppointments({ query, actorId }) {
   const { limit, offset } = pagination(query, { defaultLimit: 50 });
   const status = optionalText(query.status, 30);
-  const tab = optionalText(query.tab, 20);
-  const { rows } = await pool.query(
-    `${APPOINTMENT_SELECT}
-      WHERE a.patient_user_id = $1
+  const statuses = status ? null : tabStatuses(query.tab);
+
+  const where = `a.patient_user_id = $1
         AND ($2::text IS NULL OR a.status = $2)
-      ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST, a.created_at DESC`,
-    [actorId, status]
-  );
-  let filtered = rows;
-  if (tab === "Upcoming") filtered = rows.filter((row) => ["requested", "pending_confirmation", "confirmed", "checked_in", "in_progress"].includes(row.status));
-  if (tab === "Completed") filtered = rows.filter((row) => row.status === "completed");
-  if (tab === "Cancelled") filtered = rows.filter((row) => ["cancelled", "no_show", "rescheduled"].includes(row.status));
-  const paged = page(filtered, { limit, offset });
-  return { appointments: paged.rows.map((row) => serializeAppointment(row)), pagination: paged.pagination };
+        AND ($3::varchar[] IS NULL OR a.status = ANY($3::varchar[]))`;
+
+  const [rows, totals] = await Promise.all([
+    pool.query(
+      `${APPOINTMENT_SELECT}
+        WHERE ${where}
+        ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST, a.created_at DESC
+        LIMIT $4 OFFSET $5`,
+      [actorId, status, statuses, limit, offset]
+    ),
+    pool.query(
+      `SELECT count(*)::int AS total FROM appointments a WHERE ${where}`,
+      [actorId, status, statuses]
+    ),
+  ]);
+
+  const total = totals.rows[0].total;
+  return {
+    appointments: rows.rows.map((row) => serializeAppointment(row)),
+    pagination: {
+      total,
+      limit,
+      offset,
+      returned: rows.rowCount,
+      hasMore: offset + rows.rowCount < total,
+    },
+  };
 }
 
 async function getPatientAppointment(ctx) {
@@ -433,7 +527,11 @@ async function createAppointment(ctx) {
   const { body } = ctx;
   const v = new Validator();
   const doctorId = v.uuid(body.doctor_id, "doctor_id", { required: true });
-  const specialtyId = v.uuid(body.specialty_id, "specialty_id", { required: true });
+  // The specialty is a property of the doctor, not a patient choice. It is
+  // accepted only so an older client that already sends it keeps working, and
+  // it must agree with the doctor's profile — otherwise the appointment would
+  // be stored under the wrong specialty.
+  const suppliedSpecialtyId = v.uuid(body.specialty_id, "specialty_id");
   const locationId = v.uuid(body.clinic_location_id, "clinic_location_id");
   const consultationType = v.oneOf(body.consultation_type, "consultation_type", ["in_person", "online"], { label: "Consultation type" });
   const requestedStart = v.datetime(body.requested_start_at, "requested_start_at", { required: true });
@@ -451,10 +549,22 @@ async function createAppointment(ctx) {
     if (doctor.status !== "active" || doctor.verification_status !== "verified") {
       throw httpError(400, "validation_error", "The selected doctor is not available for booking.");
     }
+    if (!doctor.specialty_id) {
+      throw httpError(409, "dependency_conflict", "The selected doctor has no specialty configured.");
+    }
+    if (suppliedSpecialtyId && suppliedSpecialtyId !== doctor.specialty_id) {
+      throw httpError(400, "validation_error", "The selected specialty does not match the doctor's specialty.");
+    }
+    const specialtyId = doctor.specialty_id;
+
     const specialty = await client.query(`SELECT id FROM specialties WHERE id = $1 AND is_active`, [specialtyId]);
     if (specialty.rowCount === 0) throw httpError(400, "unknown_specialty", "The selected specialty does not exist.");
-    if (locationId) {
-      const location = await client.query(`SELECT id FROM clinic_locations WHERE id = $1 AND is_active`, [locationId]);
+
+    // Fall back to the doctor's primary clinic so a patient never has to know
+    // the location identifier.
+    const resolvedLocationId = locationId || doctor.primary_location_id || null;
+    if (resolvedLocationId) {
+      const location = await client.query(`SELECT id FROM clinic_locations WHERE id = $1 AND is_active`, [resolvedLocationId]);
       if (location.rowCount === 0) throw httpError(400, "unknown_location", "The selected clinic location does not exist.");
     }
 
@@ -467,7 +577,7 @@ async function createAppointment(ctx) {
           reason, patient_notes, booked_by_user_id, version)
        VALUES ($1, $2, $3, $4, $5, 'requested', $6, $7, $8, $9, $1, 1)
        RETURNING id`,
-      [ctx.actorId, doctorId, specialtyId, locationId || null, consultationType, requestedStart, requestedEnd, reason, patientNotes]
+      [ctx.actorId, doctorId, specialtyId, resolvedLocationId, consultationType, requestedStart, requestedEnd, reason, patientNotes]
     );
     const id = inserted.rows[0].id;
 
@@ -751,6 +861,16 @@ async function staffConfirm(ctx) {
       throw httpError(409, "invalid_appointment_transition", "A slot must be scheduled before confirmation.");
     }
 
+    // Re-validate the interval immediately before the transition. The slot
+    // list the patient saw is advisory: the doctor may have gone on leave,
+    // been deactivated, or been given another appointment in the meantime.
+    await assertNoSchedulingConflict(client, {
+      doctorId: current.doctor_user_id,
+      startAt: start,
+      endAt: end,
+      excludeAppointmentId: id,
+    });
+
     const updated = await applyTransition(client, ctx, id, {
       allowedFrom: ["requested", "pending_confirmation"],
       status: "confirmed",
@@ -867,6 +987,8 @@ module.exports = {
   APPOINTMENT_SELECT,
   generateSlots,
   assertSlotFree,
+  assertNoSchedulingConflict,
+  blockingIntervals,
   doctorContext,
   fetchAppointment,
   notify,

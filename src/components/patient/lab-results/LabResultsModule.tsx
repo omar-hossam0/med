@@ -6,10 +6,12 @@ import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/patient/medical-records/ui";
 import {
   filterLabResults,
-  getLabCounts,
-  labResults,
   type LabStatusFilter,
 } from "@/lib/mock/labResults";
+import { patientApi } from "@/lib/api/patient";
+import { toUiLabResults } from "@/lib/patient/adapters";
+import { useResource } from "@/lib/patient/useResource";
+import { ErrorPanel } from "@/components/patient/states";
 import { LabResultsHeader, LabResultsSummary } from "./LabResultsChrome";
 import {
   LabResultRow,
@@ -28,10 +30,21 @@ export function LabResultsModule() {
   const [status, setStatus] = useState<LabStatusFilter>("all");
   const [ready, setReady] = useState(false);
 
-  const counts = useMemo(() => getLabCounts(), []);
+  /** Real results from GET /api/patient/lab-results. */
+  const resource = useResource(() => patientApi.listLabResults(), []);
+  const labs = useMemo(
+    () => toUiLabResults(resource.data?.labResults ?? []),
+    [resource.data],
+  );
+  const counts = resource.data?.counts ?? {
+    total: 0,
+    normal: 0,
+    attention: 0,
+    pending: 0,
+  };
   const visible = useMemo(
-    () => filterLabResults(labResults, { search, status }),
-    [search, status],
+    () => filterLabResults(labs, { search, status }),
+    [labs, search, status],
   );
 
   // Restore the list state so returning from a result lands where it left off.
@@ -123,7 +136,9 @@ export function LabResultsModule() {
         />
 
         <div className="mt-2.5">
-          {!ready ? (
+          {resource.error && labs.length === 0 ? (
+            <ErrorPanel message={resource.error.message} onRetry={resource.reload} />
+          ) : !ready || resource.loading ? (
             <LabRowSkeleton />
           ) : visible.length === 0 ? (
             <EmptyState
@@ -139,7 +154,7 @@ export function LabResultsModule() {
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition-[background-color,border-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
+                    className="rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,border-color] duration-150 hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F7FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
                   >
                     Clear filters
                   </button>

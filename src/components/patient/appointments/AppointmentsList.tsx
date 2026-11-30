@@ -246,11 +246,11 @@ export function AppointmentsList({
               onClick={() => setTab(item)}
               className={cn(
                 "relative shrink-0 px-3 pb-2.5 pt-2 text-[12px] font-medium transition-colors",
-                active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                active ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#5B6B7C] dark:text-foreground-secondary hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
               )}
             >
               {item}{" "}
-              <span className={cn("text-[12.5px]", active ? "text-[#0A9189] dark:text-primary-dark" : "text-[#9AA9B8] dark:text-foreground-muted")}>
+              <span className={cn("text-[12.5px]", active ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#9AA9B8] dark:text-foreground-muted")}>
                 ({counts[item]})
               </span>
               {active && (
@@ -292,7 +292,7 @@ export function AppointmentsList({
             className={cn(
               "inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[12.5px] font-semibold transition",
               activeFilterCount > 0
-                ? "border-[#0A9189] dark:border-primary/40 bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+                ? "border-[#0A9189] dark:border-primary/40 bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
                 : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
             )}
           >
@@ -340,7 +340,7 @@ export function AppointmentsList({
                         <button
                           type="button"
                           onClick={() => setFilters(EMPTY_FILTERS)}
-                          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+                          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
                         >
                           Reset
                         </button>
@@ -435,7 +435,7 @@ export function AppointmentsList({
                         className={cn(
                           "flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-[12.5px] transition",
                           sort === value
-                            ? "bg-[#EAFBF8] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-primary-dark"
+                            ? "bg-[#EAFBF8] dark:bg-primary/20 font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                             : "text-[#33475B] dark:text-foreground hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
                         )}
                       >
@@ -455,7 +455,7 @@ export function AppointmentsList({
       <RevealOnScroll y={14} className="mt-3 space-y-2.5">
         {visible.length === 0 ? (
           <div className="rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-5 py-12 text-center shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <CalendarX2 size={22} />
             </span>
             <p className="mt-3 text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
@@ -492,7 +492,7 @@ export function AppointmentsList({
                       <span className="text-[18px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
                         {parts.day}
                       </span>
-                      <span className="mt-0.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-primary-dark">
+                      <span className="mt-0.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-[#F4F8F5]">
                         {parts.month}
                       </span>
                       <span className="text-[10px] text-[#9AA9B8] dark:text-foreground-muted">{parts.year}</span>
@@ -509,7 +509,7 @@ export function AppointmentsList({
                           {doctor?.name ?? "Unknown doctor"}
                         </p>
                         <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-                          <Star size={10} className="fill-[#0A9189] text-[#0A9189] dark:text-primary-dark" />
+                          <Star size={10} className="fill-[#0A9189] text-[#0A9189] dark:text-[#F4F8F5]" />
                           <span className="font-semibold text-[#0F2D4A] dark:text-foreground">{doctor?.rating}</span>
                           <span className="text-[#9AA9B8] dark:text-foreground-muted">({doctor?.reviews})</span>
                         </p>
@@ -520,7 +520,7 @@ export function AppointmentsList({
                     </div>
 
                     <div className="xl:hidden">
-                      <StatusBadge status={appointment.status} size="md" />
+                      <StatusBadge status={appointment.statusLabel ?? appointment.status} size="md" />
                     </div>
                   </div>
 
@@ -537,7 +537,7 @@ export function AppointmentsList({
                     </div>
 
                     <div className="min-w-0 sm:col-span-2 xl:col-span-1">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                         {appointment.consultationType === "Online" ? (
                           <Video size={10} />
                         ) : (
@@ -557,7 +557,7 @@ export function AppointmentsList({
                   </div>
 
                   <div className="hidden xl:block">
-                    <StatusBadge status={appointment.status} size="md" />
+                    <StatusBadge status={appointment.statusLabel ?? appointment.status} size="md" />
                   </div>
 
                   {/* Actions */}
@@ -574,7 +574,7 @@ export function AppointmentsList({
                         <button
                           type="button"
                           onClick={() => onView(appointment.id)}
-                          className="inline-flex h-8 items-center rounded-lg border border-[#0A9189] dark:border-primary/40 bg-[#F2FBFA] dark:bg-primary/10 px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E3F8F5] dark:hover:bg-primary/20"
+                          className="inline-flex h-8 items-center rounded-lg border border-[#0A9189] dark:border-primary/40 bg-[#F2FBFA] dark:bg-primary/10 px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E3F8F5] dark:hover:bg-primary/20"
                         >
                           View Details
                         </button>
@@ -583,7 +583,7 @@ export function AppointmentsList({
                       <button
                         type="button"
                         onClick={() => onView(appointment.id)}
-                        className="inline-flex h-8 items-center rounded-lg border border-[#0A9189] dark:border-primary/40 bg-[#F2FBFA] dark:bg-primary/10 px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#E3F8F5] dark:hover:bg-primary/20"
+                        className="inline-flex h-8 items-center rounded-lg border border-[#0A9189] dark:border-primary/40 bg-[#F2FBFA] dark:bg-primary/10 px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E3F8F5] dark:hover:bg-primary/20"
                       >
                         View Details
                       </button>

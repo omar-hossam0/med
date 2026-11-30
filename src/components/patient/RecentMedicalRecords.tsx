@@ -27,7 +27,7 @@ export function RecentMedicalRecords() {
         <button
           type="button"
           onClick={() => comingSoon("All medical records")}
-          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark hover:underline"
+          className="text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
         >
           View All
         </button>

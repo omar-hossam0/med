@@ -13,7 +13,6 @@ import {
   CANCEL_REASONS,
   formatLongDate,
   formatTimeRange,
-  getDoctor,
   type Appointment,
 } from "@/lib/mock/appointments";
 import { DoctorPortrait } from "../DoctorPortrait";
@@ -21,18 +20,21 @@ import { ModalShell } from "./ModalShell";
 
 /**
  * Cancellation confirmation. Opening the dialog never changes data; only
- * Confirm Cancellation applies the local demo update.
+ * Confirm Cancellation posts to the backend and reflects the persisted state.
  */
 export function CancelModal({
   appointment,
   onClose,
   onConfirm,
+  doctor: doctorProp,
 }: {
   appointment: Appointment | null;
   onClose: () => void;
   onConfirm: (reason: string, notes: string) => void;
+  doctor?: { name: string; specialty: string; photoUrl: string | null } | null;
 }) {
-  const doctor = getDoctor(appointment?.doctorId);
+  // Doctor comes from the real directory (resolved by the module).
+  const doctor = doctorProp;
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -61,8 +63,8 @@ export function CancelModal({
               Cancel Appointment?
             </h2>
             <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-              Are you sure you want to cancel this appointment? This action cannot be
-              undone in this demo.
+              Are you sure you want to cancel this appointment? Cancelling cannot be
+              undone, but the record stays in your appointment history.
             </p>
           </div>
 
@@ -70,15 +72,15 @@ export function CancelModal({
           <div className="mt-4 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-3">
             <div className="flex items-center gap-2.5">
               <DoctorPortrait
-                name={doctor.name}
-                photoUrl={doctor.photoUrl}
+                name={doctor?.name ?? "Doctor"}
+                photoUrl={doctor?.photoUrl ?? null}
                 size={36}
               />
               <div className="min-w-0">
                 <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                  {doctor.name}
+                  {doctor?.name ?? "Doctor"}
                 </p>
-                <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor.specialty}</p>
+                <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor?.specialty ?? ""}</p>
               </div>
               <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white dark:bg-surface px-2 py-0.5 text-[11.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary ring-1 ring-inset ring-[#E6EFEE] dark:ring-border-strong">
                 {appointment.consultationType === "Online" ? (
@@ -159,7 +161,7 @@ export function CancelModal({
 
           <p className="mt-2 flex items-start justify-center gap-1 text-center text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
             <ShieldCheck size={11} className="mt-[1px] shrink-0" />
-            Demo cancellation. No clinic system or notification is updated.
+            The clinic is notified and the slot is released.
           </p>
         </>
       ) : null}

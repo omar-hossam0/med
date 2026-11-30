@@ -89,7 +89,7 @@ export function PatientsTable({
                 <button
                   type="button"
                   onClick={() => onOpen(record.patient.id)}
-                  className="inline-flex h-7 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#EAFBF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                  className="inline-flex h-7 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#EAFBF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                 >
                   View
                 </button>
@@ -141,7 +141,7 @@ export function PatientsTable({
                 type="button"
                 onClick={() => onOpen(record.patient.id)}
                 aria-label={`Open quick profile for ${record.patient.name}`}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#0A9189] dark:text-primary-dark"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#0A9189] dark:text-[#F4F8F5]"
               >
                 <ChevronRight size={15} />
               </button>
@@ -237,7 +237,7 @@ function RowMenu({
             onClick={onOpenFull}
             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] text-[#33475B] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
-            <UserRound size={12} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+            <UserRound size={12} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
             Open full profile
           </button>
           <button
@@ -273,7 +273,7 @@ export function PatientsEmptyState({
       <button
         type="button"
         onClick={onReset}
-        className="mt-1 rounded-full border border-[#E6EFEE] dark:border-border px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+        className="mt-1 rounded-full border border-[#E6EFEE] dark:border-border px-3 py-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
       >
         Clear search and filters
       </button>

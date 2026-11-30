@@ -52,7 +52,7 @@ export function SideDrawer({
       {open && (
         <div className="fixed inset-0 z-[150]">
           <motion.div
-            className="absolute inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/35"
+            className="absolute inset-0 modal-scrim"
             initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reduce ? undefined : { opacity: 0 }}

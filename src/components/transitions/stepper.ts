@@ -24,9 +24,14 @@ export const stepMotion = (direction: number) => ({
 });
 
 /** Subtle fade + scale-in for the centered confirmation dialog. */
+/**
+ * Dialog panels zoom in from slightly below the scrim rather than fading in
+ * place: the depth cue is what makes the panel read as "on top of" the page
+ * instead of replacing it.
+ */
 export const modalMotion = {
-  initial: { opacity: 0, scale: 0.97 },
-  animate: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.97 },
+  initial: { opacity: 0, scale: 0.93, y: 8 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.96, y: 4 },
   transition: MODAL_TRANSITION,
 };

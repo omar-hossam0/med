@@ -55,7 +55,7 @@ export function DetailCard({
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#0A9189] dark:text-primary-dark transition hover:underline"
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#0A9189] dark:text-[#F4F8F5] transition hover:underline"
             >
               <Pencil size={11} />
               Edit
@@ -69,7 +69,7 @@ export function DetailCard({
 }
 
 const ROW_TONES = {
-  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-primary-dark" },
+  teal: { bg: "bg-[#E6FAF7] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-[#F4F8F5]" },
   blue: { bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   violet: { bg: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20", fg: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
   amber: { bg: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20", fg: "text-[#E09A1B]" },
@@ -108,7 +108,7 @@ export function InfoGrid({ children }: { children: React.ReactNode }) {
 /* ---------------- status pills ---------------- */
 
 const VERIFICATION_PILL: Record<VerificationStatus, string> = {
-  verified: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  verified: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   rejected: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
 };
@@ -216,7 +216,7 @@ export function QuickActionsCard({
             onClick={() => (onAction ? onAction(a.label) : comingSoon(a.label))}
             className="flex w-full items-center gap-2 rounded-lg border border-line px-2.5 py-2 text-left text-[12px] font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#0A9189] dark:border-primary/30 hover:bg-[#F4FCFA] dark:bg-primary/10 hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
-            <a.icon size={13} className="text-[#0A9189] dark:text-primary-dark" />
+            <a.icon size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" />
             {a.label}
           </button>
         ))}
@@ -239,7 +239,7 @@ export function WorkLocationCard({ member }: { member: DirectoryMember }) {
             <MapPin size={14} className="text-[#3B6EF6] dark:text-[#BFDBFE]" />
             <p className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{member.location}</p>
             {member.locationBadge && (
-              <span className="rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
+              <span className="rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                 {member.locationBadge}
               </span>
             )}
@@ -261,7 +261,7 @@ export function NextShiftCard({ member }: { member: DirectoryMember }) {
       <h3 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Next Shift</h3>
       {member.nextShift ? (
         <div className="mt-2 flex items-start gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
             <Clock size={14} />
           </span>
           <div className="min-w-0">
@@ -285,7 +285,7 @@ export function Chip({ children, tone = "plain" }: { children: React.ReactNode; 
       className={cn(
         "inline-flex items-center rounded-full px-2.5 py-1 text-[12.5px] font-medium",
         tone === "teal"
-          ? "border border-[#0A9189] dark:border-primary/25 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark"
+          ? "border border-[#0A9189] dark:border-primary/25 bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]"
           : "border border-line text-[#5B6B7C] dark:text-foreground-secondary",
       )}
     >
@@ -308,7 +308,7 @@ export function AvailabilityGrid({ availability }: { availability: DoctorMember[
             d.time ? "border-[#0A9189] dark:border-primary/20 bg-[#E6FAF7] dark:bg-primary/20" : "border-line bg-[#F6F8F9]",
           )}
         >
-          <p className={cn("text-[12px] font-semibold", d.time ? "text-[#0A9189] dark:text-primary-dark" : "text-[#9AA9B8] dark:text-foreground-muted")}>{d.day}</p>
+          <p className={cn("text-[12px] font-semibold", d.time ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#9AA9B8] dark:text-foreground-muted")}>{d.day}</p>
           <p className={cn("mt-0.5 text-[12px]", d.time ? "text-[#0F2D4A] dark:text-foreground" : "text-[#9AA9B8] dark:text-foreground-muted")}>
             {d.time ?? "Unavailable"}
           </p>
@@ -349,7 +349,7 @@ export function HeaderBadge({
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold",
-        tone === "teal" ? "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" : "border border-line text-[#5B6B7C] dark:text-foreground-secondary",
+        tone === "teal" ? "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]" : "border border-line text-[#5B6B7C] dark:text-foreground-secondary",
       )}
     >
       {Icon && <Icon size={11} />}
@@ -376,7 +376,7 @@ export function HeaderMenu({
         onClick={() => setOpen((v) => !v)}
         aria-label={`Actions for ${member.name}`}
         aria-expanded={open}
-        className="grid h-9 w-9 place-items-center rounded-xl border border-line text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
+        className="grid h-9 w-9 place-items-center rounded-xl border border-line text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[var(--menu-hover)]"
       >
         <MoreVertical size={16} />
       </button>
@@ -390,7 +390,7 @@ export function HeaderMenu({
               if (onAction) onAction(label);
               else comingSoon(label);
             }}
-            className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle"
+            className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[var(--menu-hover)]"
           >
             {label}
           </button>

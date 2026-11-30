@@ -36,17 +36,22 @@ Each should reuse the `ApiError` class and the cookie/CSRF helper from `src/lib/
 
 ### Patient (`/api/patient`) — session + role `patient`
 
+> **Canonical patient contract:** `docs/PATIENT_API_HANDOFF.md`. The table below is a summary;
+> the dedicated file documents every field, error code and ownership rule. Where they differ,
+> the dedicated file is correct.
+
+
 | Method | Path | Notes |
 |---|---|---|
 | GET / PATCH | `/profile` | snake_case shape (no existing UI contract); PATCH allowlist `date_of_birth`, `phone`, `gender` |
 | GET | `/doctors`, `/doctors/:id`, `/departments` | verified + active doctors only; `Doctor` shape from A.5 |
-| GET | `/dashboard` | A.1 payload; `vitals`/`patientMessages` are `[]` |
+| GET | `/dashboard` | A.1 payload plus `counts{}`, `notifications{unreadCount,recent}`, `followUps{count,pendingProposals,items}`; `vitals`/`patientMessages` are `[]` |
 | GET | `/availability/slots?doctor_id&date&consultation_type` | authoritative slots; returns `slots[{startsAt,endsAt,time,available}]` |
 | GET | `/appointments`, `/appointments/:id`, `/appointments/:id/timeline` | A.2 shapes; no `internalNotes` |
 | POST | `/appointments` | 201, status `requested`; creates a care relationship |
 | POST | `/appointments/:id/reschedule`, `/appointments/:id/cancel` | requires `version`; cancel requires one of the five `CANCEL_REASONS` |
 | GET | `/medical-records`, `/medical-records/:type/:id` | `entries`, `stats`, `pagination`; `type ∈ visit\|prescription\|lab\|imaging\|document\|report` |
-| GET | `/lab-results`, `/lab-results/:id` | `labResults` + `counts{total,normal,attention}`; preliminary results excluded |
+| GET | `/lab-results`, `/lab-results/:id` | `labResults` + `counts{total,normal,attention,pending}`; preliminary results excluded; an order with no final analyte is `status: "Pending"` (`resultState: "ordered"`), never `"Normal"` |
 | GET | `/prescriptions`, `/prescriptions/:id`, `/medications` | `PrescriptionRecord`, `Medication`, `PrescriptionCounts`, `todaySchedule` |
 | GET | `/reports`, `/reports/:id`, `/transcripts/:id` | released (approved + published) content only |
 | GET | `/follow-ups` | recommendations + proposals |
@@ -110,7 +115,7 @@ Header `x-service-token`, body requires `idempotency_key`. Fails closed with 503
 | Area | Shape |
 |---|---|
 | Dashboard | `dashboard { patient, today, nextAppointment, recentAppointments[], activePrescriptions[], vitals[], quickActions[], medicalRecords[], labResults[], careTeam[], patientMessages[], dashboardStats[] }` |
-| Appointment | `{ id, reference, doctorId, startsAt, endsAt, durationMinutes, consultationType, status, rawStatus, version, reason?, notes?, cancellationReason?, … }` |
+| Appointment | `{ id, reference, doctorId, startsAt, endsAt, durationMinutes, consultationType, status, rawStatus, statusLabel, pendingConfirmation, confirmed, version, reason?, notes?, cancellationReason?, … }` |
 | Doctor | A.5 `Doctor` with `weekly: Record<number, {start,end}[]>`; `rating`/`reviews` are 0, `photoUrl: null`, `patientReviews: []` |
 | Record feed | `entries: MedicalRecordEntry[]` with `key = "${type}:${id}"` and lowercased `searchText`; plus `stats`, `pagination` |
 | Lab | `LabResult` with `results[]`, `trends[]`; abnormal flags `low/high/critical_*` → `"Abnormal"` |
@@ -133,7 +138,8 @@ Labels use UTC to match the day-aligned KPI windows. Department values in the ov
 
 ## 4. Status vocabularies exposed to the UI
 
-- `status` on patient appointments is one of `Upcoming | Completed | Cancelled`; the exact DB value is in `rawStatus`.
+- `status` on patient appointments is one of `Upcoming | Completed | Cancelled` (the tab bucket); the exact DB value is in `rawStatus`, and `statusLabel` is the patient-facing workflow state (`Awaiting confirmation | Confirmed | Checked in | In progress | Completed | Cancelled | Did not attend | Rescheduled`). Branch on `pendingConfirmation` / `confirmed`, not on `status`.
+- Lab `status` adds `Pending` for an ordered test with no final analyte; `resultState` is `ordered` or `resulted`.
 - `consultationType` is `In-Person | Online` in responses, `in_person | online` in requests.
 - Cancellation reasons: `Schedule conflict`, `Feeling better`, `Found another provider`, `Financial reasons`, `Other`.
 - New error codes: `clinical_access_denied`, `consent_required`, `consent_exists`, `slot_taken`, `version_conflict`, `invalid_appointment_transition`, `transcript_not_approved`, `report_not_approved`, `publication_not_allowed`, `proposal_expired`, `dependency_conflict`, `agent_execution_conflict`, `insufficient_evidence`, `service_auth_failed`, `department_exists`, `department_service_exists`.

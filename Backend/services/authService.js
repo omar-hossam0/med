@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const argon2 = require("argon2");
 const pool = require("../config/db");
+const { Validator } = require("../utils/validators");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -45,8 +46,21 @@ function hashSessionToken(token) {
 /**
  * Patient Self-Registration.
  * Assigns 'patient' role automatically in a PostgreSQL transaction.
+ *
+ * `dateOfBirth`, `phone` and `gender` are optional. They exist in
+ * `patient_profiles`, and the Sign Up form already collects them, so the
+ * endpoint accepts and persists them instead of silently dropping the data.
+ * Anything the client does not send stays NULL and can be completed later via
+ * PATCH /api/patient/profile.
  */
-async function registerPatient({ fullName, email, password }) {
+async function registerPatient({
+  fullName,
+  email,
+  password,
+  dateOfBirth,
+  phone,
+  gender,
+}) {
   // 1. Validation
   if (!fullName || typeof fullName !== "string" || fullName.trim().length < 2) {
     const error = new Error("Full name must be at least 2 characters long.");
@@ -88,6 +102,28 @@ async function registerPatient({ fullName, email, password }) {
 
   const normalizedEmail = email.trim().toLowerCase();
   const trimmedName = fullName.trim();
+
+  // Optional demographics. Both vocabularies are accepted because the Sign Up
+  // form uses UI labels ("other", "undisclosed") while the database check
+  // constraint uses clinical values.
+  const GENDER_ALIASES = {
+    female: "female",
+    male: "male",
+    other: "non_binary",
+    non_binary: "non_binary",
+    undisclosed: "prefer_not_to_say",
+    prefer_not_to_say: "prefer_not_to_say",
+  };
+  const v = new Validator();
+  const dob = v.date(dateOfBirth, "date_of_birth");
+  const phoneNumber = v.phone(phone, "phone");
+  const rawGender = v.text(gender, "gender", { max: 30, label: "Gender" });
+  const genderValue = rawGender === null ? null : GENDER_ALIASES[rawGender.toLowerCase()];
+  if (rawGender !== null && !genderValue) {
+    v.fail("gender", "Gender must be one of: female, male, other, prefer_not_to_say.");
+  }
+  v.done();
+  const profileComplete = Boolean(dob && phoneNumber && genderValue);
 
   const client = await pool.connect();
   try {
@@ -138,15 +174,15 @@ async function registerPatient({ fullName, email, password }) {
       [newUser.id, patientRoleId]
     );
 
-    // Create the empty profile in the same transaction (migration 003).
-    // Public sign-up still collects only name, email and password; the patient
-    // completes the demographic fields later via My Profile. Creating the row
-    // here keeps GET /api/patients/me free of a "profile does not exist yet"
-    // case: there is always exactly one row with a stable shape.
+    // Create the profile in the same transaction (migration 003) so the
+    // account, the role and the profile always exist together. Demographic
+    // values supplied at sign-up are persisted here; anything omitted stays
+    // NULL and is completed later via My Profile.
     await client.query(
-      `INSERT INTO patient_profiles (user_id)
-       VALUES ($1)`,
-      [newUser.id]
+      `INSERT INTO patient_profiles
+         (user_id, date_of_birth, phone, gender, profile_completed_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [newUser.id, dob, phoneNumber, genderValue, profileComplete ? new Date() : null]
     );
 
     await client.query("COMMIT");
@@ -158,6 +194,12 @@ async function registerPatient({ fullName, email, password }) {
       status: newUser.status,
       roles: ["patient"],
       created_at: newUser.created_at,
+      profile: {
+        date_of_birth: dob,
+        phone: phoneNumber,
+        gender: genderValue,
+        completed: profileComplete,
+      },
     };
   } catch (err) {
     await client.query("ROLLBACK");

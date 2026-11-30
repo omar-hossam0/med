@@ -115,10 +115,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-surface-subtle dark:bg-transparent xl:h-screen xl:overflow-hidden xl:p-4">
-      <div className="relative mx-auto min-h-screen w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border xl:h-full xl:min-h-0 xl:rounded-[28px] xl:shadow-pop">
+    <div className="h-[100svh] w-full overflow-hidden bg-surface-subtle p-2 dark:bg-transparent sm:p-3 xl:p-4">
+      <div className="relative mx-auto h-full w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border sm:rounded-[24px] lg:rounded-[28px] lg:shadow-pop">
       {/* ---------- Right: clinic image (wider panel = less zoom) ---------- */}
-      <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_100%)] xl:block">
+      <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_100%)] lg:block">
         <Image
           src={ASSETS.loginBg}
           alt="Modern Medora healthcare clinic interior with daylight, teal seating, plants and reception"
@@ -133,18 +133,18 @@ export function LoginPage() {
       </div>
 
       {/* ---------- Wave divider ---------- */}
-      <LoginWave className="absolute inset-y-0 left-[36%] z-[1] hidden w-[24%] xl:block" />
+      <LoginWave className="absolute inset-y-0 left-[36%] z-[1] hidden w-[24%] lg:block" />
 
       {/* ---------- Left: form ---------- */}
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1648px] xl:h-full xl:min-h-0">
-        <div className="flex w-full xl:h-full xl:w-[44%]">
-          <div className="w-full px-5 py-8 sm:px-8 sm:py-10 xl:my-auto xl:py-4">
-            <div className="mx-auto w-full max-w-[500px]">
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1648px]">
+        <div className="flex h-full w-full lg:w-[44%]">
+          <div className="my-auto w-full px-4 py-3 sm:px-8 sm:py-5 lg:py-4">
+            <div className="auth-login-content mx-auto w-full max-w-[500px]">
               {/* Back to Home + Theme Toggle */}
               <div className="login-reveal mb-4 flex items-center justify-between gap-2" style={delay(0)}>
                 <TransitionLink
                   href="/"
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-primary/60 hover:bg-primary-50"
                 >
                   <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
                     <ArrowLeft size={12} />
@@ -175,7 +175,7 @@ export function LoginPage() {
                   </span>
                   <TransitionLink
                     href="/signup"
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-4 py-2 text-[13px] font-semibold text-primary-dark transition hover:border-primary/60 hover:bg-primary-50"
+                    className="group inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-surface px-4 py-2 text-[13px] font-semibold text-foreground transition hover:border-primary/60 hover:bg-primary-50"
                   >
                     Sign Up
                     <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-50 text-primary-dark transition group-hover:bg-primary group-hover:text-primary-foreground">
@@ -186,7 +186,7 @@ export function LoginPage() {
               </div>
 
               {/* Welcome badge */}
-              <div className="login-reveal mt-9" style={delay(2)}>
+              <div className="login-reveal mt-6 sm:mt-7 lg:mt-5 xl:mt-6" style={delay(2)}>
                 <span className="eyebrow">
                   <span className="eyebrow-dot" />
                   Welcome Back
@@ -213,7 +213,7 @@ export function LoginPage() {
               <form
                 onSubmit={onSubmit}
                 noValidate
-                className="login-reveal mt-8 space-y-3.5"
+                className="login-reveal mt-5 space-y-3 sm:mt-6 lg:mt-5 xl:mt-6"
                 style={delay(5)}
               >
                 <AuthField
@@ -284,7 +284,7 @@ export function LoginPage() {
                     onClick={() =>
                       showNotice("Password reset is coming in a future phase.")
                     }
-                    className="text-[13.5px] font-medium text-primary-dark transition hover:text-primary"
+                    className="text-[13.5px] font-medium text-[#0A9189] transition hover:text-[#087F78] dark:text-[#B9DFFF] dark:hover:text-white"
                   >
                     Forgot password?
                   </button>
@@ -301,7 +301,7 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="group mt-2 inline-flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-6 text-[17px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+                  className="group mt-2 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-6 text-[16px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
                 >
                   {isSubmitting ? "Signing In..." : "Sign In"}
                   <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20 transition-transform group-hover:translate-x-0.5">
@@ -324,7 +324,7 @@ export function LoginPage() {
                   onClick={() =>
                     showNotice("Google sign-in is coming in a future phase.")
                   }
-                  className="inline-flex h-[56px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[16px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="inline-flex h-[52px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[15px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <GoogleIcon />
                   Continue with Google
@@ -333,13 +333,13 @@ export function LoginPage() {
 
               {/* Bottom */}
               <p
-                className="login-reveal mt-7 text-center text-[13px] text-ink-muted"
+                className="login-reveal mt-4 text-center text-[13px] text-ink-muted lg:mt-3 xl:mt-4"
                 style={delay(6)}
               >
                 Don&apos;t have an account?{" "}
                 <Link
                   href="/#contact"
-                  className="font-medium text-primary-dark transition hover:text-primary"
+                  className="font-medium text-[#0A9189] transition hover:text-[#087F78] dark:text-[#B9DFFF] dark:hover:text-white"
                 >
                   Contact your administrator
                 </Link>
@@ -349,7 +349,7 @@ export function LoginPage() {
         </div>
 
         {/* spacer over the image on desktop */}
-        <div className="hidden xl:block xl:w-[56%]" aria-hidden />
+        <div className="hidden lg:block lg:w-[56%]" aria-hidden />
       </div>
 
       {/* Toast for unavailable actions */}
@@ -418,11 +418,11 @@ function AuthField({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={cn(
-            "h-[56px] w-full rounded-[18px] border bg-input-background pl-12 text-[15px] text-foreground outline-none transition-all placeholder:text-input-placeholder",
+            "medora-field h-[56px] w-full rounded-[18px] border bg-input-background pl-12 text-[15px] text-foreground outline-none transition-all placeholder:text-input-placeholder",
             trailing ? "pr-12" : "pr-4",
             error
-              ? "border-red-300 focus:border-red-400 focus:ring-4 focus:ring-red-100 dark:border-[#FB7185]/60 dark:focus:ring-[#FB7185]/20"
-              : "border-input-border focus:border-primary focus:ring-4 focus:ring-primary/10",
+              ? "border-red-300 dark:border-[#FB7185]/60"
+              : "border-input-border hover:border-primary/40",
           )}
         />
         {trailing && (

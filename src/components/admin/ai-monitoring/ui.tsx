@@ -69,7 +69,7 @@ export function ProcessingBadge({ status }: { status: ProcessingStatus }) {
 
 export function LiveChip({ label = "Live data" }: { label?: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-[#CFE9E5] dark:border-primary/30 bg-[#F1FBF9] dark:bg-primary/10 px-2 py-0.5 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#0A9189] dark:text-primary-dark">
+    <span className="inline-flex items-center gap-1 rounded-full border border-[#CFE9E5] dark:border-primary/30 bg-[#F1FBF9] dark:bg-primary/10 px-2 py-0.5 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#0A9189] dark:text-[#F4F8F5]">
       <Radio size={9} />
       {label}
     </span>
@@ -165,12 +165,12 @@ export function RangeSelect<T extends string>({
         aria-controls={open ? listId : undefined}
         aria-label={label}
         className={cn(
-          "inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white dark:bg-surface font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-surface-subtle focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15",
+          "inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white dark:bg-surface font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:bg-[var(--menu-hover)] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15",
           compact ? "h-8 px-2.5 text-[12.5px]" : "h-9 px-3 text-[12px]",
           className,
         )}
       >
-        {Icon && <Icon size={12} className="shrink-0 text-[#0A9189] dark:text-primary-dark" aria-hidden />}
+        {Icon && <Icon size={12} className="shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" aria-hidden />}
         <span className="whitespace-nowrap">{display ?? selected?.label ?? label}</span>
         <ChevronDown
           size={12}
@@ -206,14 +206,11 @@ export function RangeSelect<T extends string>({
                 aria-selected={isSelected}
                 onMouseEnter={() => setActive(index)}
                 onClick={() => choose(option.value)}
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] transition",
-                  index === active ? "bg-primary-50 text-primary-dark" : "text-[#0F2D4A] dark:text-foreground",
-                  isSelected && "font-semibold",
-                )}
+                data-active={index === active}
+                className="select-option py-1.5 text-[12px]"
               >
                 {option.label}
-                {isSelected && <Check size={12} className="text-primary" />}
+                {isSelected && <Check size={12} className="accent-fg" />}
               </button>
             );
           })}

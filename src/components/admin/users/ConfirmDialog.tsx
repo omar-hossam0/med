@@ -75,7 +75,7 @@ export function ConfirmDialog({
       {open && (
         <div className="fixed inset-0 z-[80] grid place-items-center p-4">
           <motion.div
-            className="absolute inset-0 bg-[#0F2D4A] dark:bg-surface-elevated dark:border dark:border-border-strong/40"
+            className="absolute inset-0 modal-scrim"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -93,7 +93,7 @@ export function ConfirmDialog({
             {...modalMotion}
           >
             <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                 <ShieldCheck size={20} />
               </span>
               <div className="min-w-0">

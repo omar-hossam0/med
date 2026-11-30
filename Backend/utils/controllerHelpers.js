@@ -17,6 +17,9 @@ function handler(serviceFn, statusCode = 200) {
         body: req.body || {},
         user: req.user,
         actorId: req.user ? req.user.id : null,
+        // Id of the session that made this request. Used to mark the current
+        // session and to keep it alive across a password change.
+        sessionId: req.session ? req.session.id : null,
         context: requestContext(req),
         req,
       });

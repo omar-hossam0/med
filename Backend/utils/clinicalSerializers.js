@@ -94,22 +94,32 @@ function serializeLabTrend(analyteName, points) {
   };
 }
 
+/**
+ * One test order and its final analytes.
+ *
+ * An order with no final analyte is NOT a normal result — it is a pending
+ * test. Reporting "Normal" there would fabricate a clinical finding, so the
+ * status becomes "Pending" and `resultState` states the distinction explicitly.
+ */
 function serializeLabResult(order, results, trends = []) {
   const observations = results.map(serializeLabObservation);
   const abnormal = observations.some((observation) => observation.status === "Abnormal");
+  const resulted = observations.length > 0;
   return {
     id: order.id,
     name: order.test_name || "",
     date: dateOnly(order.completed_at || order.ordered_at),
     facility: order.location_name || "",
     category: order.category || "Laboratory",
-    status: abnormal ? "Abnormal" : "Normal",
+    status: resulted ? (abnormal ? "Abnormal" : "Normal") : "Pending",
+    /** "resulted" once at least one final analyte exists, otherwise "ordered". */
+    resultState: resulted ? "resulted" : "ordered",
     doctorId: order.ordered_by_doctor_user_id,
     relatedVisitId: order.consultation_id || undefined,
     specimen: "",
     method: "",
     collectedAt: iso(order.completed_at || order.ordered_at),
-    reportedAt: iso(results[0]?.resulted_at || order.completed_at || order.ordered_at),
+    reportedAt: resulted ? iso(results[0]?.resulted_at || order.completed_at) : null,
     notes: order.notes || "",
     results: observations,
     trends: trends.filter(Boolean),

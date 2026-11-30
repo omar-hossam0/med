@@ -81,7 +81,7 @@ export function FollowUpStep({
 
         <div className="grid gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-2">
           <div className="flex flex-col items-center justify-center rounded-2xl border border-border/50 dark:border-border/30 px-4 py-5 text-center">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-[#F4F8F5]">
               <CalendarDays size={20} aria-hidden />
             </span>
             <p className="mt-2.5 text-[12.5px] font-bold text-foreground">Recommended Follow-up</p>
@@ -161,7 +161,7 @@ export function FollowUpStep({
                 <button
                   type="button"
                   onClick={onPropose}
-                  className="mt-2 inline-flex h-7 items-center gap-1 rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                  className="mt-2 inline-flex h-7 items-center gap-1 rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
                 >
                   <Sparkles size={11} aria-hidden />
                   Propose Appointment Slots

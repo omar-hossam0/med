@@ -1,22 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, ChevronDown, LogOut, Menu, Search, Settings, User } from "lucide-react";
+import { Bell, Menu, Search } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { formatPersonName } from "@/lib/format";
 import { useComingSoon } from "@/components/patient/ComingSoon";
-import { Avatar } from "@/components/patient/ui";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { cn } from "@/lib/cn";
+import { AccountMenu } from "@/components/ui/AccountMenu";
 
 /** Specialty is not part of the auth session yet; this is the fixture default. */
 const DEFAULT_SPECIALTY = "Cardiology";
 
 export function DoctorTopbar({ onMenu }: { onMenu: () => void }) {
   const [query, setQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
   const comingSoon = useComingSoon();
 
@@ -32,22 +29,6 @@ export function DoctorTopbar({ onMenu }: { onMenu: () => void }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
 
   return (
     <header className="sticky top-3 z-30 mx-3 mt-3 flex h-[58px] items-center gap-2 rounded-2xl border border-[#E6EFEE] dark:border-border bg-topbar px-3 shadow-[0_10px_30px_-24px_rgba(15,45,74,0.35)] dark:border-border dark:shadow-theme sm:gap-3 sm:px-4 lg:mx-4">
@@ -95,68 +76,19 @@ export function DoctorTopbar({ onMenu }: { onMenu: () => void }) {
           <span className="absolute right-2 top-2 h-[6px] w-[6px] rounded-full bg-[#E5484D] ring-2 ring-[var(--topbar-bg)]" />
         </button>
 
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1.5 transition hover:bg-surface-hover sm:pr-2"
-          >
-            <Avatar name={displayName} size={32} />
-            <span className="hidden min-w-0 text-left sm:block">
-              <span className="block max-w-[150px] truncate text-[12px] font-semibold leading-tight text-foreground">
-                {displayName}
-              </span>
-              <span className="block text-[12px] leading-tight text-foreground-secondary">
-                {DEFAULT_SPECIALTY}
-              </span>
-            </span>
-            <ChevronDown size={14} className={cn("hidden text-foreground-muted transition-transform sm:block", menuOpen && "rotate-180")} />
-          </button>
-
-          {menuOpen ? (
-            <div
-              role="menu"
-              className="absolute right-0 top-[calc(100%+8px)] z-40 w-[196px] overflow-hidden rounded-xl border border-border bg-surface-elevated py-1 shadow-pop"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  comingSoon("Profile");
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] text-foreground transition hover:bg-surface-hover"
-              >
-                <User size={14} /> Profile
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  comingSoon("Settings");
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] text-foreground transition hover:bg-surface-hover"
-              >
-                <Settings size={14} /> Settings
-              </button>
-              <div className="my-1 h-px bg-border" />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  void logout();
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] text-[#E5484D] dark:text-[#FFC9D1] transition hover:bg-[#FFF4F5] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20 dark:text-[#FFC9D1] dark:hover:bg-[#FB7185]/15"
-              >
-                <LogOut size={14} /> Sign out
-              </button>
-            </div>
-          ) : null}
-        </div>
+        <AccountMenu
+          name={displayName}
+          subtitle={DEFAULT_SPECIALTY}
+          avatarSize={32}
+          hideChevronOnMobile
+          nameClassName="text-[12px]"
+          subtitleClassName="text-[12px]"
+          onProfile={() => comingSoon("Profile")}
+          onSettings={() => comingSoon("Settings")}
+          onSignOut={() => {
+            void logout();
+          }}
+        />
       </div>
     </header>
   );

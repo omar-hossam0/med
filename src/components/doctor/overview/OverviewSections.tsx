@@ -63,7 +63,7 @@ const STATUS_TONE: Record<DoctorAppointmentStatus, string> = {
   Waiting: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#C77A0A]/20 dark:text-[#FCD34D]",
   Arrived: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#7C4DD6] dark:text-[#DDD6FE] dark:bg-[#7C4DD6]/20 dark:text-[#DDD6FE]",
   "In Progress": "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-[#3B6EF6]/20 dark:text-[#CFFAFE]",
-  Completed: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark dark:bg-primary dark:bg-primary/20 dark:text-[#A7F3D0]",
+  Completed: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-primary dark:bg-primary/20 dark:text-[#A7F3D0]",
   Cancelled: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
 };
 
@@ -106,7 +106,7 @@ export function DoctorGreeting({
         </p>
       </div>
       <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#E6EFEE] dark:border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary dark:border-border dark:text-foreground-secondary">
-        <CalendarDays size={12} aria-hidden className="text-[#0A9189] dark:text-primary-dark" />
+        <CalendarDays size={12} aria-hidden className="text-[#0A9189] dark:text-[#F4F8F5]" />
         {dateLabel}
       </span>
     </div>
@@ -114,46 +114,54 @@ export function DoctorGreeting({
 }
 
 /**
- * Doctor hero — layered composition.
+ * Doctor hero — single-source composition.
  *
- * The consultation photograph is the approved scene plate (patient, room,
- * laptop and plants). The transparent doctor sits on top of that same scene,
- * aligned with the doctor already in the photograph, so the two read as one
- * person while the hair can rise above the rounded card. The outer section
- * clips nothing; only the background container is rounded and clipped.
+ * ROOT CAUSE of the previous duplicate doctor:
+ * `doctor-hero-plate.png` is a complete consultation photograph that ALREADY
+ * contains the doctor (head, arms, hands, tablet) next to the patient.
+ * `doctor-hero-foreground.png` is a separately cropped, differently scaled
+ * cutout of that same doctor. Layering the cutout over the photograph could
+ * therefore only ever produce two heads, two tablets and four hands — no
+ * amount of z-index or nudging fixes an asset problem.
+ *
+ * FIX: exactly one image is rendered. The plate is the scene; the copy sits
+ * over the left gradient; a single horizontal mask dissolves the photograph
+ * into the surface. No seam, no second subject, no floating sticker.
+ *
+ * A clean doctor-free clinic plate (Asset A in the spec) does not exist in the
+ * repository, so the 3D head-overflow effect is intentionally NOT faked. See
+ * GLOBAL_FRONTEND_BUG_FIX_REPORT.md §E for the asset that would enable it.
  */
 export function DoctorHero({ onStartConsultation }: { onStartConsultation: () => void }) {
   return (
-    <section className="relative isolate mt-8 h-[360px] sm:h-[360px] md:mt-8 md:h-[252px] lg:h-[266px] xl:h-[278px]">
-      {/* --- Clipped background container ------------------------------- */}
-      <div className="doctor-hero-surface absolute inset-0 overflow-hidden rounded-[20px] border border-[#D6EDE8] shadow-[0_18px_44px_-34px_rgba(15,45,74,0.5)] dark:border-border dark:shadow-card lg:rounded-[24px]">
-        {/* Consultation scene — patient + clinic + environment, dissolved
-            into the dark content area by a controlled horizontal gradient. */}
-        <div className="doctor-hero-scene absolute inset-y-0 left-[40%] right-0 hidden md:block">
+    <section className="relative isolate mt-4">
+      <div className="doctor-hero-surface relative h-[360px] overflow-hidden rounded-[20px] border border-[#D6EDE8] shadow-[0_18px_44px_-34px_rgba(15,45,74,0.5)] dark:border-border dark:shadow-card md:h-[252px] lg:h-[266px] xl:h-[278px] lg:rounded-[24px]">
+        {/* Consultation scene — the ONLY photograph in the composition.
+            Dissolved into the surface by one controlled horizontal mask so
+            there is no hard vertical edge between image and copy. */}
+        <div className="doctor-hero-scene absolute inset-y-0 left-[38%] right-0 hidden md:block">
           <Image
             src={ASSETS.doctorHeroPlate}
             alt="A patient consulting with a smiling doctor in a bright Medora clinic"
             fill
             priority
-            sizes="(max-width: 1024px) 56vw, 60vw"
+            sizes="(max-width: 1024px) 62vw, 62vw"
             className="object-fill"
           />
         </div>
 
-        {/* Compact scene for small screens — the plate already contains the
-            doctor, so no second cutout is layered over it on mobile. */}
+        {/* Compact scene for small screens — same single photograph, cropped
+            to a bottom strip. The top edge fades into the hero surface so the
+            photo does not end on a hard horizontal line. */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[150px] md:hidden">
           <Image
             src={ASSETS.doctorHeroPlate}
             alt="Patient consulting with a doctor in a Medora clinic"
             fill
             sizes="100vw"
-            className="object-fill"
+            className="object-cover object-[62%_center]"
           />
-          <div
-            aria-hidden
-            className="absolute inset-x-0 top-0 h-12 bg-[linear-gradient(to_bottom,#F7FDFB_0%,rgba(247,253,251,0)_100%)] dark:bg-[linear-gradient(to_bottom,#19372E_0%,rgba(25,55,46,0)_100%)]"
-          />
+          <div aria-hidden className="doctor-hero-strip-fade absolute inset-x-0 top-0 h-24" />
         </div>
 
         {/* Subtle waves only — behind the copy, never over the subjects */}
@@ -183,19 +191,6 @@ export function DoctorHero({ onStartConsultation }: { onStartConsultation: () =>
             <ArrowRight size={14} aria-hidden className="opacity-90" />
           </button>
         </div>
-      </div>
-
-      {/* --- Foreground doctor: bottom-anchored and aligned with the doctor
-          in the photograph, so the scene stays continuous. -------------- */}
-      <div className="pointer-events-none absolute bottom-0 right-[14%] hidden h-[calc(100%+34px)] md:block">
-        <Image
-          src={ASSETS.doctorHeroForeground}
-          alt=""
-          aria-hidden
-          priority
-          sizes="(max-width: 1024px) 270px, (max-width: 1280px) 290px, 300px"
-          className="h-full w-auto object-contain object-bottom"
-        />
       </div>
     </section>
   );
@@ -253,7 +248,7 @@ const STAT_ITEMS: {
   icon: LucideIcon;
   tone: string;
 }[] = [
-  { key: "todaysAppointments", label: "Today's Appointments", icon: CalendarDays, tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" },
+  { key: "todaysAppointments", label: "Today's Appointments", icon: CalendarDays, tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]" },
   { key: "waitingPatients", label: "Waiting Patients", icon: Users, tone: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { key: "pendingReports", label: "Pending Reports", icon: ClipboardList, tone: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]" },
   { key: "followUps", label: "Follow-ups", icon: ClipboardCheck, tone: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#D98A0B] dark:text-[#FCD34D]" },
@@ -291,7 +286,7 @@ export function DoctorStats({
             <ChevronRight
               size={13}
               aria-hidden
-              className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+              className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
             />
           </button>
         );
@@ -322,7 +317,7 @@ export function TodaySchedule({
         <button
           type="button"
           onClick={onViewFull}
-          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition-colors duration-150 hover:text-[#088078] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-colors duration-150 hover:text-[#088078] dark:hover:text-primary-light"
         >
           View Full Schedule
           <ArrowRight size={11} aria-hidden />
@@ -357,7 +352,7 @@ export function TodaySchedule({
                 <ChevronRight
                   size={13}
                   aria-hidden
-                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
                 />
               </button>
             </li>
@@ -463,7 +458,7 @@ export function RecentPatientsCard({
         <button
           type="button"
           onClick={onViewAll}
-          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition-colors duration-150 hover:text-[#088078] dark:hover:text-primary-light dark:text-primary-dark"
+          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-colors duration-150 hover:text-[#088078] dark:hover:text-primary-light"
         >
           View All
           <ArrowRight size={11} aria-hidden />
@@ -499,7 +494,7 @@ export function RecentPatientsCard({
                 <ChevronRight
                   size={12}
                   aria-hidden
-                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
                 />
               </button>
             </li>
@@ -517,7 +512,7 @@ export function RecentPatientsCard({
 export type QuickActionKey = "start" | "record" | "pending-reports" | "labs" | "follow-ups";
 
 const QUICK_ACTIONS: { key: QuickActionKey; label: string; icon: LucideIcon; tone: string }[] = [
-  { key: "start", label: "Start Consultation", icon: Stethoscope, tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark" },
+  { key: "start", label: "Start Consultation", icon: Stethoscope, tone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]" },
   { key: "record", label: "View Patient Record", icon: UserRound, tone: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { key: "pending-reports", label: "Review Pending Reports", icon: ClipboardList, tone: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]" },
   { key: "labs", label: "Review Lab Results", icon: FlaskConical, tone: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#D98A0B] dark:text-[#FCD34D]" },
@@ -547,7 +542,7 @@ export function QuickActionsCard({ onAction }: { onAction: (key: QuickActionKey)
                 <ChevronRight
                   size={12}
                   aria-hidden
-                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
                 />
               </button>
             </li>
@@ -563,7 +558,7 @@ export function QuickActionsCard({ onAction }: { onAction: (key: QuickActionKey)
 /* ------------------------------------------------------------------ */
 
 const TASK_TONE: Record<PendingTask["tone"], string> = {
-  mint: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+  mint: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   amber: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   blue: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
 };
@@ -604,7 +599,7 @@ export function PendingTasksCard({
                 <ChevronRight
                   size={12}
                   aria-hidden
-                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+                  className="shrink-0 text-[#C3CFDA] dark:text-foreground-muted transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
                 />
               </button>
             </li>

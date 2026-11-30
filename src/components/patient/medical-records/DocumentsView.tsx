@@ -152,7 +152,7 @@ export function DocumentsView({
                 className={cn(
                   "shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition",
                   selected
-                    ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark"
+                    ? "border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-[#F4F8F5]"
                     : "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#5B6B7C] dark:text-foreground-secondary hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
@@ -182,7 +182,7 @@ export function DocumentsView({
                     onCategoryChange("All");
                     onFiltersChange({ range: "any", status: "all" });
                   }}
-                  className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                  className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
                 >
                   Clear search and filters
                 </button>
@@ -240,7 +240,7 @@ export function DocumentsView({
                       type="button"
                       onClick={() => onPreview(document)}
                       aria-label={`Preview ${document.name}`}
-                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light"
                     >
                       <Eye size={13} aria-hidden />
                     </button>
@@ -248,7 +248,7 @@ export function DocumentsView({
                       type="button"
                       onClick={() => onDownload(document)}
                       aria-label={`Download ${document.name}`}
-                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                      className="grid h-7 w-7 place-items-center rounded-lg text-[#7187A6] dark:text-foreground-muted transition hover:bg-[#F1F7F7] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light"
                     >
                       <Download size={13} aria-hidden />
                     </button>

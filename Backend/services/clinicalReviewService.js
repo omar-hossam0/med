@@ -537,9 +537,14 @@ async function withdrawReport(ctx) {
 }
 
 async function listPatientReports({ actorId, query }) {
+  // Publication alone is not enough: the version the report points at must
+  // still be doctor-approved. Without this join a report whose published
+  // version was never approved (or was superseded) could appear in the list
+  // while its detail endpoint correctly refuses it.
   const { rows } = await pool.query(
     `SELECT mr.*, s.name AS specialty, cl.name AS location_name
        FROM medical_reports mr
+       JOIN report_versions rv ON rv.id = mr.published_version_id
        LEFT JOIN consultations c  ON c.id = mr.consultation_id
        LEFT JOIN appointments a  ON a.id = c.appointment_id
        LEFT JOIN specialties s   ON s.id = a.specialty_id
@@ -547,6 +552,7 @@ async function listPatientReports({ actorId, query }) {
       WHERE mr.patient_user_id = $1
         AND mr.report_type = 'report_1_patient_summary'
         AND mr.publication_state = 'published'
+        AND rv.review_decision = 'approved'
       ORDER BY mr.published_at DESC NULLS LAST`,
     [actorId]
   );

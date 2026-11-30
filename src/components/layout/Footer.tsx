@@ -109,7 +109,32 @@ export function Footer() {
         />
       </svg>
 
-      <Container className="relative z-10 pb-8 pt-28 lg:pt-32">
+      {/* Relocated global wave decoration.
+          This artwork used to be a `position: fixed` CSS background on <body>,
+          which made it follow the user across the session-check screen, the
+          auth screens and every dashboard. It now lives here, inside the
+          footer, and scrolls with it. */}
+      <div aria-hidden className="footer-decoration h-[220px]">
+        <svg
+          className="h-full w-full"
+          viewBox="0 0 1440 220"
+          preserveAspectRatio="none"
+          fill="none"
+        >
+          <path
+            d="M0,120 C220,40 380,210 720,120 S1220,20 1440,100 L1440,220 L0,220 Z"
+            fill="#10b981"
+            fillOpacity="0.07"
+          />
+          <path
+            d="M0,160 C260,80 420,250 760,160 S1240,60 1440,140 L1440,220 L0,220 Z"
+            fill="#6ee7b7"
+            fillOpacity="0.05"
+          />
+        </svg>
+      </div>
+
+      <Container className="footer-content pb-8 pt-28 lg:pt-32">
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
           {/* Brand column */}
           <Reveal className="lg:col-span-4">

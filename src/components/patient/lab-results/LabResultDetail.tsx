@@ -94,7 +94,7 @@ export function LabResultDetail({ lab, labId }: { lab?: LabResult; labId: string
             <button
               type="button"
               onClick={() => downloadLabReport(lab, reportFile)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark transition-[background-color,border-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 active:translate-y-[1px]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,border-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 active:translate-y-[1px]"
             >
               <Download size={13} aria-hidden />
               Download Report
@@ -212,7 +212,7 @@ function ResultsTab({ lab }: { lab: LabResult }) {
 
       {lab.notes ? (
         <div className="flex gap-2.5 rounded-xl border border-[#CDEEE8] dark:border-primary/30 bg-[#EFFBF8] dark:bg-primary/10 p-3">
-          <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white dark:bg-surface text-[#0A9189] dark:text-primary-dark">
+          <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5]">
             <Stethoscope size={12} aria-hidden />
           </span>
           <div className="min-w-0">
@@ -274,7 +274,7 @@ function RelatedVisitTab({ lab }: { lab: LabResult }) {
         <button
           type="button"
           onClick={() => router.push(`/patient/medical-records?visit=${visit.id}`)}
-          className="shrink-0 rounded-lg border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition-[background-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 active:translate-y-[1px]"
+          className="shrink-0 rounded-lg border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 active:translate-y-[1px]"
         >
           View Visit
         </button>

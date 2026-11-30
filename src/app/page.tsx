@@ -1,9 +1,11 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { IntroSplash } from "@/components/landing/IntroSplash";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { PlatformStats } from "@/components/landing/PlatformStats";
 import { AboutSection } from "@/components/landing/AboutSection";
 import { HowItWorksSection } from "@/components/landing/HowItWorksSection";
+import { CareFlowSection } from "@/components/landing/CareFlowSection";
 import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { UserRolesSection } from "@/components/landing/UserRolesSection";
 import { WhyMedoraSection } from "@/components/landing/WhyMedoraSection";
@@ -15,6 +17,7 @@ import { ContactSection } from "@/components/landing/ContactSection";
 export default function HomePage() {
   return (
     <>
+      <IntroSplash />
       <span id="top" aria-hidden />
       <Navbar />
       <main>
@@ -22,6 +25,7 @@ export default function HomePage() {
         <PlatformStats />
         <AboutSection />
         <HowItWorksSection />
+        <CareFlowSection />
         <FeaturesSection />
         <UserRolesSection />
         <WhyMedoraSection />

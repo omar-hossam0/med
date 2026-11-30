@@ -27,12 +27,18 @@ function getSessionCookieOptions(expiresAt) {
  */
 async function register(req, res, next) {
   try {
-    const { full_name, email, password } = req.body;
+    const { full_name, email, password, date_of_birth, phone, gender } = req.body;
 
+    // Only the three credential fields are read by name; any other body key
+    // (role, roles, status, created_by, …) is ignored, so public registration
+    // can never assign a privileged account.
     const user = await authService.registerPatient({
       fullName: full_name,
       email,
       password,
+      dateOfBirth: date_of_birth,
+      phone,
+      gender,
     });
 
     res.status(201).json({

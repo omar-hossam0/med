@@ -5,7 +5,7 @@ import { ChevronDown, Check, type LucideIcon } from "lucide-react";
 import { Popover } from "@/components/ui/Popover";
 import { cn } from "@/lib/cn";
 
-export type SelectOption = { value: string; label: string };
+export type SelectOption = { value: string; label: string; disabled?: boolean };
 
 type Props = {
   id: string;
@@ -19,11 +19,31 @@ type Props = {
   iconClassName?: string;
   /** Trigger height in px (defaults to 50 to match the auth fields). */
   height?: number;
+  /** Trigger corner radius utility. Auth fields use 14px, dashboards 12px. */
+  radiusClassName?: string;
+  /** Extra trigger classes (spacing tweaks per surface). */
+  triggerClassName?: string;
+  iconSize?: number;
 };
 
 /**
- * Accessible animated select that reuses the Sign Up page's selection
- * component styling and motion (same Popover, listbox, hover and check states).
+ * The single animated Select used across Medora.
+ *
+ * Visual + motion reference: the Sign Up page's original Gender Select
+ * (rounded trigger, chevron rotation, 160ms panel fade/rise via `Popover`).
+ * That component's *interaction* was right; its colours were not. Two things
+ * are corrected here for both themes:
+ *
+ *  1. The option list is a fully opaque `menu-surface`. Previously the panel
+ *     inherited a translucent elevated surface, so the page behind it showed
+ *     through and the labels looked washed out.
+ *  2. The selected row keeps the same light foreground as the rest of the
+ *     list. It used to be `bg-primary-50 text-primary-dark`, which in Dark
+ *     Mode is emerald text on a dark emerald row — unreadable.
+ *
+ * The listbox is focused programmatically and is excluded from the global
+ * focus outline (see `globals.css`), which removes the extra rectangular
+ * frame that appeared around the panel.
  */
 export function SelectField({
   id,
@@ -36,6 +56,9 @@ export function SelectField({
   icon: Icon,
   iconClassName = "text-ink-muted",
   height = 50,
+  radiusClassName = "rounded-xl",
+  triggerClassName,
+  iconSize = 14,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -52,28 +75,41 @@ export function SelectField({
     }
   }, [open, selectedIndex]);
 
-  const choose = (v: string) => {
-    onChange(v);
+  const choose = (option: SelectOption) => {
+    if (option.disabled) return;
+    onChange(option.value);
     setOpen(false);
     anchorRef.current?.focus();
+  };
+
+  const move = (from: number, step: 1 | -1) => {
+    let next = from;
+    for (let i = 0; i < options.length; i += 1) {
+      next = (next + step + options.length) % options.length;
+      if (!options[next]?.disabled) return next;
+    }
+    return from;
   };
 
   const onListKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, options.length - 1));
+      setActive((a) => move(a, 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((a) => Math.max(a - 1, 0));
+      setActive((a) => move(a, -1));
     } else if (e.key === "Home") {
       e.preventDefault();
-      setActive(0);
+      setActive(move(-1, 1));
     } else if (e.key === "End") {
       e.preventDefault();
-      setActive(options.length - 1);
+      setActive(move(options.length, -1));
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      if (options[active]) choose(options[active].value);
+      const option = options[active];
+      if (option) choose(option);
+    } else if (e.key === "Tab") {
+      setOpen(false);
     }
   };
 
@@ -95,15 +131,19 @@ export function SelectField({
         aria-label={label}
         style={{ height }}
         className={cn(
-          "relative flex w-full items-center rounded-xl border bg-input-background pl-9 pr-9 text-left text-[13.5px] outline-none transition-all",
+          "relative flex w-full items-center border bg-input-background text-left text-[13.5px] transition-[border-color,box-shadow,background-color] duration-150",
+          Icon ? "pl-9 pr-9" : "pl-3 pr-8",
+          radiusClassName,
           error
-            ? "border-[#E5484D]/50 focus-visible:border-[#E5484D] focus-visible:ring-4 focus-visible:ring-[#E5484D]/10"
-            : "border-input-border hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/10",
+            ? "border-[#E5484D]/50 hover:border-[#E5484D]/70"
+            : "border-input-border hover:border-primary/40",
+          open && !error && "border-primary/60",
+          triggerClassName,
         )}
       >
         {Icon && (
           <Icon
-            size={14}
+            size={iconSize}
             aria-hidden
             className={cn("pointer-events-none absolute left-3 top-1/2 -translate-y-1/2", iconClassName)}
           />
@@ -112,10 +152,10 @@ export function SelectField({
           {value ? selectedLabel : placeholder}
         </span>
         <ChevronDown
-          size={14}
+          size={iconSize + 2}
           aria-hidden
           className={cn(
-            "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted transition-transform duration-200",
+            "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-foreground-muted transition-transform duration-200 ease-out",
             open && "rotate-180",
           )}
         />
@@ -139,6 +179,7 @@ export function SelectField({
           role="listbox"
           tabIndex={-1}
           aria-label={label}
+          aria-activedescendant={open && options[active] ? `${id}-opt-${active}` : undefined}
           onKeyDown={onListKey}
           className="max-h-[260px] overflow-y-auto outline-none"
         >
@@ -147,19 +188,25 @@ export function SelectField({
             return (
               <button
                 key={o.value}
+                id={`${id}-opt-${i}`}
                 type="button"
                 role="option"
                 aria-selected={isSel}
-                onClick={() => choose(o.value)}
-                onMouseEnter={() => setActive(i)}
+                aria-disabled={o.disabled || undefined}
+                disabled={o.disabled}
+                tabIndex={-1}
+                data-active={i === active}
+                onClick={() => choose(o)}
+                onMouseEnter={() => !o.disabled && setActive(i)}
                 className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] transition",
-                  i === active ? "bg-primary-50 text-primary-dark" : "text-foreground",
-                  isSel && "font-semibold",
+                  "select-option h-10",
+                  o.disabled && "cursor-not-allowed opacity-45",
                 )}
               >
-                {o.label}
-                {isSel && <Check size={14} className="text-primary" />}
+                <span className="truncate">{o.label}</span>
+                {isSel && (
+                  <Check size={15} aria-hidden className="accent-fg shrink-0" />
+                )}
               </button>
             );
           })}

@@ -357,7 +357,7 @@ function ConsultationPicker({
                   <span className="shrink-0 rounded-full bg-[#F1F6F6] dark:bg-surface-muted px-2 py-[3px] text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">
                     {appointment.status}
                   </span>
-                  <Stethoscope size={13} aria-hidden className="shrink-0 text-[#0A9189] dark:text-primary-dark" />
+                  <Stethoscope size={13} aria-hidden className="shrink-0 text-[#0A9189] dark:text-[#F4F8F5]" />
                 </button>
               </li>
             );

@@ -77,7 +77,7 @@ const STAT_ITEMS: {
     label: "Medical Visits",
     hint: "Consultations with doctors",
     icon: CalendarDays,
-    iconTone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark",
+    iconTone: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
     tab: "visits",
   },
   {
@@ -152,7 +152,7 @@ export function MedicalRecordsStats({
             <ChevronRight
               size={13}
               aria-hidden
-              className="shrink-0 text-[#B3C0CC] transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light dark:text-primary-dark"
+              className="shrink-0 text-[#B3C0CC] transition group-hover:translate-x-0.5 group-hover:text-[#0A9189] dark:group-hover:text-primary-dark dark:hover:text-primary-light"
             />
           </button>
         );
@@ -202,7 +202,7 @@ export function MedicalRecordsTabs({
             className={cn(
               "relative shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold transition-colors sm:px-3",
               selected
-                ? "bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-primary-dark"
+                ? "bg-[#F0FCFA] dark:bg-surface-muted text-[#0A9189] dark:text-[#F4F8F5]"
                 : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F7FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
             )}
           >
@@ -210,7 +210,7 @@ export function MedicalRecordsTabs({
             <span
               className={cn(
                 "ml-1 text-[11.5px] font-semibold",
-                selected ? "text-[#0A9189] dark:text-primary-dark" : "text-[#9AA9B8] dark:text-foreground-muted",
+                selected ? "text-[#0A9189] dark:text-[#F4F8F5]" : "text-[#9AA9B8] dark:text-foreground-muted",
               )}
             >
               ({counts[tab.key]})

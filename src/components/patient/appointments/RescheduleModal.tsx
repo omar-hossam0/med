@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
   CalendarDays,
@@ -16,14 +16,13 @@ import {
   formatLongDate,
   formatTime,
   formatTimeRange,
-  getAvailableSlots,
-  getDoctor,
   startOfMonth,
   toDateKey,
   type Appointment,
 } from "@/lib/mock/appointments";
 import { ASSETS } from "@/lib/constants";
-import { doctorWorksOn } from "@/lib/mock/doctors";
+import type { Doctor } from "@/lib/mock/doctors";
+import { patientApi, describeApiError, type AvailabilitySlot } from "@/lib/api/patient";
 import { DoctorPortrait } from "../DoctorPortrait";
 import { Calendar } from "./Calendar";
 import { ModalShell } from "./ModalShell";
@@ -39,18 +38,20 @@ function timeKey(date: Date): string {
  */
 export function RescheduleModal({
   appointment,
-  appointments,
   today,
+  doctor,
   onClose,
   onConfirm,
 }: {
   appointment: Appointment | null;
-  appointments: Appointment[];
+  /** Kept for layout compatibility; availability now comes from the API. */
+  appointments?: Appointment[];
   today: Date;
+  /** Real directory record resolved by the module. */
+  doctor: Doctor | null;
   onClose: () => void;
-  onConfirm: (dateKey: string, time: string) => void;
+  onConfirm: (dateKey: string, time: string, slot: AvailabilitySlot) => void;
 }) {
-  const doctor = getDoctor(appointment?.doctorId);
   const currentDateKey = appointment ? toDateKey(appointment.startsAt) : "";
   const currentTime = appointment ? timeKey(appointment.startsAt) : "";
 
@@ -60,17 +61,41 @@ export function RescheduleModal({
     startOfMonth(appointment?.startsAt ?? today),
   );
 
-  const slots = useMemo(() => {
-    if (!appointment || !doctor || !dateKey) return [];
-    return getAvailableSlots({
-      doctor,
-      dateKey,
-      consultationType: appointment.consultationType,
-      appointments,
-      now: new Date(),
-      ignoreAppointmentId: appointment.id,
-    });
-  }, [appointment, doctor, dateKey, appointments]);
+  /** Real availability from GET /api/patient/availability/slots. */
+  const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!appointment || !doctor || !dateKey) {
+      setSlots([]);
+      return;
+    }
+    let alive = true;
+    setSlotsLoading(true);
+    setSlotsError(null);
+    patientApi
+      .getSlots({
+        doctor_id: doctor.id,
+        date: dateKey,
+        consultation_type:
+          appointment.consultationType === "Online" ? "online" : "in_person",
+      })
+      .then((res) => {
+        if (alive) setSlots(res.slots);
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        setSlots([]);
+        setSlotsError(describeApiError(err).message);
+      })
+      .finally(() => {
+        if (alive) setSlotsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [appointment, doctor, dateKey]);
 
   const chosenSlot = slots.find((slot) => slot.time === time);
   const isSameSlot = Boolean(
@@ -90,7 +115,7 @@ export function RescheduleModal({
       {appointment && doctor ? (
         <>
           <div className="flex items-start gap-2.5 pr-8">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#EAFBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <RefreshCw size={16} />
             </span>
             <div className="min-w-0">
@@ -131,7 +156,7 @@ export function RescheduleModal({
                 <Clock size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
                 {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2 py-0.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-primary-dark">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2 py-0.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                 {appointment.consultationType === "Online" ? (
                   <Video size={10} />
                 ) : (
@@ -146,7 +171,7 @@ export function RescheduleModal({
             {/* Calendar */}
             <div className="rounded-xl border border-[#EEF4F4] dark:border-border p-2.5">
               <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                <CalendarDays size={12} className="text-[#0A9189] dark:text-primary-dark" /> Select a new date
+                <CalendarDays size={12} className="text-[#0A9189] dark:text-[#F4F8F5]" /> Select a new date
               </p>
               <Calendar
                 month={month}
@@ -159,7 +184,7 @@ export function RescheduleModal({
                 minDate={today}
                 markedDateKey={currentDateKey}
                 isDateDisabled={(date) =>
-                  !doctorWorksOn(doctor, date, appointment.consultationType)
+                  (doctor.weekly[date.getDay()]?.length ?? 0) === 0
                 }
                 compact
               />
@@ -170,7 +195,7 @@ export function RescheduleModal({
               <div className="rounded-xl border border-[#EEF4F4] dark:border-border p-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                    <Clock size={12} className="text-[#0A9189] dark:text-primary-dark" /> Available time slots
+                    <Clock size={12} className="text-[#0A9189] dark:text-[#F4F8F5]" /> Available time slots
                   </p>
                   {dateKey && (
                     <span className="text-[10px] text-[#8A99A8] dark:text-foreground-muted">
@@ -204,7 +229,7 @@ export function RescheduleModal({
                             active
                               ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_6px_14px_-8px_rgba(10,145,137,0.9)]"
                               : slot.available && !unchanged
-                                ? "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light dark:text-primary-dark"
+                                ? "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light"
                                 : "cursor-not-allowed border-[#EEF4F4] dark:border-border bg-[#F8FBFA] dark:bg-surface-muted text-[#C4D0D6] line-through",
                           )}
                         >
@@ -234,7 +259,7 @@ export function RescheduleModal({
                 )}
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                    <Star size={11} className="fill-[#0A9189] text-[#0A9189] dark:text-primary-dark" />
+                    <Star size={11} className="fill-[#0A9189] text-[#0A9189] dark:text-[#F4F8F5]" />
                     {doctor.name}
                     <span className="font-normal text-[#8A99A8] dark:text-foreground-muted">· {doctor.experience}</span>
                   </p>
@@ -253,7 +278,7 @@ export function RescheduleModal({
 
               {time && !isSameSlot && (
                 <div className="rounded-xl border border-[#D7F1EC] bg-[#F4FCFA] dark:bg-primary/10 p-2.5">
-                  <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                  <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                     <Check size={11} strokeWidth={3} /> New slot selected
                   </p>
                   <p className="mt-0.5 text-[12px] font-medium text-[#33475B] dark:text-foreground">
@@ -267,7 +292,7 @@ export function RescheduleModal({
 
           <div className="mt-4 flex flex-col-reverse gap-2 border-t border-[#EEF4F4] dark:border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-              Demo reschedule — availability is simulated and no clinic is notified.
+              The clinic is notified and the replacement needs confirmation.
             </p>
             <div className="flex gap-2 sm:shrink-0">
               <button
@@ -282,7 +307,7 @@ export function RescheduleModal({
                 disabled={!canConfirm}
                 onClick={() => {
                   if (!dateKey || !time) return;
-                  onConfirm(dateKey, time);
+                  chosenSlot && onConfirm(dateKey, time, chosenSlot);
                 }}
                 className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-[#DCEBE9] disabled:text-[#8FAFAB] sm:flex-none"
               >
