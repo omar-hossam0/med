@@ -20,7 +20,8 @@ const CHROME =
   process.env.CHROME_PATH ??
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const OUT_DIR = path.join(process.cwd(), "docs", "emerald-night");
+const OUT_DIR =
+  process.env.OUT_DIR ?? path.join(process.cwd(), ".test-artifacts", "emerald-night");
 const PORT = 9333;
 
 const ROUTES = [

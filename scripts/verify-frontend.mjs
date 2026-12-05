@@ -9,7 +9,7 @@
  * plus PNG screenshots for visual review.
  *
  * Usage: node scripts/verify-frontend.mjs
- *   BASE_URL=http://localhost:3111  OUT_DIR=docs/frontend-fix
+ *   BASE_URL=http://localhost:3111  OUT_DIR=.test-artifacts/frontend-fix
  *
  * The session is mocked by `public/__audit-sw.js` (temporary helper) so
  * protected routes render without a backend.
@@ -22,7 +22,7 @@ import os from "node:os";
 const CHROME =
   process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const BASE = process.env.BASE_URL ?? "http://localhost:3111";
-const OUT_DIR = process.env.OUT_DIR ?? path.join(process.cwd(), "docs", "frontend-fix");
+const OUT_DIR = process.env.OUT_DIR ?? path.join(process.cwd(), ".test-artifacts", "frontend-fix");
 const PORT = Number(process.env.CDP_PORT ?? 9444);
 const ONLY = process.env.ONLY ?? "";
 

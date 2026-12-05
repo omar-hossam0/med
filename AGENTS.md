@@ -145,6 +145,6 @@ These are binding for all future frontend work. See
 
 ### Verification tooling
 
-- `node scripts/verify-frontend.mjs` renders every implemented route at six viewports in both themes and reports horizontal overflow, dark-on-dark text and green-on-green text, plus screenshots. It requires the dev server (`BASE_URL`, default `http://localhost:3111`).
-- `node scripts/audit-theme.mjs` performs the deeper contrast audit and writes `docs/emerald-night/`.
+- `node scripts/verify-frontend.mjs` renders every implemented route at six viewports in both themes and reports horizontal overflow, dark-on-dark text and green-on-green text, plus screenshots. It requires the dev server (`BASE_URL`, default `http://localhost:3111`) and writes ignored output to `.test-artifacts/frontend-fix/` by default; set `OUT_DIR` to keep evidence elsewhere.
+- `node scripts/audit-theme.mjs` performs the deeper contrast audit and writes ignored output to `.test-artifacts/emerald-night/` by default; set `OUT_DIR` to keep evidence elsewhere.
 - Both mock `/api/auth/me` through the temporary `public/__audit-sw.js` helper so protected routes can be inspected without the backend.
