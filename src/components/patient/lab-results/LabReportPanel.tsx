@@ -189,7 +189,7 @@ function ReportPreview({
                   {["Test Item", "Result", "Reference", "Status"].map((heading) => (
                     <th
                       key={heading}
-                      className="pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9AA9B8] dark:text-foreground-muted"
+                      className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9AA9B8] dark:text-foreground-muted"
                     >
                       {heading}
                     </th>
@@ -199,12 +199,12 @@ function ReportPreview({
               <tbody>
                 {lab.results.map((row) => (
                   <tr key={row.name} className="border-b border-[#F5F9F9] dark:border-border last:border-0">
-                    <td className="py-1.5 pr-2 text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{row.name}</td>
-                    <td className="py-1.5 pr-2 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    <td className="px-2 py-1.5 text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{row.name}</td>
+                    <td className="px-2 py-1.5 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
                       {row.value} <span className="font-normal text-[#7187A6] dark:text-foreground-muted">{row.unit}</span>
                     </td>
-                    <td className="py-1.5 pr-2 text-[12px] text-[#7187A6] dark:text-foreground-muted">{row.referenceRange}</td>
-                    <td className="py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">{row.status}</td>
+                    <td className="px-2 py-1.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">{row.referenceRange}</td>
+                    <td className="px-2 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">{row.status}</td>
                   </tr>
                 ))}
               </tbody>

@@ -28,12 +28,12 @@ export function RecentAppointmentsTable() {
               {["Patient", "Doctor", "Time", "Type", "Status"].map((h) => (
                 <th
                   key={h}
-                  className="pb-2 pr-2 text-[11.5px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted"
+                  className="px-3 pb-2.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted"
                 >
                   {h}
                 </th>
               ))}
-              <th className="pb-2" aria-label="Actions" />
+              <th className="px-3 pb-2.5" aria-label="Actions" />
             </tr>
           </thead>
           <tbody className="divide-y divide-line/70">
@@ -46,7 +46,7 @@ export function RecentAppointmentsTable() {
             )}
             {recentAppointments.map((a) => (
               <tr key={a.id} className="text-[12px]">
-                <td className="py-2 pr-2">
+                <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1.5">
                     <Avatar name={a.patient} size={22} />
                     <span className="whitespace-nowrap font-medium text-[#0F2D4A] dark:text-foreground">
@@ -54,13 +54,13 @@ export function RecentAppointmentsTable() {
                     </span>
                   </div>
                 </td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.doctor}</td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.time}</td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.type}</td>
-                <td className="py-2 pr-2">
+                <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{a.doctor}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{a.time}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{a.type}</td>
+                <td className="px-3 py-2.5">
                   <StatusPill status={a.status} />
                 </td>
-                <td className="py-2 text-right">
+                <td className="px-3 py-2.5 text-right">
                   <button
                     type="button"
                     onClick={() => comingSoon("Row actions")}
@@ -102,12 +102,12 @@ export function RecentUsersTable() {
               {["Name", "Role", "Created At", "Status"].map((h) => (
                 <th
                   key={h}
-                  className="pb-2 pr-2 text-[11.5px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted"
+                  className="px-3 pb-2.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted"
                 >
                   {h}
                 </th>
               ))}
-              <th className="pb-2" aria-label="Actions" />
+              <th className="px-3 pb-2.5" aria-label="Actions" />
             </tr>
           </thead>
           <tbody className="divide-y divide-line/70">
@@ -120,18 +120,18 @@ export function RecentUsersTable() {
             )}
             {recentUsers.map((u) => (
               <tr key={u.id} className="text-[12px]">
-                <td className="py-2 pr-2">
+                <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1.5">
                     <Avatar name={u.name} size={22} />
                     <span className="whitespace-nowrap font-medium text-[#0F2D4A] dark:text-foreground">{u.name}</span>
                   </div>
                 </td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{u.role}</td>
-                <td className="whitespace-nowrap py-2 pr-2 text-[#5B6B7C] dark:text-foreground-secondary">{u.created}</td>
-                <td className="py-2 pr-2">
+                <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{u.role}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{u.created}</td>
+                <td className="px-3 py-2.5">
                   <StatusPill status={u.status} />
                 </td>
-                <td className="py-2 text-right">
+                <td className="px-3 py-2.5 text-right">
                   <button
                     type="button"
                     onClick={() => comingSoon("Row actions")}

@@ -374,18 +374,18 @@ export function DoctorsStaffDirectory() {
               <table className="w-full min-w-[700px] text-left">
                 <thead>
                   <tr className="border-b border-line text-[12px] font-semibold uppercase tracking-wider text-[#7A8B9C] dark:text-foreground-muted">
-                    <th className="pb-2.5 pl-2">Member</th>
-                    <th className="pb-2.5">Department</th>
-                    <th className="pb-2.5">Location</th>
-                    <th className="pb-2.5">Contact</th>
-                    <th className="pb-2.5">Status</th>
-                    <th className="pb-2.5 pr-2 text-right">Actions</th>
+                    <th className="px-3 pb-2.5">Member</th>
+                    <th className="px-3 pb-2.5">Department</th>
+                    <th className="px-3 pb-2.5">Location</th>
+                    <th className="px-3 pb-2.5">Contact</th>
+                    <th className="px-3 pb-2.5">Status</th>
+                    <th className="px-3 pb-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
                   {paged.map((m) => (
                     <tr key={m.id} className="text-[12.5px] transition hover:bg-[#F8FCFC] dark:hover:bg-surface-hover">
-                      <td className="py-2.5 pl-2">
+                      <td className="px-3 py-2.5">
                         <div className="flex items-center gap-2.5">
                           {m.photoUrl ? (
                             /* eslint-disable-next-line @next/next/no-img-element */
@@ -405,15 +405,15 @@ export function DoctorsStaffDirectory() {
                           </div>
                         </div>
                       </td>
-                      <td className="py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">
+                      <td className="px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">
                         {m.kind === "doctor" ? m.specialty : m.area || m.department}
                       </td>
-                      <td className="py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{m.location}</td>
-                      <td className="py-2.5">
+                      <td className="px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{m.location}</td>
+                      <td className="px-3 py-2.5">
                         <p className="text-[#5B6B7C] dark:text-foreground-secondary">{m.phone}</p>
                         <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">{m.email}</p>
                       </td>
-                      <td className="py-2.5">
+                      <td className="px-3 py-2.5">
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] dark:bg-[#9FE3B8]" />
                           {m.kind === "doctor"
@@ -421,7 +421,7 @@ export function DoctorsStaffDirectory() {
                             : ACCOUNT_STATUS_LABEL[m.accountStatus]}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-2 text-right">
+                      <td className="px-3 py-2.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <Link
                             href={memberDetailHref(m)}

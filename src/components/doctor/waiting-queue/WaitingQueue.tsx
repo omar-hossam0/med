@@ -327,13 +327,13 @@ export function WaitingQueue() {
               <table className="w-full min-w-[760px] border-collapse text-left">
                 <thead>
                   <tr className="border-y border-[#EDF3F3] bg-[#FAFDFC] text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[#5B6B7C] dark:border-border dark:bg-surface-muted dark:text-foreground-secondary">
-                    <th className="w-[46px] py-2 pl-3 font-semibold">#</th>
-                    <th className="py-2 pr-2 font-semibold">Patient</th>
-                    <th className="py-2 pr-2 font-semibold">Scheduled</th>
-                    <th className="py-2 pr-2 font-semibold">Waiting</th>
-                    <th className="py-2 pr-2 font-semibold">Reason</th>
-                    <th className="py-2 pr-2 font-semibold">Status</th>
-                    <th className="py-2 pr-2 text-right font-semibold">Actions</th>
+                    <th className="w-[46px] px-3 py-2.5 font-semibold">#</th>
+                    <th className="px-3 py-2.5 font-semibold">Patient</th>
+                    <th className="px-3 py-2.5 font-semibold">Scheduled</th>
+                    <th className="px-3 py-2.5 font-semibold">Waiting</th>
+                    <th className="px-3 py-2.5 font-semibold">Reason</th>
+                    <th className="px-3 py-2.5 font-semibold">Status</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -343,10 +343,10 @@ export function WaitingQueue() {
                     const position = waiting ? rows.slice(0, index + 1).filter((row) => isWaiting(row.status)).length : null;
                     return (
                       <tr key={appointment.id} className="border-b border-[#F2F7F7] text-[12px] text-[#33475B] transition hover:bg-[#FAFDFC] dark:border-border dark:text-foreground dark:hover:bg-surface-hover">
-                        <td className="py-2.5 pl-3 text-[11.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">
+                        <td className="px-3 py-3 text-[11.5px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">
                           {position ?? "—"}
                         </td>
-                        <td className="py-2.5 pr-2">
+                        <td className="px-3 py-3">
                           <div className="flex items-center gap-2">
                             <Avatar name={appointment.patientName ?? patient?.name ?? "Patient"} size={30} />
                             <div className="min-w-0">
@@ -359,12 +359,12 @@ export function WaitingQueue() {
                             </div>
                           </div>
                         </td>
-                        <td className="py-2.5 pr-2 whitespace-nowrap">{appointment.time}</td>
-                        <td className={cn("py-2.5 pr-2 whitespace-nowrap font-semibold", waitTone(appointment, now))}>
+                        <td className="px-3 py-3 whitespace-nowrap">{appointment.time}</td>
+                        <td className={cn("px-3 py-3 whitespace-nowrap font-semibold", waitTone(appointment, now))}>
                           {waitLabel(appointment, now)}
                         </td>
-                        <td className="max-w-[190px] truncate py-2.5 pr-2">{appointment.reason}</td>
-                        <td className="py-2.5 pr-2">
+                        <td className="max-w-[190px] truncate px-3 py-3">{appointment.reason}</td>
+                        <td className="px-3 py-3">
                           <div className="flex flex-wrap items-center gap-1">
                             <DoctorStatusBadge status={appointment.status} />
                             {calledId === appointment.id ? (
@@ -374,7 +374,7 @@ export function WaitingQueue() {
                             ) : null}
                           </div>
                         </td>
-                        <td className="py-2.5 pr-3">
+                        <td className="px-3 py-3">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"

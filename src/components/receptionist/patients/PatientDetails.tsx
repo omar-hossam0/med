@@ -228,12 +228,12 @@ function AppointmentHistory({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-left">
             <thead>
-              <tr className="bg-[#F0FBF8] text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted">
-                <th className="px-3 py-2 font-semibold">Date & Time</th>
-                <th className="px-3 py-2 font-semibold">Doctor</th>
-                <th className="px-3 py-2 font-semibold">Visit Type</th>
-                <th className="px-3 py-2 font-semibold">Status</th>
-                <th className="px-3 py-2 font-semibold">Actions</th>
+              <tr className="text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted">
+                <th className="whitespace-nowrap rounded-tl-2xl bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted">Date &amp; Time</th>
+                <th className="whitespace-nowrap bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted">Doctor</th>
+                <th className="whitespace-nowrap bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted">Visit Type</th>
+                <th className="whitespace-nowrap bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted">Status</th>
+                <th className="whitespace-nowrap rounded-tr-2xl bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -242,17 +242,17 @@ function AppointmentHistory({
                   key={a.id}
                   className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 hover:bg-[#FAFEFD] dark:border-border dark:hover:bg-surface-hover"
                 >
-                  <td className="whitespace-nowrap px-3 py-2 text-[#0F2D4A] dark:text-foreground">
+                  <td className="whitespace-nowrap px-4 py-3 text-[#0F2D4A] dark:text-foreground">
                     {formatDate(a.date)} · {a.start}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
+                  <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">
                     {doctorOf(a.doctorId)?.name ?? "Unassigned"}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.visitType}</td>
-                  <td className="px-3 py-2">
+                  <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{a.visitType}</td>
+                  <td className="px-4 py-3">
                     <StatusPill status={a.status as AppointmentStatus} />
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-3">
                     <button
                       type="button"
                       onClick={() => router.push(`/receptionist/appointments/${a.id}`)}

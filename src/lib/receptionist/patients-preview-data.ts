@@ -65,19 +65,19 @@ export const AVATAR_TONE: Record<AvatarTone, { bg: string; fg: string }> = {
 
 export const PATIENT_STATUS_TONE: Record<PatientStatus, { bg: string; fg: string; dot: string }> = {
   Active: {
-    bg: "bg-[#DCFCE7] dark:bg-[#DCEEE7]",
-    fg: "text-[#166534] dark:text-[#24493F]",
-    dot: "bg-[#166534] dark:bg-[#24493F]",
+    bg: "bg-[#DCFCE7] dark:bg-[#9FE3B8]/15",
+    fg: "text-[#166534] dark:text-[#9FE3B8]",
+    dot: "bg-[#166534] dark:bg-[#9FE3B8]",
   },
   Inactive: {
-    bg: "bg-[#E2E8F0] dark:bg-[#CBD5E1]",
-    fg: "text-[#475569] dark:text-[#334155]",
-    dot: "bg-[#475569] dark:bg-[#334155]",
+    bg: "bg-[#E2E8F0] dark:bg-[#64748B]/25",
+    fg: "text-[#475569] dark:text-[#CBD5E1]",
+    dot: "bg-[#475569] dark:bg-[#CBD5E1]",
   },
   "Pending Activation": {
-    bg: "bg-[#FEF3C7] dark:bg-[#FDE68A]",
-    fg: "text-[#92400E] dark:text-[#78350F]",
-    dot: "bg-[#92400E] dark:bg-[#78350F]",
+    bg: "bg-[#FEF3C7] dark:bg-[#F59E0B]/20",
+    fg: "text-[#92400E] dark:text-[#FCD34D]",
+    dot: "bg-[#92400E] dark:bg-[#FCD34D]",
   },
 };
 

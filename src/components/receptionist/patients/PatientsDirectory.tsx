@@ -158,13 +158,13 @@ export function PatientsDirectory({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
-              <tr className="bg-[#F0FBF8] text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted">
-                <th className={cn("px-4 py-2.5 font-semibold", COLUMN_WIDTHS.id)}>Patient ID</th>
-                <th className={cn("px-4 py-2.5 font-semibold", COLUMN_WIDTHS.name)}>Patient Name</th>
-                <th className={cn("px-4 py-2.5 font-semibold", COLUMN_WIDTHS.phone)}>Phone</th>
-                <th className={cn("px-4 py-2.5 font-semibold", COLUMN_WIDTHS.dob)}>Date of Birth</th>
-                <th className={cn("px-4 py-2.5 font-semibold", COLUMN_WIDTHS.status)}>Status</th>
-                <th className={cn("px-4 py-2.5 font-semibold", COLUMN_WIDTHS.actions)}>Actions</th>
+              <tr className="text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted">
+                <th className={cn("whitespace-nowrap rounded-tl-2xl bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted", COLUMN_WIDTHS.id)}>Patient ID</th>
+                <th className={cn("whitespace-nowrap bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted", COLUMN_WIDTHS.name)}>Patient Name</th>
+                <th className={cn("whitespace-nowrap bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted", COLUMN_WIDTHS.phone)}>Phone</th>
+                <th className={cn("whitespace-nowrap bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted", COLUMN_WIDTHS.dob)}>Date of Birth</th>
+                <th className={cn("whitespace-nowrap bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted", COLUMN_WIDTHS.status)}>Status</th>
+                <th className={cn("whitespace-nowrap rounded-tr-2xl bg-[#F0FBF8] px-4 py-3 font-semibold dark:bg-surface-muted", COLUMN_WIDTHS.actions)}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -173,22 +173,22 @@ export function PatientsDirectory({
                   key={patient.id}
                   className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 hover:bg-[#FAFEFD] dark:border-border dark:hover:bg-surface-hover"
                 >
-                  <td className="px-4 py-3.5 font-medium text-[#0F2D4A] dark:text-foreground">{patient.patientId}</td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3 font-medium text-[#0F2D4A] dark:text-foreground">{patient.patientId}</td>
+                  <td className="px-4 py-3">
                     <span className="flex items-center gap-2">
                       <PatientAvatar name={patient.name} tone={patient.avatarTone} size={32} />
                       <span className="truncate font-medium text-[#0F2D4A] dark:text-foreground">{patient.name}</span>
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-[#5B6B7C] dark:text-foreground-secondary">{patient.phone}</td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-[#5B6B7C] dark:text-foreground-secondary">
+                  <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{patient.phone}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">
                     {formatDate(patient.dateOfBirth)}
                     <span className="ml-1 text-[10px] text-[#8A99A8] dark:text-foreground-muted">({calculateAge(patient.dateOfBirth)} yrs)</span>
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3">
                     <PatientStatusBadge status={patient.status} />
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"

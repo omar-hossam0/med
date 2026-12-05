@@ -711,21 +711,21 @@ function LabsTab({
             <table className="w-full min-w-[520px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#EDF3F3] dark:border-border text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#5B6B7C] dark:text-foreground-secondary">
-                  <th className="py-2 pr-2 font-semibold">Test</th>
-                  <th className="py-2 pr-2 font-semibold">Date</th>
-                  <th className="py-2 pr-2 font-semibold">Result</th>
-                  <th className="py-2 pr-2 font-semibold">Reference</th>
-                  <th className="py-2 text-right font-semibold">Status</th>
+                  <th className="px-3 py-2.5 font-semibold">Test</th>
+                  <th className="px-3 py-2.5 font-semibold">Date</th>
+                  <th className="px-3 py-2.5 font-semibold">Result</th>
+                  <th className="px-3 py-2.5 font-semibold">Reference</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleLabs.map((lab) => (
                   <tr key={lab.id} className="border-b border-[#F5F9F9] dark:border-border text-[12.5px] text-[#33475B] dark:text-foreground">
-                    <td className="py-2.5 pr-2 font-medium text-[#0F2D4A] dark:text-foreground">{lab.name}</td>
-                    <td className="py-2.5 pr-2">{formatPortalDate(lab.date)}</td>
-                    <td className="py-2.5 pr-2">{lab.value ?? "—"}</td>
-                    <td className="py-2.5 pr-2 text-[#8A9AAA] dark:text-foreground-muted">{lab.reference ?? "—"}</td>
-                    <td className="py-2.5 text-right">
+                    <td className="px-3 py-2.5 font-medium text-[#0F2D4A] dark:text-foreground">{lab.name}</td>
+                    <td className="px-3 py-2.5">{formatPortalDate(lab.date)}</td>
+                    <td className="px-3 py-2.5">{lab.value ?? "—"}</td>
+                    <td className="px-3 py-2.5 text-[#8A9AAA] dark:text-foreground-muted">{lab.reference ?? "—"}</td>
+                    <td className="px-3 py-2.5 text-right">
                       <span className={cn("rounded-full px-2 py-[2px] text-[10px] font-semibold", LAB_TONE[lab.status])}>
                         {lab.status}
                       </span>

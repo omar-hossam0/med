@@ -311,11 +311,11 @@ export function UsersManagement() {
                   />
                 </th>
                 {["#", "User", "Role", "Email", "Phone", "Status", "Joined Date"].map((h) => (
-                  <th key={h} className="px-2 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted">
+                  <th key={h} className="px-3 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-[#9AA9B8] dark:text-foreground-muted">
                     {h}
                   </th>
                 ))}
-                <th className="w-10 px-2 py-2.5" aria-label="Actions" />
+                <th className="w-10 px-3 py-2.5" aria-label="Actions" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line/70">
@@ -337,28 +337,28 @@ export function UsersManagement() {
                       className="h-3.5 w-3.5 rounded border-line accent-[#0A9189] dark:accent-primary"
                     />
                   </td>
-                  <td className="px-2 py-2.5 text-[#9AA9B8] dark:text-foreground-muted">{start + i + 1}</td>
-                  <td className="px-2 py-2.5">
+                  <td className="px-3 py-2.5 text-[#9AA9B8] dark:text-foreground-muted">{start + i + 1}</td>
+                  <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <Avatar name={u.name} size={26} />
                       <span className="whitespace-nowrap font-medium text-[#0F2D4A] dark:text-foreground">{u.name}</span>
                     </div>
                   </td>
-                  <td className="px-2 py-2.5">
+                  <td className="px-3 py-2.5">
                     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[12px] font-semibold", ROLE_BADGE[u.role])}>
                       {ROLE_LABEL[u.role]}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{u.email}</td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{u.phone || "—"}</td>
-                  <td className="px-2 py-2.5">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{u.email}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{u.phone || "—"}</td>
+                  <td className="px-3 py-2.5">
                     <span className={cn("inline-flex items-center gap-1.5 text-[12.5px] font-medium", STATUS_TEXT[u.status])}>
                       <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[u.status])} />
                       {STATUS_LABEL[u.status]}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{formatJoined(u.joinedAt)}</td>
-                  <td className="px-2 py-2.5 text-right">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-[#5B6B7C] dark:text-foreground-secondary">{formatJoined(u.joinedAt)}</td>
+                  <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={(e) => setMenu({ id: u.id, x: e.clientX, y: e.clientY })}

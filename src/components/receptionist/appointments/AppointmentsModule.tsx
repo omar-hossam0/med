@@ -211,9 +211,14 @@ export function AppointmentsModule({
                 <div className="hidden overflow-x-auto md:block">
                   <table className="w-full min-w-[640px] border-collapse text-left">
                     <thead>
-                      <tr className="bg-[#F0FBF8] text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted">
+                      <tr className="text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted">
                         {["Time", "Patient", "Doctor", "Visit Type", "Status", "Actions"].map((h) => (
-                          <th key={h} className="px-3 py-2 font-semibold">{h}</th>
+                          <th
+                            key={h}
+                            className="whitespace-nowrap bg-[#F0FBF8] px-4 py-3.5 font-semibold first:rounded-tl-2xl last:rounded-tr-2xl dark:bg-surface-muted"
+                          >
+                            {h}
+                          </th>
                         ))}
                       </tr>
                     </thead>
@@ -222,20 +227,20 @@ export function AppointmentsModule({
                         const p = patientOf(a.patientId)!;
                         return (
                           <tr key={a.id} className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 hover:bg-[#FAFEFD] dark:border-border dark:hover:bg-surface-hover">
-                            <td className="whitespace-nowrap px-3 py-2 font-medium text-[#0F2D4A] dark:text-foreground">
+                            <td className="whitespace-nowrap px-4 py-3 font-medium text-[#0F2D4A] dark:text-foreground">
                               {formatTime(a.start)}
                               <span className="ml-1 text-[9.5px] text-[#8A99A8] dark:text-foreground-muted">{formatDate(a.date)}</span>
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-4 py-3">
                               <span className="flex items-center gap-1.5">
                                 <Initials name={p.name} size={24} />
                                 <span className="truncate text-[#0F2D4A] dark:text-foreground">{p.name}</span>
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-[#5B6B7C] dark:text-foreground-secondary">{doctorOf(a.doctorId)?.name}</td>
-                            <td className="whitespace-nowrap px-3 py-2 text-[#5B6B7C] dark:text-foreground-secondary">{a.visitType}</td>
-                            <td className="px-3 py-2"><StatusPill status={a.status} /></td>
-                            <td className="px-3 py-2">
+                            <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{doctorOf(a.doctorId)?.name}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{a.visitType}</td>
+                            <td className="px-4 py-3"><StatusPill status={a.status} /></td>
+                            <td className="px-4 py-3">
                               <span className="flex items-center gap-1">
                                 <button type="button" onClick={() => onOpen(a.id)} aria-label={`View ${p.name}`}
                                   className="grid h-7 w-7 place-items-center rounded-lg text-[#5B6B7C] transition hover:bg-surface-hover dark:text-foreground-secondary">
@@ -560,30 +565,35 @@ function FollowUpsView({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[640px] border-collapse text-left">
             <thead>
-              <tr className="bg-[#F0FBF8] text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted">
+              <tr className="text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted">
                 {["Patient", "Doctor", "Recommended", "Proposal", "Status", "Actions"].map((h) => (
-                  <th key={h} className="px-3 py-2 font-semibold">{h}</th>
+                  <th
+                    key={h}
+                    className="whitespace-nowrap bg-[#F0FBF8] px-4 py-3.5 font-semibold first:rounded-tl-2xl last:rounded-tr-2xl dark:bg-surface-muted"
+                  >
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((f) => (
                 <tr key={f.id} className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 dark:border-border">
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-3">
                     <span className="flex items-center gap-1.5">
                       <Initials name={patientOf(f.patientId)?.name ?? ""} size={24} />
                       <span className="text-[#0F2D4A] dark:text-foreground">{patientOf(f.patientId)?.name}</span>
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-[#5B6B7C] dark:text-foreground-secondary">{doctorOf(f.doctorId)?.name}</td>
-                  <td className="px-3 py-2 text-[#5B6B7C] dark:text-foreground-secondary">{f.interval} · {formatDate(f.dueDate)}</td>
-                  <td className="px-3 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
+                  <td className="px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{doctorOf(f.doctorId)?.name}</td>
+                  <td className="px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{f.interval} · {formatDate(f.dueDate)}</td>
+                  <td className="px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">
                     {f.proposal ? `${formatDate(f.proposal.date)} ${f.proposal.time}` : "—"}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-3">
                     <span className="rounded-full bg-[#F1F5F4] px-2 py-[3px] text-[10px] font-semibold text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">{f.stage}</span>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-3">
                     {f.stage === "Ready to Book" ? (
                       <button type="button" onClick={() => { setBooking(f.id); setDone(false); }} className="text-[11px] font-semibold text-[#0A9189] hover:underline dark:text-[#C9E8B8]">Book</button>
                     ) : (

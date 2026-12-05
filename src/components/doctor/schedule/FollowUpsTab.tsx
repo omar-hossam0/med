@@ -83,12 +83,12 @@ export function FollowUpsTab({ followUps }: { followUps: DoctorFollowUp[] }) {
             <table className="w-full min-w-[720px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#EDF3F3] dark:border-border text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#5B6B7C] dark:text-foreground-secondary">
-                  <th className="py-2 pr-2 font-semibold">Patient</th>
-                  <th className="py-2 pr-2 font-semibold">Reason</th>
-                  <th className="py-2 pr-2 font-semibold">Recommended</th>
-                  <th className="py-2 pr-2 font-semibold">Appointment</th>
-                  <th className="py-2 pr-2 font-semibold">Status</th>
-                  <th className="py-2 text-right font-semibold">Actions</th>
+                  <th className="px-3 py-2.5 font-semibold">Patient</th>
+                  <th className="px-3 py-2.5 font-semibold">Reason</th>
+                  <th className="px-3 py-2.5 font-semibold">Recommended</th>
+                  <th className="px-3 py-2.5 font-semibold">Appointment</th>
+                  <th className="px-3 py-2.5 font-semibold">Status</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -96,7 +96,7 @@ export function FollowUpsTab({ followUps }: { followUps: DoctorFollowUp[] }) {
                   const patient = getPortalPatient(item.patientId);
                   return (
                     <tr key={item.id} className="border-b border-[#F5F9F9] dark:border-border text-[12.5px] text-[#33475B] dark:text-foreground">
-                      <td className="py-2.5 pr-2">
+                      <td className="px-3 py-2.5">
                         <button
                           type="button"
                           onClick={() => router.push(patientTabUrl(item.patientId, "follow-ups"))}
@@ -108,17 +108,17 @@ export function FollowUpsTab({ followUps }: { followUps: DoctorFollowUp[] }) {
                           {patient?.mrn ?? "—"}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-2">{item.reason}</td>
-                      <td className="py-2.5 pr-2">
+                      <td className="px-3 py-2.5">{item.reason}</td>
+                      <td className="px-3 py-2.5">
                         {item.recommendedDate ? formatPortalDate(item.recommendedDate) : `${item.intervalWeeks} weeks`}
                       </td>
-                      <td className="py-2.5 pr-2">{item.appointment ?? "Not selected"}</td>
-                      <td className="py-2.5 pr-2">
+                      <td className="px-3 py-2.5">{item.appointment ?? "Not selected"}</td>
+                      <td className="px-3 py-2.5">
                         <span className={cn("rounded-full px-2 py-[2px] text-[10px] font-semibold", statusTone(item.status))}>
                           {item.status}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-right">
                         <button
                           type="button"
                           onClick={() => setSelected(item)}
