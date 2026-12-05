@@ -67,7 +67,7 @@ export function AdminKpiRow() {
                 <span
                   className={cn(
                     "inline-flex items-center gap-0.5 font-semibold",
-                    kpi.change.direction === "up" ? "text-[#1E9E56] dark:text-[#A7F3D0]" : "text-[#E5484D] dark:text-[#FFC9D1]",
+                    kpi.change.direction === "up" ? "text-[#1E9E56] dark:text-[#9FE3B8]" : "text-[#E5484D] dark:text-[#FFC9D1]",
                   )}
                 >
                   {kpi.change.direction === "up" ? (

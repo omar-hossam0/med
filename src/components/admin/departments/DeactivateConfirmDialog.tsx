@@ -147,7 +147,7 @@ export function DeactivateConfirmDialog({
                 "h-9 rounded-xl px-4 text-[12.5px] font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60",
                 isDeactivating
                   ? "bg-[#EF4444] hover:bg-[#DC2626]"
-                  : "bg-[#0A9189] dark:bg-primary hover:bg-[#087F78] dark:hover:bg-primary-hover",
+                  : "bg-[#0A9189] dark:bg-primary dark:text-primary-foreground hover:bg-[#087F78] dark:hover:bg-primary-hover",
               )}
             >
               {saving

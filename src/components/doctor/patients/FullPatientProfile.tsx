@@ -588,7 +588,7 @@ function VisitsTab({
                 <span className="min-w-0 flex-1 text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground">
                   {visit.title}
                 </span>
-                <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
+                <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                   {visit.status}
                 </span>
               </div>
@@ -689,7 +689,7 @@ function LabsTab({
                 onClick={() => setFilter(key)}
                 className={
                   filter === key
-                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
+                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                     : "rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
                 }
               >
@@ -773,7 +773,7 @@ function MedicationsTab({ record }: { record: PatientRecord }) {
                 {formatPortalDate(medication.started)}
               </span>
             </button>
-            <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
+            <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/20 px-2 py-[2px] text-[10px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
               {medication.status}
             </span>
           </li>
@@ -868,7 +868,7 @@ function ReportsTab({
                 onClick={() => setFilter(key)}
                 className={
                   filter === key
-                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
+                    ? "rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]"
                     : "rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover"
                 }
               >

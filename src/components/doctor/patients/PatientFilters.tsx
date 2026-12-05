@@ -135,7 +135,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className="grid h-4 w-4 place-items-center rounded-full transition hover:bg-[#D3F3EC]"
+        className="grid h-4 w-4 place-items-center rounded-full transition hover:bg-[#D3F3EC] dark:hover:bg-primary/30"
       >
         <X size={10} />
       </button>

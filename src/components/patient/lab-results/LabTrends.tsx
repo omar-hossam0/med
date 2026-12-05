@@ -203,7 +203,7 @@ function TrendPlot({ trend, points }: { trend: LabTrend; points: LabTrend["point
         <path
           d={line}
           fill="none"
-          className="stroke-[#0A9189] dark:stroke-[#10B981]"
+          className="stroke-[#0A9189] dark:stroke-[#C9E8B8]"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"

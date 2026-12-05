@@ -109,7 +109,7 @@ export function AdminHero() {
 
         <path
           d="M430,0 C495,55 500,145 450,200"
-          stroke="#6EE7B7"
+          stroke="#C9E8B8"
           strokeWidth="1.5"
           strokeOpacity="0.32"
           vectorEffect="non-scaling-stroke"
@@ -132,7 +132,7 @@ export function AdminHero() {
           <button
             type="button"
             onClick={() => comingSoon("Analytics")}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-3.5 text-[12px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-3.5 text-[12px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
           >
             <BarChart3 size={12} />
             View Analytics

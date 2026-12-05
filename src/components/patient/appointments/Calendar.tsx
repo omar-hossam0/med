@@ -67,7 +67,7 @@ export function Calendar({
           onClick={() => onMonthChange(addMonths(month, -1))}
           disabled={!canGoBack}
           aria-label="Previous month"
-          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light disabled:cursor-not-allowed disabled:opacity-35"
+          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] dark:hover:bg-surface-hover hover:text-[#0A9189] dark:hover:text-primary-light disabled:cursor-not-allowed disabled:opacity-35"
         >
           <ChevronLeft size={14} />
         </button>
@@ -78,7 +78,7 @@ export function Calendar({
           type="button"
           onClick={() => onMonthChange(addMonths(month, 1))}
           aria-label="Next month"
-          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light"
+          className="grid h-7 w-7 place-items-center rounded-full border border-[#E6EFEE] dark:border-border text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] dark:hover:bg-surface-hover hover:text-[#0A9189] dark:hover:text-primary-light"
         >
           <ChevronRight size={14} />
         </button>
@@ -130,7 +130,7 @@ export function Calendar({
                     ? "cursor-not-allowed text-[#C4D0D6]"
                     : isSelected
                       ? "bg-[#0A9189] dark:bg-primary font-semibold text-white dark:text-primary-foreground shadow-[0_6px_14px_-6px_rgba(10,145,137,0.7)]"
-                      : "text-[#33475B] dark:text-foreground hover:bg-[#EAFBF8] dark:bg-primary/20 hover:text-[#0A9189] dark:hover:text-primary-light",
+                      : "text-[#33475B] dark:text-foreground hover:bg-[#EAFBF8] dark:hover:bg-surface-hover dark:bg-primary/20 hover:text-[#0A9189] dark:hover:text-primary-light",
                   !isSelected && isToday && !disabled && "ring-1 ring-inset ring-[#0A9189]/45",
                 )}
               >

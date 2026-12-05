@@ -176,7 +176,7 @@ export function RegisterPatientWizard(props: Props) {
     >
       {result ? (
         <div className="flex flex-col items-center gap-2 py-2 text-center">
-          <span className="grid h-16 w-16 place-items-center rounded-full bg-[#E7FBF8] text-[#059669] dark:bg-[#DCEEE7] dark:text-[#24493F]">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#059669] dark:bg-primary/20 dark:text-primary-dark">
             <Check size={28} strokeWidth={3} aria-hidden />
           </span>
           <h3 className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground">Patient Registered Successfully!</h3>
@@ -317,7 +317,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 function ReviewSection({ title, rows }: { title: string; rows: [string, string][] }) {
   return (
     <div className="rounded-xl border border-[#EDF4F2] p-3 dark:border-border">
-      <h4 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#6EE7B7]">
+      <h4 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#9FE3B8]">
         <UserRound size={14} aria-hidden />
         {title}
       </h4>

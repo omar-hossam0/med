@@ -384,7 +384,7 @@ export function DoctorsStaffDirectory() {
                 </thead>
                 <tbody className="divide-y divide-line/60">
                   {paged.map((m) => (
-                    <tr key={m.id} className="text-[12.5px] transition hover:bg-[#F8FCFC]">
+                    <tr key={m.id} className="text-[12.5px] transition hover:bg-[#F8FCFC] dark:hover:bg-surface-hover">
                       <td className="py-2.5 pl-2">
                         <div className="flex items-center gap-2.5">
                           {m.photoUrl ? (
@@ -415,7 +415,7 @@ export function DoctorsStaffDirectory() {
                       </td>
                       <td className="py-2.5">
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] dark:bg-[#9FE3B8]" />
                           {m.kind === "doctor"
                             ? VERIFICATION_LABEL[m.verification]
                             : ACCOUNT_STATUS_LABEL[m.accountStatus]}
@@ -425,7 +425,7 @@ export function DoctorsStaffDirectory() {
                         <div className="inline-flex items-center gap-1.5">
                           <Link
                             href={memberDetailHref(m)}
-                            className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
+                            className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] dark:hover:bg-primary/30"
                           >
                             <Eye size={12} />
                             View
@@ -525,8 +525,8 @@ const TONES = {
     fg: "text-[#E09A1B]",
   },
   mint: {
-    bg: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20",
-    fg: "text-[#1E9E56] dark:text-[#A7F3D0]",
+    bg: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15",
+    fg: "text-[#1E9E56] dark:text-[#9FE3B8]",
   },
 } as const;
 

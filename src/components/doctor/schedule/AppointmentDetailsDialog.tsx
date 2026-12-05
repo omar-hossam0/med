@@ -131,7 +131,7 @@ export function AppointmentDetailsDialog({
               />
 
               {confirmCancel ? (
-                <div className="rounded-xl border border-[#FBD9DD] dark:border-[#FB7185]/35 bg-[#FFF7F8] p-2.5">
+                <div className="rounded-xl border border-[#FBD9DD] dark:border-[#FB7185]/35 bg-[#FFF7F8] dark:bg-[#E5484D]/15 p-2.5">
                   <p className="text-[12.5px] font-medium text-[#8C2F35] dark:text-[#FFC9D1]">
                     Cancel this appointment?
                   </p>
@@ -156,7 +156,7 @@ export function AppointmentDetailsDialog({
                 <button
                   type="button"
                   onClick={() => setConfirmCancel(true)}
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#F3C7CC] hover:bg-[#FFF7F8] hover:text-[#C0353B] dark:text-[#FFC9D1]"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#F3C7CC] hover:bg-[#FFF7F8] dark:hover:bg-[#E5484D]/25 hover:text-[#C0353B] dark:text-[#FFC9D1]"
                 >
                   <X size={15} aria-hidden />
                   Cancel Appointment

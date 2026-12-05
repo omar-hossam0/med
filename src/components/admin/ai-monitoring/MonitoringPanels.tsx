@@ -30,7 +30,7 @@ import {
 import { Panel, PanelNote, RangeSelect } from "./ui";
 
 const SERVICE_STYLES: Record<ServiceState, string> = {
-  operational: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  operational: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]",
   degraded: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   unavailable: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
   unknown: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
@@ -63,7 +63,7 @@ function HealthRow({
       <span
         className={cn(
           "shrink-0 text-right text-[12px] font-semibold",
-          tone === "green" && "text-[#1E9E56] dark:text-[#A7F3D0]",
+          tone === "green" && "text-[#1E9E56] dark:text-[#9FE3B8]",
           tone === "red" && "text-[#E5484D] dark:text-[#FFC9D1]",
           (!tone || tone === "normal") && "text-[#0F2D4A] dark:text-foreground",
         )}
@@ -155,7 +155,7 @@ const ACTIVITY_ICONS: Record<ActivityType, LucideIcon> = {
 
 const ACTIVITY_TONES: Record<ActivityType, string> = {
   generated: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
-  approved: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  approved: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]",
   failed: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
   retry: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
   health: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]",

@@ -172,23 +172,23 @@
   --border-strong-rgb: 92 138 120;
 
   /* Solid action green: white labels clear AA (5.3:1) on this value. */
-  --primary: #0b7a5b;
-  --primary-rgb: 11 122 91;
-  --primary-hover: #096b4f;
-  --primary-hover-rgb: 9 107 79;
+  --primary: #3e7d5c;
+  --primary-rgb: 62 125 92;
+  --primary-hover: #2f6b4f;
+  --primary-hover-rgb: 47 107 79;
   /* Light emerald tints for icons/labels that sit on tinted surfaces. */
-  --primary-dark: #34d399;
-  --primary-dark-rgb: 52 211 153;
-  --primary-light: #6ee7b7;
-  --primary-light-rgb: 110 231 183;
-  --primary-foreground: #ffffff;
-  --primary-foreground-rgb: 255 255 255;
-  --primary-50: #163c31;
-  --primary-50-rgb: 22 60 49;
-  --primary-100: #1c4c3e;
-  --primary-100-rgb: 28 76 62;
-  --primary-200: #256452;
-  --primary-200-rgb: 37 100 82;
+  --primary-dark: #c9e8b8;
+  --primary-dark-rgb: 201 232 184;
+  --primary-light: #ddf2cf;
+  --primary-light-rgb: 221 242 207;
+  --primary-foreground: #f4fff0;
+  --primary-foreground-rgb: 244 255 240;
+  --primary-50: #1b3a2a;
+  --primary-50-rgb: 27 58 42;
+  --primary-100: #234a35;
+  --primary-100-rgb: 35 74 53;
+  --primary-200: #2c5a41;
+  --primary-200-rgb: 44 90 65;
 
   --input-background: #19372e;
   --input-background-rgb: 25 55 46;
@@ -197,12 +197,12 @@
   --input-placeholder: #a9c4b8;
   --input-placeholder-rgb: 169 196 184;
 
-  --focus-ring: #6ee7b7;
-  --focus-ring-rgb: 110 231 183;
-  --focus-ring-soft: rgba(110, 231, 183, 0.24);
-  --focus-border: #6ee7b7;
+  --focus-ring: #c9e8b8;
+  --focus-ring-rgb: 201 232 184;
+  --focus-ring-soft: rgba(201, 232, 184, 0.24);
+  --focus-border: #c9e8b8;
 
-  --success: #10b981;
+  --success: #9fe3b8;
   --warning: #f59e0b;
   --danger: #f43f5e;
   --info: #3b82f6;
@@ -213,10 +213,10 @@
      surface it can sit on. */
   --text-link: #b9dfff;
   --text-on-accent: #ffffff;
-  --accent-brand-fg: #6ee7b7;
+  --accent-brand-fg: #c9e8b8;
 
   /* Semantic foregrounds — used ONLY where they carry meaning. */
-  --accent-success: #6ee7b7;
+  --accent-success: #9fe3b8;
   --accent-info: #93c5fd;
   --accent-warning: #fcd34d;
   --accent-danger: #fda4af;
@@ -227,7 +227,7 @@
   --menu-bg: #24493f;
   --menu-border: #3f6b5c;
   --menu-hover: #2f5a4c;
-  --menu-selected: #315f4f;
+  --menu-selected: #315f4a;
   --menu-shadow: 0 22px 54px -20px rgba(3, 14, 11, 0.78),
     0 2px 8px -2px rgba(3, 14, 11, 0.5);
   --menu-danger-fg: #ffb3bd;
@@ -239,15 +239,15 @@
   --shadow-card: 0 10px 34px -16px rgba(4, 18, 14, 0.52);
   --shadow-card-hover: 0 18px 48px -18px rgba(4, 18, 14, 0.62);
   --shadow-pop: 0 24px 64px -24px rgba(4, 18, 14, 0.7);
-  --shadow-inset-cyan: inset 0 0 0 1px rgba(110, 231, 183, 0.12);
-  --shadow-teal-glow: 0 14px 30px -12px rgba(16, 185, 129, 0.24);
+  --shadow-inset-cyan: inset 0 0 0 1px rgba(201, 232, 184, 0.12);
+  --shadow-teal-glow: 0 14px 30px -12px rgba(201, 232, 184, 0.24);
 
   --hero-fade-bg:
-    radial-gradient(ellipse at 85% 15%, rgba(16, 185, 129, 0.16) 0%, transparent 50%),
+    radial-gradient(ellipse at 85% 15%, rgba(201, 232, 184, 0.14) 0%, transparent 50%),
     linear-gradient(135deg, #10241f 0%, #142e28 45%, #25483e 100%);
   --card-soft-bg: linear-gradient(180deg, #1f4238 0%, #19372e 100%);
-  --teal-grad-bg: linear-gradient(135deg, #096b4f 0%, #0b7a5b 55%, #0c8361 100%);
-  --dot-grid-bg: radial-gradient(rgba(110, 231, 183, 0.16) 1px, transparent 1px);
+  --teal-grad-bg: linear-gradient(135deg, #14532d 0%, #166534 55%, #15803d 100%);
+  --dot-grid-bg: radial-gradient(rgba(201, 232, 184, 0.16) 1px, transparent 1px);
 }
 
 * {
@@ -384,7 +384,7 @@ body {
   }
 
   [data-theme="dark"] .teal-grad-text {
-    background: linear-gradient(135deg, #20d4c4 0%, #5eead4 100%);
+    background: linear-gradient(135deg, #c9e8b8 0%, #ddf2cf 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -451,6 +451,69 @@ body {
         transparent 50%
       ),
       linear-gradient(115deg, #10241f 0%, #142e28 55%, #25483e 100%);
+  }
+
+  /* Reception hero: fade the photograph into the mint field instead of
+     ending on a hard vertical edge. */
+  .reception-hero-photo {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 8%,
+      rgba(0, 0, 0, 0.9) 22%,
+      #000 34%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 8%,
+      rgba(0, 0, 0, 0.9) 22%,
+      #000 34%
+    );
+  }
+
+  /* Full-bleed hero wash: keeps copy readable while the photograph stays
+     edge-to-edge. No vertical crop line. */
+  .doctor-hero-overlay {
+    background: linear-gradient(
+      90deg,
+      #fbfffe 0%,
+      rgba(251, 255, 254, 0.98) 26%,
+      rgba(251, 255, 254, 0.9) 42%,
+      rgba(251, 255, 254, 0.55) 58%,
+      rgba(251, 255, 254, 0.12) 74%,
+      transparent 88%
+    );
+  }
+
+  [data-theme="dark"] .doctor-hero-overlay {
+    background: linear-gradient(
+      90deg,
+      #10241f 0%,
+      rgba(16, 36, 31, 0.98) 26%,
+      rgba(16, 36, 31, 0.92) 42%,
+      rgba(16, 36, 31, 0.62) 58%,
+      rgba(16, 36, 31, 0.18) 74%,
+      transparent 88%
+    );
+  }
+
+  .doctor-hero-top-fade {
+    background: linear-gradient(
+      to bottom,
+      #fbfffe 0%,
+      rgba(251, 255, 254, 0.72) 42%,
+      rgba(251, 255, 254, 0) 100%
+    );
+  }
+
+  [data-theme="dark"] .doctor-hero-top-fade {
+    background: linear-gradient(
+      to bottom,
+      #10241f 0%,
+      rgba(16, 36, 31, 0.72) 42%,
+      rgba(16, 36, 31, 0) 100%
+    );
   }
 
   /* Consultation scene dissolves into the dark content area with a single
@@ -1647,7 +1710,8 @@ html.intro-lock {
 }
 
 [data-theme="dark"] .wf-slot--teal {
-  --tone: #2dd4bf;
+  --tone: #c9e8b8;
+  --tone-soft: rgba(201, 232, 184, 0.18);
 }
 
 [data-theme="dark"] .wf-slot--violet {
@@ -1655,7 +1719,8 @@ html.intro-lock {
 }
 
 [data-theme="dark"] .wf-slot--emerald {
-  --tone: #34d399;
+  --tone: #9fe3b8;
+  --tone-soft: rgba(159, 227, 184, 0.16);
 }
 
 /* The animated half: only translateZ and colour, so the fan never distorts. */

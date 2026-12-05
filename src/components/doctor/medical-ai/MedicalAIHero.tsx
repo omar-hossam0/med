@@ -21,7 +21,7 @@ export function MedicalAIHero() {
       />
 
       <div className="relative flex items-start gap-4">
-        <span className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-[22px] bg-[linear-gradient(145deg,#087F78_0%,#0C6F6C_100%)] text-white shadow-[0_18px_30px_-16px_rgba(10,145,137,0.75)] dark:bg-[linear-gradient(145deg,#009B8F_0%,#006B66_100%)] sm:h-[76px] sm:w-[76px]">
+        <span className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-[22px] bg-[linear-gradient(145deg,#087F78_0%,#0C6F6C_100%)] text-white shadow-[0_18px_30px_-16px_rgba(10,145,137,0.75)] dark:bg-[linear-gradient(145deg,#2F6B4F_0%,#1F4D3A_100%)] sm:h-[76px] sm:w-[76px]">
           <Brain size={34} strokeWidth={1.7} aria-hidden />
         </span>
 

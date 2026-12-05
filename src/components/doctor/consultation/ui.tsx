@@ -173,7 +173,7 @@ export type Tone = "teal" | "green" | "amber" | "red" | "blue" | "purple" | "gra
 
 const TONES: Record<Tone, string> = {
   teal: "bg-[#EAFBF7] text-[#0A9189] dark:bg-primary/20 dark:text-[#F4F8F5]",
-  green: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-[#10B981]/20 dark:text-[#A7F3D0]",
+  green: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]",
   amber: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
   red: "bg-[#FDEEF1] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1] dark:bg-danger/20 dark:text-[#FFC9D1]",
   blue: "bg-[#EAF1FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-info/20 dark:text-[#CFFAFE]",

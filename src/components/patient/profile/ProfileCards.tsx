@@ -456,7 +456,7 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          className="stroke-[#0A9189] transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none dark:stroke-[#6EE7B7]"
+          className="stroke-[#0A9189] transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none dark:stroke-[#C9E8B8]"
         />
       </svg>
       <span className="absolute inset-0 grid place-items-center text-[15px] font-bold text-[#0F2D4A] dark:text-foreground">
@@ -534,7 +534,7 @@ function SummaryRow({
           className={cn(
             "rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
             badge.tone === "active"
-              ? "bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#A7F3D0]"
+              ? "bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#9FE3B8]"
               : "bg-[#F1F5F9] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary",
           )}
         >

@@ -60,11 +60,11 @@ export function DoctorCard({
 
 const STATUS_TONE: Record<DoctorAppointmentStatus, string> = {
   Upcoming: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted dark:bg-[#64748B]/20 dark:text-[#B9D1D2]",
-  Waiting: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#C77A0A]/20 dark:text-[#FCD34D]",
+  Waiting: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#8A5A06] dark:text-[#FCD34D] dark:bg-[#C77A0A]/20 dark:text-[#FCD34D]",
   Arrived: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#7C4DD6] dark:text-[#DDD6FE] dark:bg-[#7C4DD6]/20 dark:text-[#DDD6FE]",
-  "In Progress": "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-[#3B6EF6]/20 dark:text-[#CFFAFE]",
-  Completed: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-primary dark:bg-primary/20 dark:text-[#A7F3D0]",
-  Cancelled: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
+  "In Progress": "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#1D4ED8] dark:text-[#BFDBFE] dark:bg-[#3B6EF6]/20 dark:text-[#CFFAFE]",
+  Completed: "bg-[#E7FBF8] dark:bg-primary/20 text-[#087F78] dark:text-[#F4F8F5] dark:bg-primary dark:bg-primary/20 dark:text-[#9FE3B8]",
+  Cancelled: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
 };
 
 export function DoctorStatusBadge({ status }: { status: DoctorAppointmentStatus }) {
@@ -135,19 +135,21 @@ export function DoctorGreeting({
 export function DoctorHero({ onStartConsultation }: { onStartConsultation: () => void }) {
   return (
     <section className="relative isolate mt-4">
-      <div className="doctor-hero-surface relative h-[360px] overflow-hidden rounded-[20px] border border-[#D6EDE8] shadow-[0_18px_44px_-34px_rgba(15,45,74,0.5)] dark:border-border dark:shadow-card md:h-[252px] lg:h-[266px] xl:h-[278px] lg:rounded-[24px]">
-        {/* Consultation scene — the ONLY photograph in the composition.
-            Dissolved into the surface by one controlled horizontal mask so
-            there is no hard vertical edge between image and copy. */}
-        <div className="doctor-hero-scene absolute inset-y-0 left-[38%] right-0 hidden md:block">
+      <div className="doctor-hero-surface relative h-[360px] overflow-hidden rounded-[20px] border border-[#D6EDE8] shadow-[0_18px_44px_-34px_rgba(15,45,74,0.5)] dark:border-border dark:shadow-card md:h-[310px] lg:h-[330px] xl:h-[340px] lg:rounded-[24px]">
+        {/* Full-bleed consultation scene. A single left-to-right wash keeps the
+            copy readable and removes the hard vertical seam that a cropped
+            right-hand panel produced. */}
+        <div className="absolute inset-0 hidden md:block">
           <Image
             src={ASSETS.doctorHeroPlate}
             alt="A patient consulting with a smiling doctor in a bright Medora clinic"
             fill
             priority
-            sizes="(max-width: 1024px) 62vw, 62vw"
-            className="object-fill"
+            sizes="100vw"
+            className="object-cover object-[64%_0%]"
           />
+          <div aria-hidden className="doctor-hero-overlay absolute inset-0" />
+          <div aria-hidden className="doctor-hero-top-fade absolute inset-x-0 top-0 h-14" />
         </div>
 
         {/* Compact scene for small screens — same single photograph, cropped
@@ -169,7 +171,7 @@ export function DoctorHero({ onStartConsultation }: { onStartConsultation: () =>
 
         {/* Copy */}
         <div className="relative z-10 flex h-full flex-col justify-center px-5 pb-[152px] pt-5 sm:px-7 md:max-w-[56%] md:pb-0 md:pt-0 lg:max-w-[54%] lg:px-8 xl:px-10">
-          <p className="text-[13.5px] font-bold uppercase tracking-[0.16em] text-[#0A9189] dark:text-[#22D3CE]">
+          <p className="text-[13.5px] font-bold uppercase tracking-[0.16em] text-[#0A9189] dark:text-[#C9E8B8]">
             Doctor Workspace
           </p>
           <h2 className="mt-2 text-[24px] font-bold leading-[1.1] tracking-[-0.025em] text-[#0F2D4A] dark:text-[#F4FAFA] sm:text-[27px] lg:text-[29px] xl:text-[29px]">
@@ -182,7 +184,7 @@ export function DoctorHero({ onStartConsultation }: { onStartConsultation: () =>
           <button
             type="button"
             onClick={onStartConsultation}
-            className="mt-4 inline-flex h-[44px] w-fit items-center gap-2.5 rounded-full bg-[#007F68] pl-3 pr-5 text-[13.5px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(10,145,137,0.9)] transition hover:bg-[#006B58] dark:bg-primary dark:text-white dark:hover:bg-[#008F76] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189] active:translate-y-px"
+            className="mt-4 inline-flex h-[44px] w-fit items-center gap-2.5 rounded-full bg-[#007F68] pl-3 pr-5 text-[13.5px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(10,145,137,0.9)] transition hover:bg-[#006B58] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189] active:translate-y-px"
           >
             <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20">
               <Play size={11} aria-hidden fill="currentColor" />

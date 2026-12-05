@@ -95,7 +95,7 @@ export const DEPARTMENT_ICON_CONFIGS: Record<DepartmentIconKey, IconStyleConfig>
     label: "Orthopedics",
     bg: "bg-[#E0F2FE] dark:bg-[#0EA5E9]/15",
     color: "#0284C7",
-    darkColor: "#67E8F9",
+    darkColor: "#9FE3B8",
   },
   venus: {
     label: "Gynecology",
@@ -137,7 +137,7 @@ export const DEPARTMENT_ICON_CONFIGS: Record<DepartmentIconKey, IconStyleConfig>
     label: "Radiology",
     bg: "bg-[#E0F2FE] dark:bg-[#0EA5E9]/15",
     color: "#0284C7",
-    darkColor: "#67E8F9",
+    darkColor: "#9FE3B8",
   },
   ribbon: {
     label: "Oncology",
@@ -155,7 +155,7 @@ export const DEPARTMENT_ICON_CONFIGS: Record<DepartmentIconKey, IconStyleConfig>
     label: "Pharmacy",
     bg: "bg-[#ECFDF5] dark:bg-[#059669]/15",
     color: "#059669",
-    darkColor: "#6EE7B7",
+    darkColor: "#C9E8B8",
   },
   microscope: {
     label: "Laboratory",
@@ -176,9 +176,9 @@ export const DEPARTMENT_ICON_CONFIGS: Record<DepartmentIconKey, IconStyleConfig>
   },
   shield: {
     label: "Preventive Medicine",
-    bg: "bg-[#ECFEFF] dark:bg-[#0891B2]/15",
-    color: "#0891B2",
-    darkColor: "#67E8F9",
+    bg: "bg-[#ECFEFF] dark:bg-[#15803D]/15",
+    color: "#15803D",
+    darkColor: "#9FE3B8",
   },
 };
 

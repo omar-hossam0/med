@@ -113,7 +113,7 @@ export function PrivacySecurityCard({ className }: { className?: string }) {
                 className={cn(
                   "rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
                   status?.emailVerified
-                    ? "bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#A7F3D0]"
+                    ? "bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#9FE3B8]"
                     : "bg-[#FFF6E5] text-[#C77A0A] dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]",
                 )}
               >
@@ -187,7 +187,7 @@ export function PrivacySecurityCard({ className }: { className?: string }) {
         <div
           role="status"
           aria-live="polite"
-          className="mt-3 flex items-start gap-2 rounded-xl border border-[#CFE9E5] bg-[#F3FDFB] px-3 py-2 text-[11.5px] text-[#0A6F69] dark:border-primary/40 dark:bg-primary/10 dark:text-[#A7F3D0]"
+          className="mt-3 flex items-start gap-2 rounded-xl border border-[#CFE9E5] bg-[#F3FDFB] px-3 py-2 text-[11.5px] text-[#0A6F69] dark:border-primary/40 dark:bg-primary/10 dark:text-[#9FE3B8]"
         >
           <Check size={13} aria-hidden className="mt-[1px] shrink-0" />
           {toast}
@@ -542,7 +542,7 @@ function SessionsDialog({
                 <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
                   {session.current ? "This device" : "Other device"}
                   {session.current && (
-                    <span className="rounded-full bg-[#E7FBF8] px-1.5 py-[1px] text-[10px] font-semibold text-[#0A9189] dark:bg-primary/20 dark:text-[#A7F3D0]">
+                    <span className="rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-1.5 py-[1px] text-[10px] font-semibold text-[#0A9189] dark:bg-primary/20 dark:text-[#9FE3B8]">
                       Current
                     </span>
                   )}

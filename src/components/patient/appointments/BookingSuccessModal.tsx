@@ -163,7 +163,7 @@ export function BookingSuccessModal({
               <button
                 type="button"
                 onClick={onBookAnother}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA] dark:hover:bg-surface-hover"
               >
                 <CalendarPlus size={13} />
                 Book Another Appointment

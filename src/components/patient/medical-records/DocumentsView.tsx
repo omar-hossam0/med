@@ -257,7 +257,7 @@ export function DocumentsView({
                         type="button"
                         onClick={() => setPendingDelete(document)}
                         aria-label={`Delete ${document.name}`}
-                        className="grid h-7 w-7 place-items-center rounded-lg text-[#A83A4C] transition hover:bg-[#FFF1F3] dark:bg-[#E5484D]/20 hover:text-[#E5484D] dark:text-[#FFC9D1]"
+                        className="grid h-7 w-7 place-items-center rounded-lg text-[#A83A4C] transition hover:bg-[#FFF1F3] dark:hover:bg-[#E5484D]/25 dark:bg-[#E5484D]/20 hover:text-[#E5484D] dark:text-[#FFC9D1]"
                       >
                         <Trash2 size={13} aria-hidden />
                       </button>

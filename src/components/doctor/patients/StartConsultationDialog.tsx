@@ -58,7 +58,7 @@ export function StartConsultationDialog({
       {record ? (
         <div className="space-y-3.5">
           <div className="flex flex-col items-center text-center">
-            <span className="grid h-[74px] w-[74px] place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
+            <span className="grid h-[74px] w-[74px] place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
               <span className="grid h-[54px] w-[54px] place-items-center rounded-full border border-[#C9EEE7]">
                 <Stethoscope size={26} aria-hidden />
               </span>
@@ -100,7 +100,7 @@ export function StartConsultationDialog({
               <button
                 type="button"
                 onClick={onOpenSchedule}
-                className="mt-2 rounded-full bg-white dark:bg-surface px-3 py-1.5 text-[12px] font-semibold text-[#A9740A] dark:text-[#FCD34D] transition hover:bg-[#FFFDF8]"
+                className="mt-2 rounded-full bg-white dark:bg-surface px-3 py-1.5 text-[12px] font-semibold text-[#A9740A] dark:text-[#FCD34D] transition hover:bg-[#FFFDF8] dark:hover:bg-[#D98A0B]/25"
               >
                 Open My Schedule
               </button>

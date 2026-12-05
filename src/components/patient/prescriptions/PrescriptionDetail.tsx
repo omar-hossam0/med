@@ -124,7 +124,7 @@ export function PrescriptionDetail({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[12.5px] font-semibold transition",
                 hasFiles
-                  ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                  ? "border-[#0A9189] dark:border-primary bg-white dark:bg-surface text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#E7FBF8] dark:hover:bg-primary/30 dark:bg-primary/20"
                   : "cursor-not-allowed border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#A8B6C4] dark:text-foreground-muted",
               )}
               aria-disabled={!hasFiles}

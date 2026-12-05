@@ -56,17 +56,17 @@ export function Avatar({
 
 /* ---------------- Status badge ---------------- */
 const STATUS_STYLES: Record<string, string> = {
-  Upcoming: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-primary dark:bg-primary/20 dark:text-[#A7F3D0]",
+  Upcoming: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-primary dark:bg-primary/20 dark:text-[#9FE3B8]",
   Completed: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-[#3B6EF6]/20 dark:text-[#CFFAFE]",
   Cancelled: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
   Pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#C77A0A]/20 dark:text-[#FCD34D]",
-  Normal: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0] dark:bg-[#1E9E56]/20 dark:text-[#A7F3D0]",
+  Normal: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]",
   "Slightly High": "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#C77A0A]/20 dark:text-[#FCD34D]",
   High: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
   Abnormal: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1]",
   // Precise appointment lifecycle labels returned by the API.
   "Awaiting confirmation": "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
-  Confirmed: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#A7F3D0]",
+  Confirmed: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#9FE3B8]",
   "Checked in": "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#7C4DD6] dark:text-[#DDD6FE]",
   "In progress": "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
   "Did not attend": "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1]",

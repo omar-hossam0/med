@@ -100,7 +100,7 @@ export function MedoraLogo({
             Medora
           </span>
           <span
-            className="mt-[2px] font-semibold uppercase text-[#20D4C4]"
+            className="mt-[2px] font-semibold uppercase text-[#20D4C4] dark:text-[#C9E8B8]"
             style={{
               fontSize: Math.max(7, Math.round(height * 0.21)),
               letterSpacing: "0.24em",

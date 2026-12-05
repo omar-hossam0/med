@@ -63,7 +63,7 @@ export function UserRolesSection() {
                           className="object-cover"
                         />
                       </div>
-                      <span className="absolute -bottom-2 left-1/2 grid h-8 w-8 -translate-x-1/2 place-items-center rounded-full bg-primary-light text-white shadow-tealGlow dark:bg-primary">
+                      <span className="absolute -bottom-2 left-1/2 grid h-8 w-8 -translate-x-1/2 place-items-center rounded-full bg-primary-light text-white shadow-tealGlow dark:bg-primary dark:text-primary-foreground">
                         <role.Icon size={15} />
                       </span>
                     </div>

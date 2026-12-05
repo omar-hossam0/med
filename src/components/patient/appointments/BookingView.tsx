@@ -287,7 +287,7 @@ export function BookingView({
                   <button
                     type="button"
                     onClick={onChangeDoctor}
-                    className="inline-flex h-7 items-center gap-1 rounded-full border border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E1F9F4]"
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-[#BFE8E2] dark:border-border bg-[#F0FCFA] dark:bg-surface-muted px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E1F9F4] dark:hover:bg-surface-hover"
                   >
                     Change Doctor
                   </button>
@@ -439,7 +439,7 @@ export function BookingView({
                                       active
                                         ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_6px_14px_-8px_rgba(10,145,137,0.9)]"
                                         : slot.available
-                                          ? "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] hover:text-[#0A9189] dark:hover:text-primary-light"
+                                          ? "border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[#33475B] dark:text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F1FBFA] dark:hover:bg-surface-hover hover:text-[#0A9189] dark:hover:text-primary-light"
                                           : "cursor-not-allowed border-[#EEF4F4] dark:border-border bg-[#F8FBFA] dark:bg-surface-muted text-[#C4D0D6] line-through",
                                     )}
                                   >
@@ -817,7 +817,7 @@ function StepIndicator({
                       ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_4px_10px_-4px_rgba(10,145,137,0.8)]"
                       : done
                         ? "bg-[#D7F4EF] text-[#0A9189] dark:text-[#F4F8F5]"
-                        : "bg-[#EDF3F3] text-[#9AA9B8] dark:text-foreground-muted",
+                        : "bg-[#EDF3F3] dark:bg-surface-muted text-[#9AA9B8] dark:text-foreground-muted",
                   )}
                 >
                   {done ? <Check size={12} strokeWidth={3} /> : item.number}

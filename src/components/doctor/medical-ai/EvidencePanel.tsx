@@ -118,7 +118,7 @@ export function EvidencePanel({
                           <span className="text-[11px] font-bold text-[#087F78] dark:text-primary-dark">[{index + 1}]</span>
                           <span className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{SOURCE_LABEL[source.doc_type]}</span>
                           {source.primary ? (
-                            <span className="rounded-full bg-[#E7FBF8] px-1.5 py-[1px] text-[10.5px] font-bold text-[#087F78] dark:bg-primary/25 dark:text-primary-light">
+                            <span className="rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-1.5 py-[1px] text-[10.5px] font-bold text-[#087F78] dark:bg-primary/25 dark:text-primary-light">
                               Primary Source
                             </span>
                           ) : null}

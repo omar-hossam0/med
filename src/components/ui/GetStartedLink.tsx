@@ -36,7 +36,7 @@ export function GetStartedLink({
       href="/signup"
       onClick={onClick}
       className={cn(
-        "group inline-flex items-center justify-center gap-2 rounded-full bg-teal-grad font-semibold tracking-tight text-white shadow-tealGlow transition-all duration-200 hover:-translate-y-px hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "group inline-flex items-center justify-center gap-2 rounded-full bg-teal-grad font-semibold tracking-tight text-white shadow-tealGlow transition-all duration-200 hover:-translate-y-px hover:brightness-110 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover dark:hover:brightness-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         sizeCls,
         fullWidth && "w-full",
         className,

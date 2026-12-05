@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Eye, List, Plus, Search } from "lucide-react";
 import { SelectField } from "@/components/ui/SelectField";
 import { cn } from "@/lib/cn";
@@ -25,9 +25,11 @@ import { RegisterPatientWizard } from "@/components/receptionist/patients/Regist
 import { BookingWizard } from "./BookingWizard";
 import { ActionsMenu, CARD, EmptyState, GhostBtn, Initials, Modal, PrimaryBtn, Segmented, StatusPill } from "./ui";
 
-type Tab = "all" | "today" | "upcoming" | "followups" | "pending";
+type Tab = "all" | "today" | "upcoming" | "followups" | "pending" | "queue";
 type View = "list" | "calendar";
 type Range = "day" | "week" | "month";
+
+const QUEUE_STATUSES: AppointmentStatus[] = ["Checked In", "Waiting", "In Consultation"];
 
 export function AppointmentsModule({
   onOpen,
@@ -50,6 +52,17 @@ export function AppointmentsModule({
   const [registerOpen, setRegisterOpen] = useState(false);
   const [newPatient, setNewPatient] = useState<PreviewPatient | null>(null);
 
+  // Respect the receptionist's saved default view (Settings → Front Desk Defaults).
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("medora_reception_view") === "calendar") {
+        setView("calendar");
+      }
+    } catch {
+      // localStorage can be unavailable in private/embedded contexts.
+    }
+  }, []);
+
   const preselected = useMemo(() => {
     if (newPatient) return newPatient;
     if (!initialPatientId) return null;
@@ -62,6 +75,7 @@ export function AppointmentsModule({
     upcoming: APPOINTMENTS.filter((a) => a.date > TODAY).length,
     followups: FOLLOW_UPS.filter((f) => f.stage === "Ready to Book").length,
     pending: APPOINTMENTS.filter((a) => a.status === "Requested").length,
+    queue: APPOINTMENTS.filter((a) => a.date === TODAY && QUEUE_STATUSES.includes(a.status)).length,
   };
 
   const rows = useMemo(() => {
@@ -69,6 +83,9 @@ export function AppointmentsModule({
     if (tab === "today") list = list.filter((a) => a.date === TODAY);
     if (tab === "upcoming") list = list.filter((a) => a.date > TODAY);
     if (tab === "pending") list = list.filter((a) => a.status === "Requested");
+    if (tab === "queue") {
+      list = list.filter((a) => a.date === TODAY && QUEUE_STATUSES.includes(a.status));
+    }
     if (doctor) list = list.filter((a) => a.doctorId === doctor);
     if (status) list = list.filter((a) => a.status === status);
     if (visitType) list = list.filter((a) => a.visitType === visitType);
@@ -88,6 +105,7 @@ export function AppointmentsModule({
     { id: "upcoming", label: "Upcoming", count: counts.upcoming },
     { id: "followups", label: "Follow-ups", count: counts.followups },
     { id: "pending", label: "Pending Requests", count: counts.pending },
+    { id: "queue", label: "Waiting Queue", count: counts.queue },
   ];
 
   const rowActions = (a: PreviewAppointment) => {
@@ -105,9 +123,13 @@ export function AppointmentsModule({
     <div className="mx-auto w-full max-w-[1440px]">
       <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="text-[19px] font-bold text-[#0F2D4A] dark:text-foreground sm:text-[21px]">Appointments</h1>
+          <h1 className="text-[19px] font-bold text-[#0F2D4A] dark:text-foreground sm:text-[21px]">
+            {tab === "queue" ? "Waiting Queue" : "Appointments"}
+          </h1>
           <p className="mt-0.5 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-            Manage bookings, check-ins, schedules, and follow-ups in one place.
+            {tab === "queue"
+              ? "Today's checked-in patients and ongoing visits. Queue data is currently a preview."
+              : "Manage bookings, check-ins, schedules, and follow-ups in one place."}
           </p>
         </div>
         <PrimaryBtn onClick={() => setWizard(true)}>
@@ -248,7 +270,7 @@ export function AppointmentsModule({
                         </div>
                         <div className="mt-2 flex items-center justify-between">
                           <span className="text-[10.5px] text-[#8A99A8] dark:text-foreground-muted">{a.visitType} · {formatDate(a.date)}</span>
-                          <button type="button" onClick={() => onOpen(a.id)} className="text-[11px] font-medium text-[#0A9189] dark:text-[#5EEAD4]">
+                          <button type="button" onClick={() => onOpen(a.id)} className="text-[11px] font-medium text-[#0A9189] dark:text-[#C9E8B8]">
                             View details
                           </button>
                         </div>
@@ -307,15 +329,15 @@ const toMin = (t: string) => Number(t.split(":")[0]) * 60 + Number(t.split(":")[
 /** Event colour carries the appointment state; the doctor is a text label. */
 const EVENT_SKIN: Record<string, string> = {
   // Light: pastel surfaces with dark ink and a coloured left edge. Dark: stronger pastels with dark ink.
-  Scheduled: "bg-[#A9CBF5] text-[#1E3A8A] border-l-[3px] border-[#2563EB] hover:bg-[#93BCF2] dark:bg-[#BFDBFE] dark:text-[#172554] dark:border-[#60A5FA] dark:hover:bg-[#CFE3FD]",
-  Requested: "bg-[#F6D477] text-[#78350F] border-l-[3px] border-[#B45309] hover:bg-[#F2C95C] dark:bg-[#FDE68A] dark:text-[#713F12] dark:border-[#F59E0B] dark:hover:bg-[#FEEBB0]",
-  "Checked In": "bg-[#9FE5C8] text-[#064E3B] border-l-[3px] border-[#059669] hover:bg-[#85DDB8] dark:bg-[#A7F3D0] dark:text-[#064E3B] dark:border-[#34D399] dark:hover:bg-[#C2FADD]",
-  Waiting: "bg-[#F6D477] text-[#78350F] border-l-[3px] border-[#B45309] hover:bg-[#F2C95C] dark:bg-[#FDE68A] dark:text-[#713F12] dark:border-[#F59E0B] dark:hover:bg-[#FEEBB0]",
-  "In Consultation": "bg-[#A9CBF5] text-[#1E3A8A] border-l-[3px] border-[#2563EB] hover:bg-[#93BCF2] dark:bg-[#BFDBFE] dark:text-[#172554] dark:border-[#60A5FA] dark:hover:bg-[#CFE3FD]",
-  Completed: "bg-[#DCC1F4] text-[#581C87] border-l-[3px] border-[#9333EA] hover:bg-[#D0AEF1] dark:bg-[#E9D5FF] dark:text-[#581C87] dark:border-[#C084FC] dark:hover:bg-[#F1E4FF]",
-  Cancelled: "bg-[#F4B8C4] text-[#881337] border-l-[3px] border-[#E11D48] hover:bg-[#F0A3B3] dark:bg-[#FECDD3] dark:text-[#881337] dark:border-[#FB7185] dark:hover:bg-[#FEDCE1]",
-  "No-show": "bg-[#F4B8C4] text-[#881337] border-l-[3px] border-[#E11D48] dark:bg-[#FECDD3] dark:text-[#881337] dark:border-[#FB7185]",
-  Rescheduled: "bg-[#CBD5E1] text-[#334155] border-l-[3px] border-[#64748B] dark:bg-[#E2E8F0] dark:text-[#334155] dark:border-[#94A3B8]",
+  Scheduled: "bg-[#A9CBF5] text-[#1E3A8A] border-l-[3px] border-[#2563EB] hover:bg-[#93BCF2] dark:bg-[#3B6EF6]/25 dark:text-[#BFDBFE] dark:border-[#60A5FA]/60 dark:hover:bg-[#3B6EF6]/35",
+  Requested: "bg-[#F6D477] text-[#78350F] border-l-[3px] border-[#B45309] hover:bg-[#F2C95C] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D] dark:border-[#F59E0B]/60 dark:hover:bg-[#F59E0B]/30",
+  "Checked In": "bg-[#9FE5C8] text-[#064E3B] border-l-[3px] border-[#059669] hover:bg-[#85DDB8] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8] dark:border-[#9FE3B8]/60 dark:hover:bg-[#9FE3B8]/25",
+  Waiting: "bg-[#F6D477] text-[#78350F] border-l-[3px] border-[#B45309] hover:bg-[#F2C95C] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D] dark:border-[#F59E0B]/60 dark:hover:bg-[#F59E0B]/30",
+  "In Consultation": "bg-[#A9CBF5] text-[#1E3A8A] border-l-[3px] border-[#2563EB] hover:bg-[#93BCF2] dark:bg-[#3B6EF6]/25 dark:text-[#BFDBFE] dark:border-[#60A5FA]/60 dark:hover:bg-[#3B6EF6]/35",
+  Completed: "bg-[#DCC1F4] text-[#581C87] border-l-[3px] border-[#9333EA] hover:bg-[#D0AEF1] dark:bg-[#A855F7]/20 dark:text-[#DDD6FE] dark:border-[#A855F7]/60 dark:hover:bg-[#A855F7]/30",
+  Cancelled: "bg-[#F4B8C4] text-[#881337] border-l-[3px] border-[#E11D48] hover:bg-[#F0A3B3] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1] dark:border-[#FB7185]/60 dark:hover:bg-[#E5484D]/30",
+  "No-show": "bg-[#F4B8C4] text-[#881337] border-l-[3px] border-[#E11D48] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1] dark:border-[#FB7185]/60",
+  Rescheduled: "bg-[#CBD5E1] text-[#334155] border-l-[3px] border-[#64748B] dark:bg-[#64748B]/25 dark:text-[#E2E8F0] dark:border-[#94A3B8]/60",
 };
 
 function CalendarView({ onOpen }: { onOpen: (id: string) => void }) {
@@ -368,7 +390,7 @@ function CalendarView({ onOpen }: { onOpen: (id: string) => void }) {
         <p className="text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{label}</p>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => shift(-1)} aria-label="Previous" className="grid h-7 w-7 place-items-center rounded-lg text-[#5B6B7C] hover:bg-surface-hover dark:text-foreground-secondary"><ChevronLeft size={15} /></button>
-          <button type="button" onClick={() => setAnchor(new Date())} className="rounded-lg px-2 py-1 text-[11px] font-medium text-[#0A9189] hover:bg-[#F0FBF8] dark:text-[#5EEAD4]">Today</button>
+          <button type="button" onClick={() => setAnchor(new Date())} className="rounded-lg px-2 py-1 text-[11px] font-medium text-[#0A9189] hover:bg-[#F0FBF8] dark:hover:bg-surface-hover dark:text-[#C9E8B8]">Today</button>
           <button type="button" onClick={() => shift(1)} aria-label="Next" className="grid h-7 w-7 place-items-center rounded-lg text-[#5B6B7C] hover:bg-surface-hover dark:text-foreground-secondary"><ChevronRight size={15} /></button>
         </div>
       </div>
@@ -384,9 +406,9 @@ function CalendarView({ onOpen }: { onOpen: (id: string) => void }) {
                 const key = iso(d);
                 const isToday = key === TODAY;
                 return (
-                  <div key={key} className={cn("px-1 py-1.5 text-center text-[10.5px]", isToday ? "text-[#0A9189] dark:text-[#5EEAD4]" : "text-[#5B6B7C] dark:text-foreground-secondary")}>
+                  <div key={key} className={cn("px-1 py-1.5 text-center text-[10.5px]", isToday ? "text-[#0A9189] dark:text-[#C9E8B8]" : "text-[#5B6B7C] dark:text-foreground-secondary")}>
                     <span className="block font-semibold">{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
-                    <span className={cn("mt-0.5 inline-grid h-5 w-5 place-items-center rounded-full", isToday && "bg-[#0A9189] text-white dark:bg-[#0F766E] dark:text-white")}>
+                    <span className={cn("mt-0.5 inline-grid h-5 w-5 place-items-center rounded-full", isToday && "bg-[#0A9189] text-white dark:bg-primary dark:text-primary-foreground")}>
                       {d.getDate()}
                     </span>
                   </div>
@@ -483,13 +505,13 @@ function MonthGrid({ anchor, list, onOpen }: { anchor: Date; list: PreviewAppoin
         const outside = d.getMonth() !== first.getMonth();
         return (
           <div key={key} className={cn("min-h-[74px] border-b border-r border-[#F4F8F7] p-1 dark:border-border", outside && "bg-[#FBFDFC] dark:bg-surface-subtle/40")}>
-            <span className={cn("text-[10px]", key === TODAY ? "font-bold text-[#0A9189] dark:text-[#5EEAD4]" : "text-[#8A99A8] dark:text-foreground-muted")}>
+            <span className={cn("text-[10px]", key === TODAY ? "font-bold text-[#0A9189] dark:text-[#C9E8B8]" : "text-[#8A99A8] dark:text-foreground-muted")}>
               {d.getDate()}
             </span>
             <div className="mt-0.5 space-y-0.5">
               {items.slice(0, 2).map((a) => (
                 <button key={a.id} type="button" onClick={() => onOpen(a.id)}
-                  className="block w-full truncate rounded bg-[#E7FBF8] px-1 py-[1px] text-left text-[9px] text-[#0A9189] hover:bg-[#D8F5EC] dark:bg-primary/25 dark:text-[#5EEAD4]">
+                  className="block w-full truncate rounded bg-[#E7FBF8] px-1 py-[1px] text-left text-[9px] text-[#0A9189] hover:bg-[#D8F5EC] dark:hover:bg-primary/30 dark:bg-primary/25 dark:text-[#C9E8B8]">
                   {formatTime(a.start)} {patientOf(a.patientId)?.name.split(" ")[0]}
                 </button>
               ))}
@@ -563,7 +585,7 @@ function FollowUpsView({ onOpen }: { onOpen: (id: string) => void }) {
                   </td>
                   <td className="px-3 py-2">
                     {f.stage === "Ready to Book" ? (
-                      <button type="button" onClick={() => { setBooking(f.id); setDone(false); }} className="text-[11px] font-semibold text-[#0A9189] hover:underline dark:text-[#5EEAD4]">Book</button>
+                      <button type="button" onClick={() => { setBooking(f.id); setDone(false); }} className="text-[11px] font-semibold text-[#0A9189] hover:underline dark:text-[#C9E8B8]">Book</button>
                     ) : (
                       <span className="text-[10.5px] text-[#B9C6C3] dark:text-foreground-muted">—</span>
                     )}
@@ -588,7 +610,7 @@ function FollowUpsView({ onOpen }: { onOpen: (id: string) => void }) {
                 {doctorOf(f.doctorId)?.name} · {f.interval}
               </p>
               {f.stage === "Ready to Book" && (
-                <button type="button" onClick={() => { setBooking(f.id); setDone(false); }} className="mt-1 text-[11px] font-semibold text-[#0A9189] dark:text-[#5EEAD4]">Book follow-up</button>
+                <button type="button" onClick={() => { setBooking(f.id); setDone(false); }} className="mt-1 text-[11px] font-semibold text-[#0A9189] dark:text-[#C9E8B8]">Book follow-up</button>
               )}
             </li>
           ))}
@@ -614,7 +636,7 @@ function FollowUpsView({ onOpen }: { onOpen: (id: string) => void }) {
                 </div>
               ))}
             </dl>
-            {done && <p className="mt-2 rounded-lg bg-[#E7FBF8] px-2.5 py-2 text-[11px] text-[#047857] dark:bg-[#059669]/20 dark:text-[#6EE7B7]">Follow-up booked (preview only).</p>}
+            {done && <p className="mt-2 rounded-lg bg-[#E7FBF8] px-2.5 py-2 text-[11px] text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]">Follow-up booked (preview only).</p>}
             <p className="mt-2 text-[10px] text-[#8A99A8] dark:text-foreground-muted">
               A proposal is not a confirmed appointment — the backend revalidates availability on booking.
             </p>

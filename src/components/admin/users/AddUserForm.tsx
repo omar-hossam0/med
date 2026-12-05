@@ -270,7 +270,7 @@ export function AddUserForm() {
             <Link
               href="/admin/users"
               aria-label="Back to Users"
-              className="grid h-7 w-7 place-items-center rounded-lg text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+              className="grid h-7 w-7 place-items-center rounded-lg text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E6FAF7] dark:hover:bg-primary/30 dark:bg-primary/20"
             >
               <ArrowLeft size={18} />
             </Link>
@@ -678,7 +678,7 @@ export function AddUserForm() {
                 <button
                   type="button"
                   onClick={next}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
                 >
                   Next Step <ArrowRight size={14} />
                 </button>
@@ -686,7 +686,7 @@ export function AddUserForm() {
                 <button
                   type="button"
                   onClick={startCreate}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
                 >
                   <Sparkles size={13} /> Create User
                 </button>
@@ -708,7 +708,7 @@ export function AddUserForm() {
             <ul className="mt-2 space-y-2">
               {rolePerms.map((p) => (
                 <li key={p.id} className="flex items-start gap-2 text-[12px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
-                  <span className="mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]">
+                  <span className="mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]">
                     <Check size={9} strokeWidth={3} />
                   </span>
                   {p.label}
@@ -913,7 +913,7 @@ function TypeCard({
       <span
         className={cn(
           "absolute right-2.5 top-2.5 grid h-4 w-4 place-items-center rounded-full border",
-          active ? "border-[#1E9E56] bg-[#1E9E56] text-white" : "border-line",
+          active ? "border-[#1E9E56] dark:border-primary bg-[#1E9E56] dark:bg-primary text-white dark:text-primary-foreground" : "border-line",
         )}
       >
         {active && <Check size={10} strokeWidth={3} />}

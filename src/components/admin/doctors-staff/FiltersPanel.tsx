@@ -104,7 +104,7 @@ export function FiltersPanel() {
         onClick={clearFilters}
         className={cn(
           "mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-line py-2 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-surface-subtle",
-          activeCount > 0 && "border-[#0A9189] dark:border-primary/40 text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20",
+          activeCount > 0 && "border-[#0A9189] dark:border-primary/40 text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#E6FAF7] dark:hover:bg-primary/30 dark:bg-primary/20",
         )}
       >
         <RotateCcw size={13} />

@@ -33,14 +33,14 @@ import {
 /* ---------------------------------------------------------------- tokens -- */
 
 const TONE: Record<StatTone, { bg: string; fg: string }> = {
-  teal: { bg: "bg-[#E7FBF8] dark:bg-[#0A9189]/25", fg: "text-[#0A9189] dark:text-[#5EEAD4]" },
+  teal: { bg: "bg-[#E7FBF8] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-[#C9E8B8]" },
   blue: { bg: "bg-[#EAF0FE] dark:bg-[#3B6EF6]/25", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   amber: { bg: "bg-[#FEF4E6] dark:bg-[#F59E0B]/20", fg: "text-[#B45309] dark:text-[#FCD34D]" },
   purple: { bg: "bg-[#F4EDFE] dark:bg-[#A855F7]/20", fg: "text-[#7E3FF2] dark:text-[#DDD6FE]" },
 };
 
 const STATUS: Record<AppointmentStatus, string> = {
-  "Checked In": "bg-[#E7FBF8] text-[#047857] dark:bg-[#059669]/20 dark:text-[#6EE7B7]",
+  "Checked In": "bg-[#E7FBF8] text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]",
   Waiting: "bg-[#FEF4E6] text-[#B45309] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
   Scheduled: "bg-[#EAF0FE] text-[#2563EB] dark:bg-[#3B6EF6]/20 dark:text-[#BFDBFE]",
   "In Consultation": "bg-[#EAF0FE] text-[#2563EB] dark:bg-[#3B6EF6]/20 dark:text-[#BFDBFE]",
@@ -68,14 +68,14 @@ export function ReceptionHero() {
       <div className="relative h-[300px] sm:h-[268px] lg:h-[288px]">
         {/* Photograph: flush to the top, right and bottom edges — no inner card,
             no frame, exactly as in the approved reference. */}
-        <div className="absolute inset-y-0 right-0 w-full sm:w-[46%]">
+        <div className="reception-hero-photo absolute inset-y-0 right-0 w-full sm:w-[46%]">
           <Image
             src="/images/dashboard/reception-photo-v3.png"
             alt="Medora receptionist at the front desk"
             fill
             priority
             sizes="(max-width: 640px) 100vw, 46vw"
-            className="object-cover object-[72%_28%]"
+            className="object-cover object-[72%_10%]"
           />
         </div>
 
@@ -120,7 +120,7 @@ export function ReceptionHero() {
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <Link
               href="/receptionist/appointments"
-              className="group inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#0A9189] pl-3.5 pr-2 text-[12px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(10,145,137,0.9)] transition hover:bg-[#088077] dark:bg-[#087F79] dark:text-white dark:hover:bg-[#076D68]"
+              className="group inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#0A9189] pl-3.5 pr-2 text-[12px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(10,145,137,0.9)] transition hover:bg-[#088077] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
             >
               <CalendarDays size={15} aria-hidden />
               Manage Appointments
@@ -169,13 +169,13 @@ export function StatRow() {
               <p className="text-[20px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
                 {stat.value}
               </p>
-              <p className="mt-1 truncate text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+              <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
                 {stat.label}
               </p>
             </div>
             <button
               type="button"
-              className="hidden shrink-0 items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#5EEAD4] sm:inline-flex"
+              className="hidden shrink-0 items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8] sm:inline-flex"
             >
               View All
               <ChevronRight size={12} aria-hidden />
@@ -208,7 +208,7 @@ export function AppointmentsCard() {
         <button
           type="button"
           onClick={() => comingSoon("View Schedule")}
-          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#5EEAD4]"
+          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8]"
         >
           View Schedule
           <ChevronRight size={12} aria-hidden />
@@ -237,7 +237,7 @@ export function AppointmentsCard() {
                 </td>
                 <td className="px-2 py-2">
                   <span className="flex items-center gap-1.5">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#E7FBF8] text-[9.5px] font-bold text-[#0A9189] dark:bg-primary/25 dark:text-[#5EEAD4]">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[9.5px] font-bold text-[#0A9189] dark:bg-primary/25 dark:text-[#C9E8B8]">
                       {initials(row.patient)}
                     </span>
                     <span className="truncate text-[#0F2D4A] dark:text-foreground">{row.patient}</span>
@@ -276,20 +276,17 @@ const QUEUE_ICON: Record<string, LucideIcon> = {
 };
 
 export function WaitingQueueCard() {
-  const comingSoon = useComingSoon();
-
   return (
     <section className={`${CARD} flex flex-col p-3.5`}>
       <header className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Waiting Queue</h2>
-        <button
-          type="button"
-          onClick={() => comingSoon("View Queue")}
-          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#5EEAD4]"
+        <Link
+          href="/receptionist/waiting-queue"
+          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8]"
         >
           View Queue
           <ChevronRight size={12} aria-hidden />
-        </button>
+        </Link>
       </header>
 
       <ul className="flex flex-1 flex-col gap-1.5">
@@ -321,7 +318,7 @@ export function WaitingQueueCard() {
 /* -------------------------------------------------------------- activity -- */
 
 const ACTIVITY_TONE: Record<string, { bg: string; fg: string; dot: string }> = {
-  checkin: { bg: "bg-[#E7FBF8] dark:bg-[#0A9189]/25", fg: "text-[#0A9189] dark:text-[#5EEAD4]", dot: "bg-[#0A9189] dark:bg-[#5EEAD4]" },
+  checkin: { bg: "bg-[#E7FBF8] dark:bg-primary/20", fg: "text-[#0A9189] dark:text-[#C9E8B8]", dot: "bg-[#0A9189] dark:bg-[#C9E8B8]" },
   booking: { bg: "bg-[#EAF0FE] dark:bg-[#3B6EF6]/25", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]", dot: "bg-[#3B6EF6] dark:bg-[#BFDBFE]" },
   queue: { bg: "bg-[#FEF4E6] dark:bg-[#F59E0B]/20", fg: "text-[#B45309] dark:text-[#FCD34D]", dot: "bg-[#F59E0B] dark:bg-[#FCD34D]" },
   completed: { bg: "bg-[#F4EDFE] dark:bg-[#A855F7]/20", fg: "text-[#7E3FF2] dark:text-[#DDD6FE]", dot: "bg-[#A855F7] dark:bg-[#DDD6FE]" },
@@ -344,7 +341,7 @@ export function ActivityCard() {
         <button
           type="button"
           onClick={() => comingSoon("See All")}
-          className="text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#5EEAD4]"
+          className="text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8]"
         >
           See All
         </button>
@@ -393,7 +390,7 @@ export function DoctorsAvailabilityCard() {
         <button
           type="button"
           onClick={() => comingSoon("View All Doctors")}
-          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#5EEAD4]"
+          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8]"
         >
           View All Doctors
           <ChevronRight size={12} aria-hidden />
@@ -408,7 +405,7 @@ export function DoctorsAvailabilityCard() {
               key={doctor.id}
               className="flex items-center gap-2.5 rounded-xl border border-[#EDF4F2] p-2.5 transition hover:border-[#CFE9E1] dark:border-border dark:hover:border-primary/40"
             >
-              <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#E7FBF8]">
+              <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#E7FBF8] dark:bg-primary/20">
                 <Image src={doctor.photo} alt="" fill sizes="36px" className="object-cover" />
               </span>
               <div className="min-w-0 flex-1">
@@ -421,7 +418,7 @@ export function DoctorsAvailabilityCard() {
                 <span
                   className={`mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-[2px] text-[9.5px] font-semibold ${
                     available
-                      ? "bg-[#E7FBF8] text-[#047857] dark:bg-[#059669]/20 dark:text-[#6EE7B7]"
+                      ? "bg-[#E7FBF8] text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]"
                       : "bg-[#EAF0FE] text-[#2563EB] dark:bg-[#3B6EF6]/20 dark:text-[#BFDBFE]"
                   }`}
                 >
@@ -433,7 +430,7 @@ export function DoctorsAvailabilityCard() {
                 type="button"
                 onClick={() => comingSoon("Doctor calendar")}
                 aria-label={`Open ${doctor.name} schedule`}
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#0A9189] transition hover:bg-[#D8F5EC] dark:bg-primary/20 dark:text-[#5EEAD4]"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#0A9189] transition hover:bg-[#D8F5EC] dark:hover:bg-primary/30 dark:bg-primary/20 dark:text-[#C9E8B8]"
               >
                 <CalendarDays size={13} aria-hidden />
               </button>
@@ -468,7 +465,7 @@ export function FrontDeskTasksCard() {
             href={href}
             className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#EDF4F2] bg-[#F8FDFB] px-2 py-3 text-center transition hover:-translate-y-0.5 hover:border-[#CFE9E1] hover:bg-[#F1FBF7] dark:border-border dark:bg-surface-muted dark:hover:border-primary/40 dark:hover:bg-surface-hover"
           >
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#5EEAD4]">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:bg-primary/20 dark:text-[#C9E8B8]">
               <Icon size={16} aria-hidden />
             </span>
             <span className="text-[10.5px] font-medium leading-tight text-[#0F2D4A] dark:text-foreground">

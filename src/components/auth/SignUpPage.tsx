@@ -463,7 +463,7 @@ export function SignUpPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="group mt-2 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-5 text-[14px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)] sm:mt-2.5 sm:h-[48px] sm:text-[15px]"
+                    className="group mt-2 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005e59_0%,#008d81_65%,#0bb2a2_100%)] px-5 text-[14px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover sm:mt-2.5 sm:h-[48px] sm:text-[15px]"
                   >
                     {isSubmitting ? "Creating Account..." : "Create Account"}
                     <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20 transition-transform group-hover:translate-x-0.5">

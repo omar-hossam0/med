@@ -155,7 +155,7 @@ export function ActionDialog({
                   "h-9 rounded-xl px-3.5 text-[12.5px] font-semibold text-white transition disabled:opacity-60",
                   tone === "danger"
                     ? "bg-[#E5484D] hover:bg-[#CC3B40]"
-                    : "bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]",
+                    : "bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] hover:brightness-110 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover",
                 )}
               >
                 {submitting ? "Working…" : confirmLabel}

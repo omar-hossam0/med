@@ -8,7 +8,6 @@ import { useAuth } from "@/lib/auth-context";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AccountMenu } from "@/components/ui/AccountMenu";
 import { Popover } from "@/components/ui/Popover";
-import { useComingSoon } from "@/components/patient/ComingSoon";
 
 /**
  * Shared receptionist topbar. Deliberately searches patients, doctors and
@@ -23,7 +22,6 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
   const bellRef = useRef<HTMLButtonElement>(null);
   const { user, logout } = useAuth();
   const router = useRouter();
-  const comingSoon = useComingSoon();
 
   const displayName = formatPersonName(user?.full_name) || "Front Desk";
   const roleLabel = "Receptionist";
@@ -107,8 +105,8 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
         <AccountMenu
           name={displayName}
           subtitle={roleLabel}
-          onProfile={() => comingSoon("Profile")}
-          onSettings={() => comingSoon("Settings")}
+          onProfile={() => router.push("/receptionist/profile")}
+          onSettings={() => router.push("/receptionist/settings")}
           onSignOut={() => {
             void logout();
           }}

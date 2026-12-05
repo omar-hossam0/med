@@ -138,7 +138,7 @@ export function ContactForm() {
 
       <button
         type="submit"
-        className="group mt-5 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005f5b_0%,#008e82_65%,#00a895_100%)] px-6 text-[15px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+        className="group mt-5 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#005f5b_0%,#008e82_65%,#00a895_100%)] px-6 text-[15px] font-semibold text-white shadow-tealGlow transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
       >
         Send Message
         <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20 transition-transform group-hover:translate-x-0.5">
@@ -152,7 +152,7 @@ export function ContactForm() {
           aria-live="polite"
           className={
             notice.type === "ok"
-              ? "mt-4 flex items-start gap-2 rounded-xl bg-success/10 px-3.5 py-2.5 text-[13.5px] font-medium text-success dark:bg-emerald-500/20 dark:text-[#6EE7B7]"
+              ? "mt-4 flex items-start gap-2 rounded-xl bg-success/10 px-3.5 py-2.5 text-[13.5px] font-medium text-success dark:bg-emerald-500/20 dark:text-[#9FE3B8]"
               : "mt-4 flex items-start gap-2 rounded-xl bg-primary-50 px-3.5 py-2.5 text-[13.5px] font-medium text-primary-dark"
           }
         >

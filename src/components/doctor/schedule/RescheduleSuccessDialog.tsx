@@ -57,7 +57,7 @@ export function RescheduleSuccessDialog({
           <div className="relative mx-auto grid h-16 w-16 place-items-center">
             <span className="absolute inset-0 rounded-full bg-[#D9F7EA] dark:bg-success/20" aria-hidden />
             <span className="absolute inset-2 rounded-full bg-[#BCEFD9]" aria-hidden />
-            <Check size={26} className="relative text-[#16A34A] dark:text-[#34D399]" aria-hidden />
+            <Check size={26} className="relative text-[#16A34A] dark:text-[#9FE3B8]" aria-hidden />
           </div>
 
           <h2

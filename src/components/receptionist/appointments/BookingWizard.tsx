@@ -84,7 +84,7 @@ export function MiniCalendar({
                 "grid h-7 place-items-center rounded-lg text-[11.5px] transition",
                 outside && "text-[#B9C6C3] dark:text-foreground-muted/50",
                 !outside && !selected && "text-[#0F2D4A] hover:bg-[#EFFAF6] dark:text-foreground dark:hover:bg-surface-hover",
-                selected && "bg-[#0A9189] font-semibold text-white dark:bg-[#0F766E] dark:text-white",
+                selected && "bg-[#0A9189] font-semibold text-white dark:bg-primary dark:text-primary-foreground",
                 key === todayIso && !selected && "ring-1 ring-[#0A9189]/40 dark:ring-primary/50",
                 disabled && "cursor-not-allowed opacity-35",
               )}
@@ -213,7 +213,7 @@ export function BookingWizard({
     >
       {result === "booked" && (
         <div className="flex flex-col items-center gap-2 py-2 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] text-[#059669] dark:bg-[#059669]/20 dark:text-[#6EE7B7]">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#059669] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]">
             <Check size={24} strokeWidth={3} aria-hidden />
           </span>
           <h3 className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground">Appointment Booked!</h3>
@@ -296,7 +296,7 @@ export function BookingWizard({
                       <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{p.name}</span>
                       <span className="block truncate text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">{p.phone}</span>
                     </span>
-                    {active && <Check size={15} className="text-[#0A9189] dark:text-[#5EEAD4]" aria-hidden />}
+                    {active && <Check size={15} className="text-[#0A9189] dark:text-[#C9E8B8]" aria-hidden />}
                   </button>
                 </li>
               );
@@ -312,7 +312,7 @@ export function BookingWizard({
             type="button"
             onClick={onCreatePatient}
             disabled={!onCreatePatient}
-            className="mt-2 w-full rounded-xl border border-dashed border-[#CFE3DE] py-2 text-[11.5px] font-medium text-[#0A9189] transition hover:bg-[#F5FDFB] disabled:cursor-not-allowed disabled:opacity-50 dark:border-border dark:text-[#5EEAD4] dark:hover:bg-surface-hover"
+            className="mt-2 w-full rounded-xl border border-dashed border-[#CFE3DE] py-2 text-[11.5px] font-medium text-[#0A9189] transition hover:bg-[#F5FDFB] disabled:cursor-not-allowed disabled:opacity-50 dark:border-border dark:text-[#C9E8B8] dark:hover:bg-surface-hover"
           >
             + Register New Patient
           </button>
@@ -359,7 +359,7 @@ export function BookingWizard({
                         <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{doc.name}</span>
                         <span className="block truncate text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">{doc.specialty}</span>
                       </span>
-                      {active && <Check size={15} className="text-[#0A9189] dark:text-[#5EEAD4]" aria-hidden />}
+                      {active && <Check size={15} className="text-[#0A9189] dark:text-[#C9E8B8]" aria-hidden />}
                     </button>
                   </li>
                 );
@@ -409,7 +409,7 @@ export function BookingWizard({
                     className={cn(
                       "rounded-lg border px-2 py-1.5 text-[11px] font-medium transition",
                       active
-                        ? "border-[#0A9189] bg-[#0A9189] text-white dark:border-primary dark:bg-[#0F766E] dark:text-white"
+                        ? "border-[#0A9189] bg-[#0A9189] text-white dark:border-primary dark:bg-primary dark:text-primary-foreground"
                         : "border-[#E3EEEC] text-[#0F2D4A] hover:border-[#BFE3DA] hover:bg-[#F5FDFB] dark:border-border dark:text-foreground dark:hover:bg-surface-hover",
                       off && "cursor-not-allowed border-dashed opacity-40",
                     )}

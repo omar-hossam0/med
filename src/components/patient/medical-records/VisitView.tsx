@@ -436,7 +436,7 @@ function VisitSummary({
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-[#E6EFEE] dark:border-border p-3 sm:flex-row sm:items-center">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
           <CalendarClock size={15} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">

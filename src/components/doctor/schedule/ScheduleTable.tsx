@@ -122,7 +122,7 @@ export function ScheduleTable({
                   <button
                     type="button"
                     onClick={() => onOpen(appointment)}
-                    className="inline-flex h-8 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#EAFBF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                    className="inline-flex h-8 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#EAFBF7] dark:hover:bg-primary/30 dark:bg-primary/20"
                   >
                     View
                   </button>

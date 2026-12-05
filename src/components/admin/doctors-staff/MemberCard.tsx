@@ -61,12 +61,12 @@ export function MemberCard({ member }: { member: DirectoryMember }) {
   const statusDotClass =
     member.kind === "doctor"
       ? member.duty === "on-duty"
-        ? "bg-[#10B981]"
+        ? "bg-[#10B981] dark:bg-[#9FE3B8]"
         : member.duty === "on-leave"
           ? "bg-[#94A3B8]"
           : "bg-[#CBD5E1]"
       : member.accountStatus === "active"
-        ? "bg-[#10B981]"
+        ? "bg-[#10B981] dark:bg-[#9FE3B8]"
         : member.accountStatus === "inactive"
           ? "bg-[#EF4444]"
           : "bg-[#F59E0B]";
@@ -167,14 +167,14 @@ export function MemberCard({ member }: { member: DirectoryMember }) {
       <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Link
           href={memberDetailHref(member)}
-          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] dark:hover:bg-primary/30"
         >
           View Details
         </Link>
         <button
           type="button"
           onClick={() => comingSoon(`Edit ${member.name}`)}
-          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-7.5 items-center justify-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] dark:hover:bg-primary/30"
         >
           Edit
         </button>

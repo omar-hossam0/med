@@ -22,12 +22,12 @@ import { cn } from "@/lib/cn";
  * Receptionist rail.
  *
  * Exactly four operational destinations plus the account pair — check-in lives
- * inside Appointments / Waiting Queue rather than as its own page, and there is
- * deliberately no Billing, Messages or clinical-record entry: a receptionist
+ * inside Appointments / Waiting Queue. There is deliberately no Billing,
+ * Messages or clinical-record entry: a receptionist
  * schedules and moves people, they do not read medical records.
  *
- * Only Overview exists as a route today. The rest open the shared "coming soon"
- * notice instead of linking to pages that would 404.
+ * The account destinations open the receptionist Profile and Settings pages,
+ * which use the same shell and card language as the rest of Medora.
  */
 
 type NavItem = {
@@ -59,13 +59,14 @@ const PRIMARY_NAV: NavItem[] = [
   {
     label: "Waiting Queue",
     icon: ListOrdered,
+    href: "/receptionist/waiting-queue",
     iconClass: "text-[#F59E0B] dark:text-[#FCD34D]",
   },
 ];
 
 const ACCOUNT_NAV: NavItem[] = [
-  { label: "Profile", icon: User, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
-  { label: "Settings", icon: Settings, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
+  { label: "Profile", icon: User, href: "/receptionist/profile", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
+  { label: "Settings", icon: Settings, href: "/receptionist/settings", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
 ];
 
 export function ReceptionistSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -180,7 +181,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <button
           type="button"
           onClick={() => comingSoon("Contact Support")}
-          className="flex w-full items-center gap-2.5 rounded-xl bg-[#EAFBF8] p-2.5 text-left transition hover:bg-[#DDF7F2] dark:bg-primary/20 dark:hover:bg-[#0A9189]/30"
+          className="flex w-full items-center gap-2.5 rounded-xl bg-[#EAFBF8] p-2.5 text-left transition hover:bg-[#DDF7F2] dark:bg-primary/20 dark:hover:bg-primary/30"
         >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-[#F4F8F5]">
             <Headset size={17} />

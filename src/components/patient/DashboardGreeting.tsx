@@ -182,7 +182,7 @@ export function DashboardGreeting() {
             />
             <path
               d="M622,-30 C718,24 754,104 712,172 C672,236 598,282 532,342"
-              stroke="#6EE7B7"
+              stroke="#C9E8B8"
               strokeOpacity="0.25"
               strokeWidth="4"
               strokeLinecap="round"
@@ -194,7 +194,7 @@ export function DashboardGreeting() {
             />
             <path
               d="M560,0 C642,30 690,92 662,152 C636,212 562,258 496,320"
-              stroke="#6EE7B7"
+              stroke="#C9E8B8"
               strokeOpacity="0.32"
               strokeWidth="1.5"
               fill="none"
@@ -288,7 +288,7 @@ export function DashboardGreeting() {
                   className={
                     next.pendingConfirmation
                       ? "inline-flex items-center rounded-full bg-[#FFF6E5] px-2 py-[3px] text-[11px] font-semibold text-[#C77A0A] dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]"
-                      : "inline-flex items-center rounded-full bg-[#E7FBF8] px-2 py-[3px] text-[11px] font-semibold text-[#0A9189] dark:bg-primary/20 dark:text-[#A7F3D0]"
+                      : "inline-flex items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2 py-[3px] text-[11px] font-semibold text-[#0A9189] dark:bg-primary/20 dark:text-[#9FE3B8]"
                   }
                 >
                   {next.pendingConfirmation ? "Awaiting confirmation" : "Confirmed"}

@@ -26,13 +26,13 @@ export function Panel({
 }
 
 const WORKFLOW_STYLES: Record<WorkflowStatus, string> = {
-  approved: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  approved: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]",
   awaiting_review: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   draft: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
 };
 
 const PROCESSING_STYLES: Record<ProcessingStatus, { badge: string; dot: string }> = {
-  success: { badge: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]", dot: "bg-[#1E9E56]" },
+  success: { badge: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]", dot: "bg-[#1E9E56]" },
   failed: { badge: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]", dot: "bg-[#E5484D]" },
   queued: { badge: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted", dot: "bg-[#94A3B8]" },
   processing: { badge: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]", dot: "bg-[#3B6EF6]" },

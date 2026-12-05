@@ -94,7 +94,7 @@ export function LabResultDetail({ lab, labId }: { lab?: LabResult; labId: string
             <button
               type="button"
               onClick={() => downloadLabReport(lab, reportFile)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,border-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 active:translate-y-[1px]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,border-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-primary/30 dark:bg-primary/20 active:translate-y-[1px]"
             >
               <Download size={13} aria-hidden />
               Download Report
@@ -128,7 +128,7 @@ export function LabResultDetail({ lab, labId }: { lab?: LabResult; labId: string
                   "rounded-xl px-3 py-1.5 text-[12.5px] font-semibold transition-[background-color,color,box-shadow] duration-150",
                   selected
                     ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_8px_20px_-14px_rgba(10,145,137,0.9)]"
-                    : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F1F8F7] hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
+                    : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F1F8F7] dark:hover:bg-surface-hover hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground",
                 )}
               >
                 {item.label}
@@ -274,7 +274,7 @@ function RelatedVisitTab({ lab }: { lab: LabResult }) {
         <button
           type="button"
           onClick={() => router.push(`/patient/medical-records?visit=${visit.id}`)}
-          className="shrink-0 rounded-lg border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20 active:translate-y-[1px]"
+          className="shrink-0 rounded-lg border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,transform] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-primary/30 dark:bg-primary/20 active:translate-y-[1px]"
         >
           View Visit
         </button>

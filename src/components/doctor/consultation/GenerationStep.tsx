@@ -74,8 +74,8 @@ export function GenerationStep({
       <div className="grid gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
         <div className="flex flex-col items-center text-center">
           <div className="relative grid h-[190px] w-[190px] place-items-center">
-            <span aria-hidden className="absolute inset-0 rounded-full border border-dashed border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30" />
-            <span aria-hidden className="absolute inset-5 rounded-full border border-[#E3F6F2]/50 dark:border-[#0A9189] dark:border-primary/20" />
+            <span aria-hidden className="absolute inset-0 rounded-full border border-dashed border-[#CFEFE9]/50 dark:border-primary dark:border-primary/30" />
+            <span aria-hidden className="absolute inset-5 rounded-full border border-[#E3F6F2]/50 dark:border-primary dark:border-primary/20" />
             <span
               aria-hidden
               className={cn(
@@ -83,7 +83,7 @@ export function GenerationStep({
                 running && pulse ? "opacity-60" : "opacity-100",
               )}
             />
-            <span className="relative grid h-[76px] w-[76px] place-items-center rounded-2xl border border-[#CFEFE9]/50 dark:border-[#0A9189] dark:border-primary/30 bg-surface text-[#0A9189] dark:text-[#F4F8F5] shadow-[0_10px_30px_-20px_rgba(10,145,137,0.6)]">
+            <span className="relative grid h-[76px] w-[76px] place-items-center rounded-2xl border border-[#CFEFE9]/50 dark:border-primary dark:border-primary/30 bg-surface text-[#0A9189] dark:text-[#F4F8F5] shadow-[0_10px_30px_-20px_rgba(10,145,137,0.6)]">
               <Cpu size={30} aria-hidden />
             </span>
           </div>

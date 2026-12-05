@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   CalendarDays,
   Users,
+  ListOrdered,
   Stethoscope,
   Brain,
   User,
@@ -37,6 +38,7 @@ const PRIMARY_NAV: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard, href: "/doctor/dashboard", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "My Schedule", icon: CalendarDays, href: "/doctor/appointments", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
   { label: "Patients", icon: Users, href: "/doctor/patients", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
+  { label: "Waiting Queue", icon: ListOrdered, href: "/doctor/waiting-queue", iconClass: "text-[#D98A0B] dark:text-[#FCD34D]" },
   { label: "Consultation Workspace", icon: Stethoscope, href: "/doctor/consultation", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
   { label: "Medical AI Assistant", icon: Brain, href: "/doctor/medical-ai", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
 ];
@@ -138,7 +140,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <button
           type="button"
           onClick={() => comingSoon("Contact Support")}
-          className="flex w-full items-center gap-2.5 rounded-xl bg-[#EAFBF8] dark:bg-primary/20 p-2.5 text-left transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary-50 dark:hover:bg-primary-100"
+          className="flex w-full items-center gap-2.5 rounded-xl bg-[#EAFBF8] dark:bg-primary/20 p-2.5 text-left transition hover:bg-[#DDF7F2] dark:hover:bg-primary/30 dark:bg-primary-50 dark:hover:bg-primary-100"
         >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-[#F4F8F5]">
             <Headset size={17} />

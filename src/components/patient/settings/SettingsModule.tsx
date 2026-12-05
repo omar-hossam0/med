@@ -227,7 +227,7 @@ export function SettingsModule() {
                 className={cn(
                   "ml-auto shrink-0 rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
                   user?.status === "active"
-                    ? "bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#A7F3D0]"
+                    ? "bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#9FE3B8]"
                     : "bg-[#F1F5F9] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary",
                 )}
               >

@@ -96,7 +96,7 @@ export function ConsultationStepper({
                 className={cn(
                   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-150",
                   active && "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_8px_18px_-12px_rgba(10,145,137,0.9)]",
-                  !active && status === "done" && "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20",
+                  !active && status === "done" && "bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] hover:bg-[#DDF7F2] dark:hover:bg-primary/30 dark:bg-primary/20",
                   !active && status === "current" && "bg-[#F1F6F6] dark:bg-surface-muted text-[#0F2D4A] dark:text-foreground",
                   !active && status === "available" && "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted",
                   locked && "cursor-not-allowed text-[#B6C2CE] dark:text-foreground-muted",

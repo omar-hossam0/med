@@ -40,14 +40,14 @@ const ROLE_BADGE: Record<UserRole, string> = {
 };
 
 const STATUS_DOT: Record<UserStatus, string> = {
-  active: "bg-[#1E9E56]",
+  active: "bg-[#1E9E56] dark:bg-[#9FE3B8]",
   inactive: "bg-[#E5484D]",
   pending: "bg-[#C77A0A]",
   suspended: "bg-[#94A3B8]",
 };
 
 const STATUS_TEXT: Record<UserStatus, string> = {
-  active: "text-[#1E9E56] dark:text-[#A7F3D0]",
+  active: "text-[#1E9E56] dark:text-[#9FE3B8]",
   inactive: "text-[#E5484D] dark:text-[#FFC9D1]",
   pending: "text-[#C77A0A] dark:text-[#FCD34D]",
   suspended: "text-[#64748B] dark:text-foreground-muted",
@@ -150,7 +150,7 @@ export function UsersManagement() {
         </div>
         <Link
           href="/admin/users/new"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-4 text-[12px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
         >
           <Plus size={15} />
           Add User
@@ -503,7 +503,7 @@ function StatCard({
         <div>
           <p className="text-[21px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">{value.toLocaleString()}</p>
           <p className="mt-1.5 flex items-center gap-1 text-[12px]">
-            <span className="inline-flex items-center gap-0.5 font-semibold text-[#1E9E56] dark:text-[#A7F3D0]">
+            <span className="inline-flex items-center gap-0.5 font-semibold text-[#1E9E56] dark:text-[#9FE3B8]">
               <ArrowUpRight size={10} />
               {trend}
             </span>

@@ -152,7 +152,7 @@ export function DoctorProfileView({
                 {doctor.name}
               </h1>
               {doctor.verified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#DEF7EE] dark:bg-success/15 px-2 py-0.5 text-[11.5px] font-semibold text-[#0F8A6C] dark:text-[#A7F3D0]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#DEF7EE] dark:bg-success/15 px-2 py-0.5 text-[11.5px] font-semibold text-[#0F8A6C] dark:text-[#9FE3B8]">
                   <ShieldCheck size={11} /> Verified Doctor
                 </span>
               )}
@@ -208,7 +208,7 @@ export function DoctorProfileView({
                 className={cn(
                   "grid h-10 w-10 shrink-0 place-items-center rounded-full transition",
                   favorite
-                    ? "bg-[#FFF0F2] text-[#E5486B] dark:text-[#FFC9D1]"
+                    ? "bg-[#FFF0F2] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]"
                     : "bg-white dark:bg-surface text-[#9AA9B8] dark:text-foreground-muted ring-1 ring-[#E6EFEE] dark:ring-border-strong hover:text-[#E5486B] dark:text-[#FFC9D1]",
                 )}
               >
@@ -617,7 +617,7 @@ function StatusPill({ status }: { status: "Available" | "Limited" | "Closed" }) 
       className={cn(
         "inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold",
         status === "Available"
-          ? "bg-[#DEF7EE] dark:bg-success/15 text-[#0F8A6C] dark:text-[#A7F3D0]"
+          ? "bg-[#DEF7EE] dark:bg-success/15 text-[#0F8A6C] dark:text-[#9FE3B8]"
           : status === "Limited"
             ? "bg-[#FFF1DE] dark:bg-[#D98A0B]/15 text-[#B87511] dark:text-[#FCD34D]"
             : "bg-[#F1F5F5] dark:bg-surface-muted text-[#8A99A8] dark:text-foreground-muted",
@@ -674,7 +674,7 @@ function ReviewEntry({
   return (
     <div className="rounded-xl border border-[#EEF4F4] dark:border-border bg-white dark:bg-surface p-3">
       <div className="flex items-start gap-2.5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#EAF3FF] text-[12px] font-bold text-[#3B6EF6] dark:text-[#BFDBFE]">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#EAF3FF] dark:bg-[#3B6EF6]/20 text-[12px] font-bold text-[#3B6EF6] dark:text-[#BFDBFE]">
           {review.initials}
         </span>
         <div className="min-w-0 flex-1">

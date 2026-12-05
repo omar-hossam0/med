@@ -92,14 +92,14 @@ export function DepartmentCard({ department }: { department: Department }) {
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Link
           href={`/admin/departments/${department.id}`}
-          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] dark:hover:bg-primary/30"
         >
           View Details
         </Link>
         <button
           type="button"
           onClick={() => openEditModal(department)}
-          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
+          className="inline-flex h-8 items-center justify-center rounded-xl bg-[#E6FAF7] dark:bg-primary/20 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] dark:hover:bg-primary/30"
         >
           Edit
         </button>

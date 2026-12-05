@@ -171,7 +171,7 @@ export function SystemHealthPanel() {
               className="rounded-xl border border-line/70 p-2 text-left transition hover:border-primary/30"
             >
               <div className="flex items-center gap-1.5">
-                <span className="grid h-5 w-5 place-items-center rounded-md bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]">
+                <span className="grid h-5 w-5 place-items-center rounded-md bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]">
                   <Icon size={11} />
                 </span>
                 <span className="text-[11.5px] text-[#7A8B9C] dark:text-foreground-muted">{s.label}</span>
@@ -179,7 +179,7 @@ export function SystemHealthPanel() {
               <p className="mt-1 text-[13.5px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">{s.value}</p>
               <p className="text-[10px] text-ink-muted">{HEALTH_SUBLABELS[s.key] ?? "Measured"}</p>
               <div className="mt-1">
-                <Sparkline points={s.trend} color="#1E9E56" width={72} height={14} />
+                <Sparkline points={s.trend} color="var(--accent-brand-fg)" width={72} height={14} />
               </div>
             </button>
           );

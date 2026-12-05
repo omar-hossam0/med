@@ -33,7 +33,7 @@ export function DepartmentsToast() {
           <span
             className={cn(
               "grid h-8 w-8 shrink-0 place-items-center rounded-full text-white",
-              toast.type === "success" && "bg-[#0A9189] dark:bg-primary",
+              toast.type === "success" && "bg-[#0A9189] dark:bg-primary dark:text-primary-foreground",
               toast.type === "info" && "bg-[#3B82F6]",
               toast.type === "error" && "bg-[#EF4444]",
             )}

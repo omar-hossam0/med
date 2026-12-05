@@ -150,7 +150,7 @@ export function DoctorOverview() {
       return;
     }
     if (key === "waitingPatients") {
-      router.push(consultationUrl("today"));
+      router.push("/doctor/waiting-queue");
       return;
     }
     router.push(scheduleUrl("day"));

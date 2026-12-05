@@ -42,7 +42,7 @@ export function ReportsList({
             {reports.length} report(s) available to view and download.
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
+        <span className="shrink-0 rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/20 px-2.5 py-1 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
           {reports.length} approved
         </span>
       </div>

@@ -91,7 +91,7 @@ export function AboutSection() {
                       Connected Care Environment
                     </p>
                   </div>
-                  <span className="ml-2 rounded-full bg-success/10 px-2.5 py-1 text-[12px] font-semibold uppercase tracking-wider text-success dark:bg-emerald-500/20 dark:text-[#6EE7B7]">
+                  <span className="ml-2 rounded-full bg-success/10 px-2.5 py-1 text-[12px] font-semibold uppercase tracking-wider text-success dark:bg-emerald-500/20 dark:text-[#9FE3B8]">
                     Live
                   </span>
                 </div>

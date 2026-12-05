@@ -177,7 +177,7 @@ export function RecordUpdatesStep({
 
         <div className="space-y-2 px-4 pb-4 pt-3.5 sm:px-5">
           {appliedState ? (
-            <div className="flex items-start gap-2 rounded-xl border border-[#C9EEE7]/50 dark:border-[#0A9189] dark:border-primary/30 bg-[#F2FBF9] dark:bg-surface-muted/50 dark:bg-primary dark:bg-primary/10 px-3 py-2.5">
+            <div className="flex items-start gap-2 rounded-xl border border-[#C9EEE7]/50 dark:border-primary dark:border-primary/30 bg-[#F2FBF9] dark:bg-surface-muted/50 dark:bg-primary dark:bg-primary/10 px-3 py-2.5">
               <ShieldCheck
                 size={14}
                 aria-hidden

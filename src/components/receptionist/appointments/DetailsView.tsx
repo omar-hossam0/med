@@ -45,7 +45,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
   return (
     <div className="mx-auto w-full max-w-[1240px]">
       <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 hover:text-[#0A9189] dark:hover:text-[#5EEAD4]">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 hover:text-[#0A9189] dark:hover:text-[#C9E8B8]">
           <ArrowLeft size={13} aria-hidden />
           Appointments
         </button>
@@ -67,7 +67,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
       </header>
 
       {flash && (
-        <p role="status" className="mb-3 rounded-xl bg-[#E7FBF8] px-3 py-2 text-[11.5px] font-medium text-[#047857] dark:bg-[#059669]/20 dark:text-[#6EE7B7]">
+        <p role="status" className="mb-3 rounded-xl bg-[#E7FBF8] px-3 py-2 text-[11.5px] font-medium text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]">
           {flash}
         </p>
       )}
@@ -86,12 +86,12 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
           </div>
           <dl className="mt-3 space-y-1.5 text-[11.5px]">
             <div className="flex items-center gap-2">
-              <Phone size={13} className="text-[#0A9189] dark:text-[#5EEAD4]" aria-hidden />
+              <Phone size={13} className="text-[#0A9189] dark:text-[#C9E8B8]" aria-hidden />
               <dt className="sr-only">Phone</dt>
               <dd className="text-[#0F2D4A] dark:text-foreground">{patient.phone}</dd>
             </div>
             <div className="flex items-center gap-2">
-              <Mail size={13} className="text-[#0A9189] dark:text-[#5EEAD4]" aria-hidden />
+              <Mail size={13} className="text-[#0A9189] dark:text-[#C9E8B8]" aria-hidden />
               <dt className="sr-only">Email</dt>
               <dd className="truncate text-[#0F2D4A] dark:text-foreground">{patient.email}</dd>
             </div>
@@ -115,7 +115,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
               const I = Icon as typeof User;
               return (
                 <div key={k as string} className="flex items-center gap-2">
-                  <I size={13} className="text-[#0A9189] dark:text-[#5EEAD4]" aria-hidden />
+                  <I size={13} className="text-[#0A9189] dark:text-[#C9E8B8]" aria-hidden />
                   <dt className="w-[86px] shrink-0 text-[#5B6B7C] dark:text-foreground-secondary">{k as string}</dt>
                   <dd className="truncate font-medium text-[#0F2D4A] dark:text-foreground">{v as string}</dd>
                 </div>
@@ -127,7 +127,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
         <section className={cn(CARD, "p-4")}>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Notes</h2>
-            <button type="button" onClick={() => setDialog("note")} className="text-[11px] font-medium text-[#0A9189] hover:underline dark:text-[#5EEAD4]">
+            <button type="button" onClick={() => setDialog("note")} className="text-[11px] font-medium text-[#0A9189] hover:underline dark:text-[#C9E8B8]">
               + Add Note
             </button>
           </div>
@@ -258,8 +258,8 @@ function RescheduleDialog({ open, onClose, appt, patientName, doctorName, onConf
           return (
             <button key={slot} type="button" disabled={off} onClick={() => setTime(slot)} aria-pressed={time === slot}
               className={cn("rounded-lg border px-2 py-1.5 text-[11px] font-medium transition",
-                time === slot ? "border-[#0A9189] bg-[#0A9189] text-white dark:border-primary dark:bg-[#0F766E] dark:text-white"
-                  : "border-[#E3EEEC] text-[#0F2D4A] hover:bg-[#F5FDFB] dark:border-border dark:text-foreground",
+                time === slot ? "border-[#0A9189] bg-[#0A9189] text-white dark:border-primary dark:bg-primary dark:text-primary-foreground"
+                  : "border-[#E3EEEC] text-[#0F2D4A] hover:bg-[#F5FDFB] dark:hover:bg-surface-hover dark:border-border dark:text-foreground",
                 off && "cursor-not-allowed border-dashed opacity-40")}>
               {slot}
             </button>
@@ -268,7 +268,7 @@ function RescheduleDialog({ open, onClose, appt, patientName, doctorName, onConf
       </div>
 
       {date && time && (
-        <p className="mt-2 rounded-lg bg-[#F0FBF8] px-2.5 py-2 text-[11px] text-[#047857] dark:bg-primary/15 dark:text-[#6EE7B7]">
+        <p className="mt-2 rounded-lg bg-[#F0FBF8] px-2.5 py-2 text-[11px] text-[#047857] dark:bg-primary/15 dark:text-[#9FE3B8]">
           New time: {formatDate(date)} at {time}
         </p>
       )}

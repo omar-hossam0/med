@@ -185,7 +185,7 @@ export function UploadDocument({
 
       {status === "success" ? (
         <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-[#D7EFEA] bg-[#F7FCFB] dark:bg-surface-muted px-4 py-10 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
             <CheckCircle2 size={24} aria-hidden />
           </span>
           <h3 className="mt-3 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">
@@ -257,7 +257,7 @@ export function UploadDocument({
                         type="button"
                         onClick={clearFile}
                         aria-label="Remove selected file"
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-[#FFF1F3] dark:bg-[#E5484D]/20 hover:text-[#E5484D] dark:text-[#FFC9D1]"
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-[#FFF1F3] dark:hover:bg-[#E5484D]/25 dark:bg-[#E5484D]/20 hover:text-[#E5484D] dark:text-[#FFC9D1]"
                       >
                         <X size={13} aria-hidden />
                       </button>

@@ -145,7 +145,7 @@ export function AppointmentDetailsView({
             <button
               type="button"
               onClick={onReschedule}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA] dark:hover:bg-surface-hover"
             >
               <CalendarDays size={13} /> Reschedule
             </button>
@@ -159,7 +159,7 @@ export function AppointmentDetailsView({
             <button
               type="button"
               onClick={handleCalendarDownload}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA] dark:hover:bg-surface-hover"
             >
               <Download size={13} /> Add to Calendar
             </button>
@@ -385,7 +385,7 @@ export function AppointmentDetailsView({
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA]"
+                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-2.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA] dark:hover:bg-surface-hover"
                     >
                       <MapPin size={12} /> View on Map
                     </a>

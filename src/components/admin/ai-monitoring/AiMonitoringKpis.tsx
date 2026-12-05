@@ -20,14 +20,14 @@ import {
 type Tone = "green" | "blue" | "violet" | "rose";
 
 const ICON_TONES: Record<Tone, string> = {
-  green: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  green: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]",
   blue: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
   violet: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE]",
   rose: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
 };
 
 const SERVICE_STYLES: Record<ServiceState, string> = {
-  operational: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  operational: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]",
   degraded: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   unavailable: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
   unknown: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
@@ -60,7 +60,7 @@ function Trend({
     <span
       className={cn(
         "inline-flex items-center gap-1 text-[12px] font-semibold",
-        good ? "text-[#1E9E56] dark:text-[#A7F3D0]" : "text-[#E5484D] dark:text-[#FFC9D1]",
+        good ? "text-[#1E9E56] dark:text-[#9FE3B8]" : "text-[#E5484D] dark:text-[#FFC9D1]",
       )}
       title={`${Math.abs(value).toFixed(1)}% versus the previous period`}
     >

@@ -11,8 +11,8 @@ export const CARD =
 export const TONE: Record<string, { bg: string; fg: string; dot: string }> = {
   // Pastel surfaces + dark ink in light mode, pale ink on a slate surface in dark.
   // Green is used for success/available states to match the overview design reference.
-  teal: { bg: "bg-[#E7FBF8] dark:bg-[#0A9189]/25", fg: "text-[#047857] dark:text-[#6EE7B7]", dot: "bg-[#0A9189] dark:bg-[#5EEAD4]" },
-  green: { bg: "bg-[#E7FBF8] dark:bg-[#0A9189]/25", fg: "text-[#047857] dark:text-[#6EE7B7]", dot: "bg-[#0A9189] dark:bg-[#5EEAD4]" },
+  teal: { bg: "bg-[#E7FBF8] dark:bg-primary/20", fg: "text-[#047857] dark:text-[#9FE3B8]", dot: "bg-[#0A9189] dark:bg-[#C9E8B8]" },
+  green: { bg: "bg-[#E7FBF8] dark:bg-primary/20", fg: "text-[#047857] dark:text-[#9FE3B8]", dot: "bg-[#0A9189] dark:bg-[#C9E8B8]" },
   blue: { bg: "bg-[#DBEAFE] dark:bg-[#293F60]", fg: "text-[#1D4ED8] dark:text-[#BFDBFE]", dot: "bg-[#2563EB] dark:bg-[#93C5FD]" },
   amber: { bg: "bg-[#FEF3C7] dark:bg-[#51452C]", fg: "text-[#92400E] dark:text-[#FCD34D]", dot: "bg-[#B45309] dark:bg-[#FCD34D]" },
   purple: { bg: "bg-[#F3E8FF] dark:bg-[#443E62]", fg: "text-[#7E22CE] dark:text-[#E9D5FF]", dot: "bg-[#9333EA] dark:bg-[#C084FC]" },
@@ -46,7 +46,7 @@ export function Initials({ name, size = 26 }: { name: string; size?: number }) {
   const text = name.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-full bg-[#E7FBF8] font-bold text-[#047857] dark:bg-primary/25 dark:text-[#6EE7B7]"
+      className="grid shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 font-bold text-[#047857] dark:bg-primary/25 dark:text-[#9FE3B8]"
       style={{ width: size, height: size, fontSize: size * 0.36 }}
       aria-hidden
     >
@@ -144,7 +144,7 @@ export function PrimaryBtn({ children, onClick, disabled, type = "button" }: { c
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[#0F766E] dark:text-white"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] disabled:cursor-not-allowed disabled:opacity-45 dark:bg-primary dark:text-primary-foreground"
     >
       {children}
     </button>

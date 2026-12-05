@@ -73,7 +73,7 @@ const ROW_TONES = {
   blue: { bg: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20", fg: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   violet: { bg: "bg-[#F3EEFF] dark:bg-[#8B5CF6]/20", fg: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
   amber: { bg: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20", fg: "text-[#E09A1B]" },
-  mint: { bg: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20", fg: "text-[#1E9E56] dark:text-[#A7F3D0]" },
+  mint: { bg: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15", fg: "text-[#1E9E56] dark:text-[#9FE3B8]" },
 } as const;
 
 export function InfoRow({
@@ -114,7 +114,7 @@ const VERIFICATION_PILL: Record<VerificationStatus, string> = {
 };
 
 const ACCOUNT_PILL: Record<AccountStatus, string> = {
-  active: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+  active: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]",
   inactive: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#E5484D] dark:text-[#FFC9D1]",
   pending: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D]",
   suspended: "bg-[#F1F5F9] dark:bg-surface-muted text-[#64748B] dark:text-foreground-muted",
@@ -214,7 +214,7 @@ export function QuickActionsCard({
             key={a.label}
             type="button"
             onClick={() => (onAction ? onAction(a.label) : comingSoon(a.label))}
-            className="flex w-full items-center gap-2 rounded-lg border border-line px-2.5 py-2 text-left text-[12px] font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#0A9189] dark:border-primary/30 hover:bg-[#F4FCFA] dark:bg-primary/10 hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
+            className="flex w-full items-center gap-2 rounded-lg border border-line px-2.5 py-2 text-left text-[12px] font-medium text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#0A9189] dark:border-primary/30 hover:bg-[#F4FCFA] dark:hover:bg-surface-hover dark:bg-primary/10 hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
           >
             <a.icon size={13} className="text-[#0A9189] dark:text-[#F4F8F5]" />
             {a.label}
@@ -403,7 +403,7 @@ export function HeaderMenu({
 /* ---------------- helpers ---------------- */
 
 export function dutyTone(duty: DirectoryMember["duty"]) {
-  return duty === "on-duty" ? "text-[#1E9E56] dark:text-[#A7F3D0]" : duty === "on-leave" ? "text-[#C77A0A] dark:text-[#FCD34D]" : "text-[#94A3B8]";
+  return duty === "on-duty" ? "text-[#1E9E56] dark:text-[#9FE3B8]" : duty === "on-leave" ? "text-[#C77A0A] dark:text-[#FCD34D]" : "text-[#94A3B8]";
 }
 
 export function memberTitle(member: DirectoryMember) {

@@ -49,7 +49,7 @@ export function PatientsTable({
           {records.map((record) => (
             <li
               key={record.patient.id}
-              className="grid grid-cols-[34px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.85fr)_minmax(0,0.7fr)_96px] items-center gap-2 px-3 py-2.5 transition-colors duration-150 hover:bg-[#F9FDFC]"
+              className="grid grid-cols-[34px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.85fr)_minmax(0,0.7fr)_96px] items-center gap-2 px-3 py-2.5 transition-colors duration-150 hover:bg-[#F9FDFC] dark:hover:bg-surface-hover"
             >
               <Checkbox
                 checked={selected.includes(record.patient.id)}
@@ -89,7 +89,7 @@ export function PatientsTable({
                 <button
                   type="button"
                   onClick={() => onOpen(record.patient.id)}
-                  className="inline-flex h-7 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#EAFBF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                  className="inline-flex h-7 items-center rounded-full border border-[#0A9189] dark:border-primary px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#EAFBF7] dark:hover:bg-primary/30 dark:bg-primary/20"
                 >
                   View
                 </button>
@@ -169,12 +169,12 @@ function Checkbox({
         aria-hidden
         className={cn(
           "grid h-[15px] w-[15px] place-items-center rounded-[4px] border transition",
-          checked ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary" : "border-[#D5E3E2] bg-white dark:bg-surface",
+          checked ? "border-[#0A9189] dark:border-primary bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground" : "border-[#D5E3E2] bg-white dark:bg-surface",
         )}
       >
         {checked ? (
           <svg viewBox="0 0 10 8" className="h-[7px] w-[9px]" fill="none" aria-hidden>
-            <path d="M1 4l2.5 2.5L9 1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M1 4l2.5 2.5L9 1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         ) : null}
       </span>

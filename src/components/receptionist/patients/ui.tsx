@@ -54,7 +54,7 @@ export function PrimaryBtn({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[#087F79] dark:hover:bg-[#076D68]"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] disabled:cursor-not-allowed disabled:opacity-45 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
     >
       {children}
     </button>
@@ -248,8 +248,8 @@ export function StepIndicator({ steps, current }: { steps: string[]; current: nu
               <span
                 className={cn(
                   "grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold",
-                  done && "bg-[#0A9189] text-white dark:bg-[#087F79]",
-                  active && "border border-[#0A9189] text-[#0A9189] dark:border-[#6EE7B7] dark:text-[#6EE7B7]",
+                  done && "bg-[#0A9189] text-white dark:bg-primary dark:text-primary-foreground",
+                  active && "border border-[#0A9189] text-[#0A9189] dark:border-[#9FE3B8] dark:text-[#9FE3B8]",
                   !done && !active && "border border-[#DDE9E6] text-[#8A99A8] dark:border-border dark:text-foreground-muted",
                 )}
               >

@@ -73,7 +73,7 @@ export function LabReportPanel({ lab, file }: { lab: LabResult; file?: MedicalFi
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3.5 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,border-color] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary bg-white dark:bg-surface px-3.5 py-2 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition-[background-color,border-color] duration-150 hover:bg-[#E7FBF8] dark:hover:bg-primary/30 dark:bg-primary/20"
           >
             <Eye size={13} aria-hidden />
             View Report

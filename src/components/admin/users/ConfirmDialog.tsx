@@ -132,7 +132,7 @@ export function ConfirmDialog({
                 data-autofocus
                 onClick={onConfirm}
                 disabled={submitting}
-                className="h-9 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-3.5 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 disabled:opacity-60 dark:bg-[linear-gradient(90deg,#096B4F_0%,#0B7A5B_55%,#0C8361_100%)]"
+                className="h-9 rounded-xl bg-[linear-gradient(90deg,#0A9189_0%,#16B8AA_100%)] px-3.5 text-[12.5px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(10,145,137,0.7)] transition hover:brightness-110 disabled:opacity-60 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
               >
                 {submitting ? "Creating…" : "Confirm & Create"}
               </button>

@@ -43,8 +43,8 @@ export function DoctorCard({
           className={cn(
             "grid h-8 w-8 shrink-0 place-items-center rounded-full transition",
             favorite
-              ? "bg-[#FFF0F2] text-[#E5486B] dark:text-[#FFC9D1]"
-              : "text-[#9AA9B8] dark:text-foreground-muted hover:bg-[#FFF5F6] dark:bg-[#E5484D]/20 hover:text-[#E5486B] dark:text-[#FFC9D1]",
+              ? "bg-[#FFF0F2] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]"
+              : "text-[#9AA9B8] dark:text-foreground-muted hover:bg-[#FFF5F6] dark:hover:bg-[#E5484D]/25 dark:bg-[#E5484D]/20 hover:text-[#E5486B] dark:text-[#FFC9D1]",
           )}
         >
           <Heart size={16} fill={favorite ? "currentColor" : "none"} />

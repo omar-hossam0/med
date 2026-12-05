@@ -29,7 +29,7 @@ const NAV: NavItem[] = [
   { label: "Doctors & Staff", icon: Stethoscope, href: "/admin/doctors-staff", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { label: "Departments", icon: Building2, href: "/admin/departments", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
   { label: "AI Monitoring", icon: BrainCircuit, href: "/admin/ai-monitoring", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
-  { label: "Analytics", icon: BarChart3, iconClass: "text-[#1E9E56] dark:text-[#A7F3D0]" },
+  { label: "Analytics", icon: BarChart3, iconClass: "text-[#1E9E56] dark:text-[#9FE3B8]" },
   { label: "Audit Logs", icon: ScrollText, iconClass: "text-[#6366F1] dark:text-[#818CF8]" },
   { label: "System Settings", icon: Settings, iconClass: "text-[#64748B] dark:text-foreground-muted" },
 ];
@@ -155,7 +155,7 @@ function SidebarBody({
           title={collapsed ? "Contact Support" : undefined}
           aria-label={collapsed ? "Contact Support" : undefined}
           className={cn(
-            "flex items-center rounded-xl bg-[#E9FBF8] dark:bg-primary/20 transition hover:bg-[#DDF7F2] dark:hover:bg-[#0A9189]/30 dark:bg-primary-50 dark:hover:bg-primary-100",
+            "flex items-center rounded-xl bg-[#E9FBF8] dark:bg-primary/20 transition hover:bg-[#DDF7F2] dark:hover:bg-primary/30 dark:bg-primary-50 dark:hover:bg-primary-100",
             collapsed ? "mx-auto h-10 w-10 justify-center p-0" : "w-full gap-2.5 p-2.5",
           )}
         >

@@ -594,7 +594,7 @@ export function ReportsTable({
                       type="button"
                       onClick={() => onView(report, "details")}
                       aria-label={`View operational details for ${report.id}`}
-                      className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E6FAF7] dark:hover:bg-[#0A9189]/30 dark:bg-primary/20"
+                      className="grid h-7 w-7 place-items-center rounded-lg border border-line text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#E6FAF7] dark:hover:bg-primary/30 dark:bg-primary/20"
                     >
                       <Eye size={13} />
                     </button>

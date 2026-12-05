@@ -26,7 +26,7 @@ export function PatientContextBar({
   return (
     <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E6EFEE] bg-white px-3 py-2 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)] dark:border-border dark:bg-surface">
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
           {patient ? <Avatar name={patient.name} size={32} /> : <UserRound size={17} aria-hidden />}
         </span>
         <div className="min-w-0">

@@ -180,7 +180,7 @@ export function ManageServicesModal({
               />
               <button
                 type="submit"
-                className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#E6FAF7] dark:bg-primary/20 px-3.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF]"
+                className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#E6FAF7] dark:bg-primary/20 px-3.5 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] dark:hover:bg-primary/30"
               >
                 <Plus size={14} />
                 Add

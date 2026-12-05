@@ -235,7 +235,7 @@ function SummaryCard({
 }) {
   const styles = {
     teal: "bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
-    green: "bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]",
+    green: "bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]",
     blue: "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE]",
     violet: "bg-[#F4F0FF] dark:bg-[#8B5CF6]/15 text-[#7C3AED] dark:text-[#DDD6FE]",
   };

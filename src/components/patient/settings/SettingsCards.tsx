@@ -49,7 +49,7 @@ export function SettingsCard({
           <h2 className="text-[14px] font-bold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground">
             {title}
           </h2>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-[#8A99A8] dark:text-foreground-muted">
+          <p className="mt-0.5 text-[11.5px] leading-snug text-[#5B6B7C] dark:text-foreground-muted">
             {description}
           </p>
         </div>
@@ -139,14 +139,14 @@ export function SettingsRow({
           className={cn(
             "text-[12.5px] font-semibold",
             tone === "muted"
-              ? "text-[#8A99A8] dark:text-foreground-muted"
+              ? "text-[#5B6B7C] dark:text-foreground-muted"
               : "text-[#0F2D4A] dark:text-foreground",
           )}
         >
           {title}
         </p>
         {description && (
-          <p className="mt-0.5 text-[11px] leading-snug text-[#8A99A8] dark:text-foreground-muted">
+          <p className="mt-0.5 text-[11px] leading-snug text-[#5B6B7C] dark:text-foreground-muted">
             {description}
           </p>
         )}
@@ -164,7 +164,7 @@ export function SettingsNote({ id, children }: { id?: string; children: React.Re
   return (
     <p
       id={id}
-      className="mt-3 flex items-start gap-1.5 rounded-lg bg-[#F7FBFA] px-2.5 py-2 text-[10.5px] leading-snug text-[#8A99A8] dark:bg-surface-muted dark:text-foreground-muted"
+      className="mt-3 flex items-start gap-1.5 rounded-lg bg-[#F7FBFA] px-2.5 py-2 text-[10.5px] leading-snug text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted"
     >
       <Info size={11} aria-hidden className="mt-[1px] shrink-0" />
       <span>{children}</span>
@@ -179,7 +179,7 @@ export function SettingsNote({ id, children }: { id?: string; children: React.Re
 function MiniDashboard({ dark }: { dark: boolean }) {
   const line = dark ? "bg-[#3F6B5C]" : "bg-[#DCE9E7]";
   const panel = dark ? "bg-[#25483E]" : "bg-white";
-  const accent = dark ? "bg-[#6EE7B7]/45" : "bg-[#0A9189]/30";
+  const accent = dark ? "bg-[#C9E8B8]/45" : "bg-[#0A9189]/30";
 
   return (
     <div
@@ -254,7 +254,7 @@ export function ThemePreviewCard({
           className={cn(
             "mt-[1px] shrink-0",
             selected
-              ? "text-[#0A9189] dark:text-[#F4F8F5]"
+              ? "text-[#087F78] dark:text-[#F4F8F5]"
               : "text-[#9AA9B8] dark:text-foreground-muted",
           )}
         />
@@ -263,13 +263,13 @@ export function ThemePreviewCard({
             className={cn(
               "text-[12px] font-semibold",
               selected
-                ? "text-[#0A9189] dark:text-[#F4F8F5]"
+                ? "text-[#087F78] dark:text-[#F4F8F5]"
                 : "text-[#0F2D4A] dark:text-foreground",
             )}
           >
             {label}
           </p>
-          <p className="mt-0.5 text-[10.5px] leading-snug text-[#8A99A8] dark:text-foreground-muted">
+          <p className="mt-0.5 text-[10.5px] leading-snug text-[#5B6B7C] dark:text-foreground-muted">
             {description}
           </p>
         </div>
@@ -310,7 +310,7 @@ export function PreferenceValue({
           {value}
         </div>
         {hint && (
-          <p className="mt-1 text-[10.5px] leading-snug text-[#8A99A8] dark:text-foreground-muted">
+          <p className="mt-1 text-[10.5px] leading-snug text-[#5B6B7C] dark:text-foreground-muted">
             {hint}
           </p>
         )}

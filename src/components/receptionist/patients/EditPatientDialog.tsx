@@ -250,7 +250,7 @@ export function EditPatientDialog({
             <button
               type="button"
               onClick={() => setConfirmDiscard(false)}
-              className="h-7 rounded-full border border-[#F3C6CB] px-2.5 text-[11px] font-medium text-[#C0353B] transition hover:bg-white/60 dark:border-[#E5484D]/40 dark:text-[#FFC9D1]"
+              className="h-7 rounded-full border border-[#F3C6CB] px-2.5 text-[11px] font-medium text-[#C0353B] transition hover:bg-white/60 dark:hover:bg-[#E5484D]/20 dark:border-[#E5484D]/40 dark:text-[#FFC9D1]"
             >
               Keep Editing
             </button>

@@ -228,7 +228,7 @@ function AIResponseCard({
 
   return (
     <div className="flex items-start gap-2">
-      <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+      <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
         <Brain size={14} aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -332,7 +332,7 @@ function AIResponseCard({
 function LoadingBubble() {
   return (
     <div className="flex items-center gap-2 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-      <span className="grid h-7 w-7 place-items-center rounded-full bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
         <Brain size={14} className="animate-pulse" aria-hidden />
       </span>
       <span className="inline-flex items-center gap-1 rounded-xl bg-[#F4FCFA] px-3 py-2 dark:bg-surface-muted">

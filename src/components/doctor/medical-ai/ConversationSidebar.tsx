@@ -51,7 +51,7 @@ export function ConversationSidebar({
         type="button"
         onClick={onNew}
         disabled={disabled}
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[linear-gradient(100deg,#087F78_0%,#00645F_100%)] text-[13px] font-semibold text-white shadow-[0_12px_22px_-14px_rgba(10,145,137,0.8)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[linear-gradient(100deg,#007F79_0%,#006B66_100%)] dark:text-white"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[linear-gradient(100deg,#087F78_0%,#00645F_100%)] text-[13px] font-semibold text-white shadow-[0_12px_22px_-14px_rgba(10,145,137,0.8)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-none dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
       >
         <Plus size={15} aria-hidden />
         New Conversation

@@ -215,7 +215,7 @@ export function MemberDetails({
                     type="button"
                     onClick={() => void handleVerify("verified")}
                     disabled={verifyBusy !== null || member.verification === "verified"}
-                    className="inline-flex h-7 items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] disabled:opacity-50"
+                    className="inline-flex h-7 items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 px-2.5 text-[12.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#D5F5EF] dark:hover:bg-primary/30 disabled:opacity-50"
                   >
                     {verifyBusy === "verified" ? "Verifying…" : "Verify licence"}
                   </button>
@@ -443,7 +443,7 @@ function AccountTab({ member }: { member: DirectoryMember }) {
         <ul className="space-y-2">
           {perms.map((p) => (
             <li key={p.id} className="flex items-start gap-2 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
-              <span className="mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#E9F9EF] dark:bg-[#1E9E56]/20 text-[#1E9E56] dark:text-[#A7F3D0]">
+              <span className="mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#E9F9EF] dark:bg-[#9FE3B8]/15 text-[#1E9E56] dark:text-[#9FE3B8]">
                 <svg width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden>
                   <path d="M1 4l2 2 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

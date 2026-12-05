@@ -199,7 +199,7 @@ export function MoreMenu({
                 className={cn(
                   "flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] font-medium transition",
                   action.danger
-                    ? "text-[#E5484D] dark:text-[#FFC9D1] hover:bg-[#FFF5F6] dark:bg-[#E5484D]/20"
+                    ? "text-[#E5484D] dark:text-[#FFC9D1] hover:bg-[#FFF5F6] dark:hover:bg-[#E5484D]/25 dark:bg-[#E5484D]/20"
                     : "text-[#33475B] dark:text-foreground hover:bg-[#F6FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0A9189] dark:hover:text-primary-light",
                 )}
               >

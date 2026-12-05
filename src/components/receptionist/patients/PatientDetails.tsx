@@ -37,7 +37,7 @@ export function PatientDetails({
         <button
           type="button"
           onClick={() => router.push("/receptionist/patients")}
-          className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-[#6EE7B7]"
+          className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-[#C9E8B8]"
         >
           <ArrowLeft size={14} aria-hidden />
           Back to Patients
@@ -63,7 +63,7 @@ export function PatientDetails({
       <button
         type="button"
         onClick={() => router.push("/receptionist/patients")}
-        className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-[#6EE7B7]"
+        className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-[#C9E8B8]"
       >
         <ArrowLeft size={14} aria-hidden />
         Back to Patients
@@ -153,7 +153,7 @@ function AdministrativeInformation({ patient }: { patient: ReceptionistPatient }
       <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         {fields.map((field) => (
           <div key={field.label} className="flex items-start gap-2.5">
-            <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#F0FBF8] text-[#0A9189] dark:bg-surface-muted dark:text-[#6EE7B7]">
+            <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#F0FBF8] text-[#0A9189] dark:bg-surface-muted dark:text-[#9FE3B8]">
               {field.icon}
             </span>
             <div className="min-w-0">
@@ -256,7 +256,7 @@ function AppointmentHistory({
                     <button
                       type="button"
                       onClick={() => router.push(`/receptionist/appointments/${a.id}`)}
-                      className="text-[11px] font-medium text-[#0A9189] hover:underline dark:text-[#6EE7B7]"
+                      className="text-[11px] font-medium text-[#0A9189] hover:underline dark:text-[#9FE3B8]"
                     >
                       View Details
                     </button>

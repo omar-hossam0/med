@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppointmentsModule } from "@/components/receptionist/appointments/AppointmentsModule";
 
-const TABS = ["all", "today", "upcoming", "followups", "pending"] as const;
+const TABS = ["all", "today", "upcoming", "followups", "pending", "queue"] as const;
 type TabParam = (typeof TABS)[number];
 
 export default function ReceptionistAppointmentsPage() {
