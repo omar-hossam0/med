@@ -114,10 +114,27 @@ const clinicalMutationLimiter = rateLimit({
   },
 });
 
+
+/**
+ * Public email-verification requests. Each call can trigger an email, so keep
+ * the ceiling low.
+ */
+const verificationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Too Many Requests",
+    message: "Too many verification requests. Please wait 15 minutes before trying again.",
+  },
+});
+
 module.exports = {
   loginRateLimiter,
   adminActionLimiter,
   activationLimiter,
+  verificationLimiter,
   securityActionLimiter,
   clinicalReadLimiter,
   agentRunLimiter,

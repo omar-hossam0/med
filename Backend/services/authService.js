@@ -240,7 +240,7 @@ async function authenticateUser({ email, password }) {
 
   // Query user by email
   const userRes = await pool.query(
-    `SELECT id, full_name, email, password_hash, status, created_at
+    `SELECT id, full_name, email, password_hash, status, created_at, email_verified_at
      FROM users
      WHERE LOWER(email) = LOWER($1)`,
     [normalizedEmail]
@@ -284,6 +284,15 @@ async function authenticateUser({ email, password }) {
     throw error;
   }
 
+  if (!user.email_verified_at) {
+    const error = new Error(
+      "Please verify your email address before signing in."
+    );
+    error.statusCode = 403;
+    error.code = "email_not_verified";
+    throw error;
+  }
+
   // Load user roles
   const rolesRes = await pool.query(
     `SELECT r.name
@@ -318,9 +327,25 @@ async function authenticateUser({ email, password }) {
     [user.id, tokenHash, expiresAt]
   );
 
+  let profileComplete = null;
+  if (roles.includes("patient")) {
+    const profileRes = await pool.query(
+      `SELECT date_of_birth, phone, gender, profile_completed_at
+       FROM patient_profiles
+       WHERE user_id = $1`,
+      [user.id]
+    );
+    const profile = profileRes.rows[0];
+    profileComplete = Boolean(
+      profile?.profile_completed_at ||
+        (profile?.date_of_birth && profile?.phone && profile?.gender)
+    );
+  }
+
   return {
     token,
     expiresAt,
+    profileComplete,
     user: {
       id: user.id,
       full_name: user.full_name,
@@ -441,6 +466,268 @@ async function revokeSession(token) {
   return res.rows.length > 0;
 }
 
+
+/**
+ * Create a PostgreSQL session and return the public user payload.
+ * Shared by password login and Firebase Google login so both paths issue
+ * exactly the same HttpOnly session + CSRF contract.
+ */
+async function loadUserAccess(userId) {
+  const rolesRes = await pool.query(
+    `SELECT r.name
+     FROM roles r
+     JOIN user_roles ur ON r.id = ur.role_id
+     WHERE ur.user_id = $1
+     ORDER BY r.name`,
+    [userId]
+  );
+  const roles = rolesRes.rows.map((r) => r.name);
+
+  const permissionsRes = await pool.query(
+    `SELECT DISTINCT p.code
+     FROM permissions p
+     JOIN role_permissions rp ON p.id = rp.permission_id
+     JOIN user_roles ur ON rp.role_id = ur.role_id
+     WHERE ur.user_id = $1
+     ORDER BY p.code`,
+    [userId]
+  );
+  const permissions = permissionsRes.rows.map((r) => r.code);
+
+  return { roles, permissions };
+}
+
+async function createSessionForUser(user) {
+  const { roles, permissions } = await loadUserAccess(user.id);
+
+  const token = generateSessionToken();
+  const tokenHash = hashSessionToken(token);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+
+  await pool.query(
+    `INSERT INTO sessions (user_id, token_hash, expires_at)
+     VALUES ($1, $2, $3)`,
+    [user.id, tokenHash, expiresAt]
+  );
+
+  return {
+    token,
+    expiresAt,
+    user: {
+      id: user.id,
+      full_name: user.full_name,
+      email: user.email,
+      status: user.status,
+      roles,
+      permissions,
+      created_at: user.created_at,
+    },
+  };
+}
+
+/**
+ * Google sign-in through Firebase Authentication.
+ *
+ * Firebase is only the identity provider. The account, role, patient profile
+ * and session all live in PostgreSQL. Only patient accounts may use Google;
+ * staff/doctor/admin accounts must keep using their provisioned password.
+ */
+async function authenticateWithFirebase({ uid, email, fullName, emailVerified }) {
+  if (!uid || typeof uid !== "string") {
+    const error = new Error("Firebase user id is required.");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (!email || typeof email !== "string") {
+    const error = new Error("A verified email address is required.");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (!emailVerified) {
+    const error = new Error("Google email is not verified.");
+    error.statusCode = 401;
+    throw error;
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const safeName =
+    (typeof fullName === "string" && fullName.trim().slice(0, 150)) ||
+    normalizedEmail.split("@")[0];
+
+  const client = await pool.connect();
+  let userId;
+  let isNewUser = false;
+
+  try {
+    await client.query("BEGIN");
+
+    // 1) Already linked Firebase account.
+    let userRes = await client.query(
+      `SELECT id, full_name, email, status, created_at, firebase_uid, email_verified_at
+       FROM users
+       WHERE firebase_uid = $1
+       FOR UPDATE`,
+      [uid]
+    );
+
+    let existing = userRes.rows[0] ?? null;
+
+    // 2) Existing password account with the same verified email.
+    if (!existing) {
+      userRes = await client.query(
+        `SELECT id, full_name, email, status, created_at, firebase_uid, email_verified_at
+         FROM users
+         WHERE LOWER(email) = LOWER($1)
+         FOR UPDATE`,
+        [normalizedEmail]
+      );
+      existing = userRes.rows[0] ?? null;
+    }
+
+    if (existing) {
+      if (existing.firebase_uid && existing.firebase_uid !== uid) {
+        const error = new Error(
+          "This email is already linked to a different Google account."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const rolesRes = await client.query(
+        `SELECT r.name
+         FROM roles r
+         JOIN user_roles ur ON r.id = ur.role_id
+         WHERE ur.user_id = $1`,
+        [existing.id]
+      );
+      const roles = rolesRes.rows.map((r) => r.name);
+
+      if (roles.some((role) => role !== "patient")) {
+        const error = new Error(
+          "Google sign-in is available for patient accounts only. Please use your staff password."
+        );
+        error.statusCode = 403;
+        throw error;
+      }
+
+      if (existing.status !== "active") {
+        const error = new Error("This account is not active.");
+        error.statusCode = 403;
+        throw error;
+      }
+
+      await client.query(
+        `UPDATE users
+         SET firebase_uid = $1,
+             auth_provider = 'google',
+             email_verified_at = COALESCE(email_verified_at, now()),
+             updated_at = now()
+         WHERE id = $2`,
+        [uid, existing.id]
+      );
+
+      await client.query(
+        `INSERT INTO patient_profiles (user_id)
+         VALUES ($1)
+         ON CONFLICT (user_id) DO NOTHING`,
+        [existing.id]
+      );
+
+      userId = existing.id;
+    } else {
+      const roleRes = await client.query(
+        "SELECT id FROM roles WHERE name = 'patient'"
+      );
+      if (roleRes.rows.length === 0) {
+        const error = new Error("Patient role is not configured.");
+        error.statusCode = 500;
+        throw error;
+      }
+
+      const inserted = await client.query(
+        `INSERT INTO users
+           (full_name, email, password_hash, status, email_verified_at,
+            firebase_uid, auth_provider)
+         VALUES ($1, $2, NULL, 'active', NULL, $3, 'google')
+         RETURNING id`,
+        [safeName, normalizedEmail, uid]
+      );
+
+      userId = inserted.rows[0].id;
+      isNewUser = true;
+
+      await client.query(
+        `INSERT INTO user_roles (user_id, role_id)
+         VALUES ($1, $2)`,
+        [userId, roleRes.rows[0].id]
+      );
+
+      await client.query(
+        `INSERT INTO patient_profiles (user_id)
+         VALUES ($1)`,
+        [userId]
+      );
+    }
+
+    const finalRes = await client.query(
+      `SELECT id, full_name, email, status, created_at, email_verified_at
+       FROM users
+       WHERE id = $1`,
+      [userId]
+    );
+
+    const profileRes = await client.query(
+      `SELECT date_of_birth, phone, gender, profile_completed_at
+       FROM patient_profiles
+       WHERE user_id = $1`,
+      [userId]
+    );
+
+    await client.query("COMMIT");
+
+    const user = finalRes.rows[0];
+    const profile = profileRes.rows[0];
+    const profileComplete = Boolean(
+      profile?.profile_completed_at ||
+        (profile?.date_of_birth && profile?.phone && profile?.gender)
+    );
+
+    if (!user.email_verified_at) {
+      const access = await loadUserAccess(user.id);
+      return {
+        verificationRequired: true,
+        user: {
+          id: user.id,
+          full_name: user.full_name,
+          email: user.email,
+          status: user.status,
+          roles: access.roles,
+          permissions: access.permissions,
+          created_at: user.created_at,
+        },
+        profileComplete,
+        isNewUser,
+      };
+    }
+
+    const session = await createSessionForUser(user);
+
+    return { ...session, profileComplete, isNewUser };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (err && err.code === "23505") {
+      const conflict = new Error(
+        "This email or Google account is already linked to another user."
+      );
+      conflict.statusCode = 409;
+      throw conflict;
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   hashPassword,
   verifyPassword,
@@ -448,6 +735,9 @@ module.exports = {
   hashSessionToken,
   registerPatient,
   authenticateUser,
+  authenticateWithFirebase,
+  createSessionForUser,
+  loadUserAccess,
   getSessionByToken,
   revokeSession,
   SESSION_TTL_MS,

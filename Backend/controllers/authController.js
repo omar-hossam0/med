@@ -1,6 +1,8 @@
 const authService = require("../services/authService");
 const invitationService = require("../services/invitationService");
 const { SESSION_COOKIE_NAME, extractToken } = require("../middleware/auth");
+const { getFirebaseAuth } = require("../config/firebase");
+const emailVerificationService = require("../services/emailVerificationService");
 const {
   CSRF_COOKIE_NAME,
   generateCsrfToken,
@@ -41,10 +43,26 @@ async function register(req, res, next) {
       gender,
     });
 
+    let verification = null;
+    try {
+      verification = await emailVerificationService.issueVerification({
+        userId: user.id,
+        email: user.email,
+        fullName: user.full_name,
+      });
+    } catch (mailError) {
+      console.error("[email] Verification email could not be sent:", mailError.message);
+    }
+
     res.status(201).json({
       success: true,
-      message: "Patient account registered successfully. You can now sign in.",
+      message:
+        "Account created. Check your email to verify your address before signing in.",
       user,
+      verificationRequired: true,
+      email: user.email,
+      verificationSent: Boolean(verification?.delivered),
+      previewUrl: verification?.previewUrl,
     });
   } catch (err) {
     next(err);
@@ -59,10 +77,11 @@ async function login(req, res, next) {
   try {
     const { email, password } = req.body;
 
-    const { token, expiresAt, user } = await authService.authenticateUser({
-      email,
-      password,
-    });
+    const { token, expiresAt, user, profileComplete } =
+      await authService.authenticateUser({
+        email,
+        password,
+      });
 
     // Send session token in HttpOnly cookie
     res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions(expiresAt));
@@ -76,6 +95,7 @@ async function login(req, res, next) {
       message: "Signed in successfully.",
       user,
       csrfToken,
+      profileComplete,
     });
   } catch (err) {
     next(err);
@@ -162,9 +182,146 @@ async function activate(req, res, next) {
   }
 }
 
+
+/**
+ * POST /api/auth/google
+ * Verifies a Firebase Google ID token, links/creates the PostgreSQL patient
+ * account, then issues the same HttpOnly session + CSRF cookie as password
+ * login. Firebase is not used as a database.
+ */
+async function googleLogin(req, res, next) {
+  try {
+    const { idToken } = req.body;
+
+    if (!idToken || typeof idToken !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "A Firebase ID token is required.",
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = await getFirebaseAuth().verifyIdToken(idToken, true);
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Google sign-in could not be verified. Please try again.",
+      });
+    }
+
+    if (!decoded.email || !decoded.email_verified) {
+      return res.status(401).json({
+        success: false,
+        message: "Your Google email is not verified.",
+      });
+    }
+
+    if (decoded.firebase?.sign_in_provider !== "google.com") {
+      return res.status(401).json({
+        success: false,
+        message: "Please sign in with Google.",
+      });
+    }
+
+    const result = await authService.authenticateWithFirebase({
+      uid: decoded.uid,
+      email: decoded.email,
+      fullName: decoded.name,
+      emailVerified: decoded.email_verified,
+    });
+
+    if (result.verificationRequired) {
+      let verification = null;
+      try {
+        verification = await emailVerificationService.issueVerification({
+          userId: result.user.id,
+          email: result.user.email,
+          fullName: result.user.full_name,
+        });
+      } catch (mailError) {
+        console.error("[email] Verification email could not be sent:", mailError.message);
+      }
+
+      return res.status(202).json({
+        success: true,
+        message:
+          "Check your email to verify your address before signing in.",
+        verificationRequired: true,
+        email: result.user.email,
+        verificationSent: Boolean(verification?.delivered),
+        previewUrl: verification?.previewUrl,
+      });
+    }
+
+    const { token, expiresAt, user, profileComplete, isNewUser } = result;
+
+    res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions(expiresAt));
+
+    const csrfToken = generateCsrfToken(token);
+    setCsrfCookie(res, csrfToken);
+
+    res.status(200).json({
+      success: true,
+      message: isNewUser
+        ? "Account created with Google. Complete your profile to continue."
+        : "Signed in with Google.",
+      user,
+      csrfToken,
+      profileComplete,
+      isNewUser,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+
+/**
+ * POST /api/auth/verify-email
+ * Consume a single-use email verification token.
+ */
+async function verifyEmail(req, res, next) {
+  try {
+    const { token } = req.body;
+    const result = await emailVerificationService.verifyEmailToken(token);
+
+    res.status(200).json({
+      success: true,
+      message: "Email verified. You can now sign in.",
+      email: result.email,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/auth/verification/resend
+ * Generic response to avoid account enumeration.
+ */
+async function resendVerification(req, res, next) {
+  try {
+    const { email } = req.body;
+    const result = await emailVerificationService.resendVerification(email);
+
+    res.status(200).json({
+      success: true,
+      message:
+        "If an unverified patient account exists for this email, a new verification link has been sent.",
+      previewUrl: result.previewUrl,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   register,
   login,
+  googleLogin,
+  verifyEmail,
+  resendVerification,
   getMe,
   logout,
   activate,

@@ -81,6 +81,7 @@ export function RecordUpdatesStep({
     (proposal) => proposal.status === "proposed",
   );
   const applied = proposals.filter((proposal) => proposal.applied);
+  const appliedState = applied.length > 0;
   const counts = {
     total: proposals.length,
     new: proposals.filter((proposal) => proposal.action === "new").length,

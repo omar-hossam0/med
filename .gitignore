@@ -15,3 +15,7 @@ next-env.d.ts
 # Local database dumps (pre-maintenance backups)
 Backend/backups/
 .test-artifacts/
+
+# Firebase service account keys
+*firebase-adminsdk*.json
+firebase-admin*.json

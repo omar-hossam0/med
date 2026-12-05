@@ -12,6 +12,7 @@ import {
   User,
   Phone,
   Check,
+  AlertCircle,
   type LucideIcon,
 } from "lucide-react";
 import { MedoraLogo } from "@/components/ui/MedoraLogo";
@@ -29,6 +30,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const reveal = (i: number) => ({ animationDelay: `${i * 30}ms` });
 
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
+import { signInWithGoogle } from "@/lib/firebase/client";
 
 type Errors = Partial<
   Record<
@@ -55,6 +58,8 @@ export function SignUpPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const { setUser, setCsrfToken } = useAuth();
   const toastTimer = useRef<number | null>(null);
 
   const showNotice = (msg: string) => {
@@ -134,8 +139,15 @@ export function SignUpPage() {
         return;
       }
 
-      showNotice("Account created successfully! Redirecting to sign in...");
-      router.push("/login");
+      if (data.previewUrl) {
+        try {
+          window.sessionStorage.setItem("medora_dev_verify_url", data.previewUrl);
+        } catch {
+          // sessionStorage can be unavailable.
+        }
+      }
+      showNotice("Account created. Check your email to verify your address.");
+      router.push(`/verify-email?email=${encodeURIComponent(data.email || email.trim())}`);
     } catch {
       const fallbackMsg =
         "Unable to connect to authentication server. Please ensure the backend is running.";
@@ -148,6 +160,63 @@ export function SignUpPage() {
 
   const clear = (k: keyof Errors) =>
     setErrors((p) => ({ ...p, [k]: undefined }));
+
+  const onGoogle = async () => {
+    if (googleLoading || isSubmitting) return;
+    setServerError(null);
+    setGoogleLoading(true);
+
+    try {
+      const google = await signInWithGoogle();
+      if (!google.ok) {
+        if (!google.cancelled) {
+          setServerError(google.message);
+          showNotice(google.message);
+        }
+        return;
+      }
+
+      const res = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ idToken: google.idToken }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        const message = data?.message || "Google sign-in failed. Please try again.";
+        setServerError(message);
+        showNotice(message);
+        return;
+      }
+
+      if (data.verificationRequired) {
+        if (data.previewUrl) {
+          try {
+            window.sessionStorage.setItem("medora_dev_verify_url", data.previewUrl);
+          } catch {
+            // sessionStorage can be unavailable.
+          }
+        }
+        showNotice("Check your email to verify your address.");
+        router.push(`/verify-email?email=${encodeURIComponent(data.email || "")}`);
+        return;
+      }
+
+      if (data.user) setUser(data.user);
+      if (data.csrfToken) setCsrfToken(data.csrfToken);
+
+      showNotice(data.isNewUser ? "Account created. Let's complete your profile." : "Signed in with Google.");
+      router.push(data.profileComplete ? "/patient/dashboard" : "/patient/profile?complete=1");
+    } catch {
+      const message = "Unable to connect to authentication server. Please ensure the backend is running.";
+      setServerError(message);
+      showNotice(message);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   return (
     <div className="h-[100svh] w-full overflow-hidden bg-surface-subtle p-2 dark:bg-transparent sm:p-3 xl:p-4">
@@ -454,8 +523,18 @@ export function SignUpPage() {
 
                   {/* Server Error Alert */}
                   {serverError && (
-                    <div className="mt-2 rounded-xl border border-red-200 bg-red-50 p-2.5 text-center text-[13px] font-medium text-red-700 dark:border-[#FB7185]/35 dark:bg-danger/15 dark:text-[#FFC9D1]">
-                      {serverError}
+                    <div
+                      role="alert"
+                      className="mt-2 flex items-start gap-2.5 rounded-xl border border-[#F3C6CB] bg-[#FFF5F6] px-3.5 py-3 text-left dark:border-[#7F2A35] dark:bg-[#3A1D22]"
+                    >
+                      <AlertCircle
+                        size={16}
+                        aria-hidden
+                        className="mt-[1px] shrink-0 text-[#C0353B] dark:text-[#FF9AA5]"
+                      />
+                      <p className="text-[12.5px] font-medium leading-snug text-[#A11D27] dark:text-[#FFD5DA]">
+                        {serverError}
+                      </p>
                     </div>
                   )}
 
@@ -483,14 +562,17 @@ export function SignUpPage() {
                   {/* Google */}
                   <button
                     type="button"
-                    onClick={() =>
-                      showNotice("Google sign-up is coming in a future phase.")
-                    }
-                    className="inline-flex h-[40px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[12px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-[44px] sm:text-[14px]"
+                    onClick={() => void onGoogle()}
+                    disabled={googleLoading || isSubmitting}
+                    aria-busy={googleLoading}
+                    className="inline-flex h-[40px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[12px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 sm:h-[44px] sm:text-[14px]"
                   >
                     <GoogleIcon />
-                    Continue with Google
+                    {googleLoading ? "Connecting to Google..." : "Continue with Google"}
                   </button>
+                  <p className="text-center text-[10.5px] leading-snug text-ink-muted">
+                    Google sign-up is for patients. You will complete the rest of your profile next.
+                  </p>
                 </form>
               </div>
             </div>

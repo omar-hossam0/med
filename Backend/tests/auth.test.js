@@ -223,7 +223,27 @@ describe("Medora Authentication & Authorization Test Suite", () => {
         "Duplicate email must return 409 Conflict"
       );
 
-      // 3. Successful Patient login
+      // 3. Login is blocked until the patient verifies their email.
+      await assert.rejects(
+        async () => {
+          await authService.authenticateUser({
+            email: patientEmail,
+            password: patientPassword,
+          });
+        },
+        (err) => {
+          assert.equal(err.statusCode, 403);
+          assert.equal(err.code, "email_not_verified");
+          return true;
+        },
+        "Unverified patient must not receive a session"
+      );
+
+      await pool.query("UPDATE users SET email_verified_at = now() WHERE id = $1", [
+        newPatient.id,
+      ]);
+
+      // 4. Successful Patient login after verification
       const loginResult = await authService.authenticateUser({
         email: patientEmail,
         password: patientPassword,

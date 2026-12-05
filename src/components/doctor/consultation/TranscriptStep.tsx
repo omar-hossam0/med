@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import type { ConsultationState } from "@/lib/consultation/model";
+import { cn } from "@/lib/cn";
 import {
   ActionBar,
   Chip,

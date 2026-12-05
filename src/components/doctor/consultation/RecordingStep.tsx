@@ -146,13 +146,6 @@ export function RecordingStep({
             Demo: transcription is simulated from fixture data. No
             speech-to-text engine is called.
           </DemoNote>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-2 text-[12px] font-semibold text-foreground-muted transition hover:text-primary"
-          >
-            Stuck? Retry transcription
-          </button>
         </div>
         <ActionBar className="mt-4">
           <OutlineButton onClick={onBack} className="mr-auto">

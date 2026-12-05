@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { usePatientData } from "@/lib/patient/PatientDataProvider";
@@ -42,6 +42,7 @@ export function ProfileModule() {
   const [toast, setToast] = useState<{ tone: "success" | "error"; message: string } | null>(
     null,
   );
+  const autoEditRef = useRef(false);
 
   const fullName =
     formatPersonName(profile?.full_name) ||
@@ -66,6 +67,16 @@ export function ProfileModule() {
     setEditing(false);
     setFieldErrors({});
   }, []);
+
+  // Google sign-up lands here with ?complete=1. Open the editor once so the
+  // patient can finish the three fields the backend accepts.
+  useEffect(() => {
+    if (autoEditRef.current || !profile) return;
+    if (new URLSearchParams(window.location.search).get("complete") === "1") {
+      autoEditRef.current = true;
+      startEdit();
+    }
+  }, [profile, startEdit]);
 
   const onDraft = useCallback((patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));

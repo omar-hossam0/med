@@ -6,7 +6,6 @@ import {
   CalendarCheck,
   CalendarDays,
   Check,
-  Send,
   XCircle,
 } from "lucide-react";
 import { useConsultationWorkflow } from "./ConsultationWorkflowProvider";
@@ -198,14 +197,6 @@ export function FollowUpStep({
                   No slots have been proposed. Slot proposal is not available
                   yet.
                 </p>
-                <button
-                  type="button"
-                  onClick={onPropose}
-                  className="mt-2 inline-flex h-7 items-center gap-1 rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 px-3 text-[12px] font-semibold text-[#0A9189] dark:text-primary-dark transition hover:bg-[#DDF7F2] dark:hover:bg-primary/30 dark:bg-primary/20"
-                >
-                  <Send size={11} aria-hidden />
-                  Not available yet
-                </button>
               </div>
             )}
           </div>

@@ -8,6 +8,7 @@ import {
   Lock,
   Eye,
   EyeOff,
+  AlertCircle,
   ArrowRight,
   ArrowLeft,
   Check,
@@ -23,6 +24,7 @@ import { cn } from "@/lib/cn";
 
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { signInWithGoogle } from "@/lib/firebase/client";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,6 +46,7 @@ export function LoginPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const toastTimer = useRef<number | null>(null);
 
   const showNotice = (msg: string) => {
@@ -85,6 +88,11 @@ export function LoginPage() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (data?.code === "email_not_verified") {
+          showNotice("Verify your email before signing in.");
+          router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+          return;
+        }
         const errorMsg = data.message || "Failed to sign in. Please verify your credentials.";
         setServerError(errorMsg);
         showNotice(errorMsg);
@@ -104,13 +112,78 @@ export function LoginPage() {
       // Every authenticated role needs a real destination. Sending a doctor to
       // /patient/dashboard made the patient guard bounce them back to /login,
       // which looked exactly like a failed sign-in.
-      router.push(homeForRoles(roles) ?? "/workspace");
+      if (roles.includes("patient") && data.profileComplete === false) {
+        router.push("/patient/profile?complete=1");
+      } else {
+        router.push(homeForRoles(roles) ?? "/workspace");
+      }
     } catch {
       const fallbackErr = "Unable to connect to authentication server. Please ensure the backend is running.";
       setServerError(fallbackErr);
       showNotice(fallbackErr);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const onGoogle = async () => {
+    if (googleLoading || isSubmitting) return;
+    setServerError(null);
+    setGoogleLoading(true);
+
+    try {
+      const google = await signInWithGoogle();
+      if (!google.ok) {
+        if (!google.cancelled) {
+          setServerError(google.message);
+          showNotice(google.message);
+        }
+        return;
+      }
+
+      const res = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ idToken: google.idToken }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        const message = data?.message || "Google sign-in failed. Please try again.";
+        setServerError(message);
+        showNotice(message);
+        return;
+      }
+
+      if (data.verificationRequired) {
+        if (data.previewUrl) {
+          try {
+            window.sessionStorage.setItem("medora_dev_verify_url", data.previewUrl);
+          } catch {
+            // sessionStorage can be unavailable.
+          }
+        }
+        showNotice("Check your email to verify your address.");
+        router.push(`/verify-email?email=${encodeURIComponent(data.email || "")}`);
+        return;
+      }
+
+      if (data.user) setUser(data.user);
+      if (data.csrfToken) setCsrfToken(data.csrfToken);
+
+      showNotice(data.isNewUser ? "Account created. Let's complete your profile." : "Signed in with Google.");
+      if (data.profileComplete) {
+        router.push(homeForRoles(data.user?.roles ?? []) ?? "/patient/dashboard");
+      } else {
+        router.push("/patient/profile?complete=1");
+      }
+    } catch {
+      const message = "Unable to connect to authentication server. Please ensure the backend is running.";
+      setServerError(message);
+      showNotice(message);
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -292,8 +365,18 @@ export function LoginPage() {
 
                 {/* Server Error Alert */}
                 {serverError && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-center text-[13.5px] font-medium text-red-700 dark:border-[#FB7185]/35 dark:bg-danger/15 dark:text-[#FFC9D1]">
-                    {serverError}
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#F3C6CB] bg-[#FFF5F6] px-3.5 py-3 text-left dark:border-[#7F2A35] dark:bg-[#3A1D22]"
+                  >
+                    <AlertCircle
+                      size={16}
+                      aria-hidden
+                      className="mt-[1px] shrink-0 text-[#C0353B] dark:text-[#FF9AA5]"
+                    />
+                    <p className="text-[12.5px] font-medium leading-snug text-[#A11D27] dark:text-[#FFD5DA]">
+                      {serverError}
+                    </p>
                   </div>
                 )}
 
@@ -321,14 +404,17 @@ export function LoginPage() {
                 {/* Google */}
                 <button
                   type="button"
-                  onClick={() =>
-                    showNotice("Google sign-in is coming in a future phase.")
-                  }
-                  className="inline-flex h-[52px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[15px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  onClick={() => void onGoogle()}
+                  disabled={googleLoading || isSubmitting}
+                  aria-busy={googleLoading}
+                  className="inline-flex h-[52px] w-full items-center justify-center gap-3 rounded-full border border-line bg-surface-elevated text-[15px] font-semibold text-foreground transition hover:border-primary/30 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <GoogleIcon />
-                  Continue with Google
+                  {googleLoading ? "Connecting to Google..." : "Continue with Google"}
                 </button>
+                <p className="text-center text-[11px] leading-snug text-ink-muted">
+                  Google sign-in is for patient accounts. Staff use their clinic password.
+                </p>
               </form>
 
               {/* Bottom */}

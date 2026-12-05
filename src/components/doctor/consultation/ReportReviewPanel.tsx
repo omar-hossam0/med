@@ -219,41 +219,40 @@ export function ReportReviewPanel({
             )}
           </div>
 
-          {!editing ? (
-            <div className="mt-2 flex items-start gap-1.5 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted px-3 py-2">
-              <ShieldCheck
-                size={11}
-                aria-hidden
-                className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark"
-              />
-              <p className="text-[11.5px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
-                {reportKey === "report1"
-                  ? "Approving keeps this private. Use Publish to Patient to release it."
-                  : "This report is never shown to the patient."}
-              </p>
-            </div>
-          ) : null}
+          <div className="mt-2 flex items-start gap-1.5 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted px-3 py-2">
+            <ShieldCheck
+              size={11}
+              aria-hidden
+              className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark"
+            />
+            <p className="text-[11.5px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
+              {reportKey === "report1"
+                ? "Approving keeps this private. Use Publish to Patient to release it."
+                : "This report is never shown to the patient."}
+            </p>
+          </div>
         </div>
 
         <div className="min-w-0">
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">
             Source transcript · v{state.transcript.version}
           </p>
-          <ol className="mt-2 max-h-[46vh] space-y-1.5 overflow-y-auto rounded-xl bg-[#F7FCFB] dark:bg-surface-muted p-2.5">
-            {state.transcript.entries.map((entry) => (
-              <li
-                key={entry.id}
-                className="rounded-lg bg-white/70 dark:bg-surface px-2.5 py-1.5"
-              >
-                <p className="text-[11.5px] font-semibold tabular-nums text-[#0A9189] dark:text-primary-dark">
-                  {entry.time} · {entry.speaker}
+          <div className="mt-2 max-h-[46vh] space-y-1.5 overflow-y-auto rounded-xl bg-[#F7FCFB] p-2.5 dark:bg-surface-muted">
+            {state.transcript.text ? (
+              state.transcript.text.split(/\r?\n/).filter(Boolean).map((line, index) => (
+                <p
+                  key={`${index}-${line}`}
+                  className="rounded-lg bg-white/70 px-2.5 py-1.5 text-[12px] leading-relaxed text-[#4A5C6E] dark:bg-surface dark:text-foreground-secondary"
+                >
+                  {line}
                 </p>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-[#4A5C6E] dark:text-foreground-secondary">
-                  {entry.text}
-                </p>
-              </li>
-            ))}
-          </ol>
+              ))
+            ) : (
+              <p className="text-[12px] text-foreground-muted">
+                No transcript text is available for this version.
+              </p>
+            )}
+          </div>
           <DemoNote>
             Compare the draft against this source before approving. AI drafts
             can be incomplete or wrong.
