@@ -1,0 +1,1 @@
+export var AMPLITUDE_ORIGIN="https://app.amplitude.com";export var AMPLITUDE_ORIGIN_EU="https://app.eu.amplitude.com";export var AMPLITUDE_ORIGIN_STAGING="https://apps.stag2.amplitude.com";export var AMPLITUDE_ORIGINS_MAP={US:AMPLITUDE_ORIGIN,EU:AMPLITUDE_ORIGIN_EU,STAGING:AMPLITUDE_ORIGIN_STAGING};export var AMPLITUDE_BACKGROUND_CAPTURE_SCRIPT_URL="disabled:background-capture";

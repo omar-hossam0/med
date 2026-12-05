@@ -17,6 +17,7 @@ import {
 import { useAudioRecorder } from "@/lib/audio/useAudioRecorder";
 import type { ConsultationState } from "@/lib/consultation/model";
 import { AudioWaveform } from "./AudioWaveform";
+import { DemoNote } from "./ui";
 import {
   ActionBar,
   Chip,

@@ -196,6 +196,20 @@ export function ConsultationRun({
     );
   }
 
+  // `stateFor` returns null until the workflow has the consultation loaded, so
+  // every read below needs a real guard rather than a non-null assertion.
+  if (!state) {
+    return (
+      <div className="space-y-3">
+        <section className="rounded-2xl border border-[#E6EFEE] bg-white p-8 text-center dark:border-border dark:bg-surface">
+          <p className="text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
+            Preparing this consultation…
+          </p>
+        </section>
+      </div>
+    );
+  }
+
   const age = (() => {
     const dob = state.patient.dateOfBirth;
     if (!dob) return null;

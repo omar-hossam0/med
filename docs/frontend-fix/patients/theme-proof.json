@@ -1,0 +1,39 @@
+{
+  "capturedAt": "2026-12-01T19:11:53.457Z",
+  "themeState": {
+    "light": {
+      "theme": "light",
+      "body": "rgb(255, 255, 255)"
+    },
+    "dark": {
+      "theme": "dark",
+      "body": "rgb(20, 46, 40)"
+    }
+  },
+  "shots": [
+    "01-directory-light-1440",
+    "02-directory-dark-1440",
+    "03-register-step1-light",
+    "04-register-step2-light",
+    "05-register-step3-review-light",
+    "06-register-result-light",
+    "07-register-result-dark",
+    "08-details-info-light",
+    "09-details-info-dark",
+    "10-details-appointments-light",
+    "11-details-appointments-dark",
+    "12-edit-modal-light",
+    "13-edit-modal-dark",
+    "14-booking-preselected-light",
+    "15-booking-preselected-dark",
+    "16-directory-responsive-320",
+    "16-directory-responsive-390",
+    "16-directory-responsive-768",
+    "16-directory-responsive-1024",
+    "16-directory-responsive-2560",
+    "17-overview-dark",
+    "18-overview-light",
+    "19-details-mobile-dark",
+    "20-details-mobile-light"
+  ]
+}

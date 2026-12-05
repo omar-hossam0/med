@@ -1,0 +1,15 @@
+antiadblock.txt and specific.txt in this release are unmodified copies of files from
+AdguardTeam/AdguardFilters at commit 73299687e58630848940aad53a43d794dc3092eb:
+
+    antiadblock.txt: https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/73299687e58630848940aad53a43d794dc3092eb/BaseFilter/sections/antiadblock.txt
+        sha256 51a3e2c525891b02fcf0fb6819a346b31601c5de68d4b974fba19be335453fdc
+    specific.txt: https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/73299687e58630848940aad53a43d794dc3092eb/BaseFilter/sections/specific.txt
+        sha256 aa952add653d81cef51823ee4956c631f54f4d7fa2cdf17770f8e3f043e5fe1c
+
+They are distributed under the GNU General Public License v3.0:
+    https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE
+
+mbgc.mv3.antiadblock_1.json, mbgc.db.antiadblock.cosmetic.json, mbgc.db.antiadblock.heuristics.json and
+mbgc.db.antiadblock.scriptlets.json are derived from them by
+scripts/build_antiadblock.py in Malwarebytes/Browser-Guard-Community-Databases, and
+are likewise GPL-3.0.

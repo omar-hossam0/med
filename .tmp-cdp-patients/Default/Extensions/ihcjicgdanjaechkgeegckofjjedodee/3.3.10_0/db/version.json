@@ -1,0 +1,250 @@
+{
+  "mbgc.db.ads.2": {
+    "md5": "667d18281b78711aeb17c1799e5e8854",
+    "name": "mbgc.db.ads.2",
+    "sha256": "c390d3f92ccd7b4a0992ee47d343bea66b619fc1aabb0d1b4f9420d1664aa5f6",
+    "size": 310550,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.ads.2/6/6/7/d/667d18281b78711aeb17c1799e5e8854/61923125-f4a5-4933-990f-df432383671c.2",
+    "version": "2.0.202611070111"
+  },
+  "mbgc.db.adware.2": {
+    "md5": "58f138bace9a3c6b437e04164d2a8d1d",
+    "name": "mbgc.db.adware.2",
+    "sha256": "c21a54353fd509b85e7dd2f7afde58b85231b6388000794c386c6e722cfd262d",
+    "size": 1848,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.adware.2/5/8/f/1/58f138bace9a3c6b437e04164d2a8d1d/132a09d9-cd16-41c4-9530-d991a45c8317.2",
+    "version": "2.0.202611041812"
+  },
+  "mbgc.db.featureflags.2": {
+    "md5": "71867c02d039b5efe1968e6ce05b5a1a",
+    "name": "mbgc.db.featureflags.2",
+    "sha256": "67fdf4c8bc9057b3782d4a23258d7913874827e857d0d59cfa571debf19f1f85",
+    "size": 164,
+    "url": "",
+    "version": "2.0.0"
+  },
+  "mbgc.db.fraud.2": {
+    "md5": "0eff63494734464d43f3afb701307b4e",
+    "name": "mbgc.db.fraud.2",
+    "sha256": "6a4fb6d443c5e7c399fe308844c883392fa970a696c8e92c9b9063a648289065",
+    "size": 124719,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.fraud.2/0/e/f/f/0eff63494734464d43f3afb701307b4e/534bfa2b-86aa-41d4-94f6-83fd8755509f.2",
+    "version": "2.0.202611070141"
+  },
+  "mbgc.db.heuristics.json.2": {
+    "md5": "7597c0c3ec245dac323ed85ce35dfba8",
+    "name": "mbgc.db.heuristics.json.2",
+    "sha256": "27a2f919f592509044664c663907d5e563612d69751ce12470e3a590792d136c",
+    "size": 29091,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.heuristics.json.2/7/5/9/7/7597c0c3ec245dac323ed85ce35dfba8/f8e1ba79-2f8d-42ad-81c5-7fab2983e404.2",
+    "version": "3.0.202611062311"
+  },
+  "mbgc.db.hijack.2": {
+    "md5": "5f0cf2ef28d87114b1d4e1f7cb654866",
+    "name": "mbgc.db.hijack.2",
+    "sha256": "b5cd7d2289cf01d90751ae6d5c3488d9dc76895a50e1fb6f4b4d40d41c2b36f5",
+    "size": 16497,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.hijack.2/5/f/0/c/5f0cf2ef28d87114b1d4e1f7cb654866/9b51b642-cfef-4edc-8031-e36cf2149725.2",
+    "version": "2.0.202611060110"
+  },
+  "mbgc.db.malvertising.2": {
+    "md5": "3fb79cec018053c6cf6beb04169e495d",
+    "name": "mbgc.db.malvertising.2",
+    "sha256": "e888ce038d849ea3ec6693d3736f27e9e530a05ae5136f21b6be38d17dbe7bc7",
+    "size": 21374,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.malvertising.2/3/f/b/7/3fb79cec018053c6cf6beb04169e495d/edb41ce7-ae8b-4db9-be16-35ab43bb048c.2",
+    "version": "2.0.202611030110"
+  },
+  "mbgc.db.malware.partial.urls.json.2": {
+    "md5": "6e0a837759c357fc40c9e452c0790c9f",
+    "name": "mbgc.db.malware.partial.urls.json.2",
+    "sha256": "4bf14c8e11cce413e1357003320cc74dcccafb7a392d54e23f63a7da88c1704b",
+    "size": 4142754,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.malware.partial.urls.json.2/6/e/0/a/6e0a837759c357fc40c9e452c0790c9f/1e622639-ef92-4860-8345-7e238625a088.2",
+    "version": "3.0.202611072309"
+  },
+  "mbgc.db.malware.patterns.json.2": {
+    "md5": "7fb366c55dfd025cc14d28f814d8f820",
+    "name": "mbgc.db.malware.patterns.json.2",
+    "sha256": "da3a702a0dcd77e75a7574a92fd7a1d3cc8eae380245104d7550a836878f4a58",
+    "size": 6627,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.malware.patterns.json.2/7/f/b/3/7fb366c55dfd025cc14d28f814d8f820/f6dad859-7791-4c47-93cf-f9ea8fb90c8e.2",
+    "version": "3.0.202609160907"
+  },
+  "mbgc.db.malware.urls.2": {
+    "md5": "6db4148265df189285972eaa4a145784",
+    "name": "mbgc.db.malware.urls.2",
+    "sha256": "3cdf683e2900474d5ceafe2df7acee658b08d461393e3e158d0bd9cdd16479b4",
+    "size": 197860,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.malware.urls.2/6/d/b/4/6db4148265df189285972eaa4a145784/88d0c1f7-19fa-4d45-846a-f79879ad573d.2",
+    "version": "2.0.202611072209"
+  },
+  "mbgc.db.pharma.2": {
+    "md5": "12b9af9addd9f183ce07ae36d85fcb73",
+    "name": "mbgc.db.pharma.2",
+    "sha256": "56c0f8a1994e0c6569ca5ec29a23a1c2b522e79505d1d58e16558bed456fc2ef",
+    "size": 1066,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.pharma.2/1/2/b/9/12b9af9addd9f183ce07ae36d85fcb73/3f6187b6-1cfa-489a-b483-1cd29fae95b5.2",
+    "version": "2.0.202609060637"
+  },
+  "mbgc.db.phishing.2": {
+    "md5": "c7586e649d38622f2d58f26c7fb00cd8",
+    "name": "mbgc.db.phishing.2",
+    "sha256": "4cf7765034829e1d37ec0e001be302dacbba8505847204e6533429a1b9f9587b",
+    "size": 895172,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.phishing.2/c/7/5/8/c7586e649d38622f2d58f26c7fb00cd8/67861d71-2412-40d4-80f3-d9b2252358d1.2",
+    "version": "2.0.202611072340"
+  },
+  "mbgc.db.ransomware.2": {
+    "md5": "5d5690d3837681e05626cf73bbe53a57",
+    "name": "mbgc.db.ransomware.2",
+    "sha256": "cc96a757fd7f18a9d404d4e3dd4752d0bc83067b0866eb9bdcac43fbe3c93adc",
+    "size": 5089,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.ransomware.2/5/d/5/6/5d5690d3837681e05626cf73bbe53a57/5c471912-b232-4fb7-acff-0eb4947d8683.2",
+    "version": "2.0.202611032310"
+  },
+  "mbgc.db.reputation.2": {
+    "md5": "99f325f39d47e2c528b31d0af9646cb1",
+    "name": "mbgc.db.reputation.2",
+    "sha256": "d8e75d675e1994aea61f4e52df95becaf6410b1a3a88f9f96140c94230d9a8e7",
+    "size": 513012,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.reputation.2/9/9/f/3/99f325f39d47e2c528b31d0af9646cb1/5c0879c0-9078-41f9-8db1-37b3067ff711.2",
+    "version": "2.0.202611072209"
+  },
+  "mbgc.db.riskware.2": {
+    "md5": "92c18f0c300b7928ed59e1e362732e89",
+    "name": "mbgc.db.riskware.2",
+    "sha256": "1b5e40c5642dd52dc5a0ff9e89a4eafeefe1f778333244291df96076ef3224ce",
+    "size": 3835101,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.riskware.2/9/2/c/1/92c18f0c300b7928ed59e1e362732e89/4bff20e6-94da-4e24-b332-ac657fb1fa26.2",
+    "version": "2.0.202611072309"
+  },
+  "mbgc.db.spam.2": {
+    "md5": "238caa7beb0ae2630d9f886a291b4ddc",
+    "name": "mbgc.db.spam.2",
+    "sha256": "90e9393966dc2160f59fc69f5c2cf5d70bc1c2e41564eb3cbe1cbf3689a7dc9e",
+    "size": 8912,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.spam.2/2/3/8/c/238caa7beb0ae2630d9f886a291b4ddc/706baa27-99f6-47f4-944b-efc1c3a28727.2",
+    "version": "2.0.202611041812"
+  },
+  "mbgc.db.spyware.2": {
+    "md5": "3d2f682b8faca4b2ffca5963b535950e",
+    "name": "mbgc.db.spyware.2",
+    "sha256": "e48aa7f391fd79a4df2aa0ac8048e2d0c61ceb3e8e1cf69927fb0265eabd9067",
+    "size": 9363,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.spyware.2/3/d/2/f/3d2f682b8faca4b2ffca5963b535950e/c57ca439-19ca-4d1a-bbbc-e05bc60f0dba.2",
+    "version": "2.0.202611051940"
+  },
+  "mbgc.db.top1m.2": {
+    "md5": "cc6945be5643a20929cba1f9bc33b5e0",
+    "name": "mbgc.db.top1m.2",
+    "sha256": "1ab9ed28d957b59f29245e18e9a4f509720fc6421efb36b105c966d630047a23",
+    "size": 6472677,
+    "url": "cdn.threatdown.com/packages/mbgc.db.top1m.2/c/c/6/9/cc6945be5643a20929cba1f9bc33b5e0/553536dc-c3bf-4c28-a862-fc3b0379f91e.2",
+    "version": "2.0.202611072340"
+  },
+  "mbgc.db.trojan.2": {
+    "md5": "ce32c986794c14f38362ba5a1462d49f",
+    "name": "mbgc.db.trojan.2",
+    "sha256": "f8f64ad16f85f348c9d7d52f4e285df15bc1fb586a1a6aecfd852a7f4eedb5a8",
+    "size": 937963,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.trojan.2/c/e/3/2/ce32c986794c14f38362ba5a1462d49f/47bb9dd2-c495-4a91-9882-f443ac2a82eb.2",
+    "version": "2.0.202611072340"
+  },
+  "mbgc.db.whitelist.ads.2": {
+    "md5": "defd1770de3195f8e8ac1374331ff10c",
+    "name": "mbgc.db.whitelist.ads.2",
+    "sha256": "bbcab94b53395c3b4b39e149f044355593d60f3f26a7a43b883ff8e9e1b7f765",
+    "size": 751,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.whitelist.ads.2/d/e/f/d/defd1770de3195f8e8ac1374331ff10c/a62f3b35-6fd3-44b6-bd14-002dc3e65286.2",
+    "version": "2.0.202609140707"
+  },
+  "mbgc.db.whitelist.malware.2": {
+    "md5": "0a681e6fa9d1bcd5a89dd3ffd156559b",
+    "name": "mbgc.db.whitelist.malware.2",
+    "sha256": "d121e9caab8d1e81d3d7ff047e12eb6d6f6bd1f0b2a6fee0585ec4baf2da4e2b",
+    "size": 13140,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.whitelist.malware.2/0/a/6/8/0a681e6fa9d1bcd5a89dd3ffd156559b/775ea81e-0ad5-4019-9f6d-58a47ef3c190.2",
+    "version": "2.0.202611061410"
+  },
+  "mbgc.db.whitelist.scams.manual.2": {
+    "md5": "f07446d8d17702ab6879396ae0f68c1a",
+    "name": "mbgc.db.whitelist.scams.manual.2",
+    "sha256": "2273a6dd5c30783db93e9b7b345ca21a855e9bbdf4c5485115a57073f2fd421f",
+    "size": 31803,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.whitelist.scams.manual.2/f/0/7/4/f07446d8d17702ab6879396ae0f68c1a/508f9bf7-c6d1-4b7f-ad32-679fe44e22b7.2",
+    "version": "2.0.202611061541"
+  },
+  "mbgc.db.whitelist.scams.patterns.2": {
+    "md5": "7966c3d9602d9a089dfbf8c57a5d1e3c",
+    "name": "mbgc.db.whitelist.scams.patterns.2",
+    "sha256": "cf805860a622385eb13e50cf42a270e2e9136241892af47a139140f68981e532",
+    "size": 621,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.whitelist.scams.patterns.2/7/9/6/6/7966c3d9602d9a089dfbf8c57a5d1e3c/3bde6ca1-7e94-4985-bb65-9883725ff979.2",
+    "version": "2.0.202608252336"
+  },
+  "mbgc.db.whitelist.tracker.2": {
+    "md5": "9bd4278e44d608916ee4b2241a031e9a",
+    "name": "mbgc.db.whitelist.tracker.2",
+    "sha256": "f7eb4264c9db38939f094fef8ca76a6db4baac69a36c541e90ad9457985d62c2",
+    "size": 2650,
+    "url": "cdn.mwbsys.com/packages/mbgc.db.whitelist.tracker.2/9/b/d/4/9bd4278e44d608916ee4b2241a031e9a/8a5e31b6-e5dc-4926-a22c-219eeee368df.2",
+    "version": "2.0.202611032140"
+  },
+  "mbgc.mv3.ads_1.json": {
+    "md5": "b6cebbd36776b9bd18038d9af5e3ce9e",
+    "name": "mbgc.mv3.ads_1.json",
+    "sha256": "ea8fc25785efd9ced5c8300a264af1f7d41bfb552aff8a942be586dea70d8e87",
+    "size": 8115760,
+    "url": "cdn.mwbsys.com/packages/mbgc.mv3.ads_1.json/b/6/c/e/b6cebbd36776b9bd18038d9af5e3ce9e/6fb76c7a-a4ac-4fe3-a931-32fc02c2116a.json",
+    "version": "3.0.202611072340"
+  },
+  "mbgc.mv3.ads_2.json": {
+    "md5": "0c85f2af76ac294680540fd3d49fd30f",
+    "name": "mbgc.mv3.ads_2.json",
+    "sha256": "71c6e48dc8d6f180c128a9a5a585c48d1b4972fc53c32017838bedc1390b6e49",
+    "size": 3750411,
+    "url": "cdn.mwbsys.com/packages/mbgc.mv3.ads_2.json/0/c/8/5/0c85f2af76ac294680540fd3d49fd30f/496e0cf2-6c98-4345-88f3-f06cd70e78f1.json",
+    "version": "3.0.202611072340"
+  },
+  "mbgc.mv3.dynamicwhitelist.json": {
+    "md5": "e4383ffededa94c118cd30d5fa00c17d",
+    "name": "mbgc.mv3.dynamicwhitelist.json",
+    "sha256": "0295e84f670672f42e64eceed7c03f84600051f64dcd17b113b281d6fea986d0",
+    "size": 11295,
+    "url": "cdn.mwbsys.com/packages/mbgc.mv3.dynamicwhitelist.json/e/4/3/8/e4383ffededa94c118cd30d5fa00c17d/eb6feb3e-93ba-42d7-a876-c12a7a0f14a6.json",
+    "version": "3.0.202611061410"
+  },
+  "mbgc.mv3.easylist_1.json": {
+    "md5": "92e0833f8bb5f04942975317a117f2dd",
+    "name": "mbgc.mv3.easylist_1.json",
+    "sha256": "b887ba85ca738c45da1ec16c9106128f5db3bbd188292f02463bf4e5bb7a67c2",
+    "size": 5608435,
+    "url": "",
+    "version": "202611091715"
+  },
+  "mbgc.mv3.easyprivacy_1.json": {
+    "md5": "402513fc43fcefc2a2b463a704ef020c",
+    "name": "mbgc.mv3.easyprivacy_1.json",
+    "sha256": "9673347acb337c25c330f8351989fa246376ab50a8c5eba55cee36c64d1583c2",
+    "size": 316128,
+    "url": "",
+    "version": "202611080700"
+  },
+  "mbgc.mv3.malware_1.json": {
+    "md5": "68edbbc71034bbb7b94540ab5b4407a3",
+    "name": "mbgc.mv3.malware_1.json",
+    "sha256": "a17c7f7b32872f2b95791ed1dbe6df30b07164503d07e7bb9ae33bb173a24aad",
+    "size": 43171,
+    "url": "cdn.mwbsys.com/packages/mbgc.mv3.malware_1.json/6/8/e/d/68edbbc71034bbb7b94540ab5b4407a3/74732d99-8f59-4144-884c-689fd930149a.json",
+    "version": "3.0.202611072340"
+  },
+  "mbgc.mv3.whitelist_1.json": {
+    "md5": "4700473bd57b501f13c76f189d3ba630",
+    "name": "mbgc.mv3.whitelist_1.json",
+    "sha256": "b0e3e8807372ed0a8523e248923c3c53cd5f82ae253bfcc62c3f5a56182d26d2",
+    "size": 27316,
+    "url": "cdn.mwbsys.com/packages/mbgc.mv3.whitelist_1.json/4/7/0/0/4700473bd57b501f13c76f189d3ba630/b735703d-fdad-4a83-aa2b-4f3612929f07.json",
+    "version": "3.0.202611032140"
+  }
+}

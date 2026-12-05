@@ -13,7 +13,7 @@ import {
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import { useConsultationWorkflow } from "./ConsultationWorkflowProvider";
 import type { ConsultationState, ReportKey } from "@/lib/consultation/model";
-import { Chip, InfoNote, Notice, OutlineButton, PrimaryButton } from "./ui";
+import { Chip, DemoNote, InfoNote, Notice, OutlineButton, PrimaryButton } from "./ui";
 
 const TITLES: Record<
   ReportKey,

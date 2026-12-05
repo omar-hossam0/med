@@ -249,6 +249,19 @@ export function InfoNote({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * "This is simulated" note. Demo-only behaviour has to say so on screen rather
+ * than look like a real clinical capability.
+ */
+export function DemoNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-1.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#92400E] dark:border-[#F59E0B]/30 dark:bg-[#F59E0B]/10 dark:text-[#FCD34D]">
+      <Info size={11} aria-hidden className="mt-[2px] shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/**
  * Explicit state banner. Used for "not available yet", action failures and
  * empty states so a missing backend capability is never rendered as a spinner
  * or a fake success.

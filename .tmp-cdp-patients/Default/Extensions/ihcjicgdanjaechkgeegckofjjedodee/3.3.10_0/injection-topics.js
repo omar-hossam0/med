@@ -1,0 +1,2 @@
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"3.3.10"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="88c79771-8e96-4f4a-9701-8657c0587571",e._sentryDebugIdIdentifier="sentry-dbid-88c79771-8e96-4f4a-9701-8657c0587571")}catch(e){}}(),(()=>{"use strict";document.browsingTopics&&delete Document.prototype.browsingTopics})();
+//# sourceMappingURL=injection-topics.js.map

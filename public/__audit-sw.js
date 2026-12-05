@@ -11,7 +11,7 @@ const USER = {
   full_name: "Audit User",
   email: "audit@medora.local",
   status: "active",
-  roles: ["patient"],
+  roles: ["patient", "doctor", "admin", "receptionist"],
   permissions: [],
   created_at: "2026-10-31T09:12:00.000Z",
 };

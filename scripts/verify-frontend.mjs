@@ -57,6 +57,10 @@ const ROUTES = [
   ["patient-lab-results", "/patient/lab-results"],
   ["patient-lab-result-detail", "/patient/lab-results/lab-cbc"],
   ["patient-prescription-detail", "/patient/prescriptions/rx-vitd"],
+  ["receptionist-patients", "/receptionist/patients"],
+  ["receptionist-patient-details", "/receptionist/patients/p1"],
+  ["receptionist-patient-appointments", "/receptionist/patients/p1?tab=appointments"],
+  ["receptionist-appointments", "/receptionist/appointments"],
 ];
 
 const VIEWPORTS = [
