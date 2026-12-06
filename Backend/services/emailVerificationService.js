@@ -105,7 +105,7 @@ async function verifyEmailToken(rawToken) {
        SET email_verified_at = COALESCE(email_verified_at, now()),
            updated_at = now()
        WHERE id = $1
-       RETURNING id, email`,
+       RETURNING id, full_name, email, status, created_at`,
       [token.user_id]
     );
 
@@ -118,7 +118,14 @@ async function verifyEmailToken(rawToken) {
 
     await client.query("COMMIT");
 
-    return { email: userRes.rows[0]?.email ?? token.email };
+    const verifiedUser = userRes.rows[0] ?? null;
+
+    return {
+      email: verifiedUser?.email ?? token.email,
+      // The caller signs the patient in on the strength of this token, so it
+      // needs the identity fields `createSessionForUser` expects.
+      user: verifiedUser,
+    };
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     throw err;
@@ -154,17 +161,32 @@ async function resendVerification(email) {
   }
 
   const user = userRes.rows[0];
-  const delivery = await issueVerification({
-    userId: user.id,
-    email: user.email,
-    fullName: user.full_name,
-  });
 
-  return {
-    requested: true,
-    delivered: delivery.delivered,
-    previewUrl: delivery.previewUrl,
-  };
+  // The response shape must never depend on whether delivery succeeded. A
+  // provider failure — unverified sending domain, exhausted quota, outage —
+  // would otherwise turn this endpoint into an account-enumeration oracle:
+  // 500 for a real unverified account, 200 for an address nobody registered.
+  // Answer exactly as we do for an unknown email and record the failure
+  // server-side, where operators can see it.
+  try {
+    const delivery = await issueVerification({
+      userId: user.id,
+      email: user.email,
+      fullName: user.full_name,
+    });
+
+    return {
+      requested: true,
+      delivered: delivery.delivered,
+      previewUrl: delivery.previewUrl,
+    };
+  } catch (mailError) {
+    console.error(
+      "[email] Verification email could not be resent:",
+      mailError.message
+    );
+    return { requested: true, delivered: false };
+  }
 }
 
 module.exports = {

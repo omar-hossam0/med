@@ -17,19 +17,32 @@ import { cn } from "@/lib/cn";
 
 type Status = "waiting" | "verifying" | "verified" | "error";
 
+const DELIVERY_FAILED_NOTICE =
+  "Your account was created, but the verification email could not be sent. Confirm the address below and request a new link.";
+
 export function VerifyEmailView({
   initialEmail,
   token,
+  deliveryFailed = false,
 }: {
   initialEmail: string;
   token: string;
+  deliveryFailed?: boolean;
 }) {
   const [email, setEmail] = useState(initialEmail);
   const [status, setStatus] = useState<Status>(token ? "verifying" : "waiting");
-  const [message, setMessage] = useState<string | null>(null);
+  // Sign-up reports whether the provider actually accepted the message. When it
+  // did not, saying "check your inbox" would leave the patient waiting for an
+  // email that was never sent, so the screen says so plainly instead.
+  const [undelivered, setUndelivered] = useState(deliveryFailed && !token);
+  const [message, setMessage] = useState<string | null>(
+    deliveryFailed && !token ? DELIVERY_FAILED_NOTICE : null
+  );
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const [destination, setDestination] = useState<string | null>(null);
   const verifyStartedRef = useRef(false);
 
   useEffect(() => {
@@ -60,8 +73,26 @@ export function VerifyEmailView({
           return;
         }
         setStatus("verified");
-        setMessage(data?.message || "Email verified. You can now sign in.");
         if (data?.email) setEmail(data.email);
+
+        // The backend establishes the session on the strength of the emailed
+        // token, so a verified patient is already signed in — no second trip
+        // through the login form.
+        const authenticated = Boolean(data?.authenticated);
+        const target = authenticated
+          ? data?.profileComplete
+            ? "/patient/dashboard"
+            : "/patient/profile?complete=1"
+          : "/login?verified=1";
+
+        setSignedIn(authenticated);
+        setDestination(target);
+        setMessage(
+          authenticated
+            ? "You're signed in. Taking you to your account…"
+            : data?.message || "Email verified. You can now sign in."
+        );
+
         try {
           window.sessionStorage.removeItem("medora_dev_verify_url");
         } catch {
@@ -79,6 +110,19 @@ export function VerifyEmailView({
     const timer = window.setTimeout(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
+
+  // Verification signs the patient in, so continue into the app instead of
+  // asking them to sign in again. The button below stays as the fallback.
+  //
+  // A full navigation, not router.replace: the session cookie was just set by
+  // this response, and the patient layout's guard would otherwise run against
+  // the auth context fetched before verification (still "signed out") and
+  // bounce straight back to /login.
+  useEffect(() => {
+    if (status !== "verified" || !signedIn || !destination) return;
+    const timer = window.setTimeout(() => window.location.assign(destination), 900);
+    return () => window.clearTimeout(timer);
+  }, [status, signedIn, destination]);
 
   const resend = async () => {
     if (resending || cooldown > 0) return;
@@ -102,6 +146,10 @@ export function VerifyEmailView({
       }
       setMessage(data?.message || "If an unverified account exists, a new link has been sent.");
       if (data?.previewUrl) setPreviewUrl(data.previewUrl);
+      // The endpoint answers identically for every address so it cannot be used
+      // to discover which emails are registered, so it cannot confirm delivery
+      // either. Drop the warning and let the patient retry if nothing arrives.
+      setUndelivered(false);
       setCooldown(60);
     } catch {
       setMessage("Unable to connect to the server. Please try again.");
@@ -153,17 +201,23 @@ export function VerifyEmailView({
                 ? "Verification link problem"
                 : status === "verifying"
                   ? "Verifying your email"
-                  : "Check your inbox"}
+                  : undelivered
+                    ? "We couldn't send your link"
+                    : "Check your inbox"}
           </h1>
 
           <p className="mt-2 text-[13px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             {status === "verified"
-              ? "Your Medora account is ready. Sign in to continue to your patient dashboard."
+              ? signedIn
+                ? "Your account is ready. Taking you to your patient profile."
+                : "Your Medora account is ready. Sign in to continue to your patient dashboard."
               : status === "error"
                 ? "The link may have expired or already been used. Request a fresh link below."
                 : status === "verifying"
                   ? "One moment while we confirm your email address."
-                  : "We sent a verification link to your email. Open it to activate your patient account."}
+                  : undelivered
+                    ? "Your Medora account exists, but the verification email never left our mail provider. Request a new link below."
+                    : "We sent a verification link to your email. Open it to activate your patient account."}
           </p>
 
           {email ? (
@@ -189,11 +243,17 @@ export function VerifyEmailView({
                 "mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[12px] leading-snug",
                 status === "error"
                   ? "border-[#F3C6CB] bg-[#FFF5F6] text-[#A11D27] dark:border-[#7F2A35] dark:bg-[#3A1D22] dark:text-[#FFD5DA]"
-                  : "border-[#CDE9E2] bg-[#F2FCF9] text-[#0F5B50] dark:border-primary/30 dark:bg-primary/10 dark:text-foreground-secondary"
+                  : undelivered
+                    ? "border-[#F6DFA8] bg-[#FFF9EC] text-[#8A5A06] dark:border-[#7A5A1E] dark:bg-[#2E2412] dark:text-[#FCD34D]"
+                    : "border-[#CDE9E2] bg-[#F2FCF9] text-[#0F5B50] dark:border-primary/30 dark:bg-primary/10 dark:text-foreground-secondary"
               )}
             >
               <span className="mt-[1px] shrink-0">
-                {status === "error" ? <AlertCircle size={14} aria-hidden /> : <CheckCircle2 size={14} aria-hidden />}
+                {status === "error" || undelivered ? (
+                  <AlertCircle size={14} aria-hidden />
+                ) : (
+                  <CheckCircle2 size={14} aria-hidden />
+                )}
               </span>
               <span>{message}</span>
             </div>
@@ -212,10 +272,10 @@ export function VerifyEmailView({
           <div className="mt-5 flex flex-col gap-2">
             {status === "verified" ? (
               <Link
-                href="/login?verified=1"
+                href={destination ?? "/login?verified=1"}
                 className="inline-flex h-11 items-center justify-center rounded-full bg-[#0A9189] px-5 text-[13.5px] font-semibold text-white transition hover:bg-[#087F78] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
               >
-                Sign in to Medora
+                {signedIn ? "Continue to your account" : "Sign in to Medora"}
               </Link>
             ) : (
               <button

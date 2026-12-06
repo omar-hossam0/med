@@ -164,8 +164,16 @@ export function LoginPage() {
             // sessionStorage can be unavailable.
           }
         }
-        showNotice("Check your email to verify your address.");
-        router.push(`/verify-email?email=${encodeURIComponent(data.email || "")}`);
+        showNotice(
+          data.verificationSent === false
+            ? "Account created, but the verification email could not be sent."
+            : "Check your email to verify your address."
+        );
+        router.push(
+          `/verify-email?email=${encodeURIComponent(data.email || "")}${
+            data.verificationSent === false ? "&delivery=failed" : ""
+          }`
+        );
         return;
       }
 

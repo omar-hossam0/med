@@ -146,8 +146,16 @@ export function SignUpPage() {
           // sessionStorage can be unavailable.
         }
       }
-      showNotice("Account created. Check your email to verify your address.");
-      router.push(`/verify-email?email=${encodeURIComponent(data.email || email.trim())}`);
+      showNotice(
+        data.verificationSent === false
+          ? "Account created, but the verification email could not be sent."
+          : "Account created. Check your email to verify your address."
+      );
+      router.push(
+        `/verify-email?email=${encodeURIComponent(data.email || email.trim())}${
+          data.verificationSent === false ? "&delivery=failed" : ""
+        }`
+      );
     } catch {
       const fallbackMsg =
         "Unable to connect to authentication server. Please ensure the backend is running.";
@@ -199,8 +207,16 @@ export function SignUpPage() {
             // sessionStorage can be unavailable.
           }
         }
-        showNotice("Check your email to verify your address.");
-        router.push(`/verify-email?email=${encodeURIComponent(data.email || "")}`);
+        showNotice(
+          data.verificationSent === false
+            ? "Account created, but the verification email could not be sent."
+            : "Check your email to verify your address."
+        );
+        router.push(
+          `/verify-email?email=${encodeURIComponent(data.email || "")}${
+            data.verificationSent === false ? "&delivery=failed" : ""
+          }`
+        );
         return;
       }
 

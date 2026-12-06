@@ -6,6 +6,16 @@ const { Validator } = require("../utils/validators");
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+// A delivered session is presented within seconds (the app calls /api/auth/me
+// immediately after signing in), so this grace period only ever catches rows
+// whose token never reached a client.
+const SESSION_ORPHAN_GRACE = "24 hours";
+// At most one activity write per session per interval, so a busy session does
+// not turn every authenticated request into an UPDATE.
+const SESSION_ACTIVITY_WRITE_INTERVAL_MS = 5 * 60 * 1000;
+// Housekeeping is cheap but not free; once an hour per process is plenty.
+const SESSION_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+
 /**
  * Hash password securely using Argon2id.
  */
@@ -374,6 +384,7 @@ async function getSessionByToken(token) {
        s.user_id,
        s.expires_at,
        s.revoked_at,
+       s.last_used_at,
        u.full_name,
        u.email,
        u.status,
@@ -383,7 +394,6 @@ async function getSessionByToken(token) {
      WHERE s.token_hash = $1`,
     [tokenHash]
   );
-
   if (sessionRes.rows.length === 0) {
     return null;
   }
@@ -403,6 +413,16 @@ async function getSessionByToken(token) {
   // Check account status
   if (row.status !== "active") {
     return null;
+  }
+
+  // Proof of delivery: this token reached a real client and was presented.
+  // Fire-and-forget and throttled — recording activity must never add latency
+  // to an authenticated request.
+  const lastUsedAt = row.last_used_at ? new Date(row.last_used_at).getTime() : 0;
+  if (Date.now() - lastUsedAt > SESSION_ACTIVITY_WRITE_INTERVAL_MS) {
+    pool
+      .query("UPDATE sessions SET last_used_at = now() WHERE id = $1", [row.session_id])
+      .catch(() => {});
   }
 
   // Load user roles
@@ -466,6 +486,41 @@ async function revokeSession(token) {
   return res.rows.length > 0;
 }
 
+/**
+ * Delete sessions that can never be presented again:
+ *
+ *   • expired rows, and
+ *   • rows that were minted for a response which never reached a client —
+ *     no `last_used_at` after the grace period, so no browser holds the token.
+ *
+ * A delivered session is used within seconds of being issued, which is what
+ * makes the second case safe to treat as garbage.
+ */
+async function pruneSessions() {
+  const res = await pool.query(
+    `DELETE FROM sessions
+      WHERE expires_at <= now()
+         OR (last_used_at IS NULL AND created_at < now() - $1::interval)`,
+    [SESSION_ORPHAN_GRACE]
+  );
+  return res.rowCount;
+}
+
+let lastPruneAt = 0;
+
+/**
+ * Throttled entry point for opportunistic housekeeping (sign-in, boot).
+ * Returns the number of rows removed, or 0 when the window has not elapsed.
+ */
+async function pruneSessionsIfDue() {
+  const now = Date.now();
+  if (now - lastPruneAt < SESSION_PRUNE_INTERVAL_MS) {
+    return 0;
+  }
+  lastPruneAt = now;
+  return pruneSessions();
+}
+
 
 /**
  * Create a PostgreSQL session and return the public user payload.
@@ -510,9 +565,31 @@ async function createSessionForUser(user) {
     [user.id, tokenHash, expiresAt]
   );
 
+  // Every caller needs to know whether to send the patient to profile
+  // completion or straight to the dashboard, so compute it here rather than
+  // letting each entry point duplicate the rule.
+  let profileComplete = null;
+  if (roles.includes("patient")) {
+    const profileRes = await pool.query(
+      `SELECT date_of_birth, phone, gender, profile_completed_at
+       FROM patient_profiles
+       WHERE user_id = $1`,
+      [user.id]
+    );
+    const profile = profileRes.rows[0];
+    profileComplete = Boolean(
+      profile?.profile_completed_at ||
+        (profile?.date_of_birth && profile?.phone && profile?.gender)
+    );
+  }
+
+  // Opportunistic housekeeping: cheap, indexed, throttled per process.
+  pruneSessionsIfDue().catch(() => {});
+
   return {
     token,
     expiresAt,
+    profileComplete,
     user: {
       id: user.id,
       full_name: user.full_name,
@@ -740,5 +817,7 @@ module.exports = {
   loadUserAccess,
   getSessionByToken,
   revokeSession,
+  pruneSessions,
+  pruneSessionsIfDue,
   SESSION_TTL_MS,
 };

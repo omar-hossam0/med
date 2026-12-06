@@ -9,10 +9,17 @@ export const metadata: Metadata = {
 export default function VerifyEmailPage({
   searchParams,
 }: {
-  searchParams?: { email?: string; token?: string };
+  searchParams?: { email?: string; token?: string; delivery?: string };
 }) {
   const email = typeof searchParams?.email === "string" ? searchParams.email : "";
   const token = typeof searchParams?.token === "string" ? searchParams.token : "";
+  const deliveryFailed = searchParams?.delivery === "failed";
 
-  return <VerifyEmailView initialEmail={email} token={token} />;
+  return (
+    <VerifyEmailView
+      initialEmail={email}
+      token={token}
+      deliveryFailed={deliveryFailed}
+    />
+  );
 }

@@ -56,8 +56,13 @@ Files:
 After Google sign-in:
 
 - new/unverified patient → `/verify-email?email=...` (Medora email verification is required once)
+  - `&delivery=failed` is appended when the mail provider refused the send
 - verified + profile incomplete → `/patient/profile?complete=1`
 - verified + profile complete → `/patient/dashboard`
+
+Completing verification signs the patient in directly, so there is no second trip
+through `/login`. See `EMAIL_VERIFICATION_SETUP.md` and
+`FRONTEND_CHANGES_FOR_OMAR.md`.
 
 ## Environment
 
@@ -96,8 +101,33 @@ Never commit the service account JSON or `FIREBASE_PRIVATE_KEY`.
 2. Authentication → Settings → Authorized domains:
    - `localhost` (development)
    - production domain after deploy
-3. Google Cloud Console → OAuth consent screen:
-   - add test users while the app is in Testing mode.
+3. Google Cloud Console → OAuth consent screen / Audience: **nothing to do here.**
+
+   Medora requests only `openid`, `https://www.googleapis.com/auth/userinfo.email`
+   and `profile` — the single subset Google exempts from the Testing-mode
+   test-user restriction. Per Google's *Manage App Audience* documentation:
+   "For such requests, your users do not need to be in the trusted user list,
+   they will not see a warning message, and their authorizations will not
+   expire after 7 days. If your app uses Sign in with Google to authenticate
+   users then this exception also applies."
+
+   Consequences, all verified against this project:
+   - No test-user list is needed; any Google account can sign in.
+   - No "unverified app" warning is shown on the consent screen.
+   - Authorisations do not expire after 7 days.
+   - Adding test users would only consume test-user quota for no benefit.
+
+   ⚠️ **The exemption is scope-based, not permanent.** Requesting *any* other
+   scope (Calendar, Drive, Gmail, …) removes it: the app would then be limited
+   to a test-user list while in Testing, would show the unverified-app screen,
+   and would need OAuth verification before production use. The requested
+   scopes are determined by `new GoogleAuthProvider()` in
+   `src/lib/firebase/client.ts` — it deliberately calls no `addScope()`. Keep
+   it that way unless a new scope is genuinely required.
+
+   Publishing status and the test-user list are **console-only**: there is no
+   API for either (the IAP brands API does not expose them and is not enabled
+   on this project), so any future change here is a manual Console step.
 
 ## Verification performed
 
@@ -108,9 +138,25 @@ Never commit the service account JSON or `FIREBASE_PRIVATE_KEY`.
 - Repeat sign-in → same user, no duplicate.
 - Existing password patient → same user, `firebase_uid` linked, password preserved.
 - Existing non-patient → `403`.
-- Offline backend tests: 52/52 pass.
-- Auth integration tests: 8/8 pass.
-- Frontend `next lint` clean; `tsc` only the 15 pre-existing Consultation Workspace errors.
+- Real browser-driven sign-in via the Google popup → single pass to
+  `/patient/profile?complete=1`, exactly one `sessions` row.
+- Backend suite: **83/83 pass**.
+- `tsc --noEmit` exit 0; `next lint` clean.
+
+## Deleting a user
+
+Removing a row from PostgreSQL does **not** remove the Firebase identity. The
+Firebase user survives with its `google.com` provider, so a later Google sign-in
+with that address silently recreates the Medora account. A permanent deletion
+needs both:
+
+1. `DELETE FROM users WHERE ...` (children cascade; `audit_logs` uses
+   `ON DELETE SET NULL`, so history is anonymised rather than destroyed).
+2. `auth.deleteUser(uid)` — re-read the uid's email first so the wrong account is
+   never removed.
+
+Afterwards, sweep every text column for the address to confirm no trace remains.
+
 
 ## Production checklist
 

@@ -7,16 +7,54 @@ const nodemailer = require("nodemailer");
  *   • Resend  — RESEND_API_KEY + MAIL_FROM
  *   • SMTP    — SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS + MAIL_FROM
  *
+ * Set MAIL_PROVIDER=resend|smtp to choose explicitly. Without it, Resend wins
+ * whenever its key is present — which is a trap when both are configured, since
+ * a Resend account with no verified domain only delivers to its own owner.
+ *
  * In development, when neither is configured, the verification link is logged
  * to the backend console and returned to the caller as a preview URL so the
  * flow can still be tested end-to-end.
  */
 
+/**
+ * Decide which transport to use. A misconfiguration is reported rather than
+ * silently downgraded to the development fallback, so a typo in MAIL_PROVIDER
+ * can never look like a successful send that quietly emailed nobody.
+ */
+function selectProvider() {
+  const explicit = (process.env.MAIL_PROVIDER || "").trim().toLowerCase();
+  const hasResend = Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
+  const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.MAIL_FROM);
+
+  if (explicit) {
+    if (explicit !== "resend" && explicit !== "smtp") {
+      return {
+        provider: null,
+        error: `MAIL_PROVIDER must be "resend" or "smtp" (got "${process.env.MAIL_PROVIDER}").`,
+      };
+    }
+    if (explicit === "resend" && !hasResend) {
+      return {
+        provider: null,
+        error: "MAIL_PROVIDER=resend, but RESEND_API_KEY and MAIL_FROM are not both set.",
+      };
+    }
+    if (explicit === "smtp" && !hasSmtp) {
+      return {
+        provider: null,
+        error: "MAIL_PROVIDER=smtp, but SMTP_HOST and MAIL_FROM are not both set.",
+      };
+    }
+    return { provider: explicit };
+  }
+
+  if (hasResend) return { provider: "resend" };
+  if (hasSmtp) return { provider: "smtp" };
+  return { provider: null };
+}
+
 function isMailConfigured() {
-  return Boolean(
-    (process.env.RESEND_API_KEY && process.env.MAIL_FROM) ||
-      (process.env.SMTP_HOST && process.env.MAIL_FROM)
-  );
+  return selectProvider().provider !== null;
 }
 
 function escapeHtml(value) {
@@ -115,15 +153,23 @@ async function sendViaSmtp({ to, subject, html, text }) {
 
 async function sendVerificationEmail({ to, name, verificationUrl }) {
   const message = buildVerificationEmail({ name, verificationUrl });
+  const { provider, error } = selectProvider();
 
-  if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) {
+  if (provider === "resend") {
     await sendViaResend({ to, ...message });
     return { delivered: true };
   }
 
-  if (process.env.SMTP_HOST && process.env.MAIL_FROM) {
+  if (provider === "smtp") {
     await sendViaSmtp({ to, ...message });
     return { delivered: true };
+  }
+
+  // An explicit but broken MAIL_PROVIDER must fail loudly, in every environment.
+  if (error) {
+    const misconfigured = new Error(error);
+    misconfigured.statusCode = 503;
+    throw misconfigured;
   }
 
   if (process.env.NODE_ENV !== "production") {
@@ -131,12 +177,13 @@ async function sendVerificationEmail({ to, name, verificationUrl }) {
     return { delivered: false, previewUrl: verificationUrl };
   }
 
-  const error = new Error("Email delivery is not configured.");
-  error.statusCode = 503;
-  throw error;
+  const notConfigured = new Error("Email delivery is not configured.");
+  notConfigured.statusCode = 503;
+  throw notConfigured;
 }
 
 module.exports = {
   isMailConfigured,
+  selectProvider,
   sendVerificationEmail,
 };

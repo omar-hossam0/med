@@ -37,6 +37,18 @@ Copy-Item Backend\.env.example Backend\.env   # Windows PowerShell
 Then edit `Backend/.env` and set `DB_USER` and `DB_PASSWORD` to your local
 PostgreSQL credentials. `.env` is git-ignored — never commit it.
 
+Patient sign-up sends a real verification email, so mail must be configured or
+the flow falls back to development mode. Set `MAIL_PROVIDER` plus one transport
+(`RESEND_API_KEY` + `MAIL_FROM`, or the `SMTP_*` variables) and check it with:
+
+```bash
+npm --prefix Backend run mail:test -- you@example.com
+```
+
+See [`EMAIL_VERIFICATION_SETUP.md`](./EMAIL_VERIFICATION_SETUP.md) for the
+provider caveats — in particular, Resend only reaches arbitrary recipients once
+a sending domain is verified.
+
 ### 3. Create the database
 
 The application expects a database named `medora_db`.

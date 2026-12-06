@@ -12,6 +12,7 @@ const referenceRoutes = require("./routes/referenceRoutes");
 const internalAgentRoutes = require("./routes/internalAgentRoutes");
 const { requireAuth, requireRole } = require("./middleware/auth");
 const errorHandler = require("./middleware/errorHandler");
+const authService = require("./services/authService");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -111,6 +112,16 @@ app.use(errorHandler);
 if (require.main === module) {
   app.listen(port, () => {
     console.log(`Medora Backend is running at http://localhost:${port}`);
+
+    // Boot-time session hygiene: drop expired rows and sessions whose token
+    // never reached a browser. Non-blocking — a failure here must never stop
+    // the API from serving.
+    authService
+      .pruneSessionsIfDue()
+      .then((removed) => {
+        if (removed > 0) console.log(`[sessions] pruned ${removed} stale session(s)`);
+      })
+      .catch(() => {});
   });
 }
 

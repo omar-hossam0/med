@@ -24,6 +24,21 @@ function getSessionCookieOptions(expiresAt) {
 }
 
 /**
+ * A session row is only useful if its token actually reaches the browser. When
+ * the client disconnects before the response is flushed — a closed sign-in
+ * popup, a cancelled fetch, a tab closed mid-request — the freshly minted row
+ * would otherwise sit in `sessions` until expiry with no client able to use it.
+ * Revoke it the moment we know delivery failed.
+ */
+function revokeSessionIfUndelivered(res, token) {
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      authService.revokeSession(token).catch(() => {});
+    }
+  });
+}
+
+/**
  * POST /api/auth/register
  * Public patient self-registration.
  */
@@ -84,6 +99,7 @@ async function login(req, res, next) {
       });
 
     // Send session token in HttpOnly cookie
+    revokeSessionIfUndelivered(res, token);
     res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions(expiresAt));
 
     // Provide a session-bound, signed CSRF token for state-changing requests
@@ -256,6 +272,7 @@ async function googleLogin(req, res, next) {
 
     const { token, expiresAt, user, profileComplete, isNewUser } = result;
 
+    revokeSessionIfUndelivered(res, token);
     res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions(expiresAt));
 
     const csrfToken = generateCsrfToken(token);
@@ -286,10 +303,35 @@ async function verifyEmail(req, res, next) {
     const { token } = req.body;
     const result = await emailVerificationService.verifyEmailToken(token);
 
+    // Possession of the emailed token already proves control of the mailbox, so
+    // verification is a sign-in in its own right. Issuing the session here
+    // removes the old "verify, then sign in a second time" detour that left
+    // every new Google patient staring at the login form again.
+    if (!result.user) {
+      return res.status(200).json({
+        success: true,
+        message: "Email verified. You can now sign in.",
+        authenticated: false,
+        email: result.email,
+      });
+    }
+
+    const session = await authService.createSessionForUser(result.user);
+    revokeSessionIfUndelivered(res, session.token);
+
+    res.cookie(SESSION_COOKIE_NAME, session.token, getSessionCookieOptions(session.expiresAt));
+
+    const csrfToken = generateCsrfToken(session.token);
+    setCsrfCookie(res, csrfToken);
+
     res.status(200).json({
       success: true,
-      message: "Email verified. You can now sign in.",
-      email: result.email,
+      message: "Email verified. Welcome to Medora.",
+      authenticated: true,
+      email: session.user.email,
+      user: session.user,
+      csrfToken,
+      profileComplete: Boolean(session.profileComplete),
     });
   } catch (err) {
     next(err);
