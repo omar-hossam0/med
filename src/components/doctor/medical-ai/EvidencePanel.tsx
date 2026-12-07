@@ -5,13 +5,14 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  ExternalLink,
   FileText,
   FlaskConical,
   Layers,
   Pill,
   ScanLine,
 } from "lucide-react";
-import { formatDocDate } from "@/lib/medical-ai/mock-data";
+import { formatDocDate } from "@/lib/medical-ai/format";
 import type { MedicalDocType, MedicalSource } from "@/lib/medical-ai/types";
 import { cn } from "@/lib/cn";
 
@@ -31,6 +32,14 @@ const SOURCE_LABEL: Record<MedicalDocType, string> = {
   session_report: "Consultation Report",
 };
 
+/**
+ * Evidence list for one answer.
+ *
+ * Every entry is a document the service actually retrieved. The snippet is the
+ * service's own excerpt, shown verbatim. A link to the original record appears
+ * only when the backend resolved the document id to a record this doctor may
+ * open; otherwise the panel says so instead of inventing a destination.
+ */
 export function EvidencePanel({
   sources,
   highlightId,
@@ -40,17 +49,11 @@ export function EvidencePanel({
   highlightId: string | null;
   onClearHighlight: () => void;
 }) {
-  const [expanded, setExpanded] = useState<string[]>(() =>
-    sources.filter((source) => source.primary).map((source) => source.document_id),
-  );
+  const [expanded, setExpanded] = useState<string[]>([]);
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
-    setExpanded((current) => {
-      const primaryIds = sources.filter((source) => source.primary).map((source) => source.document_id);
-      const merged = Array.from(new Set([...current, ...primaryIds]));
-      return merged.filter((id) => sources.some((source) => source.document_id === id));
-    });
+    setExpanded((current) => current.filter((id) => sources.some((source) => source.documentId === id)));
   }, [sources]);
 
   useEffect(() => {
@@ -93,14 +96,15 @@ export function EvidencePanel({
         ) : (
           <ul className="space-y-2">
             {sources.map((source, index) => {
-              const Icon = SOURCE_ICON[source.doc_type];
-              const isOpen = expanded.includes(source.document_id);
-              const highlighted = highlightId === source.document_id;
+              const Icon = SOURCE_ICON[source.docType] ?? FileText;
+              const key = `${source.documentId}-${index}`;
+              const isOpen = expanded.includes(source.documentId);
+              const highlighted = highlightId === source.documentId;
               return (
-                <li key={source.document_id}>
+                <li key={key}>
                   <div
                     ref={(node) => {
-                      refs.current[source.document_id] = node;
+                      refs.current[source.documentId] = node;
                     }}
                     className={cn(
                       "rounded-xl border bg-white p-2.5 transition dark:bg-surface-elevated",
@@ -109,22 +113,19 @@ export function EvidencePanel({
                         : "border-[#E6EFEE] dark:border-border",
                     )}
                   >
-                    <button type="button" onClick={() => toggle(source.document_id)} className="flex w-full items-start gap-2 text-left">
+                    <button type="button" onClick={() => toggle(source.documentId)} className="flex w-full items-start gap-2 text-left">
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
                         <Icon size={13} aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[11px] font-bold text-[#087F78] dark:text-primary-dark">[{index + 1}]</span>
-                          <span className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{SOURCE_LABEL[source.doc_type]}</span>
-                          {source.primary ? (
-                            <span className="rounded-full bg-[#E7FBF8] dark:bg-primary/20 px-1.5 py-[1px] text-[10.5px] font-bold text-[#087F78] dark:bg-primary/25 dark:text-primary-light">
-                              Primary Source
-                            </span>
-                          ) : null}
+                          <span className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                            {SOURCE_LABEL[source.docType] ?? "Medical document"}
+                          </span>
                         </span>
                         <span className="mt-0.5 block text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
-                          {formatDocDate(source.doc_date)}
+                          {formatDocDate(source.docDate)}
                         </span>
                       </span>
                       {isOpen ? (
@@ -140,22 +141,25 @@ export function EvidencePanel({
                           Relevant Excerpt
                         </p>
                         <blockquote className="mt-1 rounded-lg bg-[#F4F8FB] px-2.5 py-2 text-[11.5px] italic leading-relaxed text-[#33475B] dark:bg-surface-muted dark:text-foreground-secondary">
-                          &ldquo;{source.reference_snippet}&rdquo;
+                          &ldquo;{source.referenceSnippet}&rdquo;
                         </blockquote>
-                        {source.details?.length ? (
-                          <dl className="mt-2 divide-y divide-[#F1F6F6] dark:divide-border">
-                            {source.details.map((detail) => (
-                              <div key={detail.label} className="flex items-center justify-between gap-2 py-1">
-                                <dt className="text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">{detail.label}</dt>
-                                <dd className="text-[10.5px] font-medium text-[#0F2D4A] dark:text-foreground">{detail.value}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        ) : null}
+                        {source.resolution.resolvable ? (
+                          <a
+                            href={source.resolution.openPath}
+                            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#087F78] underline-offset-2 hover:underline dark:text-primary-dark"
+                          >
+                            <ExternalLink size={11} aria-hidden />
+                            Open the original clinical record
+                          </a>
+                        ) : (
+                          <p className="mt-2 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
+                            No original record is linked to this evidence, so it is shown as text only.
+                          </p>
+                        )}
                       </div>
                     ) : (
                       <p className="mt-1.5 line-clamp-2 text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">
-                        {source.reference_snippet}
+                        {source.referenceSnippet}
                       </p>
                     )}
                   </div>

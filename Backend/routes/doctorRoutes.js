@@ -1,8 +1,13 @@
 const express = require("express");
 const doctorController = require("../controllers/doctorController");
+const medicalRagController = require("../controllers/medicalRagController");
 const { requireAuth, requireRole, requirePermission } = require("../middleware/auth");
 const { verifyCsrf } = require("../middleware/csrf");
-const { clinicalReadLimiter, clinicalMutationLimiter } = require("../middleware/rateLimiter");
+const {
+  clinicalReadLimiter,
+  clinicalMutationLimiter,
+  medicalRagLimiter,
+} = require("../middleware/rateLimiter");
 
 const router = express.Router();
 
@@ -10,6 +15,8 @@ router.use(requireAuth, requireRole("doctor"));
 
 const readClinical = [clinicalReadLimiter];
 const mutate = [clinicalMutationLimiter, verifyCsrf];
+// Generated answers cost an LLM round trip; they get their own, lower ceiling.
+const medicalAi = [medicalRagLimiter, verifyCsrf];
 
 /* --------------------------- own workspace ------------------------------ */
 
@@ -85,6 +92,16 @@ router.post("/patients/:id/record-entries", mutate, doctorController.createRecor
 router.get("/proposals/:id", readClinical, doctorController.getProposal);
 router.post("/proposals/:id/review", mutate, doctorController.reviewProposal);
 router.post("/proposals/:id/apply", mutate, doctorController.applyProposal);
+
+/* ---------------------- Medical AI (Python RAG) ------------------------- */
+
+// Generated, evidence-cited answers from this patient's indexed documents.
+// The existing verbatim reference retrieval stays on /api/reference/rag/*;
+// these two routes are the only path to the Medical RAG service.
+router.post("/patients/:id/rag/ask", ...medicalAi, medicalRagController.ask);
+router.post("/patients/:id/rag/summary", ...medicalAi, medicalRagController.summary);
+router.get("/patients/:id/rag/conversations", readClinical, medicalRagController.listConversations);
+router.get("/rag/conversations/:id", readClinical, medicalRagController.getConversation);
 
 /* ------------------------- follow-ups ----------------------------------- */
 

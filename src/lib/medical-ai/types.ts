@@ -1,9 +1,10 @@
 /**
- * Frontend adapter types for the patient-specific Medical RAG service.
+ * Frontend types for the patient-specific Medical RAG workspace.
  *
- * These mirror the documented `/rag/ask` and `/rag/patient-summary` shapes but
- * are deliberately frontend-only: no request is made from the browser and no
- * field here is a finalized database schema.
+ * These mirror what the Express gateway returns from
+ * `POST /api/doctor/patients/:id/rag/ask` and `.../rag/summary`. The browser
+ * never talks to the Python service, so nothing here carries a service key,
+ * an upstream URL or a retrieval tunable.
  */
 
 export type MedicalDocType =
@@ -13,15 +14,36 @@ export type MedicalDocType =
   | "medical_report"
   | "session_report";
 
+/**
+ * Where a citation points.
+ *
+ * `resolvable: false` is not an error — it is an honest statement that the
+ * backend could not map the document to a record this doctor may open (for
+ * example a synthetic fixture, or a document type with no local table yet).
+ * The evidence text is still shown; no link is invented.
+ */
+export type MedicalSourceResolution =
+  | {
+      resolvable: false;
+      reason: "no_local_record" | "not_found" | "unrecognised_document" | "patient_mismatch";
+    }
+  | {
+      resolvable: true;
+      kind: "clinical_report";
+      reportId: string;
+      consultationId: string;
+      reportType: string;
+      status: string;
+      publicationState: string;
+      openPath: string;
+    };
+
 export type MedicalSource = {
-  document_id: string;
-  doc_type: MedicalDocType;
-  doc_date: string | null;
-  reference_snippet: string;
-  /** Only set when a demo fixture explicitly marks the document as primary. */
-  primary?: boolean;
-  /** Optional structured values that the demo fixture genuinely provides. */
-  details?: { label: string; value: string }[];
+  documentId: string;
+  docType: MedicalDocType;
+  docDate: string | null;
+  referenceSnippet: string;
+  resolution: MedicalSourceResolution;
 };
 
 export type KeyDetailIcon = "test" | "value" | "date" | "medication" | "condition";
@@ -39,17 +61,23 @@ export type DoctorMessage = {
   createdAt: string;
 };
 
+/**
+ * `answered` means the service returned an answer with at least one source.
+ * `insufficient` means it returned no evidence at all; the text is the service's
+ * own "not enough information" message, never a clinical conclusion.
+ */
+export type AssistantStatus = "answered" | "insufficient";
+
 export type AssistantMessage = {
   id: string;
   role: "assistant";
-  /** Plain answer text. Supports **bold** and [n] citation markers only. */
+  /** Plain answer text. Supports **bold** and [n] markers only. */
   answer: string;
-  explanation?: string;
-  keyDetails?: KeyDetailRow[];
   sources: MedicalSource[];
   createdAt: string;
-  /** Demo-only presentation state. */
-  status?: "answered" | "insufficient" | "verification_failed" | "error";
+  status: AssistantStatus;
+  /** Correlation id echoed by the RAG service, for support. */
+  requestId?: string;
 };
 
 export type ChatMessage = DoctorMessage | AssistantMessage;
@@ -83,8 +111,26 @@ export type PatientSummaryResponse = {
 export type MedicalAIPatient = {
   id: string;
   name: string;
-  age: number;
-  gender: "Male" | "Female" | "Not recorded";
+  age: number | null;
+  gender: string;
   department: string;
   condition: string | null;
 };
+
+/**
+ * Operational states the workspace distinguishes. They are deliberately
+ * separate so the UI never shows "no records" when the truth is "the service
+ * is down".
+ */
+export type MedicalAIState =
+  | "idle"
+  | "loading"
+  | "success"
+  | "empty"
+  | "insufficient_evidence"
+  | "rate_limited"
+  | "unauthorized"
+  | "forbidden"
+  | "service_unavailable"
+  | "timeout"
+  | "network_error";

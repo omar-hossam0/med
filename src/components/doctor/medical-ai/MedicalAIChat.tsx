@@ -2,34 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   Brain,
-  CalendarDays,
   Check,
   Copy,
-  FlaskConical,
-  Info,
-  Pill,
   Send,
   Sparkles,
-  Stethoscope,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
 import { Avatar } from "@/components/patient/ui";
-import { formatDocDate, formatMessageTime } from "@/lib/medical-ai/mock-data";
-import type { AssistantMessage, ChatMessage, Conversation, KeyDetailIcon, MedicalAIPatient } from "@/lib/medical-ai/types";
+import { formatDocDate, formatMessageTime } from "@/lib/medical-ai/format";
+import type { AssistantMessage, ChatMessage, Conversation, MedicalAIPatient } from "@/lib/medical-ai/types";
 import { cn } from "@/lib/cn";
 
 export type ChatTab = "ask" | "summary";
-
-const DETAIL_ICON: Record<KeyDetailIcon, typeof FlaskConical> = {
-  test: FlaskConical,
-  value: Activity,
-  date: CalendarDays,
-  medication: Pill,
-  condition: Stethoscope,
-};
 
 export function MedicalAIChat({
   patient,
@@ -234,38 +220,8 @@ function AIResponseCard({
       <div className="min-w-0 flex-1">
         <div className="rounded-2xl rounded-tl-md border border-[#E6EFEE] bg-white px-3 py-2.5 dark:border-border dark:bg-surface-elevated">
           <p className="text-[12px] leading-[1.55] text-[#33475B] dark:text-foreground">
-            {renderInline(message.answer, onCitationClick)}
+            {renderInline(message.answer)}
           </p>
-
-          {message.explanation ? (
-            <div className="mt-2.5 rounded-xl border border-[#D9EDE9] bg-[#F4FCFA] px-2.5 py-2 dark:border-border dark:bg-surface-muted">
-              <p className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#087F78] dark:text-primary-dark">
-                <Info size={12} aria-hidden />
-                Explanation
-              </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-[#33475B] dark:text-foreground-secondary">
-                {message.explanation}
-              </p>
-            </div>
-          ) : null}
-
-          {message.keyDetails?.length ? (
-            <div className="mt-2.5 rounded-xl border border-[#E1EBEA] p-2 dark:border-border">
-              <p className="text-[11.5px] font-bold text-[#0F2D4A] dark:text-foreground">Key Details</p>
-              <dl className="mt-1.5 divide-y divide-[#F1F6F6] dark:divide-border">
-                {message.keyDetails.map((row) => {
-                  const Icon = DETAIL_ICON[row.icon];
-                  return (
-                    <div key={row.label} className="flex items-center gap-2 py-1">
-                      <Icon size={12} className="shrink-0 text-[#087F78] dark:text-primary-dark" aria-hidden />
-                      <dt className="w-[46%] shrink-0 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">{row.label}</dt>
-                      <dd className="min-w-0 flex-1 text-[11.5px] font-medium text-[#0F2D4A] dark:text-foreground">{row.value}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </div>
-          ) : null}
 
           {message.sources.length ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-[#F4FCFA] px-2.5 py-1.5 dark:bg-surface-muted">
@@ -274,16 +230,21 @@ function AIResponseCard({
               </span>
               {message.sources.map((source, index) => (
                 <button
-                  key={source.document_id}
+                  key={`${source.documentId}-${index}`}
                   type="button"
                   onClick={() => onCitationClick(index + 1)}
                   className="rounded-full px-1.5 py-0.5 text-[10.5px] font-medium text-[#2F6B6A] underline-offset-2 hover:underline dark:text-foreground-secondary"
                 >
-                  [{index + 1}] {docTypeLabel(source.doc_type)} — {formatDocDate(source.doc_date)}
+                  [{index + 1}] {docTypeLabel(source.docType)} — {formatDocDate(source.docDate)}
                 </button>
               ))}
             </div>
-          ) : null}
+          ) : (
+            <p className="mt-2.5 rounded-lg bg-[#FFF8EC] px-2.5 py-1.5 text-[10.5px] text-[#8A6A1E] dark:bg-[#D98A0B]/15 dark:text-[#FCD34D]">
+              No supporting document was found for this question. An empty result is not a clinical
+              finding.
+            </p>
+          )}
 
           <div className="mt-2.5 flex items-center gap-1 border-t border-[#F1F6F6] pt-2 dark:border-border">
             <button type="button" onClick={copy} aria-label="Copy response" className="grid h-6 w-6 place-items-center rounded-md text-[#5B6B7C] hover:bg-[#F3F9F8] dark:text-foreground-muted dark:hover:bg-surface-hover">
@@ -441,7 +402,16 @@ export function docTypeLabel(type: string): string {
   }
 }
 
-function renderInline(text: string, onCitation: (index: number) => void) {
+/**
+ * Inline `**bold**` plus literal `[n]` markers.
+ *
+ * Markers are rendered as plain text on purpose. The RAG service strips `[n]`
+ * from the answer before returning it and orders `sources` by first citation,
+ * so `[n]` does not reliably map to `sources[n-1]`. Wiring the two together
+ * would invent a citation relationship that the contract does not guarantee;
+ * the numbered evidence list below the answer is the reliable reference.
+ */
+function renderInline(text: string) {
   const tokens = text.split(/(\*\*[^*]+\*\*|\[\d+\])/g).filter(Boolean);
   return tokens.map((token, index) => {
     if (token.startsWith("**") && token.endsWith("**")) {
@@ -451,18 +421,14 @@ function renderInline(text: string, onCitation: (index: number) => void) {
         </strong>
       );
     }
-    const citation = token.match(/^\[(\d+)\]$/);
-    if (citation) {
+    if (/^\[\d+\]$/.test(token)) {
       return (
-        <button
+        <span
           key={index}
-          type="button"
-          onClick={() => onCitation(Number(citation[1]))}
-          className="mx-0.5 rounded px-1 text-[10.5px] font-semibold text-[#087F78] align-super hover:bg-[#E7FBF8] dark:text-primary-dark dark:hover:bg-primary/20"
-          aria-label={`Show source ${citation[1]}`}
+          className="mx-0.5 align-super text-[10.5px] font-semibold text-[#5B6B7C] dark:text-foreground-muted"
         >
-          [{citation[1]}]
-        </button>
+          {token}
+        </span>
       );
     }
     return <span key={index}>{token}</span>;

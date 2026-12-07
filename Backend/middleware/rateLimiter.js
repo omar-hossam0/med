@@ -102,6 +102,23 @@ const ragQueryLimiter = rateLimit({
   },
 });
 
+/**
+ * Medical AI (generated answer / patient brief). Every call costs an LLM
+ * round trip and the upstream service enforces a shared 60/min ceiling, so the
+ * per-client ceiling here stays below it: one doctor's burst must not starve
+ * the others sharing the same service key.
+ */
+const medicalRagLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Too Many Requests",
+    message: "Too many Medical AI requests. Please wait a moment before trying again.",
+  },
+});
+
 /** General bounds on state-changing clinical/patient mutations. */
 const clinicalMutationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -139,5 +156,6 @@ module.exports = {
   clinicalReadLimiter,
   agentRunLimiter,
   ragQueryLimiter,
+  medicalRagLimiter,
   clinicalMutationLimiter,
 };

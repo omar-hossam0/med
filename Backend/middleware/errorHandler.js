@@ -35,6 +35,15 @@ function errorHandler(err, req, res, next) {
     response.errors = err.errors;
   }
 
+  // Deliberate response headers (e.g. Retry-After on a temporarily busy
+  // dependency). Only set for errors that asked for them; nothing is inferred.
+  if (err.headers && typeof err.headers === "object") {
+    for (const [name, value] of Object.entries(err.headers)) {
+      if (value === undefined || value === null) continue;
+      res.setHeader(name, String(value));
+    }
+  }
+
   res.status(statusCode).json(response);
 }
 

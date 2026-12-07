@@ -1070,9 +1070,11 @@ Table rag_queries {
   asked_by_user_id uuid [not null]
   patient_user_id uuid [note: 'Migration 015. Set only when the clinician scoped the question to a patient. NULL for a pure reference-library question.']
   conversation_id uuid [note: 'Migration 015. Groups follow-up questions in one thread.']
+  engine varchar(32) [not null, default: `'reference_lexical'`, note: 'Migration 021. reference_lexical = Express verbatim reference retrieval; medical_rag = generated answer from the Python Medical RAG service. The two must never be presented as the same thing.']
+  request_id varchar(128) [note: 'Migration 021. Correlation id echoed by the RAG service (X-Request-ID).']
   question text [not null]
   answer text
-  answer_status varchar(20) [not null, default: `'pending'`, note: 'pending | answered | insufficient_evidence | failed']
+  answer_status varchar(32) [not null, default: `'pending'`, note: 'pending | answered | insufficient_evidence | failed (widened to 32 by migration 015)' ]
   model_provider varchar(80)
   model_name varchar(120)
   model_version varchar(80)
@@ -1085,28 +1087,35 @@ Table rag_queries {
   indexes {
     (asked_by_user_id, created_at) [name: 'idx_rag_queries_user_created']
     (answer_status, created_at) [name: 'idx_rag_queries_status_created']
+    (patient_user_id, created_at) [name: 'idx_rag_queries_patient']
+    (conversation_id, created_at) [name: 'idx_rag_queries_conversation']
+    (engine, conversation_id, created_at) [name: 'idx_rag_queries_engine_conversation']
   }
 
-  Note: "IMPLEMENTED. A clinician question answered from the reference knowledge base, with evidence citations. Must not store patient identifiers or patient-specific documents. If a clinician includes patient context in the question, that context is not persisted here; the reference workflow stays separate from the medical record. CHECK (answer_status <> 'answered' OR answer IS NOT NULL)."
+  Note: "IMPLEMENTED. A clinician question answered from the reference knowledge base OR from the patient's indexed documents (migration 021). CHECK (answer_status <> 'answered' OR answer IS NOT NULL) and CHECK (engine IN ('reference_lexical','medical_rag'))."
 }
 
 Table rag_citations {
   id uuid [pk, default: `gen_random_uuid()`]
   rag_query_id uuid [not null]
-  chunk_id uuid [not null]
+  chunk_id uuid [note: 'Migration 015 made this nullable: a patient-record or patient-document citation has no reference chunk.']
   rank smallint [not null]
-  relevance_score numeric(6,5)
+  relevance_score numeric(6,5) [note: 'NULL for Medical RAG citations: the service does not return a score and one is never invented.']
   quoted_text text
-  source_type varchar(30) [not null, default: `'reference'`, note: 'Migration 015. reference for a knowledge-base chunk; other values mark a non-library source.']
+  source_type varchar(30) [not null, default: `'reference'`, note: 'reference | patient_record | patient_document (migration 021).']
   source_label text [note: 'Migration 015. Human-readable citation label shown to the clinician.']
+  source_document_id varchar(128) [note: 'Migration 021. RAG document identifier: report:<uuid> for an approved clinical report, doc:<uuid> for an uploaded document.']
+  source_doc_type varchar(32) [note: 'Migration 021. lab_result | prescription | radiology | medical_report | session_report.']
+  source_doc_date date [note: 'Migration 021. Resolved document date, NULL when the service could not resolve one.']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
     (rag_query_id, chunk_id) [unique, name: 'uq_rag_citations_query_chunk']
     (rag_query_id, rank) [unique, name: 'uq_rag_citations_query_rank']
+    source_document_id [name: 'idx_rag_citations_source_document']
   }
 
-  Note: "IMPLEMENTED. Evidence attached to an answer. CHECK (rank > 0) and CHECK (relevance_score IS NULL OR (relevance_score >= 0 AND relevance_score <= 1)). A missing citation is a signal of insufficient evidence, not permission to answer without evidence."
+  Note: "IMPLEMENTED. Evidence attached to an answer. CHECK (rank > 0), CHECK (relevance_score IS NULL OR (relevance_score >= 0 AND relevance_score <= 1)) and CHECK: a reference citation names a chunk, a patient_record citation names a label, a patient_document citation names its document id. A missing citation is a signal of insufficient evidence, not permission to answer without evidence."
 }
 
 // =============================================================================

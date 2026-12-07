@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Brain, History, Layers, UserRound } from "lucide-react";
+import { Brain, History, Layers, Loader2, RefreshCw, UserRound } from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import {
-  MEDICAL_AI_PATIENTS,
-  answerQuestion,
-  buildPatientSummary,
-  conversationsFor,
-  getMedicalAIPatient,
-} from "@/lib/medical-ai/mock-data";
+  ApiError,
+  doctorApi,
+  type ApiMedicalRagConversation,
+  type ApiMedicalRagSource,
+  type ApiPatientRow,
+} from "@/lib/api/doctor";
 import type {
   AssistantMessage,
+  ChatMessage,
   Conversation,
+  MedicalAIState,
   MedicalAIPatient,
   MedicalSource,
   PatientSummaryResponse,
@@ -27,8 +29,100 @@ import { MedicalAIChat, type ChatTab } from "./MedicalAIChat";
 import { EvidencePanel } from "./EvidencePanel";
 import { PatientSummaryView } from "./PatientSummaryView";
 
+const FALLBACK_DEPARTMENT = "General Medicine";
+
 function nowId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** The directory row is the only patient shape the workspace may render. */
+function toMedicalAIPatient(row: ApiPatientRow): MedicalAIPatient {
+  return {
+    id: row.id,
+    name: row.name,
+    age: row.age,
+    gender: row.gender || "Not recorded",
+    department: row.lastDepartment || FALLBACK_DEPARTMENT,
+    condition: row.primaryCondition,
+  };
+}
+
+function toMedicalSource(source: ApiMedicalRagSource): MedicalSource {
+  return {
+    documentId: source.documentId,
+    docType: source.docType as MedicalSource["docType"],
+    docDate: source.docDate,
+    referenceSnippet: source.referenceSnippet,
+    resolution: source.resolution,
+  };
+}
+
+/**
+ * Translate a failed call into a message the doctor can act on.
+ *
+ * The kinds are kept distinct on purpose: "the service is down" must never look
+ * like "this patient has no records", and a revoked care relationship must not
+ * look like a network problem.
+ */
+function describeError(error: unknown): { message: string; kind: MedicalAIState } {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case "rag_not_configured":
+      case "rag_unavailable":
+        return {
+          message:
+            "The Medical AI service is temporarily unavailable. Your patient records are unaffected — open them directly to continue.",
+          kind: "service_unavailable",
+        };
+      case "rag_timeout":
+        return {
+          message: "The Medical AI service did not respond in time. Please try again.",
+          kind: "timeout",
+        };
+      case "rag_busy":
+        return {
+          message: "The Medical AI service is busy right now. Please try again in a moment.",
+          kind: "rate_limited",
+        };
+      case "rag_model_mismatch":
+        return {
+          message: "The Medical AI index must be rebuilt before it can answer questions.",
+          kind: "service_unavailable",
+        };
+      case "rag_citation_mismatch":
+        return {
+          message:
+            "The answer was withheld because its evidence did not match this patient's records. Please report this to an administrator.",
+          kind: "service_unavailable",
+        };
+      case "clinical_access_denied":
+        return {
+          message: "You are not authorized to access this patient's record.",
+          kind: "forbidden",
+        };
+      case "rag_document_too_large":
+        return { message: "That document is too large to index.", kind: "network_error" };
+      default:
+        break;
+    }
+    if (error.status === 401) {
+      return { message: "Your session has expired. Please sign in again.", kind: "unauthorized" };
+    }
+    if (error.status === 403) {
+      return {
+        message: "You are not authorized to use Medical AI for this patient.",
+        kind: "forbidden",
+      };
+    }
+    if (error.status === 429) {
+      return { message: "Too many requests. Please wait a moment.", kind: "rate_limited" };
+    }
+    return { message: error.message, kind: "network_error" };
+  }
+  return {
+    message: "The request could not be completed. Check your connection and try again.",
+    kind: "network_error",
+  };
 }
 
 function lastAssistant(conversation: Conversation | null): AssistantMessage | null {
@@ -42,14 +136,55 @@ function lastAssistant(conversation: Conversation | null): AssistantMessage | nu
 
 export function MedicalAIWorkspace() {
   const searchParams = useSearchParams();
-  const initialPatientId = searchParams.get("patient");
-  const [patientId, setPatientId] = useState<string | null>(() =>
-    initialPatientId && getMedicalAIPatient(initialPatientId) ? initialPatientId : null,
-  );
-  const patient = patientId ? getMedicalAIPatient(patientId) ?? null : null;
+  const requestedPatientId = searchParams.get("patient");
 
+  /* ---------------------------- directory ---------------------------- */
+  const [patients, setPatients] = useState<MedicalAIPatient[] | null>(null);
+  const [patientsError, setPatientsError] = useState<string | null>(null);
+  const [patientsLoading, setPatientsLoading] = useState(true);
+
+  const loadPatients = useCallback(async () => {
+    setPatientsLoading(true);
+    setPatientsError(null);
+    try {
+      const result = await doctorApi.listPatients({ limit: 200 });
+      setPatients(result.patients.map(toMedicalAIPatient));
+    } catch (error) {
+      setPatients([]);
+      setPatientsError(describeError(error).message);
+    } finally {
+      setPatientsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPatients();
+  }, [loadPatients]);
+
+  /* ----------------------------- patient ----------------------------- */
+  const [patientId, setPatientId] = useState<string | null>(null);
+  const activePatientRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activePatientRef.current = patientId;
+  }, [patientId]);
+
+  useEffect(() => {
+    if (!patients || patients.length === 0) return;
+    if (requestedPatientId && patients.some((item) => item.id === requestedPatientId)) {
+      setPatientId(requestedPatientId);
+    }
+    // Only the first successful load resolves the deep link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patients]);
+
+  const patient = patientId ? patients?.find((item) => item.id === patientId) ?? null : null;
+
+  /* --------------------------- conversations -------------------------- */
   const [conversationsByPatient, setConversationsByPatient] = useState<Record<string, Conversation[]>>({});
   const [activeByPatient, setActiveByPatient] = useState<Record<string, string | null>>({});
+  const [loadedThreads, setLoadedThreads] = useState<Record<string, boolean>>({});
+
   const [tab, setTab] = useState<ChatTab>("ask");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +198,7 @@ export function MedicalAIWorkspace() {
   const [language, setLanguage] = useState<SummaryLanguage>("en");
   const [summary, setSummary] = useState<PatientSummaryResponse | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const requestToken = useRef(0);
   const lastQuestion = useRef<string | null>(null);
 
@@ -70,28 +206,91 @@ export function MedicalAIWorkspace() {
   const activeId = patientId ? activeByPatient[patientId] ?? null : null;
   const activeConversation = conversations.find((conversation) => conversation.id === activeId) ?? null;
 
-  const seedPatient = useCallback((id: string) => {
-    const seeded = conversationsFor(id);
-    setConversationsByPatient((current) => (current[id] ? current : { ...current, [id]: seeded }));
-    setActiveByPatient((active) =>
-      active[id] ? active : { ...active, [id]: seeded[0]?.id ?? null },
-    );
+  const setConversations = useCallback(
+    (pid: string, updater: (items: Conversation[]) => Conversation[]) => {
+      setConversationsByPatient((current) => ({ ...current, [pid]: updater(current[pid] ?? []) }));
+    },
+    [],
+  );
+
+  /** Persisted threads for this doctor + patient, loaded from the backend. */
+  const loadConversations = useCallback(async (pid: string) => {
+    try {
+      const result = await doctorApi.listMedicalRagConversations(pid);
+      if (activePatientRef.current !== pid) return;
+      const items: Conversation[] = result.conversations.map((row: ApiMedicalRagConversation) => ({
+        id: row.id,
+        patientId: pid,
+        title: row.title,
+        updatedAt: row.lastAt || row.startedAt || new Date().toISOString(),
+        messages: [],
+      }));
+      setConversationsByPatient((current) => ({ ...current, [pid]: items }));
+      setActiveByPatient((current) => ({
+        ...current,
+        [pid]: current[pid] && items.some((item) => item.id === current[pid]) ? current[pid] : items[0]?.id ?? null,
+      }));
+    } catch {
+      // History is a convenience: an unavailable list must not block asking.
+      if (activePatientRef.current !== pid) return;
+      setConversationsByPatient((current) => (current[pid] ? current : { ...current, [pid]: [] }));
+    }
   }, []);
 
   useEffect(() => {
     if (!patientId) return;
-    seedPatient(patientId);
-    const seeded = getMedicalAIPatient(patientId);
-    if (seeded) {
-      setDepartment(seeded.department);
-      setCondition(seeded.condition ?? "all");
-    }
-  }, [patientId, seedPatient]);
+    setEvidence([]);
+    setHighlightId(null);
+    setSummary(null);
+    setSummaryError(null);
+    void loadConversations(patientId);
+  }, [patientId, loadConversations]);
 
   useEffect(() => {
     setEvidence(lastAssistant(activeConversation)?.sources ?? []);
     setHighlightId(null);
   }, [activeConversation]);
+
+  const hydrateConversation = useCallback(
+    async (pid: string, conversationId: string) => {
+      if (loadedThreads[conversationId]) return;
+      setLoadedThreads((current) => ({ ...current, [conversationId]: true }));
+      try {
+        const { conversation } = await doctorApi.getMedicalRagConversation(conversationId);
+        if (activePatientRef.current !== pid) return;
+        const messages: ChatMessage[] = [];
+        for (const message of conversation.messages) {
+          messages.push({
+            id: `${message.id}-q`,
+            role: "user",
+            content: message.question,
+            createdAt: message.createdAt || new Date().toISOString(),
+          });
+          if (message.answer) {
+            messages.push({
+              id: `${message.id}-a`,
+              role: "assistant",
+              answer: message.answer,
+              sources: message.sources.map(toMedicalSource),
+              createdAt: message.createdAt || new Date().toISOString(),
+              status: message.answerStatus === "answered" ? "answered" : "insufficient",
+            });
+          }
+        }
+        setConversations(pid, (items) =>
+          items.map((item) => (item.id === conversationId ? { ...item, messages } : item)),
+        );
+      } catch {
+        setLoadedThreads((current) => ({ ...current, [conversationId]: false }));
+      }
+    },
+    [loadedThreads, setConversations],
+  );
+
+  const selectConversation = (pid: string, conversationId: string) => {
+    setActiveByPatient((current) => ({ ...current, [pid]: conversationId }));
+    void hydrateConversation(pid, conversationId);
+  };
 
   const selectPatient = (next: MedicalAIPatient) => {
     requestToken.current += 1;
@@ -102,22 +301,14 @@ export function MedicalAIWorkspace() {
     setError(null);
     setLoading(false);
     setSummary(null);
+    setSummaryError(null);
     setSummaryLoading(false);
     setEvidence([]);
     setHighlightId(null);
     setTab("ask");
     setDepartment(next.department);
     setCondition(next.condition ?? "all");
-    seedPatient(next.id);
     window.history.replaceState(null, "", `/doctor/medical-ai?patient=${next.id}`);
-  };
-
-  const updateConversations = (updater: (items: Conversation[]) => Conversation[]) => {
-    if (!patientId) return;
-    setConversationsByPatient((current) => ({
-      ...current,
-      [patientId]: updater(current[patientId] ?? []),
-    }));
   };
 
   const newConversation = () => {
@@ -129,7 +320,7 @@ export function MedicalAIWorkspace() {
       updatedAt: new Date().toISOString(),
       messages: [],
     };
-    updateConversations((items) => [conversation, ...items]);
+    setConversations(patientId, (items) => [conversation, ...items]);
     setActiveByPatient((current) => ({ ...current, [patientId]: conversation.id }));
     setEvidence([]);
     setHighlightId(null);
@@ -137,36 +328,40 @@ export function MedicalAIWorkspace() {
     setTab("ask");
   };
 
-  const send = (question: string) => {
+  const send = async (question: string) => {
     if (!patientId || loading) return;
+    const pid = patientId;
     const trimmed = question.trim();
     if (!trimmed) return;
 
-    const targetId = activeId;
-    let conversationId = targetId;
-    if (!conversationId) {
+    // A brand-new local conversation gets its real id from the backend on the
+    // first answer; until then it is a local placeholder that is replaced.
+    const localConversationId = activeId;
+    let targetConversationId = localConversationId;
+
+    if (!targetConversationId) {
       const conversation: Conversation = {
         id: nowId("conv"),
-        patientId,
+        patientId: pid,
         title: trimmed.slice(0, 60),
         updatedAt: new Date().toISOString(),
         messages: [],
       };
-      updateConversations((items) => [conversation, ...items]);
-      setActiveByPatient((current) => ({ ...current, [patientId]: conversation.id }));
-      conversationId = conversation.id;
+      setConversations(pid, (items) => [conversation, ...items]);
+      setActiveByPatient((current) => ({ ...current, [pid]: conversation.id }));
+      targetConversationId = conversation.id;
     }
 
-    const doctorMessage = {
+    const doctorMessage: ChatMessage = {
       id: nowId("msg"),
-      role: "user" as const,
+      role: "user",
       content: trimmed,
       createdAt: new Date().toISOString(),
     };
 
-    updateConversations((items) =>
+    setConversations(pid, (items) =>
       items.map((conversation) =>
-        conversation.id === conversationId
+        conversation.id === targetConversationId
           ? {
               ...conversation,
               title: conversation.messages.length === 0 ? trimmed.slice(0, 60) : conversation.title,
@@ -182,42 +377,61 @@ export function MedicalAIWorkspace() {
     setError(null);
     const token = (requestToken.current += 1);
 
-    window.setTimeout(() => {
-      if (requestToken.current !== token) return;
-      const result = answerQuestion(patientId, trimmed);
+    try {
+      const result = await doctorApi.medicalRagAsk(pid, {
+        question: trimmed,
+        conversationId: isServerConversationId(targetConversationId) ? targetConversationId : null,
+      });
 
-      if (result.status === "error") {
-        setLoading(false);
-        setError("The assistant could not complete this request. Please retry.");
-        return;
-      }
+      if (requestToken.current !== token || activePatientRef.current !== pid) return;
 
       const assistant: AssistantMessage = {
         id: nowId("msg"),
         role: "assistant",
         answer: result.answer,
-        explanation: result.explanation,
-        keyDetails: result.keyDetails,
-        sources: result.sources,
-        createdAt: new Date().toISOString(),
-        status: result.status,
+        sources: result.sources.map(toMedicalSource),
+        createdAt: result.createdAt || new Date().toISOString(),
+        status: result.answerStatus === "answered" ? "answered" : "insufficient",
+        requestId: result.requestId,
       };
 
-      updateConversations((items) =>
-        items.map((conversation) =>
-          conversation.id === conversationId
-            ? { ...conversation, updatedAt: assistant.createdAt, messages: [...conversation.messages, assistant] }
+      const serverId = result.conversationId;
+      setConversations(pid, (items) => {
+        const updated = items.map((conversation) =>
+          conversation.id === targetConversationId
+            ? {
+                ...conversation,
+                id: serverId,
+                updatedAt: assistant.createdAt,
+                messages: [...conversation.messages, assistant],
+              }
             : conversation,
-        ),
-      );
+        );
+        // Collapse a duplicate if this thread was already known by its server id.
+        const seen = new Set<string>();
+        return updated.filter((conversation) => {
+          if (seen.has(conversation.id)) return false;
+          seen.add(conversation.id);
+          return true;
+        });
+      });
+      setLoadedThreads((current) => ({ ...current, [serverId]: true }));
+      setActiveByPatient((current) => ({ ...current, [pid]: serverId }));
       setEvidence(assistant.sources);
       setHighlightId(null);
-      setLoading(false);
-    }, 900);
+    } catch (caught) {
+      if (requestToken.current !== token || activePatientRef.current !== pid) return;
+      const described = describeError(caught);
+      setError(described.message);
+    } finally {
+      if (requestToken.current === token && activePatientRef.current === pid) {
+        setLoading(false);
+      }
+    }
   };
 
   const retry = () => {
-    if (lastQuestion.current) send(lastQuestion.current);
+    if (lastQuestion.current) void send(lastQuestion.current);
   };
 
   const onCitation = (messageId: string, index: number) => {
@@ -226,20 +440,37 @@ export function MedicalAIWorkspace() {
     const source = message.sources[index - 1];
     if (!source) return;
     setEvidence(message.sources);
-    setHighlightId(source.document_id);
+    setHighlightId(source.documentId);
   };
 
-  const generateSummary = () => {
+  const generateSummary = async () => {
     if (!patientId || summaryLoading) return;
+    const pid = patientId;
     setSummaryLoading(true);
     setSummary(null);
-    window.setTimeout(() => {
-      const result = buildPatientSummary(patientId, language);
-      setSummary(result);
-      setEvidence(result.sources);
+    setSummaryError(null);
+    try {
+      const result = await doctorApi.medicalRagSummary(pid, { language });
+      if (activePatientRef.current !== pid) return;
+      setSummary({
+        status: result.status,
+        message: result.message,
+        sections: result.sections.map((section) => ({
+          key: section.key as PatientSummaryResponse["sections"][number]["key"],
+          title: section.title,
+          content: section.content,
+          sources: section.sources.map(toMedicalSource),
+        })),
+        sources: result.sources.map(toMedicalSource),
+      });
+      setEvidence(result.sources.map(toMedicalSource));
       setHighlightId(null);
-      setSummaryLoading(false);
-    }, 700);
+    } catch (caught) {
+      if (activePatientRef.current !== pid) return;
+      setSummaryError(describeError(caught).message);
+    } finally {
+      if (activePatientRef.current === pid) setSummaryLoading(false);
+    }
   };
 
   const highlightSource = (documentId: string) => {
@@ -248,12 +479,15 @@ export function MedicalAIWorkspace() {
   };
 
   const departments = useMemo(
-    () => Array.from(new Set(MEDICAL_AI_PATIENTS.map((item) => item.department))).sort(),
-    [],
+    () => Array.from(new Set((patients ?? []).map((item) => item.department))).sort(),
+    [patients],
   );
   const conditions = useMemo(
-    () => Array.from(new Set(MEDICAL_AI_PATIENTS.map((item) => item.condition).filter(Boolean))).sort() as string[],
-    [],
+    () =>
+      Array.from(
+        new Set((patients ?? []).map((item) => item.condition).filter(Boolean) as string[]),
+      ).sort(),
+    [patients],
   );
 
   return (
@@ -275,21 +509,38 @@ export function MedicalAIWorkspace() {
         <section className="grid place-items-center rounded-2xl border border-dashed border-[#D8E8E5] bg-white px-6 py-16 text-center dark:border-border dark:bg-surface">
           <div className="max-w-[420px]">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
-              <Brain size={26} aria-hidden />
+              {patientsLoading ? <Loader2 size={26} className="animate-spin" aria-hidden /> : <Brain size={26} aria-hidden />}
             </span>
-            <h2 className="mt-3 text-[17px] font-bold text-[#0F2D4A] dark:text-foreground">Select a patient to begin</h2>
+            <h2 className="mt-3 text-[17px] font-bold text-[#0F2D4A] dark:text-foreground">
+              {patientsLoading ? "Loading your patients…" : "Select a patient to begin"}
+            </h2>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-              The Medical AI Assistant only answers from the records of the patient you select. Conversations and
-              evidence are never shared between patients.
+              {patientsError
+                ? patientsError
+                : patients && patients.length === 0
+                  ? "No patients are assigned to you yet. The assistant only answers from the records of a patient you have seen."
+                  : "The Medical AI Assistant only answers from the records of the patient you select. Conversations and evidence are never shared between patients."}
             </p>
-            <button
-              type="button"
-              onClick={() => setPickerOpen(true)}
-              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-[#087F78] px-4 text-[12.5px] font-semibold text-white transition hover:bg-[#00645F] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
-            >
-              <UserRound size={14} aria-hidden />
-              Select Patient
-            </button>
+            {patientsError ? (
+              <button
+                type="button"
+                onClick={() => void loadPatients()}
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-[#087F78]/30 bg-white px-4 text-[12.5px] font-semibold text-[#087F78] transition hover:bg-[#F1FBF9] dark:border-primary/40 dark:bg-surface dark:text-primary-dark"
+              >
+                <RefreshCw size={14} aria-hidden />
+                Retry
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                disabled={patientsLoading || !patients || patients.length === 0}
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-[#087F78] px-4 text-[12.5px] font-semibold text-white transition hover:bg-[#00645F] disabled:opacity-60 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+              >
+                <UserRound size={14} aria-hidden />
+                Select Patient
+              </button>
+            )}
           </div>
         </section>
       ) : (
@@ -317,14 +568,20 @@ export function MedicalAIWorkspace() {
                 conversations={conversations}
                 activeId={activeId}
                 disabled={!patient}
-                onSelect={(id) => setActiveByPatient((current) => ({ ...current, [patientId!]: id }))}
+                onSelect={(id) => selectConversation(patientId!, id)}
                 onNew={newConversation}
                 onRename={(id, title) =>
-                  updateConversations((items) => items.map((item) => (item.id === id ? { ...item, title } : item)))
+                  setConversations(patientId!, (items) =>
+                    items.map((item) => (item.id === id ? { ...item, title } : item)),
+                  )
                 }
                 onDelete={(id) => {
-                  updateConversations((items) => items.filter((item) => item.id !== id));
-                  if (activeId === id) setActiveByPatient((current) => ({ ...current, [patientId!]: null }));
+                  // Deletion of a persisted thread is not offered by the API yet;
+                  // removing it from the list only hides it for this session.
+                  setConversations(patientId!, (items) => items.filter((item) => item.id !== id));
+                  if (activeId === id) {
+                    setActiveByPatient((current) => ({ ...current, [patientId!]: null }));
+                  }
                 }}
               />
             </div>
@@ -336,7 +593,7 @@ export function MedicalAIWorkspace() {
                   conversation={activeConversation}
                   tab={tab}
                   onTabChange={setTab}
-                  onSend={send}
+                  onSend={(question) => void send(question)}
                   onRetry={retry}
                   loading={loading}
                   error={error}
@@ -369,10 +626,12 @@ export function MedicalAIWorkspace() {
                       onLanguage={(value) => {
                         setLanguage(value);
                         setSummary(null);
+                        setSummaryError(null);
                       }}
                       summary={summary}
                       loading={summaryLoading}
-                      onGenerate={generateSummary}
+                      error={summaryError}
+                      onGenerate={() => void generateSummary()}
                       onSourceClick={highlightSource}
                     />
                   </div>
@@ -392,6 +651,12 @@ export function MedicalAIWorkspace() {
         onClose={() => setPickerOpen(false)}
         onSelect={selectPatient}
         currentPatientId={patientId}
+        patients={patients ?? []}
+        loading={patientsLoading}
+        error={patientsError}
+        onRetry={() => void loadPatients()}
+        departments={departments}
+        conditions={conditions}
       />
 
       <DoctorOverlay open={historyOpen} onClose={() => setHistoryOpen(false)} title="Conversation History" variant="sheet">
@@ -400,14 +665,18 @@ export function MedicalAIWorkspace() {
             conversations={conversations}
             activeId={activeId}
             disabled={!patient}
-            onSelect={(id) => setActiveByPatient((current) => ({ ...current, [patientId!]: id }))}
+            onSelect={(id) => selectConversation(patientId!, id)}
             onNew={newConversation}
             onRename={(id, title) =>
-              updateConversations((items) => items.map((item) => (item.id === id ? { ...item, title } : item)))
+              setConversations(patientId!, (items) =>
+                items.map((item) => (item.id === id ? { ...item, title } : item)),
+              )
             }
             onDelete={(id) => {
-              updateConversations((items) => items.filter((item) => item.id !== id));
-              if (activeId === id) setActiveByPatient((current) => ({ ...current, [patientId!]: null }));
+              setConversations(patientId!, (items) => items.filter((item) => item.id !== id));
+              if (activeId === id) {
+                setActiveByPatient((current) => ({ ...current, [patientId!]: null }));
+              }
             }}
             onCloseDrawer={() => setHistoryOpen(false)}
           />
@@ -421,4 +690,10 @@ export function MedicalAIWorkspace() {
       </DoctorOverlay>
     </div>
   );
+}
+
+/** A locally minted placeholder is not a UUID and must not be sent upstream. */
+function isServerConversationId(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }

@@ -1,42 +1,56 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, UserRound, X } from "lucide-react";
+import { Loader2, RefreshCw, Search, UserRound, X } from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import { Avatar } from "@/components/patient/ui";
-import { MEDICAL_AI_PATIENTS } from "@/lib/medical-ai/mock-data";
 import type { MedicalAIPatient } from "@/lib/medical-ai/types";
 
+/**
+ * Patient picker for the Medical AI workspace.
+ *
+ * The list is the doctor's own directory (`GET /api/doctor/patients`), which is
+ * already scoped to patients this doctor has seen. Selecting a row is a UI
+ * action only — the backend re-checks care access on every question, so a stale
+ * or tampered list cannot widen access.
+ */
 export function PatientSelectionDialog({
   open,
   onClose,
   onSelect,
   currentPatientId,
+  patients,
+  loading,
+  error,
+  onRetry,
+  departments,
+  conditions,
 }: {
   open: boolean;
   onClose: () => void;
   onSelect: (patient: MedicalAIPatient) => void;
   currentPatientId: string | null;
+  patients: MedicalAIPatient[];
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  departments: string[];
+  conditions: string[];
 }) {
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("all");
   const [condition, setCondition] = useState("all");
 
-  const departments = useMemo(
-    () => Array.from(new Set(MEDICAL_AI_PATIENTS.map((patient) => patient.department))).sort(),
-    [],
+  const results = useMemo(
+    () =>
+      patients.filter((patient) => {
+        if (department !== "all" && patient.department !== department) return false;
+        if (condition !== "all" && patient.condition !== condition) return false;
+        if (search.trim() && !patient.name.toLowerCase().includes(search.trim().toLowerCase())) return false;
+        return true;
+      }),
+    [patients, department, condition, search],
   );
-  const conditions = useMemo(
-    () => Array.from(new Set(MEDICAL_AI_PATIENTS.map((patient) => patient.condition).filter(Boolean))).sort() as string[],
-    [],
-  );
-
-  const results = MEDICAL_AI_PATIENTS.filter((patient) => {
-    if (department !== "all" && patient.department !== department) return false;
-    if (condition !== "all" && patient.condition !== condition) return false;
-    if (search.trim() && !patient.name.toLowerCase().includes(search.trim().toLowerCase())) return false;
-    return true;
-  });
 
   const reset = () => {
     setSearch("");
@@ -100,44 +114,64 @@ export function PatientSelectionDialog({
           </button>
         )}
 
-        <ul className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-1">
-          {results.length === 0 ? (
-            <li className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-[12px] text-[#5B6B7C] dark:text-foreground-muted">
-              No patients match the current search and filters.
-            </li>
-          ) : (
-            results.map((patient) => {
-              const active = patient.id === currentPatientId;
-              return (
-                <li
-                  key={patient.id}
-                  className={
-                    active
-                      ? "flex flex-wrap items-center gap-3 rounded-xl border border-[#087F78]/40 bg-[#F1FBF9] px-3 py-2.5 dark:border-primary/50 dark:bg-primary/15"
-                      : "flex flex-wrap items-center gap-3 rounded-xl border border-[#EDF3F3] bg-white px-3 py-2.5 dark:border-border dark:bg-surface"
-                  }
-                >
-                  <Avatar name={patient.name} size={34} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{patient.name}</p>
-                    <p className="mt-0.5 text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">
-                      {patient.gender} · {patient.age} years · {patient.department}
-                      {patient.condition ? ` · ${patient.condition}` : ""}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(patient)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#087F78] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#00645F] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+        {loading ? (
+          <div className="grid place-items-center rounded-xl border border-dashed border-border px-4 py-10 text-[12px] text-[#5B6B7C] dark:text-foreground-muted">
+            <Loader2 size={18} className="mb-2 animate-spin" aria-hidden />
+            Loading your patients…
+          </div>
+        ) : error ? (
+          <div className="rounded-xl border border-[#F3C9CE] bg-[#FFF5F6] px-4 py-6 text-center dark:border-[#E5484D]/50 dark:bg-[#E5484D]/15">
+            <p className="text-[12px] text-[#A3282F] dark:text-[#FFC9D1]">{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#D92B33]/40 px-3 text-[11.5px] font-semibold text-[#A3282F] dark:text-[#FFC9D1]"
+            >
+              <RefreshCw size={12} aria-hidden /> Retry
+            </button>
+          </div>
+        ) : (
+          <ul className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-1">
+            {results.length === 0 ? (
+              <li className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-[12px] text-[#5B6B7C] dark:text-foreground-muted">
+                {patients.length === 0
+                  ? "No patients are assigned to you yet."
+                  : "No patients match the current search and filters."}
+              </li>
+            ) : (
+              results.map((patient) => {
+                const active = patient.id === currentPatientId;
+                return (
+                  <li
+                    key={patient.id}
+                    className={
+                      active
+                        ? "flex flex-wrap items-center gap-3 rounded-xl border border-[#087F78]/40 bg-[#F1FBF9] px-3 py-2.5 dark:border-primary/50 dark:bg-primary/15"
+                        : "flex flex-wrap items-center gap-3 rounded-xl border border-[#EDF3F3] bg-white px-3 py-2.5 dark:border-border dark:bg-surface"
+                    }
                   >
-                    <UserRound size={12} aria-hidden />
-                    {active ? "Selected" : "Select Patient"}
-                  </button>
-                </li>
-              );
-            })
-          )}
-        </ul>
+                    <Avatar name={patient.name} size={34} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">{patient.name}</p>
+                      <p className="mt-0.5 text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">
+                        {patient.gender} · {patient.age === null ? "age not recorded" : `${patient.age} years`} · {patient.department}
+                        {patient.condition ? ` · ${patient.condition}` : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(patient)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#087F78] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#00645F] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+                    >
+                      <UserRound size={12} aria-hidden />
+                      {active ? "Selected" : "Select Patient"}
+                    </button>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        )}
       </div>
     </DoctorOverlay>
   );

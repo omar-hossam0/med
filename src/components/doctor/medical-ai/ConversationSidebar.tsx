@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { MessageSquare, MoreVertical, Plus, Search } from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
-import { conversationGroups, formatMessageTime } from "@/lib/medical-ai/mock-data";
+import { conversationGroups, formatMessageTime } from "@/lib/medical-ai/format";
 import type { Conversation } from "@/lib/medical-ai/types";
 import { cn } from "@/lib/cn";
 

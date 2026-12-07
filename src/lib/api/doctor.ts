@@ -188,6 +188,67 @@ export type ApiRagConversation = {
 };
 
 /* ------------------------------------------------------------------ */
+/* Medical AI (Python RAG gateway)                                     */
+/* ------------------------------------------------------------------ */
+
+export type ApiMedicalRagSourceResolution =
+  | {
+      resolvable: false;
+      reason: "no_local_record" | "not_found" | "unrecognised_document" | "patient_mismatch";
+    }
+  | {
+      resolvable: true;
+      kind: "clinical_report";
+      reportId: string;
+      consultationId: string;
+      reportType: string;
+      status: string;
+      publicationState: string;
+      openPath: string;
+    };
+
+export type ApiMedicalRagSource = {
+  documentId: string;
+  docType: string;
+  docDate: string | null;
+  referenceSnippet: string;
+  resolution: ApiMedicalRagSourceResolution;
+};
+
+export type ApiMedicalRagAnswer = {
+  queryId: string;
+  conversationId: string;
+  patientId: string;
+  question: string;
+  answer: string;
+  answerStatus: "answered" | "insufficient_evidence";
+  sources: ApiMedicalRagSource[];
+  requestId: string;
+  createdAt: string | null;
+};
+
+export type ApiMedicalRagSummarySection = {
+  key: string;
+  title: string;
+  content: string;
+  sources: ApiMedicalRagSource[];
+};
+
+export type ApiMedicalRagSummary = {
+  status: "ok" | "no_records" | "verification_failed";
+  message: string;
+  sections: ApiMedicalRagSummarySection[];
+  sources: ApiMedicalRagSource[];
+  patientId: string;
+  requestId: string;
+};
+
+export type MedicalRagFilters = {
+  docType?: string;
+  dateFrom?: string;
+};
+
+/* ------------------------------------------------------------------ */
 /* Consultation workflow                                               */
 /* ------------------------------------------------------------------ */
 
@@ -589,7 +650,81 @@ export const doctorApi = {
         messages: (ApiRagQuery & { citations: ApiRagCitation[] })[];
       };
     }>(`/api/reference/rag/conversations/${id}`),
+
+  /* medical AI — generated answers from the patient's indexed documents */
+  medicalRagAsk: (
+    patientId: string,
+    body: { question: string; conversationId?: string | null; filters?: MedicalRagFilters },
+  ) =>
+    request<ApiMedicalRagAnswer>(`/api/doctor/patients/${patientId}/rag/ask`, {
+      method: "POST",
+      body: JSON.stringify({
+        question: body.question,
+        conversation_id: body.conversationId || undefined,
+        optional_filters: filtersToBody(body.filters),
+      }),
+    }),
+
+  medicalRagSummary: (
+    patientId: string,
+    body: { language?: "en" | "ar"; maxDocuments?: number; filters?: MedicalRagFilters } = {},
+  ) =>
+    request<ApiMedicalRagSummary>(`/api/doctor/patients/${patientId}/rag/summary`, {
+      method: "POST",
+      body: JSON.stringify({
+        language: body.language,
+        max_documents: body.maxDocuments,
+        optional_filters: filtersToBody(body.filters),
+      }),
+    }),
+
+  listMedicalRagConversations: (patientId: string) =>
+    request<{ conversations: ApiMedicalRagConversation[] }>(
+      `/api/doctor/patients/${patientId}/rag/conversations`,
+    ),
+
+  getMedicalRagConversation: (conversationId: string) =>
+    request<{ conversation: ApiMedicalRagConversationThread }>(
+      `/api/doctor/rag/conversations/${conversationId}`,
+    ),
 };
+
+export type ApiMedicalRagConversation = {
+  id: string;
+  patientId: string;
+  title: string;
+  messages: number;
+  startedAt: string | null;
+  lastAt: string | null;
+};
+
+export type ApiMedicalRagConversationThread = {
+  id: string;
+  patientId: string;
+  title: string;
+  startedAt: string | null;
+  lastAt: string | null;
+  messages: {
+    id: string;
+    question: string;
+    answer: string | null;
+    answerStatus: string;
+    createdAt: string | null;
+    sources: (ApiMedicalRagSource & { sourceLabel?: string | null })[];
+  }[];
+};
+
+/**
+ * The RAG accepts `doc_type` and `date_from` only. Anything else is a defect in
+ * the UI, so it is dropped here rather than sent upstream.
+ */
+function filtersToBody(filters?: MedicalRagFilters) {
+  if (!filters) return undefined;
+  const body: Record<string, string> = {};
+  if (filters.docType) body.doc_type = filters.docType;
+  if (filters.dateFrom) body.date_from = filters.dateFrom;
+  return Object.keys(body).length > 0 ? body : undefined;
+}
 
 /**
  * Human-readable message for a failed call, including the backend error code so
