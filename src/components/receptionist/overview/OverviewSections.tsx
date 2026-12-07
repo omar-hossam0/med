@@ -16,19 +16,19 @@ import {
   Stethoscope,
   UserCheck,
   UserPlus,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useComingSoon } from "@/components/patient/ComingSoon";
-import {
-  DOCTORS_AVAILABILITY,
-  OVERVIEW_STATS,
-  RECENT_ACTIVITY,
-  TODAY_APPOINTMENTS,
-  WAITING_QUEUE,
-  type AppointmentStatus,
-  type StatTone,
-} from "@/lib/receptionist/overview-preview-data";
+import { formatRelative, formatTime, initials } from "@/lib/receptionist/types";
+import type {
+  ActivityItem,
+  AppointmentStatus,
+  OverviewDoctor,
+  OverviewStat,
+  QueueRow,
+  ReceptionistAppointment,
+  StatTone,
+} from "@/lib/receptionist/types";
 
 /* ---------------------------------------------------------------- tokens -- */
 
@@ -40,24 +40,32 @@ const TONE: Record<StatTone, { bg: string; fg: string }> = {
 };
 
 const STATUS: Record<AppointmentStatus, string> = {
+  Requested: "bg-[#FEF4E6] text-[#B45309] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
   "Checked In": "bg-[#E7FBF8] text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]",
   Waiting: "bg-[#FEF4E6] text-[#B45309] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
   Scheduled: "bg-[#EAF0FE] text-[#2563EB] dark:bg-[#3B6EF6]/20 dark:text-[#BFDBFE]",
   "In Consultation": "bg-[#EAF0FE] text-[#2563EB] dark:bg-[#3B6EF6]/20 dark:text-[#BFDBFE]",
   Completed: "bg-[#F4EDFE] text-[#7E3FF2] dark:bg-[#A855F7]/20 dark:text-[#DDD6FE]",
+  Cancelled: "bg-[#FFE4E6] text-[#BE123C] dark:bg-[#E5484D]/20 dark:text-[#FDA4AF]",
+  "No-show": "bg-[#FFE4E6] text-[#BE123C] dark:bg-[#E5484D]/20 dark:text-[#FDA4AF]",
+  Rescheduled: "bg-[#E2E8F0] text-[#475569] dark:bg-[#64748B]/25 dark:text-[#CBD5E1]",
 };
 
 const CARD =
   "rounded-2xl border border-[#E6EFEE] bg-surface shadow-[0_10px_30px_-26px_rgba(15,45,74,0.28)] dark:border-border dark:shadow-theme";
 
-function initials(name: string) {
-  return name
-    .replace(/^Dr\.\s+/i, "")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+/** Honest placeholder while the dashboard is still loading. */
+function CardSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <ul className="flex flex-1 flex-col gap-2" aria-hidden>
+      {Array.from({ length: rows }).map((_, index) => (
+        <li
+          key={index}
+          className="h-9 animate-pulse rounded-xl border border-[#EDF4F2] bg-[#F6FBFA] dark:border-border dark:bg-surface-muted"
+        />
+      ))}
+    </ul>
+  );
 }
 
 /* ------------------------------------------------------------------ hero -- */
@@ -151,42 +159,6 @@ export function ReceptionHero() {
 
 /* ----------------------------------------------------------------- stats -- */
 
-export function StatRow() {
-  return (
-    <section className="mt-3.5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {OVERVIEW_STATS.map((stat) => {
-        const tone = TONE[stat.tone];
-        const Icon = STAT_ICON[stat.id] ?? CalendarDays;
-        return (
-          <article
-            key={stat.id}
-            className={`${CARD} flex items-center gap-3 px-3.5 py-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-26px_rgba(15,45,74,0.4)]`}
-          >
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${tone.bg} ${tone.fg}`}>
-              <Icon size={18} aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[20px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
-                {stat.value}
-              </p>
-              <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
-                {stat.label}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="hidden shrink-0 items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8] sm:inline-flex"
-            >
-              View All
-              <ChevronRight size={12} aria-hidden />
-            </button>
-          </article>
-        );
-      })}
-    </section>
-  );
-}
-
 const STAT_ICON: Record<string, LucideIcon> = {
   today: CalendarDays,
   pending: ClipboardList,
@@ -194,74 +166,121 @@ const STAT_ICON: Record<string, LucideIcon> = {
   completed: CheckCircle2,
 };
 
+export function StatRow({ stats, loading }: { stats: OverviewStat[]; loading: boolean }) {
+  return (
+    <section className="mt-3.5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {stats.map((stat) => {
+        const tone = TONE[stat.tone];
+        const Icon = STAT_ICON[stat.id] ?? CalendarDays;
+        return (
+          <Link
+            key={stat.id}
+            href={stat.href}
+            className={`${CARD} flex items-center gap-3 px-3.5 py-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-26px_rgba(15,45,74,0.4)]`}
+          >
+            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${tone.bg} ${tone.fg}`}>
+              <Icon size={18} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[20px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
+                {loading ? "—" : stat.value}
+              </p>
+              <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
+                {stat.label}
+              </p>
+            </div>
+            <span className="hidden shrink-0 items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8] sm:inline-flex">
+              View All
+              <ChevronRight size={12} aria-hidden />
+            </span>
+          </Link>
+        );
+      })}
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------- appointments -- */
 
-export function AppointmentsCard() {
-  const comingSoon = useComingSoon();
-
+export function AppointmentsCard({
+  appointments,
+  loading,
+}: {
+  appointments: ReceptionistAppointment[];
+  loading: boolean;
+}) {
   return (
     <section className={`${CARD} flex min-w-0 flex-col p-3.5`}>
       <header className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
           Today&rsquo;s Appointments
         </h2>
-        <button
-          type="button"
-          onClick={() => comingSoon("View Schedule")}
+        <Link
+          href="/receptionist/appointments?tab=today"
           className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8]"
         >
           View Schedule
           <ChevronRight size={12} aria-hidden />
-        </button>
+        </Link>
       </header>
 
-      <div className="-mx-1 overflow-x-auto">
-        <table className="w-full min-w-[420px] border-collapse text-left">
-          <thead>
-            <tr className="bg-[#F0FBF8] text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted">
-              <th className="rounded-l-lg px-2 py-1.5 font-semibold">Time</th>
-              <th className="px-2 py-1.5 font-semibold">Patient</th>
-              <th className="px-2 py-1.5 font-semibold">Doctor</th>
-              <th className="px-2 py-1.5 font-semibold">Visit Type</th>
-              <th className="rounded-r-lg px-2 py-1.5 font-semibold">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {TODAY_APPOINTMENTS.map((row) => (
-              <tr
-                key={row.id}
-                className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 dark:border-border"
-              >
-                <td className="whitespace-nowrap px-2 py-2 font-medium text-[#0F2D4A] dark:text-foreground">
-                  {row.time}
-                </td>
-                <td className="px-2 py-2">
-                  <span className="flex items-center gap-1.5">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[9.5px] font-bold text-[#0A9189] dark:bg-primary/25 dark:text-[#C9E8B8]">
-                      {initials(row.patient)}
-                    </span>
-                    <span className="truncate text-[#0F2D4A] dark:text-foreground">{row.patient}</span>
-                  </span>
-                </td>
-                <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
-                  {row.doctor}
-                </td>
-                <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
-                  {row.visitType}
-                </td>
-                <td className="px-2 py-2">
-                  <span
-                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-[10px] font-semibold ${STATUS[row.status]}`}
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-                    {row.status}
-                  </span>
-                </td>
+      {loading ? (
+        <CardSkeleton rows={5} />
+      ) : appointments.length === 0 ? (
+        <p className="px-2 py-10 text-center text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+          No appointments are scheduled for today yet.
+        </p>
+      ) : (
+        <div className="-mx-1 overflow-x-auto">
+          <table className="w-full min-w-[420px] border-collapse text-left">
+            <thead>
+              <tr className="bg-[#F0FBF8] text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted">
+                <th className="rounded-l-lg px-2 py-1.5 font-semibold">Time</th>
+                <th className="px-2 py-1.5 font-semibold">Patient</th>
+                <th className="px-2 py-1.5 font-semibold">Doctor</th>
+                <th className="px-2 py-1.5 font-semibold">Visit Type</th>
+                <th className="rounded-r-lg px-2 py-1.5 font-semibold">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {appointments.map((row) => (
+                <tr
+                  key={row.id}
+                  className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 dark:border-border"
+                >
+                  <td className="whitespace-nowrap px-2 py-2 font-medium text-[#0F2D4A] dark:text-foreground">
+                    {formatTime(row.start)}
+                  </td>
+                  <td className="px-2 py-2">
+                    <span className="flex items-center gap-1.5">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[9.5px] font-bold text-[#0A9189] dark:bg-primary/25 dark:text-[#C9E8B8]">
+                        {initials(row.patientName)}
+                      </span>
+                      <span className="truncate text-[#0F2D4A] dark:text-foreground">
+                        {row.patientName}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
+                    {row.doctorName}
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
+                    {row.visitType}
+                  </td>
+                  <td className="px-2 py-2">
+                    <span
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-[10px] font-semibold ${STATUS[row.status]}`}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+                      {row.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
@@ -275,7 +294,7 @@ const QUEUE_ICON: Record<string, LucideIcon> = {
   q4: CheckCircle2,
 };
 
-export function WaitingQueueCard() {
+export function WaitingQueueCard({ rows, loading }: { rows: QueueRow[]; loading: boolean }) {
   return (
     <section className={`${CARD} flex flex-col p-3.5`}>
       <header className="mb-2 flex items-center justify-between gap-2">
@@ -289,28 +308,32 @@ export function WaitingQueueCard() {
         </Link>
       </header>
 
-      <ul className="flex flex-1 flex-col gap-1.5">
-        {WAITING_QUEUE.map((row) => {
-          const Icon = QUEUE_ICON[row.id] ?? ListOrdered;
-          const tone = TONE[row.tone];
-          return (
-            <li
-              key={row.id}
-              className="flex items-center gap-2.5 rounded-xl border border-[#EDF4F2] px-2.5 py-2 dark:border-border"
-            >
-              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.bg} ${tone.fg}`}>
-                <Icon size={14} aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[11.5px] text-[#0F2D4A] dark:text-foreground">
-                {row.label}
-              </span>
-              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10.5px] font-bold ${tone.bg} ${tone.fg}`}>
-                {row.count}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      {loading ? (
+        <CardSkeleton rows={4} />
+      ) : (
+        <ul className="flex flex-1 flex-col gap-1.5">
+          {rows.map((row) => {
+            const Icon = QUEUE_ICON[row.id] ?? ListOrdered;
+            const tone = TONE[row.tone];
+            return (
+              <li
+                key={row.id}
+                className="flex items-center gap-2.5 rounded-xl border border-[#EDF4F2] px-2.5 py-2 dark:border-border"
+              >
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.bg} ${tone.fg}`}>
+                  <Icon size={14} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[11.5px] text-[#0F2D4A] dark:text-foreground">
+                  {row.label}
+                </span>
+                <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10.5px] font-bold ${tone.bg} ${tone.fg}`}>
+                  {row.count}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
@@ -331,113 +354,139 @@ const ACTIVITY_ICON: Record<string, LucideIcon> = {
   completed: CheckCircle2,
 };
 
-export function ActivityCard() {
-  const comingSoon = useComingSoon();
-
+export function ActivityCard({ items, loading }: { items: ActivityItem[]; loading: boolean }) {
   return (
     <section className={`${CARD} flex flex-col p-3.5`}>
       <header className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Recent Activity</h2>
-        <button
-          type="button"
-          onClick={() => comingSoon("See All")}
+        <Link
+          href="/receptionist/appointments"
           className="text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8]"
         >
           See All
-        </button>
+        </Link>
       </header>
 
-      <ol className="relative flex flex-1 flex-col gap-2.5 pl-1">
-        <span aria-hidden className="absolute bottom-2 left-[13px] top-2 w-px bg-[#E8F1EF] dark:bg-border" />
-        {RECENT_ACTIVITY.map((item) => {
-          const tone = ACTIVITY_TONE[item.kind] ?? ACTIVITY_TONE.checkin;
-          const Icon = ACTIVITY_ICON[item.kind] ?? Clock;
-          return (
-            <li key={item.id} className="relative flex gap-2.5">
-              <span className={`z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.bg} ${tone.fg}`}>
-                <Icon size={13} aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11.5px] leading-snug text-[#0F2D4A] dark:text-foreground">
-                  {item.text}
+      {loading ? (
+        <CardSkeleton rows={4} />
+      ) : items.length === 0 ? (
+        <p className="px-2 py-10 text-center text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+          No front-desk activity recorded yet today.
+        </p>
+      ) : (
+        <ol className="relative flex flex-1 flex-col gap-2.5 pl-1">
+          <span aria-hidden className="absolute bottom-2 left-[13px] top-2 w-px bg-[#E8F1EF] dark:bg-border" />
+          {items.map((item) => {
+            const tone = ACTIVITY_TONE[item.kind] ?? ACTIVITY_TONE.checkin;
+            const Icon = ACTIVITY_ICON[item.kind] ?? Clock;
+            return (
+              <li key={item.id} className="relative flex gap-2.5">
+                <span className={`z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.bg} ${tone.fg}`}>
+                  <Icon size={13} aria-hidden />
                 </span>
-                {item.meta && (
-                  <span className="block text-[10.5px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
-                    {item.meta}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11.5px] leading-snug text-[#0F2D4A] dark:text-foreground">
+                    {item.text}
                   </span>
-                )}
-                <span className="mt-0.5 block text-[10px] text-[#8A99A8] dark:text-foreground-muted">
-                  {item.time}
+                  {item.meta && (
+                    <span className="block text-[10.5px] leading-snug text-[#5B6B7C] dark:text-foreground-secondary">
+                      {item.meta}
+                    </span>
+                  )}
+                  <span className="mt-0.5 block text-[10px] text-[#8A99A8] dark:text-foreground-muted">
+                    {formatRelative(item.at)}
+                  </span>
                 </span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </section>
   );
 }
 
 /* --------------------------------------------------------------- doctors -- */
 
-export function DoctorsAvailabilityCard() {
+export function DoctorsAvailabilityCard({
+  doctors,
+  loading,
+}: {
+  doctors: OverviewDoctor[];
+  loading: boolean;
+}) {
   const comingSoon = useComingSoon();
 
   return (
     <section className={`${CARD} p-3.5`}>
       <header className="mb-2.5 flex items-center justify-between gap-2">
         <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Doctors Availability</h2>
-        <button
-          type="button"
-          onClick={() => comingSoon("View All Doctors")}
+        <Link
+          href="/receptionist/appointments"
           className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0A9189] transition hover:underline dark:text-[#C9E8B8]"
         >
           View All Doctors
           <ChevronRight size={12} aria-hidden />
-        </button>
+        </Link>
       </header>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        {DOCTORS_AVAILABILITY.map((doctor) => {
-          const available = doctor.status === "Available";
-          return (
-            <article
-              key={doctor.id}
-              className="flex items-center gap-2.5 rounded-xl border border-[#EDF4F2] p-2.5 transition hover:border-[#CFE9E1] dark:border-border dark:hover:border-primary/40"
-            >
-              <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#E7FBF8] dark:bg-primary/20">
-                <Image src={doctor.photo} alt="" fill sizes="36px" className="object-cover" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                  {doctor.name}
-                </p>
-                <p className="truncate text-[10px] text-[#5B6B7C] dark:text-foreground-secondary">
-                  {doctor.specialty}
-                </p>
-                <span
-                  className={`mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-[2px] text-[9.5px] font-semibold ${
-                    available
-                      ? "bg-[#E7FBF8] text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]"
-                      : "bg-[#EAF0FE] text-[#2563EB] dark:bg-[#3B6EF6]/20 dark:text-[#BFDBFE]"
-                  }`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-                  {doctor.status}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => comingSoon("Doctor calendar")}
-                aria-label={`Open ${doctor.name} schedule`}
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#0A9189] transition hover:bg-[#D8F5EC] dark:hover:bg-primary/30 dark:bg-primary/20 dark:text-[#C9E8B8]"
+      {loading ? (
+        <CardSkeleton rows={3} />
+      ) : doctors.length === 0 ? (
+        <p className="px-2 py-10 text-center text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+          No verified doctors are available for booking.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {doctors.map((doctor) => {
+            const available = doctor.status === "Available";
+            return (
+              <article
+                key={doctor.id}
+                className="flex items-center gap-2.5 rounded-xl border border-[#EDF4F2] p-2.5 transition hover:border-[#CFE9E1] dark:border-border dark:hover:border-primary/40"
               >
-                <CalendarDays size={13} aria-hidden />
-              </button>
-            </article>
-          );
-        })}
-      </div>
+                {doctor.photo ? (
+                  <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#E7FBF8] dark:bg-primary/20">
+                    <Image src={doctor.photo} alt="" fill sizes="36px" className="object-cover" />
+                  </span>
+                ) : (
+                  // No doctor avatar storage exists, so initials are rendered
+                  // rather than inventing an image path.
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E7FBF8] text-[11px] font-bold text-[#047857] dark:bg-primary/25 dark:text-[#C9E8B8]">
+                    {initials(doctor.name)}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[11.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    {doctor.name}
+                  </p>
+                  <p className="truncate text-[10px] text-[#5B6B7C] dark:text-foreground-secondary">
+                    {doctor.specialty}
+                  </p>
+                  <span
+                    className={`mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-[2px] text-[9.5px] font-semibold ${
+                      available
+                        ? "bg-[#E7FBF8] text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]"
+                        : "bg-[#EAF0FE] text-[#2563EB] dark:bg-[#3B6EF6]/20 dark:text-[#BFDBFE]"
+                    }`}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+                    {doctor.status}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => comingSoon("Doctor calendar")}
+                  aria-label={`Open ${doctor.name} schedule`}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#0A9189] transition hover:bg-[#D8F5EC] dark:hover:bg-primary/30 dark:bg-primary/20 dark:text-[#C9E8B8]"
+                >
+                  <CalendarDays size={13} aria-hidden />
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

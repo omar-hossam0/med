@@ -2,24 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarDays, Check, MapPin, UserRound, Mail, Phone, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, MapPin, UserRound, Mail, Phone, AlertTriangle } from "lucide-react";
 import { SelectField } from "@/components/ui/SelectField";
-import { cn } from "@/lib/cn";
+import { ApiError, staffApi, type ApiInvitationResult } from "@/lib/api/staff";
+import { toPatient } from "@/lib/receptionist/adapters";
 import {
   GENDERS,
-  RECEPTIONIST_PATIENTS,
   calculateAge,
   formatDateLong,
-  initials,
   iso,
-  nextPatientId,
-  type AvatarTone,
   type Gender,
   type ReceptionistPatient,
-} from "@/lib/receptionist/patients-preview-data";
+} from "@/lib/receptionist/types";
 import { GhostBtn, Modal, PrimaryBtn, SecondaryBtn, StepIndicator } from "./ui";
-
-const AVATAR_TONES: AvatarTone[] = ["blue", "lavender", "slate", "rose"];
 
 export type RegisterWizardMode =
   | { mode: "standalone"; onPatientCreated?: (patient: ReceptionistPatient) => void }
@@ -50,21 +45,20 @@ const EMPTY: Draft = {
 
 const STEPS = ["Personal Information", "Contact Information", "Review Registration"];
 
-function draftToPatient(draft: Draft, id: string, patientId: string): ReceptionistPatient {
-  return {
-    id,
-    patientId,
-    name: draft.fullName.trim(),
-    phone: draft.phone.trim(),
-    email: draft.email.trim(),
-    dateOfBirth: draft.dateOfBirth,
-    gender: (draft.gender as Gender) || "Prefer not to say",
-    status: "Active",
-    address: draft.address.trim() || undefined,
-    registeredAt: iso(new Date()),
-    avatarTone: AVATAR_TONES[Math.floor(Math.random() * AVATAR_TONES.length)],
-  };
-}
+/** UI label → the value the API validates against. */
+const GENDER_TO_API: Record<Gender, string> = {
+  Female: "female",
+  Male: "male",
+  "Non-binary": "non_binary",
+  "Prefer not to say": "prefer_not_to_say",
+};
+
+const INVITATION_REASON: Record<string, string> = {
+  mail_not_configured:
+    "Mail is not configured on this server, so no activation email was sent. Use “Resend invitation” on the patient record once mail is available.",
+  delivery_failed:
+    "The account was created but the activation email could not be delivered. Use “Resend invitation” on the patient record.",
+};
 
 export function RegisterPatientWizard(props: Props) {
   const { open, onClose } = props;
@@ -72,8 +66,11 @@ export function RegisterPatientWizard(props: Props) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
-  const [result, setResult] = useState<ReceptionistPatient | null>(null);
+  const [result, setResult] = useState<{ patient: ReceptionistPatient; invitation: ApiInvitationResult } | null>(
+    null,
+  );
   const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const reset = () => {
     setStep(0);
@@ -81,6 +78,7 @@ export function RegisterPatientWizard(props: Props) {
     setErrors({});
     setResult(null);
     setSubmitting(false);
+    setFailure(null);
   };
 
   const close = () => {
@@ -117,32 +115,67 @@ export function RegisterPatientWizard(props: Props) {
     if (step > 0) setStep(step - 1);
   };
 
-  const confirm = () => {
+  /**
+   * Real registration.
+   *
+   * The server creates a pending_activation account with no password and emails
+   * a one-time activation link. The receptionist never chooses a password, and
+   * no token is ever returned here.
+   */
+  const confirm = async () => {
     if (!validateStep(0) || !validateStep(1)) return;
     setSubmitting(true);
-    window.setTimeout(() => {
-      const patientId = nextPatientId();
-      const patient = draftToPatient(draft, `p-${Date.now()}`, patientId);
-      RECEPTIONIST_PATIENTS.unshift(patient);
+    setFailure(null);
+    try {
+      const response = await staffApi.registerPatient({
+        full_name: draft.fullName.trim(),
+        email: draft.email.trim(),
+        date_of_birth: draft.dateOfBirth || undefined,
+        gender: draft.gender ? GENDER_TO_API[draft.gender] : undefined,
+        phone: draft.phone.trim() || undefined,
+        address: draft.address.trim() || undefined,
+      });
+      setResult({ patient: toPatient(response.patient), invitation: response.invitation });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        // Field-level errors from the server win over the local checks.
+        if (err.errors?.length) {
+          const mapped: Partial<Record<keyof Draft, string>> = {};
+          const fieldMap: Record<string, keyof Draft> = {
+            full_name: "fullName",
+            date_of_birth: "dateOfBirth",
+            gender: "gender",
+            phone: "phone",
+            email: "email",
+            address: "address",
+          };
+          for (const item of err.errors) {
+            const key = fieldMap[item.field];
+            if (key) mapped[key] = item.message;
+          }
+          if (Object.keys(mapped).length) setErrors(mapped);
+        }
+        setFailure(err.message);
+      } else {
+        setFailure("The patient could not be registered.");
+      }
+    } finally {
       setSubmitting(false);
-      setResult(patient);
-    }, 550);
+    }
   };
 
   const viewDetails = () => {
     if (!result) return;
     close();
     if (props.mode === "booking") {
-      props.onComplete(result);
+      props.onComplete(result.patient);
     } else {
-      router.push(`/receptionist/patients/${result.id}`);
-      if (props.onPatientCreated) props.onPatientCreated(result);
+      router.push(`/receptionist/patients/${result.patient.id}`);
+      if (props.onPatientCreated) props.onPatientCreated(result.patient);
     }
   };
 
-  const registerAnother = () => {
-    reset();
-  };
+  const registerAnother = () => reset();
 
   return (
     <Modal
@@ -166,8 +199,8 @@ export function RegisterPatientWizard(props: Props) {
                 <ArrowRight size={14} aria-hidden />
               </PrimaryBtn>
             ) : (
-              <PrimaryBtn onClick={confirm} disabled={submitting}>
-                {submitting ? "Confirming…" : "Confirm Registration"}
+              <PrimaryBtn onClick={() => void confirm()} disabled={submitting}>
+                {submitting ? "Registering…" : "Confirm Registration"}
               </PrimaryBtn>
             )}
           </>
@@ -179,19 +212,47 @@ export function RegisterPatientWizard(props: Props) {
           <span className="grid h-16 w-16 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#059669] dark:bg-primary/20 dark:text-primary-dark">
             <Check size={28} strokeWidth={3} aria-hidden />
           </span>
-          <h3 className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground">Patient Registered Successfully!</h3>
+          <h3 className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground">
+            Patient Registered Successfully!
+          </h3>
           <p className="text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-            {result.name} has been added to the patients list.
+            {result.patient.name} has been added to the patients list.
           </p>
           <div className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#EDF4F2] p-3 text-left dark:border-border">
             <UserRound size={14} className="text-[#8A99A8] dark:text-foreground-muted" aria-hidden />
             <span className="text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">Patient ID</span>
-            <span className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{result.patientId}</span>
+            <span className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+              {result.patient.patientId}
+            </span>
           </div>
+
+          {result.invitation.sent ? (
+            <p className="w-full rounded-lg bg-[#F0FBF8] px-2.5 py-2 text-[10.5px] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">
+              An activation link was emailed to {result.patient.email}. The patient sets their own password
+              to claim the account.
+            </p>
+          ) : (
+            <p className="flex w-full items-start gap-1.5 rounded-lg border border-[#F3C9CF] bg-[#FDECEF] px-2.5 py-2 text-left text-[10.5px] text-[#9B2C3A] dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15 dark:text-[#FFC9D1]">
+              <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
+              <span>
+                {INVITATION_REASON[result.invitation.reason ?? ""] ??
+                  "The activation email could not be sent."}
+              </span>
+            </p>
+          )}
         </div>
       ) : (
         <>
           <StepIndicator steps={STEPS} current={step} />
+
+          {failure ? (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-[#F3C9CF] bg-[#FDECEF] px-2.5 py-2 text-[11.5px] text-[#9B2C3A] dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15 dark:text-[#FFC9D1]"
+            >
+              {failure}
+            </p>
+          ) : null}
 
           {step === 0 && (
             <div className="mt-4 space-y-3">
@@ -206,7 +267,10 @@ export function RegisterPatientWizard(props: Props) {
 
               <Field label="Date of Birth *" error={errors.dateOfBirth}>
                 <div className="relative">
-                  <CalendarDays size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted" />
+                  <CalendarDays
+                    size={14}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted"
+                  />
                   <input
                     type="date"
                     value={draft.dateOfBirth}
@@ -236,7 +300,10 @@ export function RegisterPatientWizard(props: Props) {
             <div className="mt-4 space-y-3">
               <Field label="Phone Number *" error={errors.phone}>
                 <div className="relative">
-                  <Phone size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted" />
+                  <Phone
+                    size={14}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted"
+                  />
                   <input
                     value={draft.phone}
                     onChange={(e) => update({ phone: e.target.value })}
@@ -248,7 +315,10 @@ export function RegisterPatientWizard(props: Props) {
 
               <Field label="Email Address *" error={errors.email}>
                 <div className="relative">
-                  <Mail size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted" />
+                  <Mail
+                    size={14}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted"
+                  />
                   <input
                     type="email"
                     value={draft.email}
@@ -261,7 +331,10 @@ export function RegisterPatientWizard(props: Props) {
 
               <Field label="Address">
                 <div className="relative">
-                  <MapPin size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted" />
+                  <MapPin
+                    size={14}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8] dark:text-foreground-muted"
+                  />
                   <input
                     value={draft.address}
                     onChange={(e) => update({ address: e.target.value })}
@@ -279,7 +352,12 @@ export function RegisterPatientWizard(props: Props) {
                 title="Personal Information"
                 rows={[
                   ["Full Name", draft.fullName],
-                  ["Date of Birth", draft.dateOfBirth ? `${formatDateLong(draft.dateOfBirth)} (${calculateAge(draft.dateOfBirth)} years)` : "—"],
+                  [
+                    "Date of Birth",
+                    draft.dateOfBirth
+                      ? `${formatDateLong(draft.dateOfBirth)} (${calculateAge(draft.dateOfBirth)} years)`
+                      : "—",
+                  ],
                   ["Gender", draft.gender || "—"],
                 ]}
               />
@@ -292,7 +370,8 @@ export function RegisterPatientWizard(props: Props) {
                 ]}
               />
               <p className="rounded-lg bg-[#F0FBF8] px-2.5 py-2 text-[10.5px] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">
-                Preview only — confirming here does not create a database record or send an invitation.
+                Confirming creates the patient record and emails a one-time activation link. The patient sets
+                their own password; the front desk never chooses one.
               </p>
             </div>
           )}

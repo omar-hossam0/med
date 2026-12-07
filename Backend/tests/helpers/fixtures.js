@@ -142,6 +142,31 @@ async function findAdmin() {
 }
 
 /**
+ * Create an admin fixture.
+ *
+ * A disposable database has no admin unless one is bootstrapped, and without one
+ * every admin-authorization assertion is silently skipped rather than passing —
+ * which reads as coverage that does not exist. Migration 002 forbids a SECOND
+ * admin, so this is only safe when findAdmin() has already returned null.
+ */
+async function createAdmin(label, userIds) {
+  const email = unique(`admin.${label}`);
+  const { rows } = await pool.query(
+    `INSERT INTO users (full_name, email, password_hash, status)
+     VALUES ($1, $2, NULL, 'active') RETURNING id`,
+    [`Fixture ${label} Admin`, email]
+  );
+  const id = rows[0].id;
+  userIds.push(id);
+  await pool.query(
+    `INSERT INTO user_roles (user_id, role_id)
+     SELECT $1, id FROM roles WHERE name = 'admin'`,
+    [id]
+  );
+  return { id, email };
+}
+
+/**
  * Best-effort cleanup for a disposable database. Deletes in dependency order
  * because most clinical foreign keys are ON DELETE RESTRICT. audit_logs is
  * append-only and intentionally retained as evidence.
@@ -149,6 +174,20 @@ async function findAdmin() {
 async function cleanup(userIds, sessionHashes) {
   if (userIds.length === 0) return;
   const ids = userIds;
+  // appointment_notes is protected by trg_appointment_notes_append_only (added
+  // in migration 020), which refuses every DELETE. The trigger is disabled for
+  // the duration of cleanup only and re-enabled immediately after, so a failure
+  // cannot leave it off.
+  let notesTriggerDisabled = false;
+  try {
+    await pool.query(
+      `ALTER TABLE appointment_notes DISABLE TRIGGER trg_appointment_notes_append_only`
+    );
+    notesTriggerDisabled = true;
+  } catch {
+    // The table or trigger does not exist on an older schema; nothing to do.
+  }
+
   const statements = [
     `DELETE FROM rag_citations WHERE rag_query_id IN (SELECT id FROM rag_queries WHERE asked_by_user_id = ANY($1::uuid[]))`,
     `DELETE FROM rag_queries WHERE asked_by_user_id = ANY($1::uuid[])`,
@@ -172,6 +211,13 @@ async function cleanup(userIds, sessionHashes) {
     `DELETE FROM care_relationships WHERE patient_user_id = ANY($1::uuid[]) OR doctor_user_id = ANY($1::uuid[])`,
     `DELETE FROM doctor_time_off WHERE doctor_user_id = ANY($1::uuid[])`,
     `DELETE FROM doctor_availability WHERE doctor_user_id = ANY($1::uuid[])`,
+    // appointment_notes references appointments with ON DELETE RESTRICT, so it
+    // must be cleared first. It is append-only by trigger, which blocks DELETE
+    // entirely — see the trigger-disable block below.
+    `DELETE FROM appointment_notes WHERE author_user_id = ANY($1::uuid[])
+        OR appointment_id IN (SELECT id FROM appointments
+                               WHERE patient_user_id = ANY($1::uuid[])
+                                  OR doctor_user_id = ANY($1::uuid[]))`,
     `DELETE FROM appointments WHERE patient_user_id = ANY($1::uuid[]) OR doctor_user_id = ANY($1::uuid[])`,
   ];
   for (const sql of statements) {
@@ -184,6 +230,15 @@ async function cleanup(userIds, sessionHashes) {
   }
   if (sessionHashes.length > 0) {
     await pool.query(`DELETE FROM sessions WHERE token_hash = ANY($1::text[])`, [sessionHashes]);
+  }
+  if (notesTriggerDisabled) {
+    try {
+      await pool.query(
+        `ALTER TABLE appointment_notes ENABLE TRIGGER trg_appointment_notes_append_only`
+      );
+    } catch (err) {
+      console.warn(`[fixtures] could not re-enable the appointment_notes trigger: ${err.message}`);
+    }
   }
   try {
     await pool.query(`DELETE FROM doctor_profiles WHERE user_id = ANY($1::uuid[])`, [ids]);
@@ -206,5 +261,6 @@ module.exports = {
   createDoctor,
   createStaff,
   findAdmin,
+  createAdmin,
   cleanup,
 };

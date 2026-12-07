@@ -4,15 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CalendarDays, Mail, MapPin, Phone, UserRound, Pencil, CalendarPlus } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { AppointmentStatus, doctorOf, type PreviewAppointment } from "@/lib/receptionist/appointments-preview-data";
+import { usePatient, usePatientAppointments } from "@/lib/receptionist/hooks";
 import {
   calculateAge,
   formatDate,
   formatDateLong,
-  patientAppointments,
-  patientById,
+  formatTime,
+  type ReceptionistAppointment,
   type ReceptionistPatient,
-} from "@/lib/receptionist/patients-preview-data";
+} from "@/lib/receptionist/types";
 import { StatusPill } from "@/components/receptionist/appointments/ui";
 import { CARD, PatientAvatar, PatientStatusBadge, PrimaryBtn, SecondaryBtn } from "./ui";
 import { EditPatientDialog } from "./EditPatientDialog";
@@ -27,42 +27,63 @@ export function PatientDetails({
   onBookAppointment?: () => void;
 }) {
   const router = useRouter();
-  const [patient, setPatient] = useState<ReceptionistPatient | undefined>(() => patientById(id));
   const [tab, setTab] = useState<"info" | "appointments">(initialTab);
+  const [historyTab, setHistoryTab] = useState<"all" | "upcoming" | "completed" | "cancelled">("all");
   const [editOpen, setEditOpen] = useState(false);
+  const [localPatient, setLocalPatient] = useState<ReceptionistPatient | null>(null);
 
-  if (!patient) {
+  const patientState = usePatient(id);
+  const appointmentsState = usePatientAppointments(id, historyTab);
+  const patient = localPatient ?? patientState.data;
+
+  const back = () => router.push("/receptionist/patients");
+
+  if (patientState.status === "error") {
     return (
       <div className="mx-auto w-full max-w-[1440px]">
-        <button
-          type="button"
-          onClick={() => router.push("/receptionist/patients")}
-          className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-[#C9E8B8]"
-        >
+        <button type="button" onClick={back} className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary">
           <ArrowLeft size={14} aria-hidden />
           Back to Patients
         </button>
-        <section className={cn(CARD, "p-8 text-center")}>
-          <p className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Patient not found</p>
-          <p className="mt-1 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-            The requested patient record does not exist or is no longer available.
+        <div role="alert" className={cn(CARD, "p-8 text-center")}>
+          <p className="text-[13px] font-semibold text-[#9B2C3A] dark:text-[#FFC9D1]">
+            {patientState.error ?? "The patient record could not be loaded."}
           </p>
-        </section>
+          <button
+            type="button"
+            onClick={() => void patientState.reload()}
+            className="mt-3 h-8 rounded-lg border border-[#E5A7B0] px-3 text-[12px] font-semibold text-[#9B2C3A] dark:border-[#E5484D]/50 dark:text-[#FFC9D1]"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
 
-  const appointments = patientAppointments(patient.id);
+  if (patientState.status === "loading" || !patient) {
+    return (
+      <div className="mx-auto w-full max-w-[1440px]">
+        <button type="button" onClick={back} className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary">
+          <ArrowLeft size={14} aria-hidden />
+          Back to Patients
+        </button>
+        <div className={cn(CARD, "p-8 text-center text-[12px] text-[#5B6B7C] dark:text-foreground-secondary")}>
+          Loading patient record…
+        </div>
+      </div>
+    );
+  }
 
   const handleSave = (updated: ReceptionistPatient) => {
-    setPatient(updated);
+    setLocalPatient(updated);
   };
 
   return (
     <div className="mx-auto w-full max-w-[1440px]">
       <button
         type="button"
-        onClick={() => router.push("/receptionist/patients")}
+        onClick={back}
         className="mb-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#5B6B7C] hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-[#C9E8B8]"
       >
         <ArrowLeft size={14} aria-hidden />
@@ -74,9 +95,12 @@ export function PatientDetails({
           <div className="flex items-center gap-3">
             <PatientAvatar name={patient.name} tone={patient.avatarTone} size={52} />
             <div>
-              <h1 className="text-[17px] font-bold text-[#0F2D4A] dark:text-foreground sm:text-[19px]">{patient.name}</h1>
+              <h1 className="text-[17px] font-bold text-[#0F2D4A] dark:text-foreground sm:text-[19px]">
+                {patient.name}
+              </h1>
               <p className="text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-                Patient ID: {patient.patientId} · {calculateAge(patient.dateOfBirth)} years · {patient.gender}
+                Patient ID: {patient.patientId} · {calculateAge(patient.dateOfBirth) ?? "—"} years ·{" "}
+                {patient.gender || "Not recorded"}
               </p>
               <div className="mt-1.5">
                 <PatientStatusBadge status={patient.status} />
@@ -88,7 +112,9 @@ export function PatientDetails({
               <Pencil size={13} aria-hidden />
               Edit Information
             </SecondaryBtn>
-            <PrimaryBtn onClick={onBookAppointment ? () => onBookAppointment() : () => router.push(`/receptionist/appointments?patient=${patient.id}`)}>
+            <PrimaryBtn
+              onClick={onBookAppointment ? () => onBookAppointment() : () => router.push(`/receptionist/appointments?patient=${patient.id}`)}
+            >
               <CalendarPlus size={14} aria-hidden />
               Book Appointment
             </PrimaryBtn>
@@ -101,20 +127,20 @@ export function PatientDetails({
           {[
             { id: "info", label: "Patient Information" },
             { id: "appointments", label: "Appointment History" },
-          ].map((t) => (
+          ].map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              onClick={() => setTab(t.id as typeof tab)}
-              aria-pressed={tab === t.id}
+              onClick={() => setTab(item.id as typeof tab)}
+              aria-pressed={tab === item.id}
               className={cn(
                 "rounded-full px-3.5 py-1.5 text-[11.5px] font-medium transition",
-                tab === t.id
+                tab === item.id
                   ? "bg-surface text-[#0A9189] shadow-sm dark:bg-[#42635C] dark:text-white"
                   : "text-[#5B6B7C] hover:text-[#0F2D4A] dark:text-foreground-secondary dark:hover:text-foreground",
               )}
             >
-              {t.label}
+              {item.label}
             </button>
           ))}
         </div>
@@ -123,33 +149,50 @@ export function PatientDetails({
           {tab === "info" ? (
             <AdministrativeInformation patient={patient} />
           ) : (
-            <AppointmentHistory patient={patient} appointments={appointments} />
+            <AppointmentHistory
+              appointments={appointmentsState.data ?? []}
+              loading={appointmentsState.status === "loading"}
+              error={appointmentsState.error}
+              filter={historyTab}
+              onFilter={setHistoryTab}
+              onReload={() => void appointmentsState.reload()}
+            />
           )}
         </div>
       </div>
 
-      <EditPatientDialog open={editOpen} onClose={() => setEditOpen(false)} patient={patient} onSave={handleSave} />
+      <EditPatientDialog
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        patient={patient}
+        onSave={handleSave}
+      />
     </div>
   );
 }
 
 function AdministrativeInformation({ patient }: { patient: ReceptionistPatient }) {
+  const age = calculateAge(patient.dateOfBirth);
   const fields: { icon: React.ReactNode; label: string; value: string }[] = [
     { icon: <UserRound size={14} aria-hidden />, label: "Full Name", value: patient.name },
     {
       icon: <CalendarDays size={14} aria-hidden />,
       label: "Date of Birth",
-      value: `${formatDateLong(patient.dateOfBirth)} (${calculateAge(patient.dateOfBirth)} years)`,
+      value: patient.dateOfBirth
+        ? `${formatDateLong(patient.dateOfBirth)}${age !== null ? ` (${age} years)` : ""}`
+        : "Not recorded",
     },
-    { icon: <UserRound size={14} aria-hidden />, label: "Gender", value: patient.gender },
-    { icon: <Phone size={14} aria-hidden />, label: "Phone", value: patient.phone },
+    { icon: <UserRound size={14} aria-hidden />, label: "Gender", value: patient.gender || "Not recorded" },
+    { icon: <Phone size={14} aria-hidden />, label: "Phone", value: patient.phone || "Not recorded" },
     { icon: <Mail size={14} aria-hidden />, label: "Email", value: patient.email },
     { icon: <MapPin size={14} aria-hidden />, label: "Address", value: patient.address || "Not provided" },
   ];
 
   return (
     <section className={cn(CARD, "p-4")}>
-      <h2 className="mb-3 text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">Administrative Information</h2>
+      <h2 className="mb-3 text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">
+        Administrative Information
+      </h2>
       <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         {fields.map((field) => (
           <div key={field.label} className="flex items-start gap-2.5">
@@ -172,21 +215,21 @@ function AdministrativeInformation({ patient }: { patient: ReceptionistPatient }
 }
 
 function AppointmentHistory({
-  patient,
   appointments,
+  loading,
+  error,
+  filter,
+  onFilter,
+  onReload,
 }: {
-  patient: ReceptionistPatient;
-  appointments: PreviewAppointment[];
+  appointments: ReceptionistAppointment[];
+  loading: boolean;
+  error: string | null;
+  filter: "all" | "upcoming" | "completed" | "cancelled";
+  onFilter: (value: "all" | "upcoming" | "completed" | "cancelled") => void;
+  onReload: () => void;
 }) {
   const router = useRouter();
-  const [filter, setFilter] = useState<"all" | "upcoming" | "completed" | "cancelled">("all");
-
-  const filtered = appointments.filter((a) => {
-    if (filter === "upcoming") return ["Scheduled", "Requested", "Checked In", "Waiting", "In Consultation", "Rescheduled"].includes(a.status);
-    if (filter === "completed") return a.status === "Completed";
-    if (filter === "cancelled") return ["Cancelled", "No-show"].includes(a.status);
-    return true;
-  });
 
   return (
     <section className={cn(CARD, "p-4")}>
@@ -198,26 +241,41 @@ function AppointmentHistory({
             { id: "upcoming", label: "Upcoming" },
             { id: "completed", label: "Completed" },
             { id: "cancelled", label: "Cancelled" },
-          ].map((f) => (
+          ].map((item) => (
             <button
-              key={f.id}
+              key={item.id}
               type="button"
-              onClick={() => setFilter(f.id as typeof filter)}
-              aria-pressed={filter === f.id}
+              onClick={() => onFilter(item.id as typeof filter)}
+              aria-pressed={filter === item.id}
               className={cn(
                 "rounded-full px-2.5 py-1 text-[10.5px] font-medium transition",
-                filter === f.id
+                filter === item.id
                   ? "bg-surface text-[#0A9189] shadow-sm dark:bg-[#42635C] dark:text-white"
                   : "text-[#5B6B7C] hover:text-[#0F2D4A] dark:text-foreground-secondary dark:hover:text-foreground",
               )}
             >
-              {f.label}
+              {item.label}
             </button>
           ))}
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {error ? (
+        <div className="py-8 text-center">
+          <p className="text-[12.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">{error}</p>
+          <button
+            type="button"
+            onClick={onReload}
+            className="mt-2 h-8 rounded-lg border border-[#E5A7B0] px-3 text-[11.5px] font-semibold text-[#9B2C3A] dark:border-[#E5484D]/50 dark:text-[#FFC9D1]"
+          >
+            Retry
+          </button>
+        </div>
+      ) : loading ? (
+        <p className="py-8 text-center text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+          Loading appointment history…
+        </p>
+      ) : appointments.length === 0 ? (
         <div className="py-8 text-center">
           <p className="text-[13px] font-semibold text-[#0F2D4A] dark:text-foreground">No appointments recorded</p>
           <p className="mt-1 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
@@ -237,25 +295,27 @@ function AppointmentHistory({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((a) => (
+              {appointments.map((appointment) => (
                 <tr
-                  key={a.id}
+                  key={appointment.id}
                   className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 hover:bg-[#FAFEFD] dark:border-border dark:hover:bg-surface-hover"
                 >
                   <td className="whitespace-nowrap px-4 py-3 text-[#0F2D4A] dark:text-foreground">
-                    {formatDate(a.date)} · {a.start}
+                    {formatDate(appointment.date)} · {formatTime(appointment.start)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">
-                    {doctorOf(a.doctorId)?.name ?? "Unassigned"}
+                    {appointment.doctorName}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{a.visitType}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">
+                    {appointment.visitType}
+                  </td>
                   <td className="px-4 py-3">
-                    <StatusPill status={a.status as AppointmentStatus} />
+                    <StatusPill status={appointment.status} />
                   </td>
                   <td className="px-4 py-3">
                     <button
                       type="button"
-                      onClick={() => router.push(`/receptionist/appointments/${a.id}`)}
+                      onClick={() => router.push(`/receptionist/appointments/${appointment.id}`)}
                       className="text-[11px] font-medium text-[#0A9189] hover:underline dark:text-[#9FE3B8]"
                     >
                       View Details

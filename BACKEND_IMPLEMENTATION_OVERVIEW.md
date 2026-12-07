@@ -373,11 +373,32 @@ All routes require the doctor role. Clinical record reads and mutations also ver
 
 Staff endpoints require an authenticated `receptionist` or `staff` role plus `appointments.manage`, except the explicitly shared doctor/staff appointment start/complete transitions.
 
-| Method | Path |
-|---|---|
-| `GET` | `/api/staff/me`, `/api/staff/dashboard`, `/api/staff/patients/:id`, `/api/staff/appointments`, `/api/staff/appointments/:id` |
-| `PATCH` | `/api/staff/appointments/:id/schedule`, `/api/staff/appointments/:id/notes` |
-| `POST` | `/api/staff/appointments/:id/confirm`, `/api/staff/appointments/:id/check-in`, `/api/staff/appointments/:id/start`, `/api/staff/appointments/:id/complete`, `/api/staff/appointments/:id/no-show`, `/api/staff/appointment-proposals/:id/book` |
+Patient administration is gated on its **own** permissions — `patients.view_directory`, `patients.register`, `patients.update_demographics` — seeded in migration `020`. A receptionist who may book appointments is not automatically allowed to read the patient directory, register accounts, or edit demographics.
+
+| Method | Path | Gate |
+|---|---|---|
+| `GET` | `/api/staff/me`, `/api/staff/dashboard` | `appointments.manage` |
+| `GET` | `/api/staff/patients`, `/api/staff/patients/:id`, `/api/staff/patients/:id/appointments` | `patients.view_directory` |
+| `POST` | `/api/staff/patients`, `/api/staff/patients/:id/invitations` | `patients.register` + CSRF |
+| `PATCH` | `/api/staff/patients/:id` | `patients.update_demographics` + CSRF |
+| `GET` | `/api/staff/appointments`, `/api/staff/appointments/:id`, `/api/staff/appointments/:id/notes`, `/api/staff/doctors`, `/api/staff/availability/slots`, `/api/staff/follow-ups` | `appointments.manage` |
+| `PATCH` | `/api/staff/appointments/:id/schedule`, `/api/staff/appointments/:id/notes` | `appointments.manage` + CSRF |
+| `POST` | `/api/staff/appointments`, `/api/staff/appointments/:id/confirm`, `/check-in`, `/wait`, `/no-show`, `/reschedule`, `/cancel`, `/appointments/:id/notes`, `/appointment-proposals/:id/book` | `appointments.manage` + CSRF |
+| `POST` | `/api/staff/appointments/:id/start`, `/complete` | receptionist/staff **or doctor** + CSRF |
+
+Notes on the reception-operations surface (migration `020`):
+
+- `GET /dashboard` is a single aggregate for the whole Overview page, computed in the **clinic timezone** (`clinic_locations.timezone`, default `Africa/Cairo`), never the database session timezone. Its four queue buckets — Checked In, Waiting, In Consultation, Completed — are **mutually exclusive**, so they always sum to today's live visits.
+- `GET /appointments` filters **and pages in SQL** and returns `counts` for all six tabs computed with the same predicates as the rows. Every day-scoped filter (`date`, `from`, `to`, `tab=today`, `tab=queue`) is bound as an explicit UTC half-open window from `dayWindow()` in the caller's clinic timezone — a `timestamptz >= $n::date` comparison would resolve at *session* midnight and silently shift the day whenever the session and the clinic differ. The timezone is resolved **for the calling staff member**, so two receptionists at different locations each see their own clinic's day.
+- `GET /doctors` and `GET /availability/slots` reuse the patient-side query and slot generator, so the receptionist and the patient can never see different availability for the same doctor and date.
+- `POST /appointments` creates a **`confirmed`** booking: the receptionist *is* the confirming authority. Patient self-service requests still land as `requested` and still require staff confirmation.
+- **Booking is race-safe.** `assertSlotFree` and `assertNoSchedulingConflict` take a row lock on the doctor's profile before reading existing appointments, so the check-then-insert sequence is serial. Without it, two concurrent bookings of the same slot both read "free" under READ COMMITTED and both insert.
+- `POST /appointments/:id/cancel` is **not** allowed from `checked_in`, `waiting` or `in_progress` — a patient already in the building is a no-show or a completed visit.
+- `POST /appointments/:id/check-in` accepts an optional `room` (max 40 characters) and writes it in the same statement as the status change, so a room and a status can never disagree. Omit it and the existing room is left untouched.
+- `confirm`, `check-in`, `wait`, `start`, `complete`, `no-show`, `reschedule`, `cancel` and `PATCH /notes` all honour the optional `version` field. Omitting it skips the optimistic check; supplying a stale value returns `409 version_conflict`.
+- `PATCH /patients/:id` refuses an `email` change on a claimed account with `409 email_change_requires_patient`, because that address is the patient's login identity and a staff change would bypass the verified `email_change_requests` flow.
+- `GET /follow-ups` is **read-only** for staff. A follow-up requires both `consultation_id` and `source_report_version_id`, so it can only originate from the real clinical chain. The tab is legitimately empty until that chain produces rows.
+- No staff response carries clinical content, and no response anywhere carries a token, `token_hash`, `password_hash` or `previewUrl`.
 
 ### 6.6 Notifications, reference, and internal agents
 
@@ -442,9 +463,14 @@ The backend uses Node's built-in `node:test` runner. The configured suites cover
 - Scheduling and appointment transitions.
 - Clinical consultation, transcript, report, and medical-record workflows.
 - Admin extensions and reference/RAG routes.
+- Receptionist/staff operations (`tests/reception.test.js`): authorization for every staff read, patient registration and editing, booking and slot races, the six tabs, every appointment transition, append-only notes, and the clinic-timezone day boundary.
 - Schema constraints and database-trigger workflows.
 
 Scripts are declared in [`Backend/package.json`](Backend/package.json). The schema suite runs against the configured PostgreSQL database inside a transaction it rolls back; it is not a substitute for checking the target database's migration history first.
+
+The database-backed suites are opt-in: they require `MEDORA_RUN_DB_TESTS=1` and `MEDORA_TEST_DB_NAME`, and `config/db.js` switches the pool to that disposable database for the run. Without the pair they **skip**, so `npm test` alone can look green while exercising nothing; `npm run test:all` runs both the default and reception suites, and `tests/reception.test.js` refuses to skip when `CI` is set.
+
+`npm run db:seed:availability` writes a baseline weekly availability for every active, verified doctor (dry run unless `--confirm`). Slot generation reads `doctor_availability`, so without that data the booking wizard correctly returns no slots.
 
 ### 9.2 Verification status for this document
 
@@ -466,6 +492,7 @@ No backend test command or live-database verification was run specifically while
 | Prescriptions | Patient medication records are derived from `patient_medications`; no separate prescription-management subsystem is claimed. |
 | Department extensions | Unsupported persisted attributes return honest defaults; services cannot be persisted without an approved schema change. |
 | Email delivery | Invitations/reset tokens are hashed and single-use, but no email provider is configured; delivery is out of band. |
+| Doctor availability | The endpoints to read, create, edit and deactivate a doctor's weekly windows and time off exist and are audited, but **no screen calls them**. Until a doctor-side schedule page exists, availability has to be seeded (`npm run db:seed:availability`) or written through the API. |
 | Frontend connection | The API contract is available, but the handoff documents patient and some Admin screens that remain mock-driven. A backend endpoint alone does not mean a frontend screen is already integrated. |
 | Database state | Migrations are checked in, but each developer's local database must be independently inspected and verified. |
 

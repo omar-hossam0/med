@@ -157,7 +157,9 @@ async function getDashboard({ actorId }) {
 
   const rows = appointments.rows;
   const scheduled = rows.filter((row) => !CLOSED_APPOINTMENT_STATUSES.includes(row.status));
-  const waiting = rows.filter((row) => row.status === "checked_in").length;
+  // Migration 020 added 'waiting' (checked in, sitting in the waiting area).
+  // Counting only 'checked_in' would silently under-count the doctor's day.
+  const waiting = rows.filter((row) => row.status === "checked_in" || row.status === "waiting").length;
   const serialized = rows.map((row) => serializeTodayAppointment(row, timezone));
 
   const next = serialized.find(

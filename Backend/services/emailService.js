@@ -182,8 +182,95 @@ async function sendVerificationEmail({ to, name, verificationUrl }) {
   throw notConfigured;
 }
 
+function buildActivationEmail({ name, activationUrl, expiresInHours }) {
+  const safeName = escapeHtml(name || "there");
+  const safeUrl = escapeHtml(activationUrl);
+  const hours = Number(expiresInHours) > 0 ? Number(expiresInHours) : 168;
+  const expiryText = hours >= 24 && hours % 24 === 0
+    ? `${hours / 24} day${hours / 24 === 1 ? "" : "s"}`
+    : `${hours} hours`;
+
+  return {
+    subject: "Activate your Medora account",
+    text: [
+      `Hi ${name || "there"},`,
+      "",
+      "The Medora front desk created a patient account for you. Set your password to activate it:",
+      activationUrl,
+      "",
+      `This link expires in ${expiryText}. If you were not expecting this, contact the clinic.`,
+      "",
+      "— Medora",
+    ].join("\n"),
+    html: `
+      <div style="margin:0;padding:32px 16px;background:#f4faf8;font-family:Arial,Helvetica,sans-serif;color:#0f2d4a">
+        <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #dcece7;border-radius:18px;overflow:hidden">
+          <div style="padding:24px 28px;background:#0a9189;color:#ffffff">
+            <div style="font-size:20px;font-weight:700;letter-spacing:-0.02em">Medora</div>
+            <div style="margin-top:4px;font-size:12px;opacity:.85">Healthcare, connected.</div>
+          </div>
+          <div style="padding:28px">
+            <h1 style="margin:0 0 10px;font-size:22px;line-height:1.3;color:#0f2d4a">Activate your account</h1>
+            <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#4b5f6b">Hi ${safeName},</p>
+            <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#4b5f6b">
+              The Medora front desk created a patient account for you. Set your password to activate it.
+            </p>
+            <a href="${safeUrl}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#0a9189;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700">
+              Activate account
+            </a>
+            <p style="margin:20px 0 0;font-size:12px;line-height:1.6;color:#8a99a8">
+              This link expires in ${escapeHtml(expiryText)}. If you were not expecting this, contact the clinic.
+            </p>
+          </div>
+        </div>
+      </div>
+    `,
+  };
+}
+
+/**
+ * Send a front-desk activation invite.
+ *
+ * Uses the SAME provider selection and the SAME honest-failure behaviour as
+ * sendVerificationEmail: an explicit but broken MAIL_PROVIDER throws 503 in
+ * every environment rather than silently degrading to the dev preview.
+ *
+ * The caller must never surface `previewUrl` to a receptionist — a link in a
+ * response means the real transport did not run.
+ */
+async function sendActivationEmail({ to, name, activationUrl, expiresInHours = 168 }) {
+  const message = buildActivationEmail({ name, activationUrl, expiresInHours });
+  const { provider, error } = selectProvider();
+
+  if (provider === "resend") {
+    await sendViaResend({ to, ...message });
+    return { delivered: true };
+  }
+
+  if (provider === "smtp") {
+    await sendViaSmtp({ to, ...message });
+    return { delivered: true };
+  }
+
+  if (error) {
+    const misconfigured = new Error(error);
+    misconfigured.statusCode = 503;
+    throw misconfigured;
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.warn(`[email] Mail is not configured. Activation link for ${to}:\n${activationUrl}`);
+    return { delivered: false, previewUrl: activationUrl };
+  }
+
+  const notConfigured = new Error("Email delivery is not configured.");
+  notConfigured.statusCode = 503;
+  throw notConfigured;
+}
+
 module.exports = {
   isMailConfigured,
   selectProvider,
   sendVerificationEmail,
+  sendActivationEmail,
 };

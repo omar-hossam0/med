@@ -12,6 +12,7 @@ const UI_APPOINTMENT_STATUS = {
   pending_confirmation: "Upcoming",
   confirmed: "Upcoming",
   checked_in: "Upcoming",
+  waiting: "Upcoming",
   in_progress: "Upcoming",
   completed: "Completed",
   cancelled: "Cancelled",
@@ -38,6 +39,7 @@ const APPOINTMENT_STATUS_LABEL = {
   pending_confirmation: "Awaiting confirmation",
   confirmed: "Confirmed",
   checked_in: "Checked in",
+  waiting: "Waiting",
   in_progress: "In progress",
   completed: "Completed",
   cancelled: "Cancelled",
@@ -52,6 +54,34 @@ const DB_CONSULTATION_TYPE = {
   "In-Person": "in_person",
   Online: "online",
 };
+
+/**
+ * Persisted visit_type → the label the receptionist UI shows. Kept beside the
+ * consultation-type map because the two are easily confused: consultation_type
+ * is the CHANNEL (in_person | online), visit_type is the REASON for the visit.
+ */
+const VISIT_TYPE_LABEL = {
+  general_checkup: "General Checkup",
+  consultation: "Consultation",
+  follow_up: "Follow-up",
+};
+
+/** Persisted visit_type values, in the order the booking wizard offers them. */
+const VISIT_TYPES = ["general_checkup", "consultation", "follow_up"];
+
+/**
+ * Whole minutes a patient has been waiting, or null when not applicable.
+ *
+ * Only meaningful while the appointment is in the waiting area. `at` is
+ * injectable so tests are deterministic.
+ */
+function waitMinutes(waitingAt, status, at = new Date()) {
+  if (!waitingAt || status !== "waiting") return null;
+  const start = new Date(waitingAt);
+  if (Number.isNaN(start.getTime())) return null;
+  const minutes = Math.floor((at.getTime() - start.getTime()) / 60000);
+  return minutes >= 0 ? minutes : 0;
+}
 
 function appointmentReference(id) {
   return `MDR-${String(id || "").replace(/-/g, "").slice(0, 8).toUpperCase()}`;
@@ -106,7 +136,7 @@ function serializeAppointment(
     /** True while the appointment is still only a request. */
     pendingConfirmation: PENDING_CONFIRMATION_STATUSES.includes(row.status),
     /** True once staff accepted the request (confirmed or later). */
-    confirmed: ["confirmed", "checked_in", "in_progress", "completed"].includes(row.status),
+    confirmed: ["confirmed", "checked_in", "waiting", "in_progress", "completed"].includes(row.status),
     version: row.version,
     reason: row.reason || undefined,
     notes: row.patient_notes || undefined,
@@ -114,6 +144,14 @@ function serializeAppointment(
     location: row.location_name || null,
     address: row.address_line1 || null,
     createdAt: iso(row.created_at),
+    /** Reason for the visit, distinct from consultationType (the channel). */
+    visitType: row.visit_type || null,
+    visitTypeLabel: VISIT_TYPE_LABEL[row.visit_type] || null,
+    room: row.room || null,
+    checkedInAt: iso(row.checked_in_at),
+    waitingAt: iso(row.waiting_at),
+    /** Minutes in the waiting area; null unless status is 'waiting'. */
+    waitMinutes: waitMinutes(row.waiting_at, row.status),
   };
   if (includePatient) {
     appointment.patientId = row.patient_user_id || null;
@@ -271,11 +309,14 @@ module.exports = {
   UI_CONSULTATION_TYPE,
   APPOINTMENT_STATUS_LABEL,
   PENDING_CONFIRMATION_STATUSES,
+  VISIT_TYPE_LABEL,
+  VISIT_TYPES,
   appointmentReference,
   toUiAppointmentStatus,
   toUiConsultationType,
   toDbConsultationType,
   durationMinutes,
+  waitMinutes,
   serializeAppointment,
   serializeTimelineEntry,
   serializeSlot,

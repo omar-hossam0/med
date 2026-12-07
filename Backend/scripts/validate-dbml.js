@@ -24,6 +24,15 @@ const pool = require("../config/db");
 
 const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
 
+/**
+ * Expected physical base-table count.
+ *
+ * Bumped to 51 when migration 020 (reception operations) added appointment_notes.
+ * Previously 42, which had already been stale for four migrations (016-019 add
+ * seven tables) — see the drift this constant caused before it was corrected.
+ */
+const EXPECTED_TABLE_COUNT = 51;
+
 const RETIRED_TABLES = [
   "appointment_status_history",
   "transcript_approvals",
@@ -132,7 +141,7 @@ async function main() {
   const { tables, groups, refs } = parseDbml(source);
 
   // 1. Parse sanity
-  check(tables.size === 42, `DBML declares ${tables.size} tables, expected 42`);
+  check(tables.size === EXPECTED_TABLE_COUNT, `DBML declares ${tables.size} tables, expected ${EXPECTED_TABLE_COUNT}`);
   for (const [name, cols] of tables) {
     check(cols.size > 0, `table ${name} has no parsed columns`);
   }
@@ -189,7 +198,7 @@ async function main() {
     `);
     const live = liveTables.map((r) => r.table_name);
 
-    check(live.length === 42, `live database has ${live.length} tables, expected 42`);
+    check(live.length === EXPECTED_TABLE_COUNT, `live database has ${live.length} tables, expected ${EXPECTED_TABLE_COUNT}`);
 
     const dbmlOnly = [...tables.keys()].filter((t) => !live.includes(t));
     const liveOnly = live.filter((t) => !tables.has(t));

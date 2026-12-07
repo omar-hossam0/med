@@ -66,7 +66,7 @@ The following tables already exist. Their columns, constraints and delete behavi
 | `permissions` | `id` | 001 | Permission catalogue. Seeded codes for appointments, consultations, transcripts, reports, users, roles and staff accounts. |
 | `role_permissions` | `(role_id, permission_id)` | 001 | Role-permission grants. |
 | `sessions` | `id` | 001 | Hashed opaque session tokens. Indexes on `user_id` and `expires_at`. Cascades on user deletion. |
-| `patient_profiles` | `user_id` | 003 | Demographic profile only. Nullable DOB, phone, gender; `profile_completed_at`; gender and DOB CHECKs; `set_updated_at()` trigger. No clinical data. |
+| `patient_profiles` | `user_id` | 003, 020 | Demographic profile only. Nullable DOB, phone, gender; `profile_completed_at`; gender and DOB CHECKs; `set_updated_at()` trigger. No clinical data. Migration `020` adds `address` (single free-text field) and `patient_code` (`P-10284`, NOT NULL, UNIQUE, format `^P-[0-9]{5,}$`, sequence-backed default, immutable via `trg_patient_profiles_patient_code_immutable`). |
 | `specialties` | `id` | 003 | Twelve seeded specialties. Unique name and slug. `is_active` for new assignments. |
 | `doctor_profiles` | `user_id` | 003 | Professional profile. Unique licence index; specialty FK with `RESTRICT`; licence verification fields; `set_updated_at()` trigger. |
 | `schema_migrations` | `version` | Runner | Applied migration name, SHA-256 checksum and timestamp. Runner-owned; never edit manually. |
@@ -221,8 +221,9 @@ The following tables already exist. Their columns, constraints and delete behavi
 | `doctor_user_id` | uuid | NOT NULL; FK `users.id`; must hold the doctor role |
 | `specialty_id` | uuid | NOT NULL; FK `specialties.id`; snapshot at booking time |
 | `clinic_location_id` | uuid | NULL; FK `clinic_locations.id`; required for in-person by service rule |
-| `consultation_type` | varchar(20) | NOT NULL; `in_person`, `online` |
-| `status` | varchar(30) | NOT NULL; default `requested`; `requested`, `pending_confirmation`, `confirmed`, `checked_in`, `in_progress`, `completed`, `cancelled`, `no_show`, `rescheduled` |
+| `consultation_type` | varchar(20) | NOT NULL; `in_person`, `online`. The **channel** of the visit. |
+| `visit_type` | varchar(20) | NULL; default `consultation`; `general_checkup`, `consultation`, `follow_up`. The **reason** for the visit, chosen at the front desk. Migration `020`. Distinct from `consultation_type`; the default keeps the existing patient booking flow working without sending the field. |
+| `status` | varchar(30) | NOT NULL; default `requested`; `requested`, `pending_confirmation`, `confirmed`, `checked_in`, `waiting`, `in_progress`, `completed`, `cancelled`, `no_show`, `rescheduled`. `waiting` added by migration `020`. |
 | `requested_start_at` | timestamptz | NULL; preferred start; may be null when the patient has no preference |
 | `requested_end_at` | timestamptz | NULL; must be after `requested_start_at` when both exist |
 | `scheduled_start_at` | timestamptz | NULL until confirmed; authoritative start |
@@ -230,11 +231,13 @@ The following tables already exist. Their columns, constraints and delete behavi
 | `requested_at` | timestamptz | NOT NULL; default `now()` |
 | `reason` | varchar(500) | NULL; patient-supplied reason for visit |
 | `patient_notes` | varchar(1000) | NULL; patient-supplied, non-clinical scheduling notes |
-| `internal_notes` | text | NULL; Staff operational note; never clinical documentation |
+| `internal_notes` | text | NULL; Staff operational note; never clinical documentation. Single legacy field, intentionally retained — the multi-author list lives in `appointment_notes`. |
+| `room` | varchar(40) | NULL; free-text room or bay label. Migration `020`. Deliberately not a FK: no rooms table exists and inventing one is out of scope. |
 | `booked_by_user_id` | uuid | NOT NULL; FK `users.id`; patient self-booking or Staff |
 | `confirmed_by_user_id` | uuid | NULL; FK `users.id`; Staff or system actor |
 | `confirmed_at` | timestamptz | NULL; required when status is confirmed or later |
 | `checked_in_at` | timestamptz | NULL |
+| `waiting_at` | timestamptz | NULL; when the checked-in patient was moved into the waiting area. Migration `020`. NULL for every status other than `waiting`. |
 | `completed_at` | timestamptz | NULL |
 | `cancelled_by_user_id` | uuid | NULL; FK `users.id` |
 | `cancelled_at` | timestamptz | NULL; required when status is cancelled |
@@ -253,12 +256,49 @@ The following tables already exist. Their columns, constraints and delete behavi
 - `idx_appointments_rescheduled_from` on `rescheduled_from_appointment_id`.
 - CHECK `(scheduled_start_at IS NULL AND scheduled_end_at IS NULL) OR (scheduled_start_at IS NOT NULL AND scheduled_end_at IS NOT NULL AND scheduled_end_at > scheduled_start_at)`.
 - CHECK `(requested_end_at IS NULL OR requested_start_at IS NULL OR requested_end_at > requested_start_at)`.
-- CHECK `(status NOT IN ('confirmed','checked_in','in_progress','completed') OR scheduled_start_at IS NOT NULL)`.
+- CHECK `(status NOT IN ('confirmed','checked_in','waiting','in_progress','completed') OR (scheduled_start_at IS NOT NULL AND scheduled_end_at IS NOT NULL))` — `appointments_confirmed_slot_check`.
+- CHECK `(status NOT IN ('confirmed','checked_in','waiting','in_progress','completed') OR confirmed_at IS NOT NULL)` — `appointments_confirmed_at_check`.
 - CHECK `(status <> 'cancelled' OR cancelled_at IS NOT NULL)`.
+- CHECK `(visit_type IN ('general_checkup','consultation','follow_up'))` — `appointments_visit_type_check`, migration `020`.
 - CHECK `(version > 0)`.
 - Planned `btree_gist` exclusion constraints prevent overlapping active appointments for the same doctor and for the same patient.
-- Active set for overlap: `requested`, `pending_confirmation`, `confirmed`, `checked_in`, `in_progress`.
+- Active set for overlap: `requested`, `pending_confirmation`, `confirmed`, `checked_in`, `waiting`, `in_progress`.
 - Request versus booking is a status and timestamp distinction, not a separate table.
+
+**The `waiting` status (migration `020`).** `waiting` means the patient is in the building, has checked in, and has not yet been called into the consultation. It is reachable only from `checked_in`, so it is a **live visit and still occupies its slot** — `BLOCKING_STATUSES` in `schedulingService` is deliberately unchanged.
+
+Because `waiting` is only reachable from `checked_in`, it must imply the same invariants that status already carries. Migration `020` therefore extends **three** constraints, not one: `appointments_status_check`, `appointments_confirmed_slot_check` and `appointments_confirmed_at_check`. Extending only the status CHECK would let a row reach `status = 'waiting'` with a NULL slot or NULL `confirmed_at`, satisfying the letter of the constraints while breaking the invariant they exist to protect.
+
+Each of the three is added `NOT VALID` and then validated separately. Other developers run separate database instances that may already hold appointments; adding and validating in one statement takes an `ACCESS EXCLUSIVE` lock for the whole table scan, whereas `NOT VALID` + `VALIDATE` takes only `SHARE UPDATE EXCLUSIVE` and fails loudly instead of silently corrupting.
+
+**Queue buckets are mutually exclusive.** The Overview dashboard counts four buckets, and each appointment must fall in exactly one so the four numbers always sum to today's live visits: Checked In (`checked_in` today), Waiting (`waiting` today), In Consultation (`in_progress` today), Completed (`completed` with `completed_at` today).
+
+### 4.4a `appointment_notes`
+
+**Purpose.** Append-only operational notes attached to an appointment, authored by front-desk staff. The approved receptionist UI renders a timestamped, multi-author note list, which the single `appointments.internal_notes` column cannot express. Migration `020`.
+
+**These are front-desk records, never clinical documentation.** A note body must never carry diagnosis, medication, transcript or report content.
+
+**Access.** Staff read and write. Never exposed to patients. Not a clinical read path.
+
+**Delete policy.** `appointment_id` and `author_user_id` are both `RESTRICT`. An appointment with notes, or a note whose author is deleted, must not vanish silently.
+
+| Column | Type | Null / default / constraints |
+|---|---|---|
+| `id` | uuid | PK; default `gen_random_uuid()` |
+| `appointment_id` | uuid | NOT NULL; FK `appointments.id`; `ON DELETE RESTRICT` |
+| `author_user_id` | uuid | NOT NULL; FK `users.id`; `ON DELETE RESTRICT`; the front-desk author |
+| `body` | text | NOT NULL; `char_length(btrim(body)) BETWEEN 3 AND 2000` |
+| `created_at` | timestamptz | NOT NULL; default `now()` |
+
+**Indexes and table constraints.**
+
+- `idx_appointment_notes_appointment` on `(appointment_id, created_at DESC)`.
+- `idx_appointment_notes_author` on `author_user_id`.
+- CHECK `(char_length(btrim(body)) BETWEEN 3 AND 2000)` — `appointment_notes_body_check`.
+- **Append-only.** `trg_appointment_notes_append_only` (`BEFORE UPDATE OR DELETE`) refuses every edit and every delete with `restrict_violation`, mirroring the `audit_logs` enforcement from migration `006`. The rule lives in the database, not only in the service layer, because a note that can be silently rewritten is not an operational record.
+
+
 
 ### 4.5 `appointment_status_history`
 
@@ -1319,8 +1359,10 @@ All six tables in this module share these rules:
 | Domain | Values | Used by |
 |---|---|---|
 | User status | `pending_activation`, `active`, `suspended`, `disabled` | `users` |
-| Appointment status | `requested`, `pending_confirmation`, `confirmed`, `checked_in`, `in_progress`, `completed`, `cancelled`, `no_show`, `rescheduled` | `appointments`, `appointment_status_history` |
+| Appointment status | `requested`, `pending_confirmation`, `confirmed`, `checked_in`, `waiting`, `in_progress`, `completed`, `cancelled`, `no_show`, `rescheduled` | `appointments`, `audit_logs.to_status` |
 | Consultation type | `in_person`, `online` | `appointments`, `appointment_proposals` |
+| Visit type | `general_checkup`, `consultation`, `follow_up` | `appointments` (migration `020`) |
+| Patient gender | `female`, `male`, `non_binary`, `prefer_not_to_say` | `patient_profiles` |
 | Appointment change source | `patient`, `staff`, `doctor`, `admin`, `system`, `agent` | `appointment_status_history` |
 | Follow-up status | `recommended`, `accepted`, `scheduling`, `scheduled`, `completed`, `declined`, `cancelled` | `follow_ups` |
 | Proposal status | `proposed`, `selected`, `booked`, `declined`, `expired`, `cancelled` | `appointment_proposals` |

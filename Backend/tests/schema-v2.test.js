@@ -80,9 +80,11 @@ function expectEqual(label, actual, expected) {
 
 const EXPECTED_TABLES = [
   "agent_executions",
+  "appointment_notes",
   "appointment_proposals",
   "appointments",
   "audit_logs",
+  "auth_challenges",
   "care_relationships",
   "clinic_locations",
   "consultation_consents",
@@ -93,13 +95,19 @@ const EXPECTED_TABLES = [
   "doctor_availability",
   "doctor_profiles",
   "doctor_time_off",
+  "email_change_requests",
+  "email_verification_tokens",
   "follow_ups",
   "medical_conditions",
   "medical_history_entries",
   "medical_reports",
+  "mfa_credentials",
+  "mfa_recovery_codes",
   "notifications",
   "patient_allergies",
+  "patient_emergency_contacts",
   "patient_medications",
+  "patient_preferences",
   "patient_profiles",
   "permissions",
   "rag_citations",
@@ -122,6 +130,12 @@ const EXPECTED_TABLES = [
   "user_invitations",
   "user_roles",
   "users",
+];
+
+/** Migrations that must be applied, in order. 020 is the reception-operations file. */
+const EXPECTED_MIGRATIONS = [
+  "001", "002", "003", "004", "005", "006", "007", "008", "009", "010",
+  "011", "012", "013", "014", "015", "016", "017", "018", "019", "020",
 ];
 
 const RETIRED_TABLES = [
@@ -147,14 +161,14 @@ async function checkSchema(client) {
   `);
   const tables = tableRows.map((r) => r.table_name);
 
-  expectEqual("physical base table count", tables.length, 43);
+  expectEqual("physical base table count", tables.length, 51);
 
   const missing = EXPECTED_TABLES.filter((t) => !tables.includes(t));
   const extra = tables.filter((t) => !EXPECTED_TABLES.includes(t));
   if (missing.length === 0 && extra.length === 0) {
-    ok("table inventory matches the 43-table target exactly");
+    ok("table inventory matches the 51-table target exactly");
   } else {
-    fail("table inventory matches the 43-table target exactly",
+    fail("table inventory matches the 51-table target exactly",
       `missing: ${missing.join(",") || "none"}; unexpected: ${extra.join(",") || "none"}`);
   }
 
@@ -169,11 +183,11 @@ async function checkSchema(client) {
   const { rows: history } = await client.query(
     "SELECT version FROM schema_migrations ORDER BY version"
   );
-  expectEqual("applied migration count", history.length, 15);
+  expectEqual("applied migration count", history.length, EXPECTED_MIGRATIONS.length);
   expectEqual(
     "migration versions",
     history.map((r) => r.version).join(","),
-    "001,002,003,004,005,006,007,008,009,010,011,012,013,014,015"
+    EXPECTED_MIGRATIONS.join(",")
   );
 
   const { rows: unvalidated } = await client.query(`
@@ -213,6 +227,9 @@ async function checkSchema(client) {
     ["agent_executions", "trg_agent_executions_inputs"],
     ["medical_conditions", "trg_medical_conditions_provenance"],
     ["test_results", "trg_test_results_provenance"],
+    // Migration 020 — reception operations.
+    ["appointment_notes", "trg_appointment_notes_append_only"],
+    ["patient_profiles", "trg_patient_profiles_patient_code_immutable"],
   ];
 
   for (const [table, trigger] of requiredTriggers) {
@@ -354,6 +371,114 @@ async function checkWorkflows(client) {
     [appointmentId]
   );
   expectEqual("audit: appointment timeline readable through the view", trail.length, 1);
+
+  // -- Migration 020: reception operations ---------------------------------
+  // visit_type defaults so the existing patient booking flow keeps working
+  // without sending the field.
+  const { rows: visitType } = await client.query(
+    "SELECT visit_type FROM appointments WHERE id = $1", [appointmentId]
+  );
+  expectEqual("reception: visit_type defaults to consultation", visitType[0].visit_type, "consultation");
+
+  await expectFail(client, "reception: an unknown visit_type is refused",
+    /appointments_visit_type_check/,
+    `UPDATE appointments SET visit_type = 'emergency' WHERE id = $1`,
+    [appointmentId]);
+
+  await expectOk(client, "reception: a room label can be assigned",
+    `UPDATE appointments SET room = 'Room 3' WHERE id = $1`, [appointmentId]);
+
+  // 'waiting' is only reachable from checked_in, so it must imply a real slot
+  // and a confirmed_at stamp — that is why 020 extends all three CHECKs.
+  await expectOk(client, "reception: a confirmed appointment can move to waiting",
+    `UPDATE appointments SET status = 'waiting', waiting_at = now() WHERE id = $1`,
+    [appointmentId]);
+
+  await expectFail(client, "reception: waiting without a real slot is refused",
+    /appointments_confirmed_slot_check/,
+    `INSERT INTO appointments
+       (patient_user_id, doctor_user_id, specialty_id, consultation_type,
+        status, booked_by_user_id, confirmed_by_user_id, confirmed_at)
+     VALUES ($1,$2,$3,'in_person','waiting',$4,$4, now())`,
+    [patientA, doctorA, specialtyId, staff]);
+
+  await expectFail(client, "reception: waiting without confirmed_at is refused",
+    /appointments_confirmed_at_check/,
+    `INSERT INTO appointments
+       (patient_user_id, doctor_user_id, specialty_id, consultation_type,
+        status, scheduled_start_at, scheduled_end_at, booked_by_user_id)
+     VALUES ($1,$2,$3,'in_person','waiting', now() + interval '2 days',
+             now() + interval '2 days 30 min', $4)`,
+    [patientA, doctorA, specialtyId, staff]);
+
+  // -- appointment_notes: append-only front-desk notes ---------------------
+  const { rows: note } = await client.query(
+    `INSERT INTO appointment_notes (appointment_id, author_user_id, body)
+     VALUES ($1, $2, 'Patient arrived early; offered water.') RETURNING id`,
+    [appointmentId, staff]
+  );
+  const noteId = note[0].id;
+  ok("reception: a front-desk note is appended");
+
+  await expectFail(client, "reception: a note cannot be edited",
+    /append-only: note .* cannot be edited/,
+    `UPDATE appointment_notes SET body = 'Rewritten after the fact.' WHERE id = $1`,
+    [noteId]);
+
+  await expectFail(client, "reception: a note cannot be deleted",
+    /append-only: note .* cannot be deleted/,
+    `DELETE FROM appointment_notes WHERE id = $1`, [noteId]);
+
+  await expectFail(client, "reception: a note body under 3 characters is refused",
+    /appointment_notes_body_check/,
+    `INSERT INTO appointment_notes (appointment_id, author_user_id, body)
+     VALUES ($1, $2, '  ')`, [appointmentId, staff]);
+
+  await expectFail(client, "reception: a note body over 2000 characters is refused",
+    /appointment_notes_body_check/,
+    `INSERT INTO appointment_notes (appointment_id, author_user_id, body)
+     VALUES ($1, $2, repeat('x', 2001))`, [appointmentId, staff]);
+
+  // -- patient_code: issued once, never re-issued --------------------------
+  const { rows: profile } = await client.query(
+    `INSERT INTO patient_profiles (user_id, date_of_birth, phone, gender)
+     VALUES ($1, DATE '1990-05-14', '+201000000000', 'female')
+     RETURNING patient_code`,
+    [patientA]
+  );
+  const patientCode = profile[0].patient_code;
+  if (/^P-\d{5,}$/.test(patientCode)) {
+    ok(`reception: patient_code generated in P-##### form (${patientCode})`);
+  } else {
+    fail("reception: patient_code generated in P-##### form", `got ${patientCode}`);
+  }
+
+  await expectOk(client, "reception: a patient address can be stored",
+    `UPDATE patient_profiles SET address = 'Cairo, Egypt' WHERE user_id = $1`,
+    [patientA]);
+
+  await expectFail(client, "reception: patient_code is immutable",
+    /patient_code is immutable/,
+    `UPDATE patient_profiles SET patient_code = 'P-99999' WHERE user_id = $1`,
+    [patientA]);
+
+  await expectFail(client, "reception: a duplicate patient_code is refused",
+    /uq_patient_profiles_patient_code/,
+    `INSERT INTO patient_profiles (user_id, patient_code)
+     VALUES ($1, $2)`, [patientB, patientCode]);
+
+  // -- Receptionist permissions (seeded in 020, not in 001) ---------------
+  const { rows: receptionPerms } = await client.query(
+    `SELECT p.code FROM role_permissions rp
+       JOIN roles r       ON r.id = rp.role_id AND r.name = 'receptionist'
+       JOIN permissions p ON p.id = rp.permission_id
+      WHERE p.code IN ('patients.view_directory', 'patients.register',
+                       'patients.update_demographics')
+      ORDER BY p.code`
+  );
+  expectEqual("reception: the three patient permissions are granted",
+    receptionPerms.map((r) => r.code).join(","),
+    "patients.register,patients.update_demographics,patients.view_directory");
 
   // Access grant: doctor A may read patient A, doctor B may not.
   await expectOk(client, "access: care relationship granted to the treating doctor",
@@ -986,3 +1111,7 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
+
+// Exported so a migration can be verified inside a rolled-back transaction
+// before it is approved for the live database.
+module.exports = { checkSchema, checkWorkflows };

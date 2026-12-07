@@ -25,6 +25,7 @@ const {
   mapDbError,
   zonedTimeToUtc,
   localDateIn,
+  dayWindow,
 } = require("../utils/dbHelpers");
 const {
   serializeAppointment,
@@ -58,6 +59,30 @@ const LIVE_PROPOSAL_STATUSES = ["proposed", "selected"];
 
 function overlaps(aStart, aEnd, bStart, bEnd) {
   return aStart < bEnd && aEnd > bStart;
+}
+
+/**
+ * The clinic's IANA timezone.
+ *
+ * "Today" must resolve in the CLINIC's day, never the database session's.
+ * date_trunc('day', now()) silently uses whatever timezone the PostgreSQL
+ * session happens to have, so an appointment at 23:30 clinic-local can be
+ * counted on the wrong day. Resolution order: the actor's primary location,
+ * then the first active location, then the documented default.
+ */
+async function resolveStaffTimezone(actorId = null) {
+  const { rows } = await pool.query(
+    `SELECT COALESCE(
+              (SELECT cl.timezone FROM staff_profiles sp
+                 JOIN clinic_locations cl ON cl.id = sp.primary_location_id
+                WHERE sp.user_id = $1),
+              (SELECT timezone FROM clinic_locations
+                WHERE is_active ORDER BY name LIMIT 1),
+              $2
+            ) AS timezone`,
+    [actorId, DEFAULT_TIMEZONE]
+  );
+  return rows[0].timezone || DEFAULT_TIMEZONE;
 }
 
 async function doctorContext(executor, doctorId) {
@@ -124,6 +149,32 @@ async function blockingIntervals(executor, {
 }
 
 /**
+ * Serialise concurrent writes for one doctor's calendar.
+ *
+ * Every booking path follows the same shape: read the doctor's existing rows,
+ * decide the slot is free, then INSERT. Under READ COMMITTED those are three
+ * separate snapshots, so two transactions can both read "no conflict" before
+ * either writes — and both bookings succeed. That is a real double-booking, not
+ * a theoretical one: it was reproduced by the reception suite before this lock
+ * existed.
+ *
+ * Taking a row lock on the doctor's profile before the read makes the decision
+ * serial: the second transaction blocks until the first commits, then re-reads
+ * with a fresh snapshot and correctly sees the conflict. The lock is held to
+ * commit by the enclosing transaction, so nothing has to be released by hand.
+ *
+ * Lock order is appointment row → doctor row everywhere, so this cannot
+ * deadlock against reschedule/confirm, which lock the appointment first.
+ */
+async function lockDoctorSchedule(executor, doctorId) {
+  const { rowCount } = await executor.query(
+    `SELECT 1 FROM doctor_profiles WHERE user_id = $1 FOR UPDATE`,
+    [doctorId]
+  );
+  if (rowCount === 0) throw httpError(404, "not_found", "Doctor not found.");
+}
+
+/**
  * Confirmation-time guard.
  *
  * Slot lists are advisory: between the patient's request and the staff
@@ -145,6 +196,7 @@ async function assertNoSchedulingConflict(executor, {
     throw httpError(400, "validation_error", "A valid start and end time are required.");
   }
 
+  await lockDoctorSchedule(executor, doctorId);
   const doctor = await doctorContext(executor, doctorId);
   if (doctor.status !== "active" || doctor.verification_status !== "verified") {
     throw httpError(409, "dependency_conflict", "The doctor is no longer available for booking.");
@@ -291,6 +343,10 @@ async function assertSlotFree(executor, {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
     throw httpError(400, "validation_error", "A valid start and end time are required.");
   }
+
+  // Serialise the check-then-insert sequence for this doctor. Without it two
+  // concurrent bookings of one slot both pass the check and both insert.
+  await lockDoctorSchedule(executor, doctorId);
 
   const doctor = await doctorContext(executor, doctorId);
   const timezone = doctor.timezone || DEFAULT_TIMEZONE;
@@ -443,7 +499,7 @@ async function applyTransition(client, ctx, id, {
  * unbounded read.
  */
 const PATIENT_TABS = {
-  upcoming: ["requested", "pending_confirmation", "confirmed", "checked_in", "in_progress"],
+  upcoming: ["requested", "pending_confirmation", "confirmed", "checked_in", "waiting", "in_progress"],
   completed: ["completed"],
   cancelled: ["cancelled", "no_show", "rescheduled"],
 };
@@ -746,29 +802,171 @@ async function listDoctorAppointments({ query, actorId }) {
 
 /* ---------------------------------- staff --------------------------------- */
 
-async function listStaffAppointments({ query }) {
-  const { limit, offset } = pagination(query, { defaultLimit: 50 });
+/**
+ * Staff appointment list.
+ *
+ * Filtering AND paging happen in SQL. The previous implementation fetched every
+ * matching row and then sliced it in JavaScript, which is an unbounded read that
+ * grows with the clinic's history.
+ *
+ * `counts` returns the six tab totals computed with the SAME non-tab predicates
+ * as the rows, so a tab badge can never disagree with the list it labels.
+ */
+async function listStaffAppointments({ query, actorId }) {
+  const { limit, offset } = pagination(query, { defaultLimit: 25 });
   const date = optionalIsoDate(query.date);
+  const from = optionalIsoDate(query.from);
+  const to = optionalIsoDate(query.to);
   const status = optionalText(query.status, 30);
   const doctorId = typeof query.doctor_id === "string" && UUID_REGEX.test(query.doctor_id) ? query.doctor_id : null;
   const patient = optionalText(query.patient, 120);
-  const { rows } = await pool.query(
-    `${APPOINTMENT_SELECT}
-      WHERE ($1::text IS NULL OR a.status = $1)
+  const visitType = optionalText(query.visit_type, 20);
+  const tab = optionalText(query.tab, 20);
+
+  const v = new Validator();
+  if (tab) {
+    v.oneOf(tab, "tab", ["all", "today", "upcoming", "pending", "queue", "follow_ups"], {
+      required: false,
+      label: "Tab",
+    });
+  }
+  if (visitType) {
+    v.oneOf(visitType, "visit_type", ["general_checkup", "consultation", "follow_up"], {
+      required: false,
+      label: "Visit type",
+    });
+  }
+  v.done();
+
+  // "Today" is the CLINIC's day, resolved for the caller's own location — the
+  // same helper the Overview uses, so the two screens cannot disagree about
+  // which day it is.
+  const timezone = await resolveStaffTimezone(actorId);
+  const today = localDateIn(timezone);
+  const todayWindow = dayWindow(today, timezone);
+
+  // Every day-scoped filter is bound as an explicit UTC half-open window. A
+  // `timestamptz >= $n::date` comparison would resolve at SESSION midnight and
+  // silently shift the day whenever the session and the clinic differ.
+  const dateWindow = date ? dayWindow(date, timezone) : null;
+  const fromWindow = from ? dayWindow(from, timezone).start : null;
+  const toWindow = to ? dayWindow(to, timezone).end : null;
+
+  // $9/$10 (the clinic's today) are supplied for EVERY tab, but the `all`,
+  // `upcoming`, `pending` and `follow_ups` predicates never reference them.
+  // PostgreSQL cannot infer the type of a parameter that appears nowhere in the
+  // statement, so these two always-true casts exist purely to type them and
+  // keep the parameter list one shape for all six tabs.
+  const baseWhere = `
+        ($1::text IS NULL OR a.status = $1)
         AND ($2::uuid IS NULL OR a.doctor_user_id = $2)
         AND ($3::text IS NULL OR p.full_name ILIKE '%' || $3 || '%')
-        AND ($4::text IS NULL
-             OR COALESCE(a.scheduled_start_at, a.requested_start_at) >= ($4::date)
-             AND COALESCE(a.scheduled_start_at, a.requested_start_at) < ($4::date + interval '1 day'))
-      ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST`,
-    [status, doctorId, patient, date]
-  );
-  const paged = page(rows, { limit, offset });
+        AND ($4::timestamptz IS NULL
+             OR (COALESCE(a.scheduled_start_at, a.requested_start_at) >= $4
+                 AND COALESCE(a.scheduled_start_at, a.requested_start_at) < $5))
+        AND ($6::text IS NULL OR a.visit_type = $6)
+        AND ($7::timestamptz IS NULL
+             OR COALESCE(a.scheduled_start_at, a.requested_start_at) >= $7)
+        AND ($8::timestamptz IS NULL
+             OR COALESCE(a.scheduled_start_at, a.requested_start_at) < $8)
+        AND ($9::timestamptz IS NOT NULL)
+        AND ($10::timestamptz IS NOT NULL)`;
+
+  const tabWhere = {
+    all: "TRUE",
+    today: `COALESCE(a.scheduled_start_at, a.requested_start_at) >= $9
+            AND COALESCE(a.scheduled_start_at, a.requested_start_at) < $10`,
+    upcoming: `a.status IN ('requested','pending_confirmation','confirmed','checked_in','waiting','in_progress')
+               AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= now()`,
+    pending: `a.status IN ('requested','pending_confirmation')`,
+    queue: `a.status IN ('checked_in','waiting','in_progress')
+            AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= $9
+            AND COALESCE(a.scheduled_start_at, a.requested_start_at) < $10`,
+    follow_ups: `EXISTS (SELECT 1 FROM appointment_proposals ap
+                          WHERE ap.booked_appointment_id = a.id)`,
+  }[tab || "all"];
+
+  const baseParams = [
+    status,
+    doctorId,
+    patient,
+    dateWindow ? dateWindow.start : null,
+    dateWindow ? dateWindow.end : null,
+    visitType,
+    fromWindow,
+    toWindow,
+    todayWindow.start,
+    todayWindow.end,
+  ];
+
+  const [rows, total, counts] = await Promise.all([
+    pool.query(
+      `${APPOINTMENT_SELECT}
+        WHERE ${baseWhere}
+          AND ${tabWhere}
+        ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST
+        LIMIT $11 OFFSET $12`,
+      [...baseParams, limit, offset]
+    ),
+    pool.query(
+      `SELECT count(*)::int AS total
+         FROM appointments a
+         JOIN users p ON p.id = a.patient_user_id
+        WHERE ${baseWhere}
+          AND ${tabWhere}`,
+      baseParams
+    ),
+    pool.query(
+      `SELECT
+         count(*)::int AS all_count,
+         count(*) FILTER (
+           WHERE COALESCE(a.scheduled_start_at, a.requested_start_at) >= $9
+             AND COALESCE(a.scheduled_start_at, a.requested_start_at) < $10
+         )::int AS today_count,
+         count(*) FILTER (
+           WHERE a.status IN ('requested','pending_confirmation','confirmed','checked_in','waiting','in_progress')
+             AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= now()
+         )::int AS upcoming_count,
+         count(*) FILTER (WHERE a.status IN ('requested','pending_confirmation'))::int AS pending_count,
+         count(*) FILTER (
+           WHERE a.status IN ('checked_in','waiting','in_progress')
+             AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= $9
+             AND COALESCE(a.scheduled_start_at, a.requested_start_at) < $10
+         )::int AS queue_count,
+         count(*) FILTER (
+           WHERE EXISTS (SELECT 1 FROM appointment_proposals ap
+                          WHERE ap.booked_appointment_id = a.id)
+         )::int AS follow_ups_count
+       FROM appointments a
+       JOIN users p ON p.id = a.patient_user_id
+      WHERE ${baseWhere}`,
+      baseParams
+    ),
+  ]);
+
+  const totalCount = total.rows[0].total;
+  const c = counts.rows[0];
   return {
-    appointments: paged.rows.map((row) =>
+    appointments: rows.rows.map((row) =>
       serializeAppointment(row, { includeInternal: true, includePatient: true })
     ),
-    pagination: paged.pagination,
+    pagination: {
+      total: totalCount,
+      limit,
+      offset,
+      returned: rows.rowCount,
+      hasMore: offset + rows.rowCount < totalCount,
+    },
+    counts: {
+      all: c.all_count,
+      today: c.today_count,
+      upcoming: c.upcoming_count,
+      pending: c.pending_count,
+      queue: c.queue_count,
+      followUps: c.follow_ups_count,
+    },
+    timezone,
+    today,
   };
 }
 
@@ -899,22 +1097,40 @@ async function staffConfirm(ctx) {
   });
 }
 
+/**
+ * Check a patient in, optionally recording the room they were sent to.
+ *
+ * `room` is optional: a front desk may check someone in before a room is free.
+ * When supplied it is written in the same statement as the transition, so the
+ * room and the status can never disagree.
+ */
 async function staffCheckIn(ctx) {
+  const v = new Validator();
+  const version = v.integer(ctx.body.version, "version", { min: 1, max: 1000000, label: "Version" });
+  const room = v.text(ctx.body.room, "room", { max: 40, label: "Room" });
+  v.done();
+
   return withTransaction(async (client) => {
     const id = assertUuid(ctx.params.id, "Appointment");
     await applyTransition(client, ctx, id, {
-      allowedFrom: ["confirmed"], status: "checked_in", changeSource: "staff",
-      changeReason: "Patient checked in", patch: { checked_in_at: new Date() },
+      allowedFrom: ["confirmed"], status: "checked_in", version, changeSource: "staff",
+      changeReason: room ? `Patient checked in — ${room}` : "Patient checked in",
+      patch: room ? { checked_in_at: new Date(), room } : { checked_in_at: new Date() },
     });
     return { appointment: serializeAppointment(await fetchAppointment(client, id), { includeInternal: true }) };
   });
 }
 
 async function staffStart(ctx) {
+  const v = new Validator();
+  const version = v.integer(ctx.body.version, "version", { min: 1, max: 1000000, label: "Version" });
+  v.done();
   return withTransaction(async (client) => {
     const id = assertUuid(ctx.params.id, "Appointment");
     const updated = await applyTransition(client, ctx, id, {
-      allowedFrom: ["checked_in"], status: "in_progress",
+      // 'waiting' added by migration 020: a patient called from the waiting
+      // area starts the consultation exactly like one called from check-in.
+      allowedFrom: ["checked_in", "waiting"], status: "in_progress", version,
       changeSource: (ctx.user.roles || []).includes("doctor") ? "doctor" : "staff",
       changeReason: "Consultation started",
     });
@@ -927,10 +1143,13 @@ async function staffStart(ctx) {
 }
 
 async function staffComplete(ctx) {
+  const v = new Validator();
+  const version = v.integer(ctx.body.version, "version", { min: 1, max: 1000000, label: "Version" });
+  v.done();
   return withTransaction(async (client) => {
     const id = assertUuid(ctx.params.id, "Appointment");
     const updated = await applyTransition(client, ctx, id, {
-      allowedFrom: ["in_progress"], status: "completed",
+      allowedFrom: ["in_progress"], status: "completed", version,
       changeSource: (ctx.user.roles || []).includes("doctor") ? "doctor" : "staff",
       changeReason: "Consultation completed", patch: { completed_at: new Date() },
     });
@@ -944,10 +1163,15 @@ async function staffComplete(ctx) {
 }
 
 async function staffNoShow(ctx) {
+  const v = new Validator();
+  const version = v.integer(ctx.body.version, "version", { min: 1, max: 1000000, label: "Version" });
+  v.done();
   return withTransaction(async (client) => {
     const id = assertUuid(ctx.params.id, "Appointment");
     await applyTransition(client, ctx, id, {
-      allowedFrom: ["confirmed", "checked_in"], status: "no_show",
+      // 'waiting' added by migration 020: a patient who leaves the waiting area
+      // without being seen did not attend.
+      allowedFrom: ["confirmed", "checked_in", "waiting"], status: "no_show", version,
       changeSource: "staff", changeReason: "Patient did not attend",
     });
     return { appointment: serializeAppointment(await fetchAppointment(client, id), { includeInternal: true }) };
@@ -989,12 +1213,18 @@ async function staffNotes(ctx) {
 module.exports = {
   CANCEL_REASONS,
   APPOINTMENT_SELECT,
+  DEFAULT_TIMEZONE,
+  BLOCKING_STATUSES,
+  PATIENT_TABS,
+  tabStatuses,
+  resolveStaffTimezone,
   generateSlots,
   assertSlotFree,
   assertNoSchedulingConflict,
   blockingIntervals,
   doctorContext,
   fetchAppointment,
+  lockAppointment,
   notify,
   notifyStaff,
   ensureCareRelationship,

@@ -4,21 +4,26 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CalendarDays, Mail, MapPin, Phone, UserRound } from "lucide-react";
 import { SelectField } from "@/components/ui/SelectField";
 import { cn } from "@/lib/cn";
+import { ApiError, staffApi } from "@/lib/api/staff";
+import { toPatient } from "@/lib/receptionist/adapters";
 import {
   GENDERS,
   iso,
   type Gender,
-  type PatientStatus,
   type ReceptionistPatient,
-} from "@/lib/receptionist/patients-preview-data";
+} from "@/lib/receptionist/types";
 import { GhostBtn, Modal, PrimaryBtn } from "./ui";
 
 /**
  * Screen 07 — Edit Patient Information.
  *
- * Opens prefilled from the selected patient. The Patient ID is read-only
- * (identity is never re-issued). Nothing is written to PostgreSQL: the save
- * updates the isolated preview state held by the parent screen.
+ * Opens prefilled from the saved patient and writes through PATCH
+ * /api/staff/patients/:id. The Patient ID is read-only: the database makes it
+ * immutable because renumbering would break printed records and audit trails.
+ *
+ * A claimed account's email is its login identity. The server refuses to change
+ * it here (409 email_change_requires_patient) and the patient must use their own
+ * verified email-change flow, so this dialog reflects that rule in the UI.
  */
 
 type Draft = {
@@ -63,6 +68,8 @@ export function EditPatientDialog({
   const [draft, setDraft] = useState<Draft>(() => toDraft(patient));
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   // Re-seed whenever the dialog is opened for a (possibly different) patient,
   // so the form is always a true reflection of the saved record.
@@ -71,6 +78,7 @@ export function EditPatientDialog({
     setDraft(toDraft(patient));
     setErrors({});
     setConfirmDiscard(false);
+    setFailure(null);
   }, [open, patient]);
 
   const dirty = !SAME(draft, toDraft(patient));
@@ -99,18 +107,54 @@ export function EditPatientDialog({
     onClose();
   };
 
-  const save = () => {
+  const save = async () => {
     if (!validate()) return;
-    onSave({
-      ...patient,
-      name: draft.fullName.trim(),
-      dateOfBirth: draft.dateOfBirth,
-      gender: draft.gender as Gender,
-      phone: draft.phone.trim(),
-      email: draft.email.trim(),
-      address: draft.address.trim() || undefined,
-    });
-    onClose();
+    setSaving(true);
+    setFailure(null);
+    try {
+      // Only send fields the server allows staff to edit. Email is included
+      // only for a pending account; for a claimed account it is a login
+      // identity the patient alone may change through the verified flow.
+      const body: {
+        full_name: string;
+        date_of_birth?: string;
+        gender?: string;
+        phone?: string;
+        address?: string;
+        email?: string;
+      } = {
+        full_name: draft.fullName.trim(),
+        phone: draft.phone.trim(),
+        address: draft.address.trim(),
+      };
+      if (draft.dateOfBirth) body.date_of_birth = draft.dateOfBirth;
+      if (draft.gender) {
+        body.gender = {
+          Female: "female",
+          Male: "male",
+          "Non-binary": "non_binary",
+          "Prefer not to say": "prefer_not_to_say",
+        }[draft.gender];
+      }
+      if (patient.status === "Pending Activation" && draft.email.trim()) {
+        body.email = draft.email.trim();
+      }
+
+      const { patient: updated } = await staffApi.updatePatient(patient.id, body);
+      onSave(toPatient(updated));
+      onClose();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setFailure(err.message);
+        if (err.code === "email_change_requires_patient") {
+          setErrors({ email: "This patient must change their own email from their settings." });
+        }
+      } else {
+        setFailure("The changes could not be saved.");
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -123,13 +167,21 @@ export function EditPatientDialog({
       footer={
         <>
           <GhostBtn onClick={requestClose}>Cancel</GhostBtn>
-          <PrimaryBtn onClick={save} disabled={!dirty}>
-            Save Changes
+          <PrimaryBtn onClick={() => void save()} disabled={!dirty || saving}>
+            {saving ? "Saving…" : "Save Changes"}
           </PrimaryBtn>
         </>
       }
     >
       <div className="space-y-3">
+        {failure ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-[#F3C9CF] bg-[#FDECEF] px-2.5 py-2 text-[11.5px] text-[#9B2C3A] dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15 dark:text-[#FFC9D1]"
+          >
+            {failure}
+          </p>
+        ) : null}
         <div className="flex items-center gap-2.5 rounded-xl border border-[#EDF4F2] bg-[#FAFEFD] px-3 py-2 dark:border-border dark:bg-surface-muted">
           <UserRound size={14} className="shrink-0 text-[#8A99A8] dark:text-foreground-muted" aria-hidden />
           <span className="text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">Patient ID</span>
@@ -232,7 +284,11 @@ export function EditPatientDialog({
         </Field>
 
         <p className="rounded-lg bg-[#F0FBF8] px-2.5 py-2 text-[10.5px] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">
-          Preview only — saving updates the on-screen preview record. No database record is modified.
+          Changes are saved to the patient record. Only administrative details are editable here — no clinical
+          information.{" "}
+          {patient.status === "Pending Activation"
+            ? "The email can be edited until the patient claims the account."
+            : "The email is the patient's login identity and can only be changed by the patient."}
         </p>
       </div>
 

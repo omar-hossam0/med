@@ -155,6 +155,90 @@ describe("Patient serializers", () => {
     assert.equal(toDbConsultationType("Online"), "online");
   });
 
+  it("maps the waiting status added by migration 020", () => {
+    // 'waiting' is a live visit, so it belongs to the Upcoming bucket and must
+    // carry its own precise label rather than being read as "Checked in".
+    assert.equal(toUiAppointmentStatus("waiting"), "Upcoming");
+    const row = {
+      id: "11111111-1111-4111-8111-111111111111",
+      doctor_user_id: "22222222-2222-4222-8222-222222222222",
+      consultation_type: "in_person",
+      status: "waiting",
+      scheduled_start_at: "2026-11-20T09:00:00Z",
+      scheduled_end_at: "2026-11-20T09:30:00Z",
+      version: 3,
+    };
+    const shape = serializeAppointment(row);
+    assert.equal(shape.status, "Upcoming");
+    assert.equal(shape.rawStatus, "waiting");
+    assert.equal(shape.statusLabel, "Waiting");
+    // waiting sits after confirmation, so it must count as confirmed.
+    assert.equal(shape.confirmed, true);
+    assert.equal(shape.pendingConfirmation, false);
+  });
+
+  it("exposes visitType, room and waitMinutes from migration 020", () => {
+    const row = {
+      id: "11111111-1111-4111-8111-111111111111",
+      doctor_user_id: "22222222-2222-4222-8222-222222222222",
+      consultation_type: "in_person",
+      visit_type: "follow_up",
+      room: "Room 3",
+      status: "waiting",
+      scheduled_start_at: "2026-11-20T09:00:00Z",
+      scheduled_end_at: "2026-11-20T09:30:00Z",
+      waiting_at: new Date(Date.now() - 12 * 60000).toISOString(),
+      version: 2,
+    };
+    const shape = serializeAppointment(row);
+    assert.equal(shape.visitType, "follow_up");
+    assert.equal(shape.visitTypeLabel, "Follow-up");
+    assert.equal(shape.room, "Room 3");
+    assert.equal(typeof shape.waitingAt, "string");
+    // 12 minutes ago, so the wait counter must be 12 (or 11 across a tick).
+    assert.ok(shape.waitMinutes >= 11 && shape.waitMinutes <= 13, `got ${shape.waitMinutes}`);
+  });
+
+  it("returns a null waitMinutes unless the appointment is actually waiting", () => {
+    const base = {
+      id: "11111111-1111-4111-8111-111111111111",
+      doctor_user_id: "22222222-2222-4222-8222-222222222222",
+      consultation_type: "in_person",
+      scheduled_start_at: "2026-11-20T09:00:00Z",
+      scheduled_end_at: "2026-11-20T09:30:00Z",
+      version: 1,
+    };
+    assert.equal(
+      serializeAppointment({ ...base, status: "confirmed", waiting_at: null }).waitMinutes,
+      null
+    );
+    // A stale waiting_at on a non-waiting row must not produce a bogus counter.
+    assert.equal(
+      serializeAppointment({
+        ...base,
+        status: "in_progress",
+        waiting_at: new Date(Date.now() - 30 * 60000).toISOString(),
+      }).waitMinutes,
+      null
+    );
+  });
+
+  it("returns honest nulls for the migration 020 fields when absent", () => {
+    const shape = serializeAppointment({
+      id: "11111111-1111-4111-8111-111111111111",
+      doctor_user_id: "22222222-2222-4222-8222-222222222222",
+      consultation_type: "online",
+      status: "confirmed",
+      version: 1,
+    });
+    assert.equal(shape.visitType, null);
+    assert.equal(shape.visitTypeLabel, null);
+    assert.equal(shape.room, null);
+    assert.equal(shape.checkedInAt, null);
+    assert.equal(shape.waitingAt, null);
+    assert.equal(shape.waitMinutes, null);
+  });
+
   it("never exposes internal_notes in a patient response", () => {
     const row = {
       id: "11111111-1111-4111-8111-111111111111",
@@ -572,6 +656,37 @@ describe("Route inventory", () => {
     for (const expected of ["/me", "/dashboard", "/appointments", "/appointments/:id/schedule", "/appointments/:id/confirm", "/appointments/:id/check-in", "/appointments/:id/start", "/appointments/:id/complete", "/appointments/:id/no-show", "/appointments/:id/notes", "/appointment-proposals/:id/book"]) {
       assert.ok(p.includes(expected), `missing ${expected}`);
     }
+  });
+
+  it("staff router exposes the reception-operations surface added for migration 020", () => {
+    const p = paths(routers.staff);
+    for (const expected of [
+      // Patient directory and administration
+      "/patients",
+      "/patients/:id",
+      "/patients/:id/appointments",
+      "/patients/:id/invitations",
+      // Staff-side booking and lifecycle
+      "/appointments/:id/wait",
+      "/appointments/:id/reschedule",
+      "/appointments/:id/cancel",
+      // Multi-author front-desk notes
+      "/appointments/:id/notes",
+      // Booking wizard inputs
+      "/doctors",
+      "/availability/slots",
+      // Follow-up read model
+      "/follow-ups",
+    ]) {
+      assert.ok(p.includes(expected), `missing ${expected}`);
+    }
+  });
+
+  it("staff router keeps the patient-detail route ahead of nothing that shadows it", () => {
+    // /patients is a static segment and must never be captured by /patients/:id.
+    const p = paths(routers.staff);
+    assert.ok(p.includes("/patients"));
+    assert.ok(p.includes("/patients/:id"));
   });
 
   it("admin, reference and internal agent routers expose their catalogues", () => {

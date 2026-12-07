@@ -8,7 +8,7 @@ export default function ReceptionistAppointmentDetailsPage() {
   const router = useRouter();
   return (
     <AppointmentDetailsView
-      id={typeof params.id === "string" ? params.id : "a1"}
+      id={typeof params.id === "string" ? params.id : ""}
       onBack={() => router.push("/receptionist/appointments")}
     />
   );

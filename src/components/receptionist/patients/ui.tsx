@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, MoreHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { AVATAR_TONE, initials, PATIENT_STATUS_TONE, type AvatarTone, type PatientStatus } from "@/lib/receptionist/patients-preview-data";
+import { AVATAR_TONE, initials, PATIENT_STATUS_TONE, type AvatarTone, type PatientStatus } from "@/lib/receptionist/types";
 
 export const CARD =
   "rounded-2xl border border-[#E6EFEE] bg-surface shadow-[0_10px_30px_-26px_rgba(15,45,74,0.28)] dark:border-border dark:shadow-theme";

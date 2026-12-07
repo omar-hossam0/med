@@ -224,6 +224,30 @@ function localDateIn(timeZone, at = new Date()) {
   return parts.slice(0, 10);
 }
 
+/**
+ * UTC half-open window covering one calendar day in an IANA timezone.
+ *
+ * "Today" must be resolved in the CLINIC's timezone, never the database
+ * session's: a `timestamptz >= date` comparison casts the date at session
+ * midnight, so an appointment at 23:30 clinic-local lands on the wrong day
+ * whenever the two differ. Every day-scoped query should bind these bounds.
+ */
+function dayWindow(today, timeZone) {
+  const [year, month, day] = today.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return {
+    start: zonedTimeToUtc(year, month, day, 0, 0, timeZone),
+    end: zonedTimeToUtc(
+      next.getUTCFullYear(),
+      next.getUTCMonth() + 1,
+      next.getUTCDate(),
+      0,
+      0,
+      timeZone
+    ),
+  };
+}
+
 module.exports = {
   assertUuid,
   sha256,
@@ -238,4 +262,5 @@ module.exports = {
   withTransaction,
   zonedTimeToUtc,
   localDateIn,
+  dayWindow,
 };

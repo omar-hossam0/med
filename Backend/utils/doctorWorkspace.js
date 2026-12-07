@@ -16,6 +16,9 @@ const DOCTOR_APPOINTMENT_STATUS = {
   pending_confirmation: "Upcoming",
   confirmed: "Upcoming",
   checked_in: "Waiting",
+  // Migration 020. 'waiting' is the patient sitting in the waiting area after
+  // check-in; the doctor sees it in the same bucket as checked_in.
+  waiting: "Waiting",
   in_progress: "In Progress",
   completed: "Completed",
   cancelled: "Cancelled",
@@ -24,7 +27,9 @@ const DOCTOR_APPOINTMENT_STATUS = {
 };
 
 /** Statuses that still represent a live visit on the doctor's day. */
-const LIVE_STATUSES = ["requested", "pending_confirmation", "confirmed", "checked_in", "in_progress"];
+const LIVE_STATUSES = [
+  "requested", "pending_confirmation", "confirmed", "checked_in", "waiting", "in_progress",
+];
 
 /** Display order used by the overview status split. */
 const STATUS_ORDER = ["Completed", "In Progress", "Waiting", "Upcoming", "Cancelled"];

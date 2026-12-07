@@ -1,0 +1,2390 @@
+{
+  "endpoints": [
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/register",
+      "client": 0,
+      "direct": 1,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "client": 0,
+      "direct": 1,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/google",
+      "client": 0,
+      "direct": 2,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/verify-email",
+      "client": 0,
+      "direct": 1,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/verification/resend",
+      "client": 0,
+      "direct": 1,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/activate",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "client": 0,
+      "direct": 1,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "client": 0,
+      "direct": 1,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "GET",
+      "path": "/api/auth/security",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/password/change",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "GET",
+      "path": "/api/auth/sessions",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "DELETE",
+      "path": "/api/auth/sessions/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/auth",
+      "method": "POST",
+      "path": "/api/auth/logout-all",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/users",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/users/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/admin",
+      "method": "POST",
+      "path": "/api/admin/users",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "PATCH",
+      "path": "/api/admin/users/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/admin",
+      "method": "PATCH",
+      "path": "/api/admin/users/:id/status",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "POST",
+      "path": "/api/admin/users/:id/invitations",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/doctors-staff",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/doctors-staff/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "PATCH",
+      "path": "/api/admin/doctors-staff/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/admin",
+      "method": "POST",
+      "path": "/api/admin/doctors-staff/:id/verification",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/reference-data",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/dashboard",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/ai/reports",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/ai/summary",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/ai/daily-series",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/ai/doctors/ranking",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/ai/health",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/ai/activities",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/ai/reports/:id/events",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "GET",
+      "path": "/api/admin/departments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "POST",
+      "path": "/api/admin/departments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "PATCH",
+      "path": "/api/admin/departments/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "PUT",
+      "path": "/api/admin/departments/:id/doctors",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/admin",
+      "method": "PUT",
+      "path": "/api/admin/departments/:id/services",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/profile",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "PATCH",
+      "path": "/api/patient/profile",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/doctors",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/doctors/:id",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/departments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/dashboard",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/availability/slots",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/appointments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/appointments/:id",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/appointments/:id/timeline",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/patient",
+      "method": "POST",
+      "path": "/api/patient/appointments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "POST",
+      "path": "/api/patient/appointments/:id/reschedule",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "POST",
+      "path": "/api/patient/appointments/:id/cancel",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/medical-records",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/medical-records/:type/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/lab-results",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/lab-results/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/prescriptions",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/prescriptions/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/medications",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/reports",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/reports/:id",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/transcripts/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/patient",
+      "method": "GET",
+      "path": "/api/patient/follow-ups",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/patient",
+      "method": "POST",
+      "path": "/api/patient/appointment-proposals/:id/select",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/dashboard",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/me",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "PATCH",
+      "path": "/api/doctor/me",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/availability",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/availability",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "PATCH",
+      "path": "/api/doctor/availability/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/time-off",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "DELETE",
+      "path": "/api/doctor/time-off/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/appointments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/appointments/:id/start",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/appointments/:id/complete",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/consultations",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/consultations/:id",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/consultations/:id/workflow",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/consultations/:id/start",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/consultations/:id/complete",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/consultations/:id/consents",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/consultations/:id/consents/:consentId/revoke",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/consultations/:id/recordings",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "PATCH",
+      "path": "/api/doctor/consultations/:id/recordings/:recordingId",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/consultations/:id/transcripts",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/transcripts/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/transcripts",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/transcripts/:id/versions",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/transcript-versions/:id/review",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/consultations/:id/reports",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/reports/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/reports/:id/versions/:versionId",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/reports/:id/versions",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/report-versions/:id/review",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/reports/:id/publish",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/reports/:id/withdraw",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/patients",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/patients/:id/proposals",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/patients/:id/record",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/patients/:id/record-entries",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/proposals/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/proposals/:id/review",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/proposals/:id/apply",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "GET",
+      "path": "/api/doctor/patients/:id/follow-ups",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/follow-ups/:id/accept",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/follow-ups/:id/decline",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/doctor",
+      "method": "POST",
+      "path": "/api/doctor/follow-ups/:id/proposals",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/me",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/dashboard",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/patients",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/patients",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/patients/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "PATCH",
+      "path": "/api/staff/patients/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/patients/:id/appointments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/patients/:id/invitations",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/appointments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/appointments/:id",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "PATCH",
+      "path": "/api/staff/appointments/:id/schedule",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/confirm",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/check-in",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/wait",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/start",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/complete",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/no-show",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/reschedule",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/cancel",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/staff",
+      "method": "PATCH",
+      "path": "/api/staff/appointments/:id/notes",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/appointments/:id/notes",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointments/:id/notes",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/doctors",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/availability/slots",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "GET",
+      "path": "/api/staff/follow-ups",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/staff",
+      "method": "POST",
+      "path": "/api/staff/appointment-proposals/:id/book",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/notifications",
+      "method": "GET",
+      "path": "/api/notifications/unread-count",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/notifications",
+      "method": "GET",
+      "path": "/api/notifications",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/notifications",
+      "method": "PATCH",
+      "path": "/api/notifications/:id/read",
+      "client": 1,
+      "direct": 0,
+      "called": true
+    },
+    {
+      "mount": "/api/reference",
+      "method": "GET",
+      "path": "/api/reference/documents",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "GET",
+      "path": "/api/reference/documents/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "POST",
+      "path": "/api/reference/documents",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "POST",
+      "path": "/api/reference/versions",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "POST",
+      "path": "/api/reference/versions/:id/extraction",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "POST",
+      "path": "/api/reference/versions/:id/quality-review",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "POST",
+      "path": "/api/reference/versions/:id/approve",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "POST",
+      "path": "/api/reference/versions/:id/index",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "GET",
+      "path": "/api/reference/versions/:id/chunks",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "POST",
+      "path": "/api/reference/rag/query",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "GET",
+      "path": "/api/reference/rag/queries/:id",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "GET",
+      "path": "/api/reference/rag/conversations",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/reference",
+      "method": "GET",
+      "path": "/api/reference/rag/conversations/:id",
+      "client": 1,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/internal/agents",
+      "method": "POST",
+      "path": "/api/internal/agents/transcription",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/internal/agents",
+      "method": "POST",
+      "path": "/api/internal/agents/reports",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/internal/agents",
+      "method": "POST",
+      "path": "/api/internal/agents/profile-organization",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/internal/agents",
+      "method": "POST",
+      "path": "/api/internal/agents/follow-up-scheduling",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    },
+    {
+      "mount": "/api/internal/agents",
+      "method": "POST",
+      "path": "/api/internal/agents/extraction",
+      "client": 0,
+      "direct": 0,
+      "called": false
+    }
+  ],
+  "clientFns": [
+    {
+      "obj": "module",
+      "fn": "activateAccount",
+      "method": "POST",
+      "shape": "/api/auth/activate",
+      "endpoint": "/api/auth/activate",
+      "source": "admin.ts",
+      "standalone": true,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "listUsers",
+      "method": "GET",
+      "shape": "/api/admin/users",
+      "endpoint": "/api/admin/users",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "createUser",
+      "method": "POST",
+      "shape": "/api/admin/users",
+      "endpoint": "/api/admin/users",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "listDirectory",
+      "method": "GET",
+      "shape": "/api/admin/doctors-staff",
+      "endpoint": "/api/admin/doctors-staff",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "getMember",
+      "method": "GET",
+      "shape": "/api/admin/doctors-staff/\u0001",
+      "endpoint": "/api/admin/doctors-staff/:id",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "getReferenceData",
+      "method": "GET",
+      "shape": "/api/admin/reference-data",
+      "endpoint": "/api/admin/reference-data",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "updateUserStatus",
+      "method": "PATCH",
+      "shape": "/api/admin/users/\u0001/status",
+      "endpoint": "/api/admin/users/:id/status",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "issueInvitation",
+      "method": "POST",
+      "shape": "/api/admin/users/\u0001/invitations",
+      "endpoint": "/api/admin/users/:id/invitations",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminApi",
+      "fn": "setVerification",
+      "method": "POST",
+      "shape": "/api/admin/doctors-staff/\u0001/verification",
+      "endpoint": "/api/admin/doctors-staff/:id/verification",
+      "source": "admin.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "getDashboard",
+      "method": "GET",
+      "shape": "/api/admin/dashboard",
+      "endpoint": "/api/admin/dashboard",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "listAiReports",
+      "method": "GET",
+      "shape": "/api/admin/ai/reports\u0001",
+      "endpoint": "/api/admin/ai/reports",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "getAiSummary",
+      "method": "GET",
+      "shape": "/api/admin/ai/summary\u0001)}",
+      "endpoint": "/api/admin/ai/summary",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "getAiDailySeries",
+      "method": "GET",
+      "shape": "/api/admin/ai/daily-series\u0001)}",
+      "endpoint": "/api/admin/ai/daily-series",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "getAiDoctorRanking",
+      "method": "GET",
+      "shape": "/api/admin/ai/doctors/ranking\u0001)}",
+      "endpoint": "/api/admin/ai/doctors/ranking",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "getAiHealth",
+      "method": "GET",
+      "shape": "/api/admin/ai/health\u0001)}",
+      "endpoint": "/api/admin/ai/health",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "getAiActivities",
+      "method": "GET",
+      "shape": "/api/admin/ai/activities\u0001)}",
+      "endpoint": "/api/admin/ai/activities",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "getAiReportEvents",
+      "method": "GET",
+      "shape": "/api/admin/ai/reports/\u0001/events",
+      "endpoint": "/api/admin/ai/reports/:id/events",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "listDepartments",
+      "method": "GET",
+      "shape": "/api/admin/departments",
+      "endpoint": "/api/admin/departments",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "createDepartment",
+      "method": "POST",
+      "shape": "/api/admin/departments",
+      "endpoint": "/api/admin/departments",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "updateDepartment",
+      "method": "PATCH",
+      "shape": "/api/admin/departments/\u0001",
+      "endpoint": "/api/admin/departments/:id",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "setDepartmentDoctors",
+      "method": "PUT",
+      "shape": "/api/admin/departments/\u0001/doctors",
+      "endpoint": "/api/admin/departments/:id/doctors",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "adminExtraApi",
+      "fn": "setDepartmentServices",
+      "method": "PUT",
+      "shape": "/api/admin/departments/\u0001/services",
+      "endpoint": "/api/admin/departments/:id/services",
+      "source": "adminExtra.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "getDashboard",
+      "method": "GET",
+      "shape": "/api/doctor/dashboard",
+      "endpoint": "/api/doctor/dashboard",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "listPatients",
+      "method": "GET",
+      "shape": "/api/doctor/patients\u0001",
+      "endpoint": "/api/doctor/patients",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "getMe",
+      "method": "GET",
+      "shape": "/api/doctor/me",
+      "endpoint": "/api/doctor/me",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "listAppointments",
+      "method": "GET",
+      "shape": "/api/doctor/appointments\u0001",
+      "endpoint": "/api/doctor/appointments",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "startAppointment",
+      "method": "POST",
+      "shape": "/api/doctor/appointments/\u0001/start",
+      "endpoint": "/api/doctor/appointments/:id/start",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "completeAppointment",
+      "method": "POST",
+      "shape": "/api/doctor/appointments/\u0001/complete",
+      "endpoint": "/api/doctor/appointments/:id/complete",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "listConsultations",
+      "method": "GET",
+      "shape": "/api/doctor/consultations\u0001)}",
+      "endpoint": "/api/doctor/consultations",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "getConsultation",
+      "method": "GET",
+      "shape": "/api/doctor/consultations/\u0001",
+      "endpoint": "/api/doctor/consultations/:id",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "getConsultationWorkflow",
+      "method": "GET",
+      "shape": "/api/doctor/consultations/\u0001/workflow",
+      "endpoint": "/api/doctor/consultations/:id/workflow",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "startConsultation",
+      "method": "POST",
+      "shape": "/api/doctor/consultations/\u0001/start",
+      "endpoint": "/api/doctor/consultations/:id/start",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "completeConsultation",
+      "method": "POST",
+      "shape": "/api/doctor/consultations/\u0001/complete",
+      "endpoint": "/api/doctor/consultations/:id/complete",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "createConsent",
+      "method": "POST",
+      "shape": "/api/doctor/consultations/\u0001/consents",
+      "endpoint": "/api/doctor/consultations/:id/consents",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "revokeConsent",
+      "method": "POST",
+      "shape": "/api/doctor/consultations/\u0001/consents/\u0001/revoke",
+      "endpoint": "/api/doctor/consultations/:id/consents/:consentId/revoke",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "registerRecording",
+      "method": "POST",
+      "shape": "/api/doctor/consultations/\u0001/recordings",
+      "endpoint": "/api/doctor/consultations/:id/recordings",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "listConsultationTranscripts",
+      "method": "GET",
+      "shape": "/api/doctor/consultations/\u0001/transcripts",
+      "endpoint": "/api/doctor/consultations/:id/transcripts",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "createTranscript",
+      "method": "POST",
+      "shape": "/api/doctor/transcripts",
+      "endpoint": "/api/doctor/transcripts",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "createTranscriptVersion",
+      "method": "POST",
+      "shape": "/api/doctor/transcripts/\u0001/versions",
+      "endpoint": "/api/doctor/transcripts/:id/versions",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "reviewTranscriptVersion",
+      "method": "POST",
+      "shape": "/api/doctor/transcript-versions/\u0001/review",
+      "endpoint": "/api/doctor/transcript-versions/:id/review",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "reviewReportVersion",
+      "method": "POST",
+      "shape": "/api/doctor/report-versions/\u0001/review",
+      "endpoint": "/api/doctor/report-versions/:id/review",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "publishReport",
+      "method": "POST",
+      "shape": "/api/doctor/reports/\u0001/publish",
+      "endpoint": "/api/doctor/reports/:id/publish",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "reviewProposal",
+      "method": "POST",
+      "shape": "/api/doctor/proposals/\u0001/review",
+      "endpoint": "/api/doctor/proposals/:id/review",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "applyProposal",
+      "method": "POST",
+      "shape": "/api/doctor/proposals/\u0001/apply",
+      "endpoint": "/api/doctor/proposals/:id/apply",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "acceptFollowUp",
+      "method": "POST",
+      "shape": "/api/doctor/follow-ups/\u0001/accept",
+      "endpoint": "/api/doctor/follow-ups/:id/accept",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "declineFollowUp",
+      "method": "POST",
+      "shape": "/api/doctor/follow-ups/\u0001/decline",
+      "endpoint": "/api/doctor/follow-ups/:id/decline",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "getPatientRecord",
+      "method": "GET",
+      "shape": "/api/doctor/patients/\u0001/record",
+      "endpoint": "/api/doctor/patients/:id/record",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "listPatientProposals",
+      "method": "GET",
+      "shape": "/api/doctor/patients/\u0001/proposals",
+      "endpoint": "/api/doctor/patients/:id/proposals",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "listPatientFollowUps",
+      "method": "GET",
+      "shape": "/api/doctor/patients/\u0001/follow-ups",
+      "endpoint": "/api/doctor/patients/:id/follow-ups",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "ragQuery",
+      "method": "POST",
+      "shape": "/api/reference/rag/query",
+      "endpoint": "/api/reference/rag/query",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "listConversations",
+      "method": "GET",
+      "shape": "/api/reference/rag/conversations\u0001)}",
+      "endpoint": "/api/reference/rag/conversations",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "doctorApi",
+      "fn": "getConversation",
+      "method": "GET",
+      "shape": "/api/reference/rag/conversations/\u0001",
+      "endpoint": "/api/reference/rag/conversations/:id",
+      "source": "doctor.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getProfile",
+      "method": "GET",
+      "shape": "/api/patient/profile",
+      "endpoint": "/api/patient/profile",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "updateProfile",
+      "method": "PATCH",
+      "shape": "/api/patient/profile",
+      "endpoint": "/api/patient/profile",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getDashboard",
+      "method": "GET",
+      "shape": "/api/patient/dashboard",
+      "endpoint": "/api/patient/dashboard",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listDoctors",
+      "method": "GET",
+      "shape": "/api/patient/doctors\u0001",
+      "endpoint": "/api/patient/doctors",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getDoctor",
+      "method": "GET",
+      "shape": "/api/patient/doctors/\u0001",
+      "endpoint": "/api/patient/doctors/:id",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listDepartments",
+      "method": "GET",
+      "shape": "/api/patient/departments",
+      "endpoint": "/api/patient/departments",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getSlots",
+      "method": "GET",
+      "shape": "/api/patient/availability/slots\u0001",
+      "endpoint": "/api/patient/availability/slots",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listAppointments",
+      "method": "GET",
+      "shape": "/api/patient/appointments\u0001",
+      "endpoint": "/api/patient/appointments",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getAppointment",
+      "method": "GET",
+      "shape": "/api/patient/appointments/\u0001",
+      "endpoint": "/api/patient/appointments/:id",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getTimeline",
+      "method": "GET",
+      "shape": "/api/patient/appointments/\u0001/timeline",
+      "endpoint": "/api/patient/appointments/:id/timeline",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "patientApi",
+      "fn": "createAppointment",
+      "method": "POST",
+      "shape": "/api/patient/appointments",
+      "endpoint": "/api/patient/appointments",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "rescheduleAppointment",
+      "method": "POST",
+      "shape": "/api/patient/appointments/\u0001/reschedule",
+      "endpoint": "/api/patient/appointments/:id/reschedule",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "cancelAppointment",
+      "method": "POST",
+      "shape": "/api/patient/appointments/\u0001/cancel",
+      "endpoint": "/api/patient/appointments/:id/cancel",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getMedicalRecords",
+      "method": "GET",
+      "shape": "/api/patient/medical-records\u0001",
+      "endpoint": "/api/patient/medical-records",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getRecord",
+      "method": "GET",
+      "shape": "/api/patient/medical-records/\u0001/\u0001",
+      "endpoint": "/api/patient/medical-records/:type/:id",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listLabResults",
+      "method": "GET",
+      "shape": "/api/patient/lab-results\u0001",
+      "endpoint": "/api/patient/lab-results",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getLabResult",
+      "method": "GET",
+      "shape": "/api/patient/lab-results/\u0001",
+      "endpoint": "/api/patient/lab-results/:id",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listPrescriptions",
+      "method": "GET",
+      "shape": "/api/patient/prescriptions",
+      "endpoint": "/api/patient/prescriptions",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getPrescription",
+      "method": "GET",
+      "shape": "/api/patient/prescriptions/\u0001",
+      "endpoint": "/api/patient/prescriptions/:id",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listMedications",
+      "method": "GET",
+      "shape": "/api/patient/medications",
+      "endpoint": "/api/patient/medications",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listReports",
+      "method": "GET",
+      "shape": "/api/patient/reports",
+      "endpoint": "/api/patient/reports",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "getReport",
+      "method": "GET",
+      "shape": "/api/patient/reports/\u0001",
+      "endpoint": "/api/patient/reports/:id",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "patientApi",
+      "fn": "listFollowUps",
+      "method": "GET",
+      "shape": "/api/patient/follow-ups",
+      "endpoint": "/api/patient/follow-ups",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "patientApi",
+      "fn": "selectProposal",
+      "method": "POST",
+      "shape": "/api/patient/appointment-proposals/\u0001/select",
+      "endpoint": "/api/patient/appointment-proposals/:id/select",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "notificationApi",
+      "fn": "list",
+      "method": "GET",
+      "shape": "/api/notifications\u0001",
+      "endpoint": "/api/notifications",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "notificationApi",
+      "fn": "unreadCount",
+      "method": "GET",
+      "shape": "/api/notifications/unread-count",
+      "endpoint": "/api/notifications/unread-count",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "notificationApi",
+      "fn": "markRead",
+      "method": "PATCH",
+      "shape": "/api/notifications/\u0001/read",
+      "endpoint": "/api/notifications/:id/read",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "accountSecurityApi",
+      "fn": "getStatus",
+      "method": "GET",
+      "shape": "/api/auth/security",
+      "endpoint": "/api/auth/security",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "accountSecurityApi",
+      "fn": "changePassword",
+      "method": "POST",
+      "shape": "/api/auth/password/change",
+      "endpoint": "/api/auth/password/change",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "accountSecurityApi",
+      "fn": "listSessions",
+      "method": "GET",
+      "shape": "/api/auth/sessions",
+      "endpoint": "/api/auth/sessions",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "accountSecurityApi",
+      "fn": "revokeSession",
+      "method": "DELETE",
+      "shape": "/api/auth/sessions/\u0001",
+      "endpoint": "/api/auth/sessions/:id",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "accountSecurityApi",
+      "fn": "revokeAll",
+      "method": "POST",
+      "shape": "/api/auth/logout-all",
+      "endpoint": "/api/auth/logout-all",
+      "source": "patient.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "getMe",
+      "method": "GET",
+      "shape": "/api/staff/me",
+      "endpoint": "/api/staff/me",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "getDashboard",
+      "method": "GET",
+      "shape": "/api/staff/dashboard",
+      "endpoint": "/api/staff/dashboard",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "listPatients",
+      "method": "GET",
+      "shape": "/api/staff/patients\u0001",
+      "endpoint": "/api/staff/patients",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "getPatient",
+      "method": "GET",
+      "shape": "/api/staff/patients/\u0001",
+      "endpoint": "/api/staff/patients/:id",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "listPatientAppointments",
+      "method": "GET",
+      "shape": "/api/staff/patients/\u0001/appointments\u0001",
+      "endpoint": "/api/staff/patients/:id/appointments",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "registerPatient",
+      "method": "POST",
+      "shape": "/api/staff/patients",
+      "endpoint": "/api/staff/patients",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "updatePatient",
+      "method": "PATCH",
+      "shape": "/api/staff/patients/\u0001",
+      "endpoint": "/api/staff/patients/:id",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "resendInvitation",
+      "method": "POST",
+      "shape": "/api/staff/patients/\u0001/invitations",
+      "endpoint": "/api/staff/patients/:id/invitations",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "staffApi",
+      "fn": "listAppointments",
+      "method": "GET",
+      "shape": "/api/staff/appointments\u0001",
+      "endpoint": "/api/staff/appointments",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "getAppointment",
+      "method": "GET",
+      "shape": "/api/staff/appointments/\u0001",
+      "endpoint": "/api/staff/appointments/:id",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "createAppointment",
+      "method": "POST",
+      "shape": "/api/staff/appointments",
+      "endpoint": "/api/staff/appointments",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "schedule",
+      "method": "PATCH",
+      "shape": "/api/staff/appointments/\u0001/schedule",
+      "endpoint": "/api/staff/appointments/:id/schedule",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "staffApi",
+      "fn": "confirm",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/confirm",
+      "endpoint": "/api/staff/appointments/:id/confirm",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "checkIn",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/check-in",
+      "endpoint": "/api/staff/appointments/:id/check-in",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "wait",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/wait",
+      "endpoint": "/api/staff/appointments/:id/wait",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "start",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/start",
+      "endpoint": "/api/staff/appointments/:id/start",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "complete",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/complete",
+      "endpoint": "/api/staff/appointments/:id/complete",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "noShow",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/no-show",
+      "endpoint": "/api/staff/appointments/:id/no-show",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "reschedule",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/reschedule",
+      "endpoint": "/api/staff/appointments/:id/reschedule",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "cancel",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/cancel",
+      "endpoint": "/api/staff/appointments/:id/cancel",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "staffApi",
+      "fn": "updateInternalNotes",
+      "method": "PATCH",
+      "shape": "/api/staff/appointments/\u0001/notes",
+      "endpoint": "/api/staff/appointments/:id/notes",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": false
+    },
+    {
+      "obj": "staffApi",
+      "fn": "listNotes",
+      "method": "GET",
+      "shape": "/api/staff/appointments/\u0001/notes",
+      "endpoint": "/api/staff/appointments/:id/notes",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "addNote",
+      "method": "POST",
+      "shape": "/api/staff/appointments/\u0001/notes",
+      "endpoint": "/api/staff/appointments/:id/notes",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "listDoctors",
+      "method": "GET",
+      "shape": "/api/staff/doctors\u0001",
+      "endpoint": "/api/staff/doctors",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "getSlots",
+      "method": "GET",
+      "shape": "/api/staff/availability/slots\u0001",
+      "endpoint": "/api/staff/availability/slots",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "listFollowUps",
+      "method": "GET",
+      "shape": "/api/staff/follow-ups\u0001",
+      "endpoint": "/api/staff/follow-ups",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    },
+    {
+      "obj": "staffApi",
+      "fn": "bookFollowUpProposal",
+      "method": "POST",
+      "shape": "/api/staff/appointment-proposals/\u0001/book",
+      "endpoint": "/api/staff/appointment-proposals/:id/book",
+      "source": "staff.ts",
+      "standalone": false,
+      "called": true
+    }
+  ],
+  "directCalls": [
+    {
+      "method": "POST",
+      "shape": "/api/auth/login",
+      "endpoint": "/api/auth/login",
+      "source": "src/components/auth/LoginPage.tsx"
+    },
+    {
+      "method": "POST",
+      "shape": "/api/auth/google",
+      "endpoint": "/api/auth/google",
+      "source": "src/components/auth/LoginPage.tsx"
+    },
+    {
+      "method": "POST",
+      "shape": "/api/auth/register",
+      "endpoint": "/api/auth/register",
+      "source": "src/components/auth/SignUpPage.tsx"
+    },
+    {
+      "method": "POST",
+      "shape": "/api/auth/google",
+      "endpoint": "/api/auth/google",
+      "source": "src/components/auth/SignUpPage.tsx"
+    },
+    {
+      "method": "POST",
+      "shape": "/api/auth/verify-email",
+      "endpoint": "/api/auth/verify-email",
+      "source": "src/components/auth/VerifyEmailView.tsx"
+    },
+    {
+      "method": "POST",
+      "shape": "/api/auth/verification/resend",
+      "endpoint": "/api/auth/verification/resend",
+      "source": "src/components/auth/VerifyEmailView.tsx"
+    },
+    {
+      "method": "GET",
+      "shape": "/api/auth/me",
+      "endpoint": "/api/auth/me",
+      "source": "src/lib/auth-context.tsx"
+    },
+    {
+      "method": "POST",
+      "shape": "/api/auth/logout",
+      "endpoint": "/api/auth/logout",
+      "source": "src/lib/auth-context.tsx"
+    }
+  ]
+}
