@@ -343,10 +343,10 @@ export const staffApi = {
       json({ version }),
     ),
 
-  checkIn: (id: string, version?: number) =>
+  checkIn: (id: string, version?: number, room?: string) =>
     request<{ appointment: ApiAppointment }>(
       `/api/staff/appointments/${id}/check-in`,
-      json({ version }),
+      json({ version, room }),
     ),
 
   wait: (id: string, version?: number) =>

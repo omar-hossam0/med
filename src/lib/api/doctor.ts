@@ -35,6 +35,59 @@ export type ApiDoctorIdentity = {
   timezone: string;
 };
 
+export type ApiClinicLocation = {
+  id: string;
+  name: string;
+  city: string;
+  timezone: string;
+};
+
+export type ApiAvailabilityWindow = {
+  id: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  slotMinutes: number;
+  consultationType: "in_person" | "online" | "both";
+  clinicLocationId: string;
+  locationName: string;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  isActive: boolean;
+  createdAt: string | null;
+};
+
+export type ApiTimeOff = {
+  id: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  reason: string | null;
+  createdAt: string | null;
+};
+
+export type ApiAvailability = {
+  availability: ApiAvailabilityWindow[];
+  timeOff: ApiTimeOff[];
+};
+
+export type AvailabilityPayload = {
+  weekday?: number;
+  start_time?: string;
+  end_time?: string;
+  slot_minutes?: number;
+  consultation_type?: "in_person" | "online" | "both";
+  clinic_location_id?: string;
+  effective_from?: string | null;
+  effective_to?: string | null;
+  is_active?: boolean;
+};
+
+export type TimeOffPayload = {
+  starts_at: string;
+  ends_at: string;
+  reason?: string;
+};
+
 export type ApiDashboardCounts = {
   todaysAppointments: number;
   waitingPatients: number;
@@ -444,6 +497,37 @@ export const doctorApi = {
 
   /* own workspace */
   getMe: () => request<{ doctor: Record<string, unknown> }>("/api/doctor/me"),
+
+  /* availability */
+  listLocations: () =>
+    request<{ success: boolean; locations: ApiClinicLocation[] }>("/api/doctor/locations"),
+
+  getAvailability: () =>
+    request<{ success: boolean } & ApiAvailability>("/api/doctor/availability"),
+
+  createAvailability: (body: AvailabilityPayload) =>
+    request<{ success: boolean; id: string; availability: ApiAvailabilityWindow }>(
+      "/api/doctor/availability",
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  updateAvailability: (id: string, body: AvailabilityPayload) =>
+    request<{ success: boolean; id: string; availability: ApiAvailabilityWindow }>(
+      `/api/doctor/availability/${id}`,
+      { method: "PATCH", body: JSON.stringify(body) },
+    ),
+
+  createTimeOff: (body: TimeOffPayload) =>
+    request<{ success: boolean; id: string; timeOff: ApiTimeOff }>("/api/doctor/time-off", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  cancelTimeOff: (id: string) =>
+    request<{ success: boolean; cancelled: boolean; id: string }>(
+      `/api/doctor/time-off/${id}`,
+      { method: "DELETE" },
+    ),
 
   /* appointments */
   listAppointments: (params: { date?: string; status?: string; limit?: number; offset?: number } = {}) =>

@@ -1,44 +1,81 @@
-# Receptionist / staff dashboard — integration gaps and actions
+# Receptionist / staff workspace — integration reference
 
-**Scope:** the only existing page, `src/app/workspace/page.tsx`.
-**Scope boundary:** work is limited to pages that already exist. Controls and navigation items that display "coming soon" are excluded and left unchanged. No new pages or navigation destinations are proposed.
-**Goal:** keep the single existing page correct, honest and connected to the live session.
-**Status:** backend-first. The staff API is complete; no operational frontend pages exist yet.
+**Status:** operational frontend is implemented against the live staff API.
+**Authorization boundary:** the backend. Hiding a control is never access control.
+**Data rule:** no preview or mock records; empty database states render as empty UI.
 
-## In-scope page
+## Routes
 
-| Route | Current source | Live endpoint |
-|---|---|---|
-| `/workspace` | `useAuth` → `GET /api/auth/me` | already connected |
+| Route | Purpose |
+|---|---|
+| `/receptionist/overview` | Front-desk dashboard: counts, today's schedule, activity |
+| `/receptionist/appointments` | List/calendar, filters, booking wizard, detail navigation |
+| `/receptionist/appointments/[id]` | Appointment detail, status actions, notes, timeline |
+| `/receptionist/waiting-queue` | Live queue for checked-in/waiting patients |
+| `/receptionist/patients` | Patient directory and registration |
+| `/receptionist/patients/[id]` | Patient record, appointment history, edit, resend invitation |
+| `/receptionist/profile` | Receptionist profile |
+| `/receptionist/settings` | Account and display settings |
 
-## Current state
+The role home is `/receptionist/overview`; `/workspace` is only a legacy account-status fallback and is not the operational workspace.
 
-- `/workspace` is a guarded account-status card showing name, email, role and status, with sign-out and a link back to the landing page. It states that the staff workspace is not available yet. It does not display a "coming soon" control.
-- `src/lib/role-home.ts` sends `receptionist` to `/workspace` and `doctor` to `/doctor/dashboard`, but the `/workspace` guard currently allows both roles.
-- `src/lib/api/staff.ts` does not exist and no `/api/staff/*` call is made, because there is no existing page that could consume it.
-- The backend exposes 13 staff endpoints (`/me`, `/dashboard`, `/patients/:id`, appointment list/detail, schedule, notes, confirm, check-in, start, complete, no-show, proposal booking), all requiring `appointments.manage`.
+## API client
 
-## What is missing within scope
+`src/lib/api/staff.ts` is the single receptionist API surface. It reuses `request()` from `src/lib/api/admin.ts` for:
 
-| # | Gap | Affected file |
-|---|---|---|
-| 1 | The doctor role still has a valid path to `/workspace`, contradicting the role-home mapping | `src/app/workspace/page.tsx` |
-| 2 | No page-level data integration work exists: the only page already reads the live session | — |
-| 3 | Placeholder copy must remain accurate while no operational staff pages exist | `src/app/workspace/page.tsx` |
+- `credentials: "include"`;
+- automatic `x-csrf-token` on non-GET requests;
+- `ApiError` with `{ message, status, code, errors? }`.
 
-## Required actions
+Do not add a second request wrapper.
 
-1. Restrict the `/workspace` guard to `["receptionist", "staff"]` so a doctor session is redirected to `/doctor/dashboard` by `src/lib/role-home.ts`.
-2. Keep the account-status fields bound to `useAuth` (`/api/auth/me`) and keep the existing sign-out and back-to-home actions; do not introduce fixture data on this page.
-3. Keep the "workspace not available" wording unchanged and do not add links to pages that have not been created.
-4. Verify: receptionist sign-in → `/workspace` shows live name, email, role and status; doctor sign-in → `/doctor/dashboard`.
+## Implemented integrations
 
-## Definition of done
+### Appointments
 
-The one existing page is guarded by the correct role, shows live session data, and contains no links to non-existent pages.
+- List and calendar use `GET /api/staff/appointments`.
+- Calendar requests a visible `from`/`to` range and pages through `limit=200` while `pagination.hasMore`, so historical weeks are real rather than a slice of the latest 200 rows.
+- Booking uses `POST /api/staff/appointments`; `slot_taken` is handled by the wizard.
+- Status actions: confirm, check-in (with optional `room`), wait, start, complete, no-show, reschedule, cancel.
+- Cancellation uses `POST /api/staff/appointments/:id/cancel` with the five approved reasons and the current `version`. It is available only from `requested`, `pending_confirmation` and `confirmed`; no-show remains a separate operation.
+- Check-in sends an optional room (maximum 40 characters); omitting it preserves an existing value.
+- Every versioned mutation that returns `409 version_conflict` reloads the appointment before showing the conflict message. The next action uses the refreshed version.
 
-## Excluded from this plan
+### Patients
 
-Creating a front-desk overview, appointment queue, appointment detail, patient lookup, proposal-booking screen, staff API client, shared providers or notification UI all require new pages or new navigation destinations. They are out of scope under the current instruction. Existing "coming soon" controls, if any, remain unchanged.
+- Directory uses `GET /api/staff/patients` with `q`, `gender`, `status`, `category`, `limit`, `offset`.
+- Patient record uses `GET /api/staff/patients/:id` and appointment history.
+- Registration uses `POST /api/staff/patients`.
+- Editing uses `PATCH /api/staff/patients/:id`.
+- Pending-activation records expose **Resend Invitation** via `POST /api/staff/patients/:id/invitations`.
+  - `invitation.sent === true` is reported as delivered.
+  - `mail_not_configured` and `delivery_failed` are reported truthfully; HTTP 201 alone is never treated as delivery.
+  - The response never exposes tokens, hashes or preview URLs.
 
-**Reference:** `Backend/routes/staffRoutes.js` (endpoint and permission list), `docs/FRONTEND_API_HANDOFF.md` (client conventions).
+### Notifications
+
+- `notificationApi` from `src/lib/api/patient.ts` is reused; `/api/notifications` is session-authenticated and usable by receptionists.
+- The bell shows the real unread count, renders unread items with relative time, marks an item read on click, and navigates appointment notifications to `/receptionist/appointments/:id`.
+- Counts refresh on mount, on window focus, every 30 seconds, and after `medora:appointments-changed` events emitted by appointment mutations.
+- No WebSocket or new notification backend was added.
+
+### Topbar search
+
+- Debounced 300 ms via `useDebouncedValue`; queries shorter than two characters issue no request.
+- Runs three existing endpoints in parallel:
+  - patients: `GET /api/staff/patients?q=...&limit=5`
+  - doctors: `GET /api/staff/doctors?search=...`
+  - appointments: `GET /api/staff/appointments?patient=...&limit=5`
+- Results are grouped; patients and appointments open their detail routes, doctors open `/receptionist/appointments?doctor=<id>`.
+- Appointment search matches patient name only. Appointment-reference search is not implemented and is not advertised.
+
+## Backend routes used
+
+All `/api/staff/*` routes require an authenticated receptionist/staff session and the relevant permission; mutations also require CSRF. See `Backend/routes/staffRoutes.js` and Appendix A of `HANDOFF_FOR_OMAR.md`.
+
+## Verification
+
+- `npx tsc --noEmit`
+- `npx next lint`
+- `npx next build`
+- `grep -rn "preview-data\|lib/mock" src/` returns no runtime mock imports.

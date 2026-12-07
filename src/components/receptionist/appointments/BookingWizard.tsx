@@ -209,6 +209,7 @@ export function BookingWizard({
         reason: draft.reason.trim() || undefined,
       });
       setResult({ id: appointment.id });
+      window.dispatchEvent(new Event("medora:appointments-changed"));
     } catch (err) {
       if (err instanceof ApiError && err.code === "slot_taken") {
         // The slot was taken between generation and submission. Keep every

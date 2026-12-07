@@ -3,6 +3,7 @@
 import { CalendarDays, ClipboardList, FileText, FlaskConical, Loader2, Pill, Sparkles } from "lucide-react";
 import { formatDocDate } from "@/lib/medical-ai/format";
 import type { MedicalAIPatient, PatientSummaryResponse, SummaryLanguage, SummarySectionKey } from "@/lib/medical-ai/types";
+import { SelectField } from "@/components/ui/SelectField";
 
 const SECTION_ICON: Record<SummarySectionKey, typeof Pill> = {
   medications: Pill,
@@ -49,16 +50,22 @@ export function PatientSummaryView({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <label className="sr-only" htmlFor="summary-language">Summary language</label>
-            <select
-              id="summary-language"
-              value={language}
-              onChange={(event) => onLanguage(event.target.value as SummaryLanguage)}
-              className="h-9 rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12px] font-medium text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
-            >
-              <option value="en">English</option>
-              <option value="ar">العربية</option>
-            </select>
+            <div className="w-[120px]">
+              <SelectField
+                id="summary-language"
+                label="Summary language"
+                placeholder="Language"
+                value={language}
+                onChange={(value) => onLanguage(value as SummaryLanguage)}
+                height={36}
+                radiusClassName="rounded-lg"
+                triggerClassName="text-[12px] font-medium"
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "ar", label: "العربية" },
+                ]}
+              />
+            </div>
             <button
               type="button"
               onClick={onGenerate}

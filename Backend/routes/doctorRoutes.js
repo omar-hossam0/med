@@ -27,6 +27,7 @@ const medicalAi = [medicalRagLimiter, verifyCsrf];
 router.get("/dashboard", doctorController.getDashboard);
 router.get("/me", doctorController.getMe);
 router.patch("/me", mutate, doctorController.updateMe);
+router.get("/locations", doctorController.getLocations);
 router.get("/availability", doctorController.getAvailability);
 router.post("/availability", mutate, doctorController.createAvailability);
 router.patch("/availability/:id", mutate, doctorController.updateAvailability);

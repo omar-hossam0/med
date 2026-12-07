@@ -171,6 +171,7 @@ export function toPatient(row: ApiPatient): ReceptionistPatient {
     dateOfBirth: row.dateOfBirth ?? "",
     gender: GENDER_LABEL[row.gender ?? ""] ?? "",
     status: PATIENT_STATUS_LABEL[row.accountStatus] ?? "Inactive",
+    accountStatus: row.accountStatus,
     address: row.address || undefined,
     registeredAt: row.registeredAt ? row.registeredAt.slice(0, 10) : "",
     avatarTone: avatarToneFor(row.id),

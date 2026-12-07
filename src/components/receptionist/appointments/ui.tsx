@@ -151,13 +151,14 @@ export function PrimaryBtn({ children, onClick, disabled, type = "button" }: { c
   );
 }
 
-export function GhostBtn({ children, onClick, tone = "neutral" }: { children: ReactNode; onClick?: () => void; tone?: "neutral" | "danger" }) {
+export function GhostBtn({ children, onClick, tone = "neutral", disabled }: { children: ReactNode; onClick?: () => void; tone?: "neutral" | "danger"; disabled?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-[12px] font-medium transition",
+        "inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-[12px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60",
         tone === "danger"
           ? "border-[#F3C6CB] text-[#C0353B] hover:bg-[#FDECEF] dark:border-[#E5484D]/40 dark:text-[#FFC9D1] dark:hover:bg-[#E5484D]/15"
           : "border-[#DDE9E6] text-[#0F2D4A] hover:bg-surface-hover dark:border-border dark:text-foreground",

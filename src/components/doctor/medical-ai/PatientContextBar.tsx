@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { Avatar } from "@/components/patient/ui";
 import type { MedicalAIPatient } from "@/lib/medical-ai/types";
+import { SelectField } from "@/components/ui/SelectField";
 
 export function PatientContextBar({
   patient,
@@ -40,47 +41,49 @@ export function PatientContextBar({
       </div>
 
       <div className="flex flex-wrap items-end gap-2.5">
-        <label className="block">
+        <div className="block">
           <span className="block text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted">
             Department
           </span>
-          <span className="relative mt-0.5 block">
-            <select
+          <div className="mt-0.5 w-[180px]">
+            <SelectField
+              id="medical-ai-department"
+              label="Department"
+              placeholder="All Departments"
               value={department}
-              onChange={(event) => onDepartment(event.target.value)}
-              className="h-8 min-w-[145px] appearance-none rounded-lg border border-[#E1EBEA] bg-white pl-3 pr-8 text-[12.5px] font-medium text-[#0F2D4A] outline-none transition focus:border-[#087F78] focus:ring-2 focus:ring-[#0A9189]/15 dark:border-border dark:bg-input-background dark:text-foreground"
-            >
-              <option value="all">All Departments</option>
-              {departments.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5B6B7C] dark:text-foreground-muted" aria-hidden />
-          </span>
-        </label>
+              onChange={onDepartment}
+              height={32}
+              radiusClassName="rounded-lg"
+              triggerClassName="text-[12.5px] font-medium"
+              options={[
+                { value: "all", label: "All Departments" },
+                ...departments.map((item) => ({ value: item, label: item })),
+              ]}
+            />
+          </div>
+        </div>
 
-        <label className="block">
+        <div className="block">
           <span className="block text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted">
             Condition
           </span>
-          <span className="relative mt-0.5 block">
-            <select
+          <div className="mt-0.5 w-[180px]">
+            <SelectField
+              id="medical-ai-condition"
+              label="Condition"
+              placeholder="All Conditions"
               value={condition}
-              onChange={(event) => onCondition(event.target.value)}
-              className="h-8 min-w-[145px] appearance-none rounded-lg border border-[#E1EBEA] bg-white pl-3 pr-8 text-[12.5px] font-medium text-[#0F2D4A] outline-none transition focus:border-[#087F78] focus:ring-2 focus:ring-[#0A9189]/15 dark:border-border dark:bg-input-background dark:text-foreground"
-            >
-              <option value="all">All Conditions</option>
-              {conditions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5B6B7C] dark:text-foreground-muted" aria-hidden />
-          </span>
-        </label>
+              onChange={onCondition}
+              height={32}
+              radiusClassName="rounded-lg"
+              triggerClassName="text-[12.5px] font-medium"
+              options={[
+                { value: "all", label: "All Conditions" },
+                ...conditions.map((item) => ({ value: item, label: item })),
+              ]}
+            />
+          </div>
+        </div>
 
         <button
           type="button"

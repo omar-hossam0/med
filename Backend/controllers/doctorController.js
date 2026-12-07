@@ -16,6 +16,7 @@ module.exports = {
 
   getMe: handler(doctorService.getMe),
   updateMe: handler(doctorService.updateMe),
+  getLocations: handler(doctorService.getLocations),
   getAvailability: handler(doctorService.getAvailability),
   createAvailability: handler(doctorService.createAvailability, 201),
   updateAvailability: handler(doctorService.updateAvailability),

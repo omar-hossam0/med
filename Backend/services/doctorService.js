@@ -98,6 +98,24 @@ async function updateMe(ctx) {
   });
 }
 
+async function getLocations() {
+  const { rows } = await pool.query(
+    `SELECT id, name, city, timezone
+       FROM clinic_locations
+      WHERE is_active
+      ORDER BY name, city`
+  );
+
+  return {
+    locations: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      city: row.city,
+      timezone: row.timezone,
+    })),
+  };
+}
+
 async function getAvailability({ actorId }) {
   const [windows, timeOff] = await Promise.all([
     pool.query(
@@ -329,6 +347,7 @@ async function cancelTimeOff(ctx) {
 module.exports = {
   getMe,
   updateMe,
+  getLocations,
   getAvailability,
   createAvailability,
   updateAvailability,

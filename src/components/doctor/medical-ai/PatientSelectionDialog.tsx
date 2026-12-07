@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Loader2, RefreshCw, Search, UserRound, X } from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
+import { SelectField } from "@/components/ui/SelectField";
 import { Avatar } from "@/components/patient/ui";
 import type { MedicalAIPatient } from "@/lib/medical-ai/types";
 
@@ -80,32 +81,44 @@ export function PatientSelectionDialog({
         </label>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block">
+          <div className="block">
             <span className="block text-[11px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">Department</span>
-            <select
-              value={department}
-              onChange={(event) => setDepartment(event.target.value)}
-              className="mt-1 h-9 w-full rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12.5px] text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
-            >
-              <option value="all">All Departments</option>
-              {departments.map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
+            <div className="mt-1">
+              <SelectField
+                id="patient-dialog-department"
+                label="Department"
+                placeholder="All Departments"
+                value={department}
+                onChange={setDepartment}
+                height={36}
+                radiusClassName="rounded-lg"
+                triggerClassName="text-[12.5px]"
+                options={[
+                  { value: "all", label: "All Departments" },
+                  ...departments.map((item) => ({ value: item, label: item })),
+                ]}
+              />
+            </div>
+          </div>
+          <div className="block">
             <span className="block text-[11px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary">Recorded condition</span>
-            <select
-              value={condition}
-              onChange={(event) => setCondition(event.target.value)}
-              className="mt-1 h-9 w-full rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12.5px] text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
-            >
-              <option value="all">All Conditions</option>
-              {conditions.map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-          </label>
+            <div className="mt-1">
+              <SelectField
+                id="patient-dialog-condition"
+                label="Recorded condition"
+                placeholder="All Conditions"
+                value={condition}
+                onChange={setCondition}
+                height={36}
+                radiusClassName="rounded-lg"
+                triggerClassName="text-[12.5px]"
+                options={[
+                  { value: "all", label: "All Conditions" },
+                  ...conditions.map((item) => ({ value: item, label: item })),
+                ]}
+              />
+            </div>
+          </div>
         </div>
 
         {(search || department !== "all" || condition !== "all") && (

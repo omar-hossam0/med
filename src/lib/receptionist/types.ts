@@ -68,6 +68,8 @@ export type ReceptionistPatient = {
   dateOfBirth: string;
   gender: Gender | "";
   status: PatientStatus;
+  /** Raw account status, used for invitation eligibility. */
+  accountStatus: string;
   address?: string;
   /** yyyy-mm-dd */
   registeredAt: string;

@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarDays, Mail, MapPin, Phone, UserRound, Pencil, CalendarPlus } from "lucide-react";
+import { ArrowLeft, CalendarDays, Mail, MailPlus, MapPin, Phone, UserRound, Pencil, CalendarPlus, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { usePatient, usePatientAppointments } from "@/lib/receptionist/hooks";
+import { ApiError, staffApi } from "@/lib/api/staff";
 import {
   calculateAge,
   formatDate,
@@ -31,6 +32,8 @@ export function PatientDetails({
   const [historyTab, setHistoryTab] = useState<"all" | "upcoming" | "completed" | "cancelled">("all");
   const [editOpen, setEditOpen] = useState(false);
   const [localPatient, setLocalPatient] = useState<ReceptionistPatient | null>(null);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendNotice, setResendNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   const patientState = usePatient(id);
   const appointmentsState = usePatientAppointments(id, historyTab);
@@ -79,6 +82,58 @@ export function PatientDetails({
     setLocalPatient(updated);
   };
 
+  const resendInvitation = async () => {
+    if (resendBusy) return;
+    setResendBusy(true);
+    setResendNotice(null);
+    try {
+      const { invitation } = await staffApi.resendInvitation(patient.id);
+      if (invitation.sent) {
+        const expiry = invitation.expiresAt
+          ? new Date(invitation.expiresAt).toLocaleString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : null;
+        setResendNotice({
+          tone: "success",
+          message: expiry
+            ? `Activation email sent. The invitation expires ${expiry}.`
+            : "Activation email sent.",
+        });
+      } else if (invitation.reason === "mail_not_configured") {
+        setResendNotice({
+          tone: "error",
+          message: "No activation email was sent — mail is not configured on this server.",
+        });
+      } else if (invitation.reason === "delivery_failed") {
+        setResendNotice({
+          tone: "error",
+          message: "The activation email could not be delivered. Try again shortly.",
+        });
+      } else {
+        setResendNotice({
+          tone: "error",
+          message: "No activation email was sent. Try again shortly.",
+        });
+      }
+      await patientState.reload();
+    } catch (err) {
+      const message =
+        err instanceof ApiError && err.code === "invitation_not_applicable"
+          ? "This patient account is already activated or no longer requires an invitation."
+          : err instanceof ApiError
+            ? err.message
+            : "The invitation could not be sent.";
+      setResendNotice({ tone: "error", message });
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-[1440px]">
       <button
@@ -108,6 +163,12 @@ export function PatientDetails({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {patient.accountStatus === "pending_activation" ? (
+              <SecondaryBtn onClick={() => void resendInvitation()} disabled={resendBusy}>
+                <MailPlus size={13} aria-hidden />
+                {resendBusy ? "Sending…" : "Resend Invitation"}
+              </SecondaryBtn>
+            ) : null}
             <SecondaryBtn onClick={() => setEditOpen(true)}>
               <Pencil size={13} aria-hidden />
               Edit Information
@@ -121,6 +182,25 @@ export function PatientDetails({
           </div>
         </div>
       </section>
+
+      {resendNotice ? (
+        <div
+          role="status"
+          className={cn(
+            "mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-[11.5px]",
+            resendNotice.tone === "success"
+              ? "border-[#CDE9E2] bg-[#F2FCF9] text-[#0F5B50] dark:border-primary/30 dark:bg-primary/10 dark:text-foreground-secondary"
+              : "border-[#F3C6CB] bg-[#FFF5F6] text-[#A11D27] dark:border-[#7F2A35] dark:bg-[#3A1D22] dark:text-[#FFD5DA]",
+          )}
+        >
+          {resendNotice.tone === "success" ? (
+            <CheckCircle2 size={14} className="mt-[1px] shrink-0" aria-hidden />
+          ) : (
+            <AlertCircle size={14} className="mt-[1px] shrink-0" aria-hidden />
+          )}
+          <span>{resendNotice.message}</span>
+        </div>
+      ) : null}
 
       <div className="mt-3">
         <div className="inline-flex rounded-full border border-[#E3EEEC] bg-[#F4FAF8] p-0.5 dark:border-border dark:bg-surface-muted">

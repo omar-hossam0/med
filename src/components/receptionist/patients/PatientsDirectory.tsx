@@ -41,9 +41,9 @@ const STATUS_TO_API: Record<PatientStatus, string> = {
 
 const PAGE_SIZE = 25;
 
-export function PatientsDirectory({ onRegister }: { onRegister: () => void }) {
+export function PatientsDirectory({ onRegister, initialQuery = "" }: { onRegister: () => void; initialQuery?: string }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<"all" | "active" | "inactive">("all");
   const [gender, setGender] = useState("");
   const [status, setStatus] = useState("");

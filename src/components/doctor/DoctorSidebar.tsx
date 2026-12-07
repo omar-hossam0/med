@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   CalendarDays,
+  Clock,
   Users,
   ListOrdered,
   Stethoscope,
@@ -37,6 +38,7 @@ type NavItem = {
 const PRIMARY_NAV: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard, href: "/doctor/dashboard", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "My Schedule", icon: CalendarDays, href: "/doctor/appointments", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
+  { label: "Availability", icon: Clock, href: "/doctor/availability", iconClass: "text-[#0A9189] dark:text-[#C9E8B8]" },
   { label: "Patients", icon: Users, href: "/doctor/patients", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
   { label: "Waiting Queue", icon: ListOrdered, href: "/doctor/waiting-queue", iconClass: "text-[#D98A0B] dark:text-[#FCD34D]" },
   { label: "Consultation Workspace", icon: Stethoscope, href: "/doctor/consultation", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },

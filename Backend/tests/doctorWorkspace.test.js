@@ -108,6 +108,36 @@ describe("Doctor workspace (DB)", { skip: !DB_ENABLED }, () => {
     await fixtures.cleanup(userIds, sessionHashes);
   });
 
+  it("GET /api/doctor/locations returns only active clinic locations", async () => {
+    const response = await fixtures.api(baseUrl, "/api/doctor/locations", {
+      session: doctorSession,
+    });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.success, true);
+    assert.ok(Array.isArray(response.body.locations));
+
+    for (const location of response.body.locations) {
+      assert.ok(location.id, "location id");
+      assert.ok(location.name, "location name");
+      assert.ok(location.city, "location city");
+      assert.ok(location.timezone, "location timezone");
+    }
+
+    const active = await pool.query(
+      `SELECT id FROM clinic_locations WHERE is_active ORDER BY id`
+    );
+    assert.deepEqual(
+      response.body.locations.map((location) => location.id).sort(),
+      active.rows.map((row) => row.id).sort(),
+      "only active locations are returned"
+    );
+  });
+
+  it("GET /api/doctor/locations rejects unauthenticated requests", async () => {
+    const response = await fixtures.api(baseUrl, "/api/doctor/locations");
+    assert.equal(response.status, 401);
+  });
+
   it("GET /api/doctor/dashboard returns the doctor's own day", async () => {
     const response = await fixtures.api(baseUrl, "/api/doctor/dashboard", {
       session: doctorSession,

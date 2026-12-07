@@ -11,6 +11,7 @@ export default function ReceptionistAppointmentsPage() {
   const search = useSearchParams();
 
   const patient = search.get("patient") ?? undefined;
+  const doctor = search.get("doctor") ?? undefined;
   const rawTab = search.get("tab");
   const tab = TABS.includes(rawTab as TabParam) ? (rawTab as TabParam) : undefined;
 
@@ -18,6 +19,7 @@ export default function ReceptionistAppointmentsPage() {
     <AppointmentsModule
       initialPatientId={patient}
       initialTab={tab}
+      initialDoctorId={doctor}
       onOpen={(id) => router.push(`/receptionist/appointments/${id}`)}
     />
   );

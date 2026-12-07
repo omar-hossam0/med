@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, CalendarDays, Check, ChevronRight, Clock, Mail, Phone, Stethoscope, User } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { ApiError, staffApi, type ApiSlot } from "@/lib/api/staff";
+import { ApiError, CANCELLATION_REASONS, staffApi, type ApiSlot } from "@/lib/api/staff";
 import { useAppointment, usePatient, useSlots } from "@/lib/receptionist/hooks";
 import {
   formatDate,
@@ -12,6 +12,7 @@ import {
   iso,
   type ReceptionistAppointment,
 } from "@/lib/receptionist/types";
+import { SelectField } from "@/components/ui/SelectField";
 import { MiniCalendar } from "./BookingWizard";
 import { CARD, GhostBtn, Initials, Modal, PrimaryBtn, StatusPill, TONE } from "./ui";
 
@@ -20,16 +21,21 @@ const canCheckIn = (a: ReceptionistAppointment) => a.rawStatus === "confirmed";
 const canReschedule = (a: ReceptionistAppointment) =>
   ["requested", "pending_confirmation", "confirmed", "checked_in"].includes(a.rawStatus);
 const canNoShow = (a: ReceptionistAppointment) => ["confirmed", "checked_in", "waiting"].includes(a.rawStatus);
+const canCancel = (a: ReceptionistAppointment) =>
+  ["requested", "pending_confirmation", "confirmed"].includes(a.rawStatus);
 
 export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () => void }) {
   const detail = useAppointment(id);
   const appointment = detail.data?.appointment;
   const patientState = usePatient(appointment?.patientId ?? "");
 
-  const [dialog, setDialog] = useState<null | "confirm" | "checkin" | "reschedule" | "noshow" | "note">(null);
+  const [dialog, setDialog] = useState<null | "confirm" | "checkin" | "reschedule" | "noshow" | "cancel" | "note">(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [room, setRoom] = useState("");
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelNotes, setCancelNotes] = useState("");
 
   const patient = patientState.data;
   const timeline = detail.data?.timeline ?? [];
@@ -49,8 +55,19 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
       await detail.reload();
       setDialog(null);
       showFlash(label);
+      window.dispatchEvent(new Event("medora:appointments-changed"));
     } catch (err) {
-      setFailure(err instanceof ApiError ? err.message : "The change could not be saved.");
+      const conflict = err instanceof ApiError && err.code === "version_conflict";
+      if (conflict) {
+        await detail.reload();
+      }
+      setFailure(
+        conflict
+          ? "This appointment was changed by someone else. Review the latest state and try again."
+          : err instanceof ApiError
+            ? err.message
+            : "The change could not be saved.",
+      );
     } finally {
       setBusy(false);
     }
@@ -103,7 +120,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
             <PrimaryBtn onClick={() => { setFailure(null); setDialog("confirm"); }}>Confirm Appointment</PrimaryBtn>
           )}
           {canCheckIn(appointment) && (
-            <PrimaryBtn onClick={() => { setFailure(null); setDialog("checkin"); }}>Check In</PrimaryBtn>
+            <PrimaryBtn onClick={() => { setFailure(null); setRoom(appointment.room ?? ""); setDialog("checkin"); }}>Check In</PrimaryBtn>
           )}
           {appointment.rawStatus === "checked_in" && (
             <PrimaryBtn onClick={() => void mutate("Patient moved to the waiting area.", () => staffApi.wait(appointment.id, appointment.version))}>
@@ -122,6 +139,19 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
           )}
           {canReschedule(appointment) && (
             <GhostBtn onClick={() => { setFailure(null); setDialog("reschedule"); }}>Reschedule</GhostBtn>
+          )}
+          {canCancel(appointment) && (
+            <GhostBtn
+              tone="danger"
+              onClick={() => {
+                setFailure(null);
+                setCancelReason("");
+                setCancelNotes("");
+                setDialog("cancel");
+              }}
+            >
+              Cancel Appointment
+            </GhostBtn>
           )}
           {canNoShow(appointment) && (
             <GhostBtn tone="danger" onClick={() => { setFailure(null); setDialog("noshow"); }}>Mark as No-show</GhostBtn>
@@ -263,9 +293,24 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
         onClose={() => setDialog(null)}
         title="Confirm Patient Arrival"
         width={460}
-        footer={<><GhostBtn onClick={() => setDialog(null)}>Cancel</GhostBtn><PrimaryBtn disabled={busy} onClick={() => void mutate("Patient checked in.", () => staffApi.checkIn(appointment.id, appointment.version))}>{busy ? "Saving…" : "Confirm Check In"}</PrimaryBtn></>}
+        footer={<><GhostBtn onClick={() => setDialog(null)}>Cancel</GhostBtn><PrimaryBtn disabled={busy} onClick={() => void mutate("Patient checked in.", () => staffApi.checkIn(appointment.id, appointment.version, room.trim() || undefined))}>{busy ? "Saving…" : "Confirm Check In"}</PrimaryBtn></>}
       >
         <Summary appointment={appointment} patientName={appointment.patientName} />
+        <label className="mt-3 block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted" htmlFor="checkin-room">
+          Room <span className="font-normal normal-case tracking-normal text-[#8A99A8]">(optional)</span>
+        </label>
+        <input
+          id="checkin-room"
+          type="text"
+          maxLength={40}
+          value={room}
+          onChange={(event) => setRoom(event.target.value)}
+          placeholder="e.g. Room 2"
+          className="mt-1 h-10 w-full rounded-xl border border-[#DCEBE6] bg-white px-3 text-[12px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/20 dark:border-input-border dark:bg-input-background dark:text-foreground"
+        />
+        <p className="mt-1 text-[10px] text-[#8A99A8] dark:text-foreground-muted">
+          Leave blank to keep the existing room unchanged. Maximum 40 characters.
+        </p>
         <p className="mt-2 text-[10.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
           The patient is added to today&rsquo;s live queue and can then be moved to the waiting area.
         </p>
@@ -300,6 +345,72 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
           {appointment.patientName} will be recorded as not attending the {formatTime(appointment.start)} appointment.
           This is an operational record, not a clinical note.
         </p>
+      </Modal>
+
+      <Modal
+        open={dialog === "cancel"}
+        onClose={() => setDialog(null)}
+        title="Cancel Appointment"
+        width={480}
+        footer={
+          <>
+            <GhostBtn onClick={() => setDialog(null)}>Keep Appointment</GhostBtn>
+            <GhostBtn
+              tone="danger"
+              disabled={busy || !cancelReason}
+              onClick={() =>
+                void mutate("Appointment cancelled.", () =>
+                  staffApi.cancel(appointment.id, {
+                    version: appointment.version,
+                    cancellation_reason: cancelReason,
+                    notes: cancelNotes.trim() || undefined,
+                  }),
+                )
+              }
+            >
+              {busy ? "Cancelling…" : "Cancel Appointment"}
+            </GhostBtn>
+          </>
+        }
+      >
+        <Summary appointment={appointment} patientName={appointment.patientName} />
+        <label className="mt-3 block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted" htmlFor="cancel-reason">
+          Cancellation reason
+        </label>
+        <div className="mt-1">
+          <SelectField
+            id="cancel-reason"
+            label="Cancellation reason"
+            placeholder="Select a reason"
+            value={cancelReason}
+            onChange={setCancelReason}
+            height={40}
+            radiusClassName="rounded-xl"
+            triggerClassName="text-[12px]"
+            options={CANCELLATION_REASONS.map((reason) => ({ value: reason, label: reason }))}
+          />
+        </div>
+        <label className="mt-3 block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted" htmlFor="cancel-notes">
+          Notes <span className="font-normal normal-case tracking-normal text-[#8A99A8]">(optional)</span>
+        </label>
+        <textarea
+          id="cancel-notes"
+          value={cancelNotes}
+          onChange={(event) => setCancelNotes(event.target.value.slice(0, 500))}
+          maxLength={500}
+          rows={3}
+          placeholder="Anything the front desk should know."
+          className="mt-1 w-full rounded-xl border border-[#DCEBE6] bg-white px-3 py-2 text-[12px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-2 focus:ring-[#0A9189]/20 dark:border-input-border dark:bg-input-background dark:text-foreground"
+        />
+        <div className="mt-1 flex items-center justify-between text-[10px] text-[#8A99A8] dark:text-foreground-muted">
+          <span>Cancelling is different from marking a no-show.</span>
+          <span>{cancelNotes.length}/500</span>
+        </div>
+        {failure ? (
+          <p role="alert" className="mt-2 rounded-xl border border-[#F3C6CB] bg-[#FFF5F6] px-3 py-2 text-[11px] text-[#A11D27] dark:border-[#7F2A35] dark:bg-[#3A1D22] dark:text-[#FFD5DA]">
+            {failure}
+          </p>
+        ) : null}
       </Modal>
 
       <AddNoteDialog

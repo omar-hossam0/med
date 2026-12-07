@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Eye, Plus, Search } from "lucide-react";
 import { SelectField } from "@/components/ui/SelectField";
 import { cn } from "@/lib/cn";
-import { ApiError, staffApi } from "@/lib/api/staff";
+import { ApiError, staffApi, type ApiAppointment } from "@/lib/api/staff";
+import { toAppointments } from "@/lib/receptionist/adapters";
 import {
   useAppointments,
   useDebouncedValue,
@@ -64,15 +65,17 @@ export function AppointmentsModule({
   onOpen,
   initialPatientId,
   initialTab,
+  initialDoctorId,
 }: {
   onOpen: (id: string) => void;
   initialPatientId?: string;
   initialTab?: Tab;
+  initialDoctorId?: string;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab ?? "all");
   const [view, setView] = useState<View>("list");
   const [query, setQuery] = useState("");
-  const [doctor, setDoctor] = useState("");
+  const [doctor, setDoctor] = useState(initialDoctorId ?? "");
   const [status, setStatus] = useState("");
   const [visitType, setVisitType] = useState("");
   const [offset, setOffset] = useState(0);
@@ -414,13 +417,89 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
   const [range, setRange] = useState<Range>("week");
   const [anchor, setAnchor] = useState(new Date());
   const [doctor, setDoctor] = useState("");
-
-  // The calendar reads a wider, unfiltered slice so navigating to another week
-  // shows real data rather than an empty grid. Limit is SQL-enforced at 200.
-  const all = useAppointments({ limit: 200 });
-  const source = all.data?.appointments ?? [];
-  const list = doctor ? source.filter((item) => item.doctorId === doctor) : source;
+  const [rows, setRows] = useState<ReceptionistAppointment[]>([]);
+  const [viewTimezone, setViewTimezone] = useState<string | undefined>(timezone);
+  const [today, setToday] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [truncated, setTruncated] = useState(false);
+  const generation = useRef(0);
   const doctorsState = useDoctors();
+
+  const visible = useMemo(() => {
+    if (range === "day") {
+      return { start: new Date(anchor), end: new Date(anchor) };
+    }
+    if (range === "week") {
+      const start = new Date(anchor);
+      start.setDate(anchor.getDate() - anchor.getDay());
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      return { start, end };
+    }
+    const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+    const start = new Date(first);
+    start.setDate(1 - first.getDay());
+    const end = new Date(start);
+    end.setDate(start.getDate() + 41);
+    return { start, end };
+  }, [anchor, range]);
+
+  const from = iso(visible.start);
+  const to = iso(visible.end);
+
+  const load = useCallback(async () => {
+    const requestGeneration = ++generation.current;
+    setLoading(true);
+    setError(null);
+    setTruncated(false);
+
+    try {
+      let offset = 0;
+      let hasMore = true;
+      let collected: ApiAppointment[] = [];
+      let resolvedTimezone: string | undefined;
+      let resolvedToday: string | null = null;
+
+      // The API caps limit at 200. Page through the visible range so a busy
+      // week/month is not silently truncated. The hard ceiling prevents a
+      // pathological loop; if it is hit, the UI says so.
+      while (hasMore && collected.length < 4000) {
+        const response = await staffApi.listAppointments({
+          from,
+          to,
+          limit: 200,
+          offset,
+        });
+        collected = collected.concat(response.appointments);
+        resolvedTimezone = response.timezone ?? resolvedTimezone;
+        resolvedToday = response.today ?? resolvedToday;
+        hasMore = response.pagination.hasMore;
+        const returned = response.pagination.returned;
+        if (!returned) break;
+        offset += returned;
+      }
+
+      if (requestGeneration !== generation.current) return;
+      setRows(toAppointments(collected, resolvedTimezone));
+      setViewTimezone(resolvedTimezone ?? timezone);
+      setToday(resolvedToday);
+      setTruncated(hasMore);
+    } catch (err) {
+      if (requestGeneration !== generation.current) return;
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "The schedule could not be loaded.",
+      );
+    } finally {
+      if (requestGeneration === generation.current) setLoading(false);
+    }
+  }, [from, to, timezone]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const startOfWeek = new Date(anchor);
   startOfWeek.setDate(anchor.getDate() - anchor.getDay());
@@ -438,6 +517,8 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
     setAnchor(day);
   };
 
+  const list = doctor ? rows.filter((item) => item.doctorId === doctor) : rows;
+
   const label =
     range === "day"
       ? anchor.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
@@ -445,13 +526,15 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
         ? `${week[0].toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${week[6].toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
         : anchor.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
+  const todayKey = today ?? iso(new Date());
+
   return (
     <section className={cn(CARD, "overflow-hidden")}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDF3F3] p-3 dark:border-border">
         <div>
           <h2 className="text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">Schedule</h2>
           <p className="text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">
-            {timezone ? `Times shown in ${timezone}.` : "View and manage doctors' schedules."}
+            {viewTimezone ? `Times shown in ${viewTimezone}.` : "View and manage doctors' schedules."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -470,7 +553,14 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
       </header>
 
       <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <p className="text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{label}</p>
+        <div>
+          <p className="text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{label}</p>
+          {truncated ? (
+            <p className="text-[10px] text-[#9B2C3A] dark:text-[#FFC9D1]">
+              Showing the first 4,000 appointments in this range. Narrow the range for a complete view.
+            </p>
+          ) : null}
+        </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => shift(-1)} aria-label="Previous" className="grid h-7 w-7 place-items-center rounded-lg text-[#5B6B7C] hover:bg-surface-hover dark:text-foreground-secondary"><ChevronLeft size={15} /></button>
           <button type="button" onClick={() => setAnchor(new Date())} className="rounded-lg px-2 py-1 text-[11px] font-medium text-[#0A9189] hover:bg-[#F0FBF8] dark:hover:bg-surface-hover dark:text-[#C9E8B8]">Today</button>
@@ -478,10 +568,15 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
         </div>
       </div>
 
-      {all.status === "loading" ? (
+      {loading ? (
         <p className="px-3 py-10 text-center text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">Loading schedule…</p>
+      ) : error ? (
+        <div className="px-3 py-8 text-center">
+          <p role="alert" className="text-[11.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">{error}</p>
+          <button type="button" onClick={() => void load()} className="mt-2 rounded-full border border-border px-3 py-1 text-[11px] font-semibold text-foreground-secondary hover:bg-surface-hover">Retry</button>
+        </div>
       ) : range === "month" ? (
-        <MonthGrid anchor={anchor} list={list} onOpen={onOpen} />
+        <MonthGrid anchor={anchor} list={list} onOpen={onOpen} todayKey={todayKey} />
       ) : range === "week" ? (
         <div className="max-h-[520px] overflow-auto">
           <div className="min-w-[720px]">
@@ -489,7 +584,7 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
               <span />
               {week.map((day) => {
                 const key = iso(day);
-                const isToday = key === iso(new Date());
+                const isToday = key === todayKey;
                 return (
                   <div key={key} className={cn("px-1 py-1.5 text-center text-[10.5px]", isToday ? "text-[#0A9189] dark:text-[#C9E8B8]" : "text-[#5B6B7C] dark:text-foreground-secondary")}>
                     <span className="block font-semibold">{day.toLocaleDateString("en-US", { weekday: "short" })}</span>
@@ -567,7 +662,7 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
   );
 }
 
-function MonthGrid({ anchor, list, onOpen }: { anchor: Date; list: ReceptionistAppointment[]; onOpen: (id: string) => void }) {
+function MonthGrid({ anchor, list, onOpen, todayKey }: { anchor: Date; list: ReceptionistAppointment[]; onOpen: (id: string) => void; todayKey: string }) {
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const start = new Date(first);
   start.setDate(1 - first.getDay());
@@ -588,7 +683,7 @@ function MonthGrid({ anchor, list, onOpen }: { anchor: Date; list: ReceptionistA
         const outside = day.getMonth() !== first.getMonth();
         return (
           <div key={key} className={cn("min-h-[74px] border-b border-r border-[#F4F8F7] p-1 dark:border-border", outside && "bg-[#FBFDFC] dark:bg-surface-subtle/40")}>
-            <span className={cn("text-[10px]", key === iso(new Date()) ? "font-bold text-[#0A9189] dark:text-[#C9E8B8]" : "text-[#8A99A8] dark:text-foreground-muted")}>
+            <span className={cn("text-[10px]", key === todayKey ? "font-bold text-[#0A9189] dark:text-[#C9E8B8]" : "text-[#8A99A8] dark:text-foreground-muted")}>
               {day.getDate()}
             </span>
             <div className="mt-0.5 space-y-0.5">
@@ -633,6 +728,7 @@ function FollowUpsView({ onOpen }: { onOpen: (id: string) => void }) {
     try {
       const { appointment } = await staffApi.bookFollowUpProposal(target.proposal.id);
       setBookedId(appointment.id);
+      window.dispatchEvent(new Event("medora:appointments-changed"));
       await followUpsState.reload();
     } catch (err) {
       setFailure(err instanceof ApiError ? err.message : "The proposal could not be booked.");
