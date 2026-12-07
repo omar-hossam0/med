@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareOS — تجربة خدمة قراءة المستندات الطبية (OCR)</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #f0fdfa;
+      --border: #d1d5db;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --err-bg: #fef2f2;
+      --err-text: #991b1b;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0f766e, #134e4a);
+      color: #fff;
+      padding: 20px 24px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    .health-pill {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.08rem;
+      color: var(--primary);
+      border-bottom: 2px solid var(--primary-soft);
+      padding-bottom: 8px;
+    }
+
+    .dropzone {
+      border: 2px dashed #99f6e4;
+      background: var(--primary-soft);
+      border-radius: 10px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: #ccfbf1;
+    }
+
+    .dropzone input[type="file"] {
+      display: none;
+    }
+
+    .dropzone strong {
+      display: block;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .dropzone small {
+      color: var(--muted);
+    }
+
+    #previewBox {
+      margin-top: 14px;
+      display: none;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      background: #f8fafc;
+      text-align: center;
+    }
+
+    #previewImg {
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 6px;
+      display: none;
+      margin: 0 auto;
+    }
+
+    #fileMeta {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 6px;
+      direction: ltr;
+    }
+
+    .form-row {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 16px;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      transition: background 0.15s;
+    }
+
+    .btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #0f172a;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #1e293b; }
+
+    .btn-sm {
+      width: auto;
+      margin-top: 0;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .status-banner {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    .status-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid #a7f3d0; }
+    .status-err { background: var(--err-bg); color: var(--err-text); border: 1px solid #fecaca; }
+
+    .badges {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .metric {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .metric span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .metric strong {
+      font-size: 0.96rem;
+      color: var(--text);
+      direction: ltr;
+      display: inline-block;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tab-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    pre {
+      margin: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      max-height: 360px;
+      font-size: 0.84rem;
+      direction: ltr;
+      text-align: left;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .lines-list {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px;
+      background: #f8fafc;
+    }
+
+    .line-item {
+      display: flex;
+      gap: 10px;
+      padding: 5px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.88rem;
+    }
+
+    .line-item:last-child { border-bottom: none; }
+
+    .line-num {
+      color: var(--muted);
+      font-family: monospace;
+      min-width: 28px;
+      text-align: left;
+      direction: ltr;
+    }
+
+    .hitl-card {
+      margin-top: 20px;
+    }
+
+    .hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>CareOS — واجهة تجربة خدمة الـ OCR الطبية</h1>
+        <p>رفع صورة أو ملف PDF واستخراج كائن <code>ocr_output</code> مطابق لعقد تكامل CareOS RAG</p>
+      </div>
+      <div class="health-pill" id="healthStatus">جاري فحص الخدمة...</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- العمود الأيمن: الرفع والإعدادات -->
+    <section class="card">
+      <h2>1. رفع المستند الطبي</h2>
+
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept="image/*,.pdf" />
+        <strong>اضغط لاختيار ملف أو اسحبه وأفلته هنا</strong>
+        <small>يدعم الصور (PNG, JPG, WEBP, TIFF) وملفات PDF (الرقمية والممسوحة ضوئياً)</small>
+      </div>
+
+      <div id="previewBox">
+        <img id="previewImg" alt="معاينة المستند" />
+        <div id="fileMeta"></div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="engineSelect">محرك الـ OCR</label>
+          <select id="engineSelect">
+            <option value="auto">تلقائي (Auto)</option>
+            <option value="tesseract">Tesseract (محلي بدون إنترنت)</option>
+            <option value="gemini">Gemini Vision (دقة عالية للعربي وخط اليد)</option>
+          </select>
+        </div>
+        <div>
+          <label for="apiKeyInput">مفتاح الربط (X-API-Key)</label>
+          <input type="text" id="apiKeyInput" value="careos-dev-key" placeholder="مطلوب عند اختبار /rag/ingest" dir="ltr" />
+        </div>
+      </div>
+
+      <button class="btn" id="runBtn" disabled>استخراج البيانات (POST /ocr/extract)</button>
+      <div class="status-banner" id="ocrBanner"></div>
+    </section>
+
+    <!-- العمود الأيسر: النتائج + اختبار عقد RAG -->
+    <div>
+      <section class="card">
+        <h2>2. مخرجات الموديل (<code>ocr_output</code>)</h2>
+
+        <div class="badges">
+          <div class="metric">
+            <span>النوع المُخمَّن (detected_doc_type)</span>
+            <strong id="mType">—</strong>
+          </div>
+          <div class="metric">
+            <span>التاريخ المستخرج (extracted_date)</span>
+            <strong id="mDate">—</strong>
+          </div>
+          <div class="metric">
+            <span>عدد السطور (lines)</span>
+            <strong id="mLines">0</strong>
+          </div>
+          <div class="metric">
+            <span>عدد الأحرف (الحد الأقصى 100,000)</span>
+            <strong id="mChars">0</strong>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab-group">
+            <button class="tab-btn active" data-tab="json">JSON</button>
+            <button class="tab-btn" data-tab="lines">السطور (lines)</button>
+            <button class="tab-btn" data-tab="raw">النص الكامل (raw_text)</button>
+          </div>
+          <button class="btn btn-sm" id="copyBtn" disabled>نسخ JSON</button>
+        </div>
+
+        <div id="tab-json">
+          <pre id="jsonOutput">{
+  "raw_text": "",
+  "lines": [],
+  "detected_doc_type": null,
+  "extracted_date": null
+}</pre>
+        </div>
+        <div id="tab-lines" style="display:none;">
+          <div class="lines-list" id="linesOutput">لا توجد سطور بعد.</div>
+        </div>
+        <div id="tab-raw" style="display:none;">
+          <pre id="rawOutput">لا يوجد نص مستخرج بعد.</pre>
+        </div>
+      </section>
+
+      <section class="card hitl-card">
+        <h2>3. تأكيد المستخدم واختبار عقد <code>POST /rag/ingest</code></h2>
+        <p class="hint">
+          مبدأ Human-in-the-Loop: راجع تخمين الموديل وعدّل النوع أو التاريخ إن لزم الأمر، ثم اختبر إرسال الطلب المغلّف (<code>IngestRequest</code>) للتحقق من شروط القبول والرفض.
+        </p>
+
+        <div class="form-row">
+          <div>
+            <label for="patientId">معرّف المريض (patient_id)</label>
+            <input type="text" id="patientId" value="patient_001" dir="ltr" />
+          </div>
+          <div>
+            <label for="documentId">معرّف المستند (document_id)</label>
+            <input type="text" id="documentId" value="doc_001" dir="ltr" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label for="userType">النوع المؤكد (user_selected_type) *</label>
+            <select id="userType">
+              <option value="lab_result">lab_result (نتيجة تحليل)</option>
+              <option value="prescription">prescription (روشتة)</option>
+              <option value="radiology">radiology (تقرير أشعة)</option>
+              <option value="medical_report">medical_report (تقرير طبي)</option>
+            </select>
+          </div>
+          <div>
+            <label for="userDate">التاريخ المؤكد (YYYY-MM-DD)</label>
+            <input type="date" id="userDate" dir="ltr" />
+          </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <label for="cleanTextEditor">المحتوى الطبي المنظّم المرسل في الطلب (قابل للتعديل — Human-in-the-Loop)</label>
+          <textarea id="cleanTextEditor" placeholder="سيظهر هنا النص الطبي المنظّم الخالي من بيانات العناوين وأرقام الحجز..."></textarea>
+        </div>
+
+        <button class="btn btn-secondary" id="ingestBtn" disabled>
+          اختبار الإرسال إلى POST /rag/ingest
+        </button>
+
+        <div class="status-banner" id="ingestBanner"></div>
+        <pre id="ingestOutput" style="margin-top:12px; display:none;"></pre>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const previewBox = document.getElementById("previewBox");
+    const previewImg = document.getElementById("previewImg");
+    const fileMeta = document.getElementById("fileMeta");
+    const engineSelect = document.getElementById("engineSelect");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const runBtn = document.getElementById("runBtn");
+    const ocrBanner = document.getElementById("ocrBanner");
+    const copyBtn = document.getElementById("copyBtn");
+    const ingestBtn = document.getElementById("ingestBtn");
+    const ingestBanner = document.getElementById("ingestBanner");
+    const ingestOutput = document.getElementById("ingestOutput");
+    const cleanTextEditor = document.getElementById("cleanTextEditor");
+
+    let selectedFile = null;
+    let lastOcrOutput = null;
+
+    async function loadHealth() {
+      const el = document.getElementById("healthStatus");
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        const langs = (data.tesseract_langs || []).join(", ") || "none";
+        el.textContent = `متصل ✓ | المحرك: ${data.default_engine} | Tesseract: ${langs}`;
+      } catch {
+        el.textContent = "تعذر الاتصال بالخادم";
+      }
+    }
+    loadHealth();
+
+    function handleFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      runBtn.disabled = false;
+      previewBox.style.display = "block";
+      const sizeKB = (file.size / 1024).toFixed(1);
+      fileMeta.textContent = `${file.name} (${sizeKB} KB)`;
+
+      if (file.type.startsWith("image/")) {
+        previewImg.src = URL.createObjectURL(file);
+        previewImg.style.display = "block";
+      } else {
+        previewImg.style.display = "none";
+      }
+      document.getElementById("documentId").value = "doc_" + Date.now();
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        ["json", "lines", "raw"].forEach((t) => {
+          document.getElementById("tab-" + t).style.display = t === target ? "block" : "none";
+        });
+      });
+    });
+
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      if (!text) return {};
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { error: `http_${res.status}`, detail: text };
+      }
+    }
+
+    function showBanner(el, ok, msg) {
+      el.className = "status-banner " + (ok ? "status-ok" : "status-err");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    runBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      runBtn.disabled = true;
+      runBtn.textContent = "جاري قراءة المستند...";
+      ocrBanner.style.display = "none";
+
+      try {
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+        formData.append("engine", engineSelect.value);
+
+        const headers = {};
+        if (apiKeyInput.value.trim()) {
+          headers["X-API-Key"] = apiKeyInput.value.trim();
+        }
+
+        const res = await fetch("/ocr/extract", {
+          method: "POST",
+          headers,
+          body: formData,
+        });
+        const data = await parseJsonSafe(res);
+
+        if (!res.ok) {
+          showBanner(ocrBanner, false, `خطأ ${res.status} (${data.error || "error"}): ${data.detail || JSON.stringify(data)}`);
+          return;
+        }
+
+        lastOcrOutput = data;
+        const engineUsed = res.headers.get("X-OCR-Engine") || "unknown";
+        const pages = res.headers.get("X-OCR-Pages") || "1";
+        showBanner(ocrBanner, true, `تم الاستخراج بنجاح ✓ | المحرك المستخدم: ${engineUsed} | عدد الصفحات: ${pages}`);
+
+        document.getElementById("mType").textContent = data.detected_doc_type ?? "null";
+        document.getElementById("mDate").textContent = data.extracted_date ?? "null";
+        document.getElementById("mLines").textContent = (data.lines || []).length;
+        document.getElementById("mChars").textContent = (data.raw_text || "").length.toLocaleString();
+
+        document.getElementById("jsonOutput").textContent = JSON.stringify(data, null, 2);
+        document.getElementById("rawOutput").textContent = data.raw_text || "";
+
+        const linesContainer = document.getElementById("linesOutput");
+        if (data.lines && data.lines.length) {
+          linesContainer.innerHTML = data.lines
+            .map((ln, idx) => `<div class="line-item"><span class="line-num">${idx + 1}.</span><span>${escapeHtml(ln)}</span></div>`)
+            .join("");
+        } else {
+          linesContainer.textContent = "مصفوفة السطور فارغة [].";
+        }
+
+        // Pre-fill Human-in-the-Loop controls
+        cleanTextEditor.value = (data.lines && data.lines.length) ? data.lines.join("\n") : (data.raw_text || "");
+        if (data.detected_doc_type) {
+          const sel = document.getElementById("userType");
+          if ([...sel.options].some((o) => o.value === data.detected_doc_type)) {
+            sel.value = data.detected_doc_type;
+          }
+        }
+        if (data.extracted_date && /^\d{4}-\d{2}-\d{2}$/.test(data.extracted_date)) {
+          document.getElementById("userDate").value = data.extracted_date;
+        }
+
+        copyBtn.disabled = false;
+        ingestBtn.disabled = false;
+        refreshIngestPreview();
+      } catch (err) {
+        showBanner(ocrBanner, false, "فشل الاتصال بالخادم: " + err.message);
+      } finally {
+        runBtn.disabled = false;
+        runBtn.textContent = "استخراج البيانات (POST /ocr/extract)";
+      }
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!lastOcrOutput) return;
+      await navigator.clipboard.writeText(JSON.stringify(lastOcrOutput, null, 2));
+      const old = copyBtn.textContent;
+      copyBtn.textContent = "تم النسخ ✓";
+      setTimeout(() => (copyBtn.textContent = old), 1500);
+    });
+
+    function buildIngestPayload() {
+      if (!lastOcrOutput) return null;
+      const editedLines = cleanTextEditor.value
+        .split(/\r?\n/)
+        .map((ln) => ln.trim())
+        .filter(Boolean);
+      const editedRawText = editedLines.join("\n");
+
+      return {
+        patient_id: document.getElementById("patientId").value.trim(),
+        document_id: document.getElementById("documentId").value.trim(),
+        uploaded_at: new Date().toISOString(),
+        user_selected_type: document.getElementById("userType").value,
+        user_selected_date: document.getElementById("userDate").value || null,
+        ocr_output: {
+          ...lastOcrOutput,
+          raw_text: editedRawText,
+          lines: editedLines,
+        },
+      };
+    }
+
+    function refreshIngestPreview(serverStatus = null, respData = null) {
+      const payload = buildIngestPayload();
+      if (!payload) return;
+      ingestOutput.style.display = "block";
+      let text = "// Request Payload (IngestRequest):\n" + JSON.stringify(payload, null, 2);
+      if (serverStatus !== null && respData !== null) {
+        text += "\n\n// Server Response (" + serverStatus + "):\n" + JSON.stringify(respData, null, 2);
+      }
+      ingestOutput.textContent = text;
+    }
+
+    ["patientId", "documentId", "userType", "userDate", "cleanTextEditor"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => refreshIngestPreview());
+      document.getElementById(id).addEventListener("change", () => refreshIngestPreview());
+    });
+
+    ingestBtn.addEventListener("click", async () => {
+      if (!lastOcrOutput) return;
+      ingestBtn.disabled = true;
+      ingestBanner.style.display = "none";
+
+      const payload = buildIngestPayload();
+
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (apiKeyInput.value.trim()) {
+          headers["X-API-Key"] = apiKeyInput.value.trim();
+        }
+
+        const res = await fetch("/rag/ingest", {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload),
+        });
+        const respData = await parseJsonSafe(res);
+
+        showBanner(
+          ingestBanner,
+          res.status === 202,
+          res.status === 202
+            ? `202 Accepted ✓ — تم قبول الطلب للمعالجة في الخلفية (document_id: ${respData.document_id})`
+            : `مرفوض (${res.status}) — ${respData.error || "error"}: ${respData.detail || ""}`
+        );
+
+        refreshIngestPreview(res.status, respData);
+      } catch (err) {
+        showBanner(ingestBanner, false, "خطأ في الاتصال: " + err.message);
+      } finally {
+        ingestBtn.disabled = false;
+      }
+    });
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>

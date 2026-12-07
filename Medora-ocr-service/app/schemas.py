@@ -1,0 +1,215 @@
+"""Pydantic schemas strictly matching the CareOS OCR <-> RAG integration contract.
+
+Compatible with both Pydantic v2 (recommended) and Pydantic v1.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from typing import Any, Literal, Optional
+
+import pydantic
+from pydantic import BaseModel, Field
+
+PYDANTIC_V2 = int(pydantic.__version__.split(".")[0]) >= 2
+
+AllowedDocType = Literal[
+    "lab_result",
+    "prescription",
+    "radiology",
+    "medical_report",
+]
+
+ALLOWED_DOC_TYPES: tuple[str, ...] = (
+    "lab_result",
+    "prescription",
+    "radiology",
+    "medical_report",
+)
+
+MAX_RAW_TEXT_CHARS = 100_000
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def dump_model(model: BaseModel) -> dict[str, Any]:
+    """Serialize a Pydantic model to a JSON-compatible dict (v1 & v2 safe)."""
+    if PYDANTIC_V2:
+        return model.model_dump(mode="json")
+    import json
+    return json.loads(model.json())
+
+
+if PYDANTIC_V2:
+    from pydantic import ConfigDict, field_validator, model_validator
+
+    class OcrOutput(BaseModel):
+        """Exact OCR output contract required by CareOS Medical RAG (`ocr_output`)."""
+
+        model_config = ConfigDict(extra="ignore")
+
+        raw_text: str = Field(
+            ...,
+            description="Full extracted text (1 to 100,000 chars, not whitespace-only).",
+        )
+        lines: list[str] = Field(
+            default_factory=list,
+            description="Ordered list of document lines preserving table/reading order.",
+        )
+        detected_doc_type: Optional[str] = Field(
+            default=None,
+            description="Model guess: lab_result | prescription | radiology | medical_report | null.",
+        )
+        extracted_date: Optional[str] = Field(
+            default=None,
+            description="Date read from document (ISO YYYY-MM-DD or dd/mm/yyyy or dd-mm-yyyy).",
+        )
+
+        @field_validator("lines", mode="before")
+        @classmethod
+        def _coerce_null_lines(cls, v: Any) -> list[str]:
+            if v is None:
+                return []
+            return v
+
+    class IngestRequest(BaseModel):
+        """Outer envelope sent by the Backend Service to POST /rag/ingest."""
+
+        model_config = ConfigDict(extra="ignore")
+
+        patient_id: str = Field(..., min_length=1, max_length=128)
+        document_id: str = Field(..., min_length=1, max_length=128)
+        uploaded_at: datetime = Field(
+            ...,
+            description="Upload timestamp in ISO-8601 format.",
+        )
+        user_selected_type: AllowedDocType = Field(
+            ...,
+            description="Human-in-the-Loop confirmed document type (one of the 4 allowed types).",
+        )
+        user_selected_date: Optional[str] = Field(
+            default=None,
+            description="Human-in-the-Loop confirmed date in strict YYYY-MM-DD format.",
+        )
+        ocr_output: Optional[OcrOutput] = None
+        session_report_data: Optional[dict[str, Any]] = None
+
+        @field_validator("patient_id", "document_id")
+        @classmethod
+        def _strip_non_empty(cls, v: str) -> str:
+            stripped = v.strip()
+            if not stripped:
+                raise ValueError("must not be empty or whitespace")
+            return stripped
+
+        @field_validator("user_selected_date")
+        @classmethod
+        def _validate_iso_date(cls, v: Optional[str]) -> Optional[str]:
+            if v is None or v == "":
+                return None
+            if not ISO_DATE_RE.match(v):
+                raise ValueError("user_selected_date must be in YYYY-MM-DD format")
+            datetime.strptime(v, "%Y-%m-%d")
+            return v
+
+        @model_validator(mode="after")
+        def _validate_payload_exclusivity(self) -> "IngestRequest":
+            has_ocr = self.ocr_output is not None
+            has_session = self.session_report_data is not None
+            if has_ocr == has_session:
+                raise ValueError(
+                    "Exactly one of 'ocr_output' or 'session_report_data' must be provided."
+                )
+            return self
+else:
+    from pydantic import root_validator, validator
+
+    class OcrOutput(BaseModel):
+        """Exact OCR output contract required by CareOS Medical RAG (`ocr_output`)."""
+
+        class Config:
+            extra = "ignore"
+
+        raw_text: str = Field(
+            ...,
+            description="Full extracted text (1 to 100,000 chars, not whitespace-only).",
+        )
+        lines: list[str] = Field(
+            default_factory=list,
+            description="Ordered list of document lines preserving table/reading order.",
+        )
+        detected_doc_type: Optional[str] = Field(
+            default=None,
+            description="Model guess: lab_result | prescription | radiology | medical_report | null.",
+        )
+        extracted_date: Optional[str] = Field(
+            default=None,
+            description="Date read from document (ISO YYYY-MM-DD or dd/mm/yyyy or dd-mm-yyyy).",
+        )
+
+        @validator("lines", pre=True)
+        def _coerce_null_lines(cls, v: Any) -> list[str]:
+            if v is None:
+                return []
+            return v
+
+    class IngestRequest(BaseModel):
+        """Outer envelope sent by the Backend Service to POST /rag/ingest."""
+
+        class Config:
+            extra = "ignore"
+
+        patient_id: str = Field(..., min_length=1, max_length=128)
+        document_id: str = Field(..., min_length=1, max_length=128)
+        uploaded_at: datetime = Field(
+            ...,
+            description="Upload timestamp in ISO-8601 format.",
+        )
+        user_selected_type: AllowedDocType = Field(
+            ...,
+            description="Human-in-the-Loop confirmed document type (one of the 4 allowed types).",
+        )
+        user_selected_date: Optional[str] = Field(
+            default=None,
+            description="Human-in-the-Loop confirmed date in strict YYYY-MM-DD format.",
+        )
+        ocr_output: Optional[OcrOutput] = None
+        session_report_data: Optional[dict[str, Any]] = None
+
+        @validator("patient_id", "document_id")
+        def _strip_non_empty(cls, v: str) -> str:
+            stripped = v.strip()
+            if not stripped:
+                raise ValueError("must not be empty or whitespace")
+            return stripped
+
+        @validator("user_selected_date")
+        def _validate_iso_date(cls, v: Optional[str]) -> Optional[str]:
+            if v is None or v == "":
+                return None
+            if not ISO_DATE_RE.match(v):
+                raise ValueError("user_selected_date must be in YYYY-MM-DD format")
+            datetime.strptime(v, "%Y-%m-%d")
+            return v
+
+        @root_validator
+        def _validate_payload_exclusivity(cls, values: dict[str, Any]) -> dict[str, Any]:
+            has_ocr = values.get("ocr_output") is not None
+            has_session = values.get("session_report_data") is not None
+            if has_ocr == has_session:
+                raise ValueError(
+                    "Exactly one of 'ocr_output' or 'session_report_data' must be provided."
+                )
+            return values
+
+
+class IngestAcceptedResponse(BaseModel):
+    """Immediate 202 Accepted response from POST /rag/ingest."""
+
+    document_id: str
+    status: Literal["processing"] = "processing"
+
+
+class ErrorResponse(BaseModel):
+    error: str
+    detail: str
