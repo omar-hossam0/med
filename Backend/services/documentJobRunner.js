@@ -1,0 +1,606 @@
+/**
+ * Asynchronous OCR and RAG worker for patient documents.
+ *
+ * Why a worker and not a request handler: a 6-page scanned PDF through Gemini is
+ * roughly 4.5 minutes (45 s per page), and Tesseract on a multi-page scan is
+ * CPU-bound for tens of seconds. No HTTP request can hold that.
+ *
+ * Queue discipline:
+ *  - `SELECT ... FOR UPDATE SKIP LOCKED` claims exactly one row, so two workers
+ *    cannot process the same document and a stuck row never blocks the queue.
+ *  - Attempts are counted on the document (`ocr_attempts` / `rag_attempts`) and
+ *    the claim query enforces a backoff by comparing `updated_at` against
+ *    `attempt * base`. No extra column, no in-memory timer that a restart loses.
+ *  - The stored checksum is re-verified before OCR. If the bytes changed, the
+ *    run is refused rather than producing text that does not belong to the file
+ *    the user uploaded.
+ *
+ * Clinical content never reaches a log line. Only ids, counts and timings.
+ */
+
+const crypto = require("crypto");
+const pool = require("../config/db");
+const { withTransaction, dateOnly } = require("../utils/dbHelpers");
+const storageService = require("./storageService");
+const ocrClient = require("./ocrClient");
+const ragConfig = require("../config/ragConfig");
+const ragClient = require("../integrations/ragClient");
+const { uploadDocumentId } = require("./ragDocumentIdentity");
+const auditService = require("./auditService");
+
+const MAX_OCR_ATTEMPTS = Number(process.env.DOCUMENT_MAX_OCR_ATTEMPTS || 3);
+const MAX_RAG_ATTEMPTS = Number(process.env.DOCUMENT_MAX_RAG_ATTEMPTS || 3);
+const POLL_INTERVAL_MS = Number(process.env.DOCUMENT_JOB_POLL_MS || 5000);
+const RETRY_BASE_SECONDS = Number(process.env.DOCUMENT_RETRY_BASE_SECONDS || 30);
+/** midecalRag exposes no status endpoint, so "still pending" has to time out. */
+const RAG_RECONCILE_SECONDS = Number(process.env.RAG_RECONCILE_TIMEOUT_MS || 600_000) / 1000;
+const JOBS_PER_TICK = 5;
+
+/** Errors worth retrying at the document level. Everything else is terminal. */
+const RETRYABLE_RAG_CODES = new Set([
+  "rag_unavailable",
+  "rag_busy",
+  "rag_timeout",
+  "rag_bad_response",
+]);
+
+let timer = null;
+let ticking = false;
+
+function sha256Buffer(buffer) {
+  return crypto.createHash("sha256").update(buffer).digest("hex");
+}
+
+function requestIdFor(documentId) {
+  // Deterministic per document: the OCR service and the RAG both echo it, so a
+  // single id ties the whole pipeline together.
+  return `doc-${documentId}`;
+}
+
+function log(event, fields = {}) {
+  // Metrics only — never raw_text, lines or bytes.
+  console.log(JSON.stringify({ scope: "documentJobRunner", event, at: new Date().toISOString(), ...fields }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Claim                                                               */
+/* ------------------------------------------------------------------ */
+
+async function claimOcrJob(client) {
+  const { rows } = await client.query(
+    `WITH candidate AS (
+       SELECT id
+         FROM patient_documents
+        WHERE status = 'ocr_pending'
+          AND deleted_at IS NULL
+          AND (ocr_attempts = 0
+               OR updated_at <= now() - make_interval(secs => $1::int * ocr_attempts))
+        ORDER BY created_at ASC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+     )
+     UPDATE patient_documents d
+        SET status = 'ocr_running',
+            ocr_attempts = d.ocr_attempts + 1
+       FROM candidate c
+      WHERE d.id = c.id
+     RETURNING d.*`,
+    [RETRY_BASE_SECONDS]
+  );
+  return rows[0] || null;
+}
+
+async function loadVersion(versionId) {
+  if (!versionId) return null;
+  const { rows } = await pool.query(
+    `SELECT * FROM patient_document_versions WHERE id = $1`,
+    [versionId]
+  );
+  return rows[0] || null;
+}
+
+/* ------------------------------------------------------------------ */
+/* OCR                                                                 */
+/* ------------------------------------------------------------------ */
+
+async function recordOcrExecution(client, { document, version, result, detected, startedAt }) {
+  const idempotencyKey = `patient-document-ocr:${version.id}`;
+  const typeMismatch = Boolean(detected && detected !== document.user_selected_type);
+
+  const inserted = await client.query(
+    `INSERT INTO agent_executions
+       (agent_code, status, patient_user_id, patient_document_version_id,
+        engine, output_character_count, idempotency_key, attempt_number,
+        input_hash, output_hash, started_at, completed_at, metadata)
+     VALUES ('patient_document_ocr', 'succeeded', $1, $2, $3, $4, $5, $6,
+             $7, $8, $9, now(), $10::jsonb)
+     -- The idempotency guarantee is a unique INDEX, not a named constraint, so
+     -- the conflict target must be the column list.
+     ON CONFLICT (agent_code, idempotency_key, attempt_number) DO NOTHING
+     RETURNING id`,
+    [
+      document.patient_user_id,
+      version.id,
+      result.engineUsed,
+      result.output.raw_text.length,
+      idempotencyKey,
+      document.ocr_attempts,
+      version.file_checksum_sha256,
+      crypto.createHash("sha256").update(result.output.raw_text).digest("hex"),
+      startedAt,
+      JSON.stringify({
+        detected_doc_type: detected,
+        user_selected_type: document.user_selected_type,
+        type_mismatch: typeMismatch,
+        pages: result.pages,
+        // No clinical text, no prompt, no document content.
+      }),
+    ]
+  );
+
+  if (inserted.rows[0]) return inserted.rows[0].id;
+
+  // A duplicate attempt is not an error: return the row that already exists.
+  const existing = await client.query(
+    `SELECT id FROM agent_executions
+      WHERE agent_code = 'patient_document_ocr'
+        AND idempotency_key = $1
+        AND attempt_number = $2`,
+    [idempotencyKey, document.ocr_attempts]
+  );
+  return existing.rows[0] ? existing.rows[0].id : null;
+}
+
+async function processClaimed(document) {
+  const version = await loadVersion(document.current_version_id);
+  if (!version) {
+    await failOcr(document, { code: "document_version_missing", retryable: false });
+    return;
+  }
+
+  let bytes;
+  try {
+    bytes = await storageService.get({
+      provider: version.file_storage_provider,
+      key: version.file_key,
+    });
+  } catch (err) {
+    await failOcr(document, {
+      code: err.code === "document_file_not_found" ? "document_file_missing" : "storage_read_failed",
+      retryable: false,
+    });
+    return;
+  }
+
+  if (sha256Buffer(bytes) !== version.file_checksum_sha256) {
+    // The bytes no longer match what was registered. OCR'ing them would attach
+    // text to a file nobody approved.
+    await failOcr(document, { code: "checksum_mismatch", retryable: false });
+    return;
+  }
+
+  const startedAt = new Date();
+  let result;
+  try {
+    result = await ocrClient.extract({
+      fileBytes: bytes,
+      filename: `${version.id}`,
+      mimeType: version.mime_type,
+      requestId: requestIdFor(document.id),
+      documentId: document.id,
+    });
+  } catch (err) {
+    await failOcr(document, {
+      code: err && err.code ? err.code : "ocr_failed",
+      retryable: Boolean(err && err.retryable),
+      message: err && err.message,
+    });
+    return;
+  }
+
+  const detected = result.output.detected_doc_type;
+
+  await withTransaction(async (client) => {
+    const executionId = await recordOcrExecution(client, {
+      document,
+      version,
+      result,
+      detected,
+      startedAt,
+    });
+
+    await client.query(
+      `UPDATE patient_document_versions
+          SET ocr_raw_text = $1,
+              ocr_lines = $2::jsonb,
+              ocr_detected_doc_type = $3,
+              ocr_extracted_date = $4,
+              ocr_engine = $5,
+              ocr_execution_id = $6,
+              ocr_error_code = NULL,
+              ocr_error_message = NULL
+        WHERE id = $7`,
+      [
+        result.output.raw_text,
+        JSON.stringify(result.output.lines),
+        detected,
+        result.output.extracted_date,
+        result.engineUsed,
+        executionId,
+        version.id,
+      ]
+    );
+
+    await client.query(
+      `UPDATE patient_documents
+          SET status = 'ocr_succeeded',
+              rag_error_code = NULL,
+              rag_error_message = NULL
+        WHERE id = $1`,
+      [document.id]
+    );
+
+    await auditService.record(client, {
+      actorUserId: null,
+      actorType: "service",
+      eventType: "document.ocr_completed",
+      eventCategory: "clinical_access",
+      entityType: "patient_document",
+      entityId: document.id,
+      patientUserId: document.patient_user_id,
+      metadata: {
+        engine: result.engineUsed,
+        pages: result.pages,
+        characters: result.output.raw_text.length,
+        attempt: document.ocr_attempts,
+        type_mismatch: Boolean(detected && detected !== document.user_selected_type),
+        // Deliberately no text.
+      },
+    });
+  });
+
+  log("ocr_completed", {
+    documentId: document.id,
+    engine: result.engineUsed,
+    pages: result.pages,
+    characters: result.output.raw_text.length,
+    attempt: document.ocr_attempts,
+  });
+
+  await attemptRag(document.id);
+}
+
+async function failOcr(document, { code, retryable, message = null }) {
+  const willRetry = retryable && document.ocr_attempts < MAX_OCR_ATTEMPTS;
+
+  await withTransaction(async (client) => {
+    if (document.current_version_id) {
+      await client.query(
+        `UPDATE patient_document_versions
+            SET ocr_error_code = $1, ocr_error_message = $2
+          WHERE id = $3`,
+        [code, message ? String(message).slice(0, 500) : null, document.current_version_id]
+      );
+    }
+
+    await client.query(
+      `UPDATE patient_documents SET status = $1 WHERE id = $2`,
+      [willRetry ? "ocr_pending" : "ocr_failed", document.id]
+    );
+
+    await auditService.record(client, {
+      actorUserId: null,
+      actorType: "service",
+      eventType: willRetry ? "document.ocr_retry_scheduled" : "document.ocr_failed",
+      eventCategory: "system",
+      entityType: "patient_document",
+      entityId: document.id,
+      patientUserId: document.patient_user_id,
+      outcome: willRetry ? "success" : "failure",
+      metadata: {
+        error_code: code,
+        retryable: Boolean(retryable),
+        attempt: document.ocr_attempts,
+        will_retry: willRetry,
+      },
+    });
+  });
+
+  log("ocr_failed", {
+    documentId: document.id,
+    code,
+    retryable: Boolean(retryable),
+    attempt: document.ocr_attempts,
+    willRetry,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* RAG handoff                                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Build the ingest envelope. The human's choices always win: the model's
+ * `detected_doc_type` / `extracted_date` are forwarded as evidence, never as the
+ * record.
+ */
+function buildIngestPayload(document, version) {
+  return {
+    patient_id: document.patient_user_id,
+    // Stable per document *version*: re-ingesting the same id replaces the old
+    // vectors instead of leaving an orphan behind.
+    document_id: uploadDocumentId(version.id),
+    uploaded_at: new Date(document.created_at).toISOString(),
+    user_selected_type: document.user_selected_type,
+    user_selected_date: dateOnly(document.user_selected_date),
+    ocr_output: {
+      raw_text: version.ocr_raw_text,
+      lines: Array.isArray(version.ocr_lines) ? version.ocr_lines : [],
+      detected_doc_type: version.ocr_detected_doc_type || null,
+      extracted_date: dateOnly(version.ocr_extracted_date),
+    },
+    session_report_data: null,
+  };
+}
+
+async function attemptRag(documentId) {
+  const { rows } = await pool.query(
+    `SELECT * FROM patient_documents WHERE id = $1 AND deleted_at IS NULL`,
+    [documentId]
+  );
+  const document = rows[0];
+  if (!document) return { status: "missing" };
+
+  if (!ragConfig.isConfigured()) {
+    // Graceful degradation (P6 option A): OCR succeeded and the text is stored;
+    // indexing simply cannot run on this server. The state says so instead of
+    // pretending the document is searchable.
+    await pool.query(
+      `UPDATE patient_documents
+          SET rag_error_code = 'rag_not_configured',
+              rag_error_message = $2
+        WHERE id = $1`,
+      [document.id, "The Medical AI service is not configured, so this document was not indexed."]
+    );
+    log("rag_not_configured", { documentId: document.id });
+    return { status: "not_configured" };
+  }
+
+  const version = await loadVersion(document.current_version_id);
+  if (!version || !version.ocr_raw_text) {
+    await markRagFailed(document, "rag_missing_text", "The document has no OCR text to index.", false);
+    return { status: "failed" };
+  }
+
+  const payload = buildIngestPayload(document, version);
+
+  await pool.query(
+    `UPDATE patient_documents
+        SET status = 'rag_pending',
+            rag_requested_at = now(),
+            rag_attempts = rag_attempts + 1,
+            rag_error_code = NULL,
+            rag_error_message = NULL
+      WHERE id = $1`,
+    [document.id]
+  );
+
+  try {
+    // 202 means ACCEPTED, not indexed. The row stays `rag_pending` until the
+    // reconciliation sweep either confirms nothing (timeout) or a retry fails.
+    const accepted = await ragClient.ingestDocument(payload, {
+      requestId: requestIdFor(document.id),
+    });
+
+    await auditService.record(pool, {
+      actorUserId: null,
+      actorType: "service",
+      eventType: "document.rag_accepted",
+      eventCategory: "system",
+      entityType: "patient_document",
+      entityId: document.id,
+      patientUserId: document.patient_user_id,
+      metadata: {
+        rag_document_id: accepted.documentId,
+        accepted_status: accepted.status,
+        attempt: document.rag_attempts + 1,
+      },
+    });
+
+    log("rag_accepted", { documentId: document.id, attempt: document.rag_attempts + 1 });
+    return { status: "pending" };
+  } catch (err) {
+    const code = err && err.code ? err.code : "rag_failed";
+    const retryable = RETRYABLE_RAG_CODES.has(code);
+    await markRagFailed(document, code, "The document could not be indexed for Medical AI search.", retryable);
+    return { status: "failed" };
+  }
+}
+
+async function markRagFailed(document, code, message, retryable) {
+  const attempts = document.rag_attempts + 1;
+  const willRetry = retryable && attempts < MAX_RAG_ATTEMPTS;
+
+  await withTransaction(async (client) => {
+    await client.query(
+      `UPDATE patient_documents
+          SET status = $1, rag_error_code = $2, rag_error_message = $3
+        WHERE id = $4`,
+      [willRetry ? "ocr_succeeded" : "rag_failed", code, message, document.id]
+    );
+
+    await auditService.record(client, {
+      actorUserId: null,
+      actorType: "service",
+      eventType: willRetry ? "document.rag_retry_scheduled" : "document.rag_failed",
+      eventCategory: "system",
+      entityType: "patient_document",
+      entityId: document.id,
+      patientUserId: document.patient_user_id,
+      outcome: willRetry ? "success" : "failure",
+      metadata: { error_code: code, retryable: Boolean(retryable), attempt: attempts, will_retry: willRetry },
+    });
+  });
+
+  log("rag_failed", { documentId: document.id, code, retryable: Boolean(retryable), willRetry });
+}
+
+/**
+ * Reconciliation, because the RAG service exposes no status endpoint.
+ *
+ * A `rag_pending` row older than the timeout becomes `rag_failed` with
+ * `rag_index_unconfirmed`. That is deliberately pessimistic: an honest "we could
+ * not confirm indexing" is better than a silent "indexed" that nobody verified.
+ */
+async function reconcileRag() {
+  if (!ragConfig.isConfigured()) return { reconciled: 0, retried: 0 };
+
+  const stale = await pool.query(
+    `UPDATE patient_documents
+        SET status = 'rag_failed',
+            rag_error_code = 'rag_index_unconfirmed',
+            rag_error_message = $2
+      WHERE status = 'rag_pending'
+        AND deleted_at IS NULL
+        AND rag_requested_at IS NOT NULL
+        AND rag_requested_at < now() - make_interval(secs => $1::int)
+      RETURNING id, patient_user_id`,
+    [
+      Math.round(RAG_RECONCILE_SECONDS),
+      "The Medical AI service accepted this document but never confirmed that it was indexed.",
+    ]
+  );
+
+  for (const row of stale.rows) {
+    await auditService.record(pool, {
+      actorUserId: null,
+      actorType: "service",
+      eventType: "document.rag_unconfirmed",
+      eventCategory: "system",
+      entityType: "patient_document",
+      entityId: row.id,
+      patientUserId: row.patient_user_id,
+      outcome: "failure",
+      metadata: { error_code: "rag_index_unconfirmed" },
+    });
+  }
+
+  // Retry transient failures, bounded so one broken service cannot spin.
+  const retryable = await pool.query(
+    `SELECT id FROM patient_documents
+      WHERE status = 'ocr_succeeded'
+        AND rag_attempts < $1
+        AND rag_error_code = ANY($2::text[])
+        AND deleted_at IS NULL
+        AND updated_at <= now() - make_interval(secs => $3::int)
+      ORDER BY updated_at ASC
+      LIMIT 3`,
+    [MAX_RAG_ATTEMPTS, [...RETRYABLE_RAG_CODES], RETRY_BASE_SECONDS]
+  );
+
+  for (const row of retryable.rows) {
+    await attemptRag(row.id);
+  }
+
+  if (stale.rowCount > 0 || retryable.rowCount > 0) {
+    log("rag_reconciled", { unconfirmed: stale.rowCount, retried: retryable.rowCount });
+  }
+
+  return { reconciled: stale.rowCount, retried: retryable.rowCount };
+}
+
+/* ------------------------------------------------------------------ */
+/* Scheduler                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Process at most one pending document. Returns the document, or null. */
+async function processOnce() {
+  const client = await pool.connect();
+  let document;
+  try {
+    await client.query("BEGIN");
+    document = await claimOcrJob(client);
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  if (!document) return null;
+  await processClaimed(document);
+  return document;
+}
+
+async function tick() {
+  if (ticking) return;
+  ticking = true;
+  try {
+    for (let processed = 0; processed < JOBS_PER_TICK; processed += 1) {
+      const job = await processOnce();
+      if (!job) break;
+    }
+    await reconcileRag();
+  } catch (err) {
+    // A failed tick must never kill the process or the interval.
+    console.error(`[documentJobRunner] tick failed: ${err.message}`);
+  } finally {
+    ticking = false;
+  }
+}
+
+function runnerDisabled() {
+  return process.env.DISABLE_DOCUMENT_JOB_RUNNER === "1";
+}
+
+function start() {
+  if (runnerDisabled() || timer) return;
+  timer = setInterval(() => {
+    tick().catch(() => {});
+  }, POLL_INTERVAL_MS);
+  // Do not hold the event loop open (tests, graceful shutdown).
+  if (typeof timer.unref === "function") timer.unref();
+  console.log(`[documentJobRunner] started (poll ${POLL_INTERVAL_MS}ms)`);
+}
+
+function stop() {
+  if (!timer) return;
+  clearInterval(timer);
+  timer = null;
+  console.log("[documentJobRunner] stopped");
+}
+
+/** Wake the worker immediately after an upload instead of waiting a full poll. */
+function kick() {
+  // One switch disables the whole runner, so a test can drive `processOnce()`
+  // deterministically without a background tick racing it.
+  if (runnerDisabled()) return;
+  setImmediate(() => {
+    tick().catch(() => {});
+  });
+}
+
+/** Manual retry: reset the counters and re-run the RAG handoff for one document. */
+async function retryRag(documentId) {
+  await pool.query(
+    `UPDATE patient_documents SET rag_attempts = 0, rag_error_code = NULL, rag_error_message = NULL
+      WHERE id = $1`,
+    [documentId]
+  );
+  return attemptRag(documentId);
+}
+
+module.exports = {
+  start,
+  stop,
+  kick,
+  tick,
+  processOnce,
+  reconcileRag,
+  attemptRag,
+  retryRag,
+  buildIngestPayload,
+  MAX_OCR_ATTEMPTS,
+  MAX_RAG_ATTEMPTS,
+};

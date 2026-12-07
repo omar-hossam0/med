@@ -189,6 +189,30 @@ async function cleanup(userIds, sessionHashes) {
   }
 
   const statements = [
+    // Patient documents (migration 022). `patient_document_versions.ocr_execution_id`
+    // and `agent_executions.patient_document_version_id` reference each other with
+    // ON DELETE RESTRICT, so the link must be cleared before either side can go.
+    // Production never hard-deletes either row; this is cleanup-only.
+    `UPDATE patient_document_versions SET ocr_execution_id = NULL
+      WHERE document_id IN (SELECT id FROM patient_documents
+                             WHERE patient_user_id = ANY($1::uuid[])
+                                OR uploaded_by_user_id = ANY($1::uuid[]))`,
+    `DELETE FROM agent_executions
+      WHERE agent_code = 'patient_document_ocr'
+        AND (patient_user_id = ANY($1::uuid[])
+             OR patient_document_version_id IN (
+               SELECT v.id FROM patient_document_versions v
+                 JOIN patient_documents d ON d.id = v.document_id
+                WHERE d.patient_user_id = ANY($1::uuid[])
+                   OR d.uploaded_by_user_id = ANY($1::uuid[])))`,
+    `UPDATE patient_documents SET current_version_id = NULL
+      WHERE patient_user_id = ANY($1::uuid[]) OR uploaded_by_user_id = ANY($1::uuid[])`,
+    `DELETE FROM patient_document_versions
+      WHERE document_id IN (SELECT id FROM patient_documents
+                             WHERE patient_user_id = ANY($1::uuid[])
+                                OR uploaded_by_user_id = ANY($1::uuid[]))`,
+    `DELETE FROM patient_documents
+      WHERE patient_user_id = ANY($1::uuid[]) OR uploaded_by_user_id = ANY($1::uuid[])`,
     `DELETE FROM rag_citations WHERE rag_query_id IN (SELECT id FROM rag_queries WHERE asked_by_user_id = ANY($1::uuid[]))`,
     `DELETE FROM rag_queries WHERE asked_by_user_id = ANY($1::uuid[])`,
     `DELETE FROM record_update_proposals WHERE patient_user_id = ANY($1::uuid[])`,

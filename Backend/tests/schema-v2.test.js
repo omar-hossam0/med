@@ -105,6 +105,8 @@ const EXPECTED_TABLES = [
   "mfa_recovery_codes",
   "notifications",
   "patient_allergies",
+  "patient_document_versions",
+  "patient_documents",
   "patient_emergency_contacts",
   "patient_medications",
   "patient_preferences",
@@ -136,6 +138,7 @@ const EXPECTED_TABLES = [
 const EXPECTED_MIGRATIONS = [
   "001", "002", "003", "004", "005", "006", "007", "008", "009", "010",
   "011", "012", "013", "014", "015", "016", "017", "018", "019", "020",
+  "021", "022",
 ];
 
 const RETIRED_TABLES = [
@@ -161,14 +164,14 @@ async function checkSchema(client) {
   `);
   const tables = tableRows.map((r) => r.table_name);
 
-  expectEqual("physical base table count", tables.length, 51);
+  expectEqual("physical base table count", tables.length, 53);
 
   const missing = EXPECTED_TABLES.filter((t) => !tables.includes(t));
   const extra = tables.filter((t) => !EXPECTED_TABLES.includes(t));
   if (missing.length === 0 && extra.length === 0) {
-    ok("table inventory matches the 51-table target exactly");
+    ok("table inventory matches the 53-table target exactly");
   } else {
-    fail("table inventory matches the 51-table target exactly",
+    fail("table inventory matches the 53-table target exactly",
       `missing: ${missing.join(",") || "none"}; unexpected: ${extra.join(",") || "none"}`);
   }
 
@@ -230,6 +233,9 @@ async function checkSchema(client) {
     // Migration 020 — reception operations.
     ["appointment_notes", "trg_appointment_notes_append_only"],
     ["patient_profiles", "trg_patient_profiles_patient_code_immutable"],
+    // Migration 022 — patient documents and OCR.
+    ["patient_documents", "trg_patient_documents_updated_at"],
+    ["patient_document_versions", "trg_patient_document_versions_file_immutable"],
   ];
 
   for (const [table, trigger] of requiredTriggers) {
@@ -897,6 +903,105 @@ async function checkWorkflows(client) {
     [docVersionId]
   );
   ok("ocr: extraction recorded in the shared execution envelope");
+
+  // -- Patient documents and patient-scoped OCR (migration 022) -------------
+  const { rows: patientDoc } = await client.query(
+    `INSERT INTO patient_documents
+       (patient_user_id, uploaded_by_user_id, user_selected_type, user_selected_date, title)
+     VALUES ($1,$1,'lab_result','2026-10-15','V2 Test Lab Result')
+     RETURNING id`,
+    [patientA]
+  );
+  const patientDocId = patientDoc[0].id;
+
+  await expectFail(client, "documents: a browser cannot select session_report",
+    /patient_documents_user_type_check/,
+    `INSERT INTO patient_documents (patient_user_id, uploaded_by_user_id, user_selected_type)
+     VALUES ($1,$1,'session_report')`,
+    [patientA]);
+
+  await expectFail(client, "documents: status 'deleted' requires deleted_at",
+    /patient_documents_deleted_consistency_check/,
+    `UPDATE patient_documents SET status='deleted' WHERE id=$1`,
+    [patientDocId]);
+
+  const { rows: patientVersion } = await client.query(
+    `INSERT INTO patient_document_versions
+       (document_id, version_number, file_storage_provider, file_key,
+        file_checksum_sha256, mime_type, file_size_bytes)
+     VALUES ($1,1,'local',$2, encode(sha256('lab-bytes'::bytea),'hex'),'application/pdf',2048)
+     RETURNING id`,
+    [patientDocId, `patients/${patientA}/documents/${patientDocId}/v1`]
+  );
+  const patientVersionId = patientVersion[0].id;
+
+  await expectOk(client, "documents: current version linked to its document",
+    `UPDATE patient_documents SET current_version_id=$1 WHERE id=$2`,
+    [patientVersionId, patientDocId]);
+
+  // A second document must not be able to claim the first one's version.
+  // It belongs to patientA on purpose: patientB is deleted further down by the
+  // account-deletion assertion, and a patient with a document is (correctly)
+  // not hard-deletable while patient_documents.patient_user_id is RESTRICT.
+  const { rows: otherDoc } = await client.query(
+    `INSERT INTO patient_documents (patient_user_id, uploaded_by_user_id, user_selected_type)
+     VALUES ($1,$1,'prescription') RETURNING id`,
+    [patientA]
+  );
+  await expectFail(client, "documents: a document cannot adopt another document's version",
+    /patient_documents_current_version_fk/,
+    `UPDATE patient_documents SET current_version_id=$1 WHERE id=$2`,
+    [patientVersionId, otherDoc[0].id]);
+
+  await expectFail(client, "documents: the stored file identity is immutable",
+    /immutable/,
+    `UPDATE patient_document_versions SET file_key='tampered/key' WHERE id=$1`,
+    [patientVersionId]);
+
+  const patientOcr = await client.query(
+    `INSERT INTO agent_executions
+       (agent_code, status, patient_user_id, patient_document_version_id,
+        engine, idempotency_key, output_hash, output_character_count,
+        started_at, completed_at)
+     VALUES ('patient_document_ocr','succeeded',$1,$2::uuid,'tesseract',
+             'patient-document-ocr:'||$2::text||':1',
+             encode(sha256('out'::bytea),'hex'), 812, now(), now())
+     RETURNING id`,
+    [patientA, patientVersionId]
+  );
+  ok("documents: patient-scoped OCR run recorded with no consultation");
+
+  await expectOk(client, "documents: OCR output attached to the version",
+    `UPDATE patient_document_versions
+        SET ocr_raw_text='Hemoglobin 13.8 g/dL',
+            ocr_lines='["Hemoglobin 13.8 g/dL"]'::jsonb,
+            ocr_detected_doc_type='lab_result',
+            ocr_extracted_date='2026-10-15',
+            ocr_engine='pdfplumber_digital',
+            ocr_execution_id=$1
+      WHERE id=$2`,
+    [patientOcr.rows[0].id, patientVersionId]);
+
+  await expectFail(client, "documents: patient_document_ocr requires a document version",
+    /agent_executions_patient_document_source_check/,
+    `INSERT INTO agent_executions (agent_code, status, patient_user_id, engine, idempotency_key)
+     VALUES ('patient_document_ocr','queued',$1,'tesseract','v2-patient-ocr-bad')`,
+    [patientA]);
+
+  await expectFail(client, "documents: another agent code cannot carry a document version",
+    /agent_executions_patient_document_source_check/,
+    `INSERT INTO agent_executions
+       (agent_code, status, patient_user_id, consultation_id,
+        patient_document_version_id, idempotency_key)
+     VALUES ('speech_to_text','queued',$1,$2,$3,'v2-bad-code')`,
+    [patientA, consultationId, patientVersionId]);
+
+  // Regression: widening the code vocabulary must not relax the clinical family.
+  await expectFail(client, "documents: a clinical agent still requires a consultation",
+    /agent_executions_consultation_required_check/,
+    `INSERT INTO agent_executions (agent_code, status, patient_user_id, idempotency_key)
+     VALUES ('agent_3_follow_up_scheduling','queued',$1,'v2-no-consultation')`,
+    [patientA]);
 
   const { rows: chunks } = await client.query(
     `INSERT INTO reference_chunks
