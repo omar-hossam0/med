@@ -1,6 +1,7 @@
 const express = require("express");
 const doctorController = require("../controllers/doctorController");
 const medicalRagController = require("../controllers/medicalRagController");
+const aiSchedulingController = require("../controllers/aiSchedulingController");
 const { requireAuth, requireRole, requirePermission } = require("../middleware/auth");
 const { verifyCsrf } = require("../middleware/csrf");
 const {
@@ -103,6 +104,15 @@ router.post("/patients/:id/rag/ask", ...medicalAi, medicalRagController.ask);
 router.post("/patients/:id/rag/summary", ...medicalAi, medicalRagController.summary);
 router.get("/patients/:id/rag/conversations", readClinical, medicalRagController.listConversations);
 router.get("/rag/conversations/:id", readClinical, medicalRagController.getConversation);
+
+/* ------------------- AI scheduling clinical review ----------------------- */
+
+// Only the doctor who owns the scheduling run may read or decide its reviews,
+// and the detail/decision paths re-check care access. No new permission is
+// introduced: a doctor role plus run ownership is the narrowest correct rule.
+router.get("/ai-scheduling/reviews", readClinical, aiSchedulingController.listReviews);
+router.get("/ai-scheduling/reviews/:id", readClinical, aiSchedulingController.getReview);
+router.post("/ai-scheduling/reviews/:id/decision", mutate, aiSchedulingController.decideReview);
 
 /* ------------------------- follow-ups ----------------------------------- */
 

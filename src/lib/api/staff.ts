@@ -12,6 +12,71 @@ import { ApiError, request } from "./admin";
 
 export { ApiError };
 
+
+/* ---------------------------------------------------- AI scheduling shapes -- */
+
+export type ApiAiSchedulingRunRow = {
+  id: string;
+  appointmentId: string;
+  patientName: string | null;
+  requestedAt: string | null;
+  suggestedAppointmentAt: string | null;
+  suggestedAppointmentEndAt: string | null;
+  schedulingStatus:
+    | "proposed"
+    | "moved_up"
+    | "review_required"
+    | "after_estimated_wait"
+    | "waiting_list"
+    | "emergency_escalation";
+  reviewStatus: "pending" | "approved" | "rejected";
+  proposalStatus: "active" | "expired" | "superseded" | "booked" | "invalidated";
+  needsHumanReview: boolean;
+  canConfirm: boolean;
+};
+
+export type ApiAiSchedulingRunSummary = {
+  id: string;
+  status: "pending" | "completed" | "failed" | "superseded";
+  doctorId?: string;
+  clinicLocationId?: string | null;
+  consultationType?: string;
+  windowFrom?: string;
+  windowTo?: string;
+  eligibleCount: number;
+  slotCount: number;
+  proposalCount?: number;
+  reviewRequiredCount?: number;
+  waitingListCount?: number;
+  escalationCount?: number;
+  invalidatedCount?: number;
+  generatedAt: string | null;
+  expiresAt: string | null;
+  timezone?: string;
+  errorCode?: string | null;
+  model?: string | null;
+};
+
+export type ApiAiSchedulingEligible = {
+  appointmentId: string;
+  patientName: string;
+  requestedAt: string | null;
+  status: string;
+  version: number;
+};
+
+export type ApiAiSchedulingReadiness = {
+  enabled: boolean;
+  configured: boolean;
+  allowRealPatients: boolean;
+  reachable: boolean;
+  status: string | null;
+  model: string | null;
+  providerVerified: boolean;
+  lastProviderSuccessAt: string | null;
+  errorCode?: string;
+};
+
 /* ------------------------------------------------------------------ shapes -- */
 
 export type ApiStaffProfile = {
@@ -425,7 +490,55 @@ export const staffApi = {
       `/api/staff/appointment-proposals/${proposalId}/book`,
       json({ notes }),
     ),
+
+  /* ------------------------------------------------ AI smart scheduling --- */
+  /**
+   * Eligibility preview. Operational metadata only — the backend never returns
+   * case descriptions or AI reasoning to a receptionist.
+   */
+  aiSchedulingEligible: (query: {
+    doctor_id: string;
+    consultation_type: "in_person" | "online";
+    from: string;
+    to: string;
+    clinic_location_id?: string;
+  }) =>
+    request<{
+      eligibleRequests: ApiAiSchedulingEligible[];
+      eligibleCount: number;
+      availableSlotCount: number;
+      scheduler: { enabled: boolean; configured: boolean; allowRealPatients: boolean };
+    }>(`/api/staff/ai-scheduling/eligible-requests${qs(query)}`),
+
+  aiSchedulingReadiness: () => request<ApiAiSchedulingReadiness>("/api/staff/ai-scheduling/health"),
+
+  /** Generate a batch. The backend builds the payload from authorized records. */
+  aiSchedulingCreateRun: (body: {
+    doctor_id: string;
+    consultation_type: "in_person" | "online";
+    from: string;
+    to: string;
+    clinic_location_id?: string;
+  }) =>
+    request<{
+      run: ApiAiSchedulingRunSummary;
+      results: ApiAiSchedulingRunRow[];
+      message?: string;
+    }>("/api/staff/ai-scheduling/runs", json(body)),
+
+  aiSchedulingGetRun: (id: string) =>
+    request<{ run: ApiAiSchedulingRunSummary; results: ApiAiSchedulingRunRow[] }>(
+      `/api/staff/ai-scheduling/runs/${id}`,
+    ),
+
+  /** Confirm one clinically approved proposal through the existing booking path. */
+  aiSchedulingConfirm: (proposalId: string, version: number) =>
+    request<{ appointment: ApiAppointment; proposal: { id: string; proposalStatus: string } }>(
+      `/api/staff/ai-scheduling/proposals/${proposalId}/confirm`,
+      json({ version }),
+    ),
 };
+
 
 /** Cancellation reasons accepted by POST /appointments/:id/cancel. */
 export const CANCELLATION_REASONS = [

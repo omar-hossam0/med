@@ -1,0 +1,25 @@
+# Scheduler Agent — pinned runtime, verified on Python 3.13 (Windows).
+#
+# This is a SEPARATE environment from midecalRag/ and Medora-ocr-service/.
+# Create it once:
+#
+#   python -m venv .venv-scheduler
+#   ./.venv-scheduler/Scripts/python.exe -m pip install -r scheduler_requirements.txt
+#
+# The pins below are the versions that were actually installed and exercised by
+# the verification run (MEDORA_SCHEDULER_INTEGRATION_REPORT.md, section C).
+# They are not guesses: `pip install` was run unpinned first, then frozen.
+
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+
+langchain-core==1.9.2
+langchain-openai==1.8.8
+langgraph==1.2.25
+openai==3.66.0
+
+# Verification only (not imported by the service at runtime).
+pytest==9.2.0
+httpx==0.29.0

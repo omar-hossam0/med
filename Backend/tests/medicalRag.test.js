@@ -443,7 +443,6 @@ describe("Medical RAG routes — authorization", () => {
 
   before(async () => {
     process.env.AGENT_SERVICE_TOKEN = "medical-rag-test-token";
-    delete process.env.RAG_ALLOW_SYNTHETIC_REPORTS;
 
     doctor = mint(DOCTOR_ID, ["doctor"], ["appointments.view_own", "transcripts.approve"]);
     patientUser = mint(PATIENT_USER_ID, ["patient"], ["appointments.create"]);
@@ -489,6 +488,10 @@ describe("Medical RAG routes — authorization", () => {
     };
 
     app = require("../server");
+    // Requiring the app re-runs dotenv, which re-populates this flag from
+    // Backend/.env. Clear it AFTER the require so the "development only"
+    // assertion tests the code path, not the developer's local file.
+    delete process.env.RAG_ALLOW_SYNTHETIC_REPORTS;
 
     await new Promise((resolve) => {
       server = app.listen(0, resolve);

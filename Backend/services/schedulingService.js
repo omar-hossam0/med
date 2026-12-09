@@ -590,14 +590,27 @@ async function createAppointment(ctx) {
   const suppliedSpecialtyId = v.uuid(body.specialty_id, "specialty_id");
   const locationId = v.uuid(body.clinic_location_id, "clinic_location_id");
   const consultationType = v.oneOf(body.consultation_type, "consultation_type", ["in_person", "online"], { label: "Consultation type" });
-  const requestedStart = v.datetime(body.requested_start_at, "requested_start_at", { required: true });
-  const requestedEnd = v.datetime(body.requested_end_at, "requested_end_at", { required: true });
+  // A FLEXIBLE request deliberately carries no chosen time: the patient is
+  // asking to be given a time rather than picking one. It is the only kind of
+  // request the AI scheduler may consider, and it is opt-in — omitting
+  // `flexible` keeps the previous "a slot is required" contract.
+  const flexible = v.boolean(body.flexible ?? false, "flexible");
+  const requestedStart = v.datetime(body.requested_start_at, "requested_start_at", { required: !flexible });
+  const requestedEnd = v.datetime(body.requested_end_at, "requested_end_at", { required: !flexible });
   const reason = v.text(body.reason, "reason", { max: 500, label: "Reason" });
   const patientNotes = v.text(body.patient_notes, "patient_notes", { max: 1000, label: "Notes" });
   v.done();
 
-  if (new Date(requestedEnd) <= new Date(requestedStart)) {
+  if (flexible && (requestedStart || requestedEnd)) {
+    throw httpError(400, "validation_error", "A flexible request must not include a selected time.");
+  }
+  if (!flexible && new Date(requestedEnd) <= new Date(requestedStart)) {
     throw httpError(400, "validation_error", "The end time must be after the start time.");
+  }
+  if (flexible && !reason) {
+    // The scheduler classifies the patient's own description; without one there
+    // is nothing to classify and the request would be silently ineligible.
+    throw httpError(400, "validation_error", "Please describe the reason for the visit so a time can be proposed.");
   }
 
   return withTransaction(async (client) => {
@@ -624,7 +637,9 @@ async function createAppointment(ctx) {
       if (location.rowCount === 0) throw httpError(400, "unknown_location", "The selected clinic location does not exist.");
     }
 
-    await assertSlotFree(client, { doctorId, startAt: requestedStart, endAt: requestedEnd, consultationType });
+    if (!flexible) {
+      await assertSlotFree(client, { doctorId, startAt: requestedStart, endAt: requestedEnd, consultationType });
+    }
 
     const inserted = await client.query(
       `INSERT INTO appointments
@@ -643,7 +658,9 @@ async function createAppointment(ctx) {
     await recordCreation(client, ctx, id, ctx.actorId, "patient");
     await notifyStaff(client, {
       title: "New appointment request",
-      body: "A patient requested an appointment. Review the requested slot and confirm it.",
+      body: flexible
+        ? "A patient asked for a suggested appointment time. Use AI Smart Scheduling or assign a slot manually."
+        : "A patient requested an appointment. Review the requested slot and confirm it.",
       entityId: id,
     });
 

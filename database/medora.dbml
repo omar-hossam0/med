@@ -1119,6 +1119,73 @@ Table rag_citations {
 }
 
 // =============================================================================
+// G2. AI SCHEDULING (migration 022)
+// =============================================================================
+
+Table appointment_scheduling_runs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  doctor_user_id uuid [not null, note: 'A batch never mixes doctors.']
+  clinic_location_id uuid [note: 'NULL when the batch is location-agnostic.']
+  consultation_type varchar(20) [not null, note: 'in_person | online. A batch never mixes incompatible channels.']
+  window_from date [not null, note: 'Clinic-local first calendar date the run targeted.']
+  window_to date [not null]
+  requested_by_user_id uuid [note: 'The receptionist who requested the run.']
+  status varchar(20) [not null, default: `'pending'`, note: 'pending | completed | failed | superseded. Not an appointment status.']
+  engine varchar(60) [not null, default: `'scheduler_agent'`]
+  provider_model varchar(120) [note: 'e.g. openai/gpt-oss-120b. Never a credential.']
+  request_id varchar(128) [note: 'Correlation id echoed by the scheduler.']
+  eligible_count integer [not null, default: `0`]
+  slot_count integer [not null, default: `0`]
+  generated_at timestamptz
+  expires_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  completed_at timestamptz
+  error_code varchar(80)
+
+  indexes {
+    (doctor_user_id, created_at) [name: 'idx_scheduling_runs_doctor_created']
+    (created_at) [name: 'idx_scheduling_runs_pending']
+  }
+
+  Note: "IMPLEMENTED (022). One AI scheduling batch. A recommendation snapshot, never a booking."
+}
+
+Table appointment_scheduling_results {
+  id uuid [pk, default: `gen_random_uuid()`]
+  run_id uuid [not null, note: 'ON DELETE CASCADE: a run owns its results.']
+  appointment_id uuid [not null, note: 'The appointment REQUEST the recommendation is about.']
+  source_appointment_version integer [not null, note: 'Version at batch build time; confirmation compares against it.']
+  urgency_level smallint [not null, note: '1-5 model classification. Decision support only.']
+  reason text [note: 'Model explanation. Clinical field: never exposed to receptionists.']
+  red_flags jsonb [not null, default: `'[]'::jsonb`]
+  score numeric(6,2) [note: 'Diagnostic metadata only; the assignment algorithm does not order by it.']
+  max_safe_wait_hours integer [note: 'Model estimate, clamped to the level bound. NOT a validated clinical protocol.']
+  latest_safe_slot timestamptz
+  needs_human_review boolean [not null, default: `false`]
+  suggested_start_at timestamptz [note: 'NULL for waiting_list and emergency_escalation.']
+  suggested_end_at timestamptz
+  status_code varchar(32) [not null, note: 'proposed | moved_up | review_required | after_estimated_wait | waiting_list | emergency_escalation']
+  review_status varchar(20) [not null, default: `'pending'`, note: 'pending | approved | rejected']
+  reviewed_by_user_id uuid
+  reviewed_at timestamptz
+  review_note text
+  proposal_status varchar(20) [not null, default: `'active'`, note: 'active | expired | superseded | booked | invalidated']
+  booked_appointment_id uuid [unique, note: 'Set only when confirmed through the existing booking transaction.']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (run_id, appointment_id) [unique, name: 'scheduling_results_one_per_run_appointment']
+    (run_id, urgency_level, suggested_start_at) [name: 'idx_scheduling_results_run']
+    (appointment_id, created_at) [name: 'idx_scheduling_results_appointment']
+    (review_status, created_at) [name: 'idx_scheduling_results_pending_review']
+    (proposal_status, suggested_start_at) [name: 'idx_scheduling_results_active']
+  }
+
+  Note: "IMPLEMENTED (022). One AI recommendation per request. CHECK: only a real slot carries times, so waiting_list and emergency_escalation can never acquire an invented appointment time. Review and proposal lifecycle are separate columns."
+}
+
+// =============================================================================
 // H. NOTIFICATIONS, AUDIT AND SECURITY OPERATIONS
 // =============================================================================
 
@@ -1433,6 +1500,8 @@ TableGroup "Scheduling" {
   appointment_notes
   follow_ups
   appointment_proposals
+  appointment_scheduling_runs
+  appointment_scheduling_results
 }
 
 TableGroup "Consultations" {

@@ -151,8 +151,15 @@ export type TimelineEntry = {
 export type CreateAppointmentPayload = {
   doctor_id: string;
   consultation_type: "in_person" | "online";
-  requested_start_at: string;
-  requested_end_at: string;
+  /** Required unless `flexible` is true. */
+  requested_start_at?: string;
+  requested_end_at?: string;
+  /**
+   * Ask for a SUGGESTED time instead of picking one. The appointment is stored
+   * as a request with no slot; a time is proposed by AI Smart Scheduling and
+   * only becomes real after clinical review and staff confirmation.
+   */
+  flexible?: boolean;
   reason?: string;
   patient_notes?: string;
   clinic_location_id?: string;

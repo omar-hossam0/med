@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Eye, Plus, Search } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Eye, Plus, Search, Sparkles } from "lucide-react";
 import { SelectField } from "@/components/ui/SelectField";
 import { cn } from "@/lib/cn";
 import { ApiError, staffApi, type ApiAppointment } from "@/lib/api/staff";
@@ -23,6 +23,7 @@ import {
 } from "@/lib/receptionist/types";
 import { RegisterPatientWizard } from "@/components/receptionist/patients/RegisterPatientWizard";
 import { BookingWizard } from "./BookingWizard";
+import { AiSchedulingPanel } from "./AiSchedulingPanel";
 import { ActionsMenu, CARD, EmptyState, GhostBtn, Initials, Modal, PrimaryBtn, Segmented, StatusPill } from "./ui";
 
 type Tab = "all" | "today" | "upcoming" | "followups" | "pending" | "queue";
@@ -73,6 +74,7 @@ export function AppointmentsModule({
   initialDoctorId?: string;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab ?? "all");
+  const [aiOpen, setAiOpen] = useState(false);
   const [view, setView] = useState<View>("list");
   const [query, setQuery] = useState("");
   const [doctor, setDoctor] = useState(initialDoctorId ?? "");
@@ -204,9 +206,21 @@ export function AppointmentsModule({
           ))}
         </div>
 
-        {tab !== "followups" && (
-          <Segmented value={view} onChange={setView} options={[{ value: "list", label: "List" }, { value: "calendar", label: "Calendar" }]} />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "pending" && (
+            <button
+              type="button"
+              onClick={() => setAiOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#087F78]/30 bg-[#E7FBF8] px-3 text-[11.5px] font-semibold text-[#087F78] transition hover:bg-[#DDF7F2] dark:border-primary/40 dark:bg-primary/15 dark:text-primary-light"
+            >
+              <Sparkles size={13} aria-hidden />
+              AI Smart Scheduling
+            </button>
+          )}
+          {tab !== "followups" && (
+            <Segmented value={view} onChange={setView} options={[{ value: "list", label: "List" }, { value: "calendar", label: "Calendar" }]} />
+          )}
+        </div>
       </div>
 
       {listState.status === "error" && tab !== "followups" ? (
@@ -389,6 +403,12 @@ export function AppointmentsModule({
           setRegisterOpen(false);
           setWizard(true);
         }}
+      />
+
+      <AiSchedulingPanel
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        onBooked={() => void listState.reload()}
       />
     </div>
   );

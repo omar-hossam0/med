@@ -301,6 +301,47 @@ export type MedicalRagFilters = {
   dateFrom?: string;
 };
 
+
+/* ------------------------------------------------------------------ */
+/* AI scheduling review (clinician)                                    */
+/* ------------------------------------------------------------------ */
+
+export type ApiSchedulingReview = {
+  id: string;
+  appointmentId: string;
+  patientName: string | null;
+  requestedAt: string | null;
+  suggestedAppointmentAt: string | null;
+  suggestedAppointmentEndAt: string | null;
+  schedulingStatus:
+    | "proposed"
+    | "moved_up"
+    | "review_required"
+    | "after_estimated_wait"
+    | "waiting_list"
+    | "emergency_escalation";
+  reviewStatus: "pending" | "approved" | "rejected";
+  proposalStatus: "active" | "expired" | "superseded" | "booked" | "invalidated";
+  needsHumanReview: boolean;
+  canConfirm: boolean;
+  urgencyLevel: number;
+  aiReason: string | null;
+  redFlags: string[];
+  score: number | null;
+  maxSafeWaitHours: number | null;
+  latestSafeSlot: string | null;
+  caseDescription: string | null;
+  sourceAppointmentVersion: number;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  bookedAppointmentId: string | null;
+  runId: string;
+  generatedAt: string | null;
+  expiresAt: string | null;
+  model: string | null;
+};
+
+
 /* ------------------------------------------------------------------ */
 /* Consultation workflow                                               */
 /* ------------------------------------------------------------------ */
@@ -734,6 +775,21 @@ export const doctorApi = {
         messages: (ApiRagQuery & { citations: ApiRagCitation[] })[];
       };
     }>(`/api/reference/rag/conversations/${id}`),
+
+  /* AI scheduling review — only runs this doctor owns */
+  listSchedulingReviews: (status: "pending" | "approved" | "rejected" | "all" = "pending") =>
+    request<{ reviews: ApiSchedulingReview[]; count: number }>(
+      `/api/doctor/ai-scheduling/reviews${queryString({ status })}`,
+    ),
+
+  getSchedulingReview: (id: string) =>
+    request<{ review: ApiSchedulingReview }>(`/api/doctor/ai-scheduling/reviews/${id}`),
+
+  decideSchedulingReview: (id: string, body: { decision: "approved" | "rejected"; note?: string }) =>
+    request<{ review: ApiSchedulingReview }>(
+      `/api/doctor/ai-scheduling/reviews/${id}/decision`,
+      { method: "POST", body: JSON.stringify({ decision: body.decision, note: body.note }) },
+    ),
 
   /* medical AI — generated answers from the patient's indexed documents */
   medicalRagAsk: (

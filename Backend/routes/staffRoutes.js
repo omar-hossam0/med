@@ -1,5 +1,6 @@
 const express = require("express");
 const staffController = require("../controllers/staffController");
+const aiSchedulingController = require("../controllers/aiSchedulingController");
 const { requireAuth, requireRole, requirePermission } = require("../middleware/auth");
 const { verifyCsrf } = require("../middleware/csrf");
 const { clinicalMutationLimiter } = require("../middleware/rateLimiter");
@@ -48,6 +49,16 @@ router.post("/appointments/:id/cancel", ...staff, ...mutate, staffController.can
 router.patch("/appointments/:id/notes", ...staff, ...mutate, staffController.updateAppointmentNotes);
 router.get("/appointments/:id/notes", ...staff, staffController.listAppointmentNotes);
 router.post("/appointments/:id/notes", ...staff, ...mutate, staffController.createAppointmentNote);
+
+// -- AI scheduling (Scheduler Agent gateway) ---------------------------------
+// The browser never calls the Python service. These routes build the trusted
+// payload from authorized records and reuse the existing booking transaction.
+// Static paths precede the /:id patterns.
+router.get("/ai-scheduling/health", ...staff, aiSchedulingController.readiness);
+router.get("/ai-scheduling/eligible-requests", ...staff, aiSchedulingController.listEligible);
+router.post("/ai-scheduling/runs", ...staff, ...mutate, aiSchedulingController.createRun);
+router.get("/ai-scheduling/runs/:id", ...staff, aiSchedulingController.getRun);
+router.post("/ai-scheduling/proposals/:id/confirm", ...staff, ...mutate, aiSchedulingController.confirmProposal);
 
 // -- Doctors and availability ------------------------------------------------
 router.get("/doctors", ...staff, staffController.listDoctors);
