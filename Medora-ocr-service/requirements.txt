@@ -1,12 +1,16 @@
-fastapi>=0.111.0
-uvicorn[standard]>=0.30.0
-pydantic>=2.7.0
-python-multipart>=0.0.9
-httpx>=0.27.0
-pillow>=10.3.0
-opencv-python-headless>=4.9.0
-numpy>=1.26.0
-pytesseract>=0.3.10
-pdfplumber>=0.11.0
-pypdfium2>=4.30.0
-pytest>=8.2.0
+# Pinned exactly. `>=` allowed a minor bump to change OCR behaviour between
+# machines with no code change (defect S6). These are the versions the contract
+# suite was last run against; bump deliberately and re-run `pytest`.
+fastapi==0.165.2
+starlette==1.10.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+python-multipart==0.0.34
+httpx==0.29.0
+pillow==13.0.0
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+pytesseract==0.3.13
+pdfplumber==0.11.11
+pypdfium2==5.15.2
+pytest==9.2.0

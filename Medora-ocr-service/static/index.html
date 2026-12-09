@@ -384,7 +384,7 @@
         </div>
         <div>
           <label for="apiKeyInput">مفتاح الربط (X-API-Key)</label>
-          <input type="text" id="apiKeyInput" value="careos-dev-key" placeholder="مطلوب عند اختبار /rag/ingest" dir="ltr" />
+          <input type="text" id="apiKeyInput" value="" placeholder="الصق CAREOS_API_KEY من ملف .env" dir="ltr" autocomplete="off" spellcheck="false" />
         </div>
       </div>
 
@@ -508,6 +508,23 @@
     let selectedFile = null;
     let lastOcrOutput = null;
 
+    // The service requires CAREOS_API_KEY on every /ocr/* and /rag/* request, so
+    // this page must never ship a default: a stale placeholder ("careos-dev-key")
+    // produced a 401 on every click. The real key is not embedded in this HTML
+    // either — it is pasted once and remembered in this browser only.
+    const API_KEY_STORAGE = "medora_ocr_api_key";
+    try {
+      const savedKey = localStorage.getItem(API_KEY_STORAGE);
+      if (savedKey) apiKeyInput.value = savedKey;
+    } catch (_) {
+      // Storage can be unavailable (private mode); the field still works.
+    }
+    apiKeyInput.addEventListener("input", () => {
+      try {
+        localStorage.setItem(API_KEY_STORAGE, apiKeyInput.value.trim());
+      } catch (_) {}
+    });
+
     async function loadHealth() {
       const el = document.getElementById("healthStatus");
       try {
@@ -603,7 +620,10 @@
         const data = await parseJsonSafe(res);
 
         if (!res.ok) {
-          showBanner(ocrBanner, false, `خطأ ${res.status} (${data.error || "error"}): ${data.detail || JSON.stringify(data)}`);
+          const hint = res.status === 401
+            ? " — المفتاح غير مطابق لـ CAREOS_API_KEY في Medora-ocr-service/.env"
+            : "";
+          showBanner(ocrBanner, false, `خطأ ${res.status} (${data.error || "error"}): ${data.detail || JSON.stringify(data)}${hint}`);
           return;
         }
 

@@ -147,6 +147,22 @@ const verificationLimiter = rateLimit({
   },
 });
 
+/**
+ * Document uploads. Each accepted file triggers a CPU-bound OCR run (or a
+ * billable model call), so the ceiling is low. A patient uploading a handful of
+ * lab results in one sitting is well inside it.
+ */
+const documentUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Too Many Requests",
+    message: "Too many document uploads. Please wait before uploading again.",
+  },
+});
+
 module.exports = {
   loginRateLimiter,
   adminActionLimiter,
@@ -158,4 +174,5 @@ module.exports = {
   ragQueryLimiter,
   medicalRagLimiter,
   clinicalMutationLimiter,
+  documentUploadLimiter,
 };

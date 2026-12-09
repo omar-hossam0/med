@@ -1,2 +1,5 @@
 node_modules/
 .env
+
+# Uploaded patient documents (local storage provider). Never commit PHI.
+storage/

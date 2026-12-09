@@ -10,9 +10,12 @@ const staffRoutes = require("./routes/staffRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const referenceRoutes = require("./routes/referenceRoutes");
 const internalAgentRoutes = require("./routes/internalAgentRoutes");
+const patientDocumentsRoutes = require("./routes/patientDocumentsRoutes");
+const doctorDocumentsRoutes = require("./routes/doctorDocumentsRoutes");
 const { requireAuth, requireRole } = require("./middleware/auth");
 const errorHandler = require("./middleware/errorHandler");
 const authService = require("./services/authService");
+const documentJobRunner = require("./services/documentJobRunner");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -80,6 +83,11 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/admin", adminExtensionRoutes);
 
 // Clinical, scheduling and workspace routers. Each applies its own role gate.
+// Document uploads are mounted before the general patient/doctor routers so a
+// future catch-all in either cannot shadow them.
+app.use("/api/patient/documents", patientDocumentsRoutes);
+app.use("/api/doctor", doctorDocumentsRoutes);
+
 app.use("/api/patient", patientRoutes);
 app.use("/api/doctor", doctorRoutes);
 app.use("/api/staff", staffRoutes);
@@ -122,6 +130,13 @@ if (require.main === module) {
         if (removed > 0) console.log(`[sessions] pruned ${removed} stale session(s)`);
       })
       .catch(() => {});
+
+    // Asynchronous OCR/RAG worker. Long documents cannot be processed inside a
+    // request, so a poller drains `ocr_pending`. Disabled explicitly in tests,
+    // which drive `processOnce()` themselves.
+    if (process.env.DISABLE_DOCUMENT_JOB_RUNNER !== "1") {
+      documentJobRunner.start();
+    }
   });
 }
 

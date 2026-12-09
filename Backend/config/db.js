@@ -1,10 +1,23 @@
 const path = require("path");
 const dotenv = require("dotenv");
-const { Pool } = require("pg");
+const { Pool, types } = require("pg");
 
 // Load .env from the Backend directory, or from process.cwd() as fallback
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 dotenv.config();
+
+/**
+ * Return PostgreSQL DATE (OID 1082) as the literal 'YYYY-MM-DD' string.
+ *
+ * The default parser builds a JS Date at *local* midnight, and every later
+ * `toISOString()` then subtracts the UTC offset — so in Africa/Cairo (UTC+2) a
+ * stored 2026-10-15 is read back as 2026-10-14. A calendar date has no timezone;
+ * keeping it a string is the only representation that cannot drift.
+ *
+ * TIMESTAMPTZ is unaffected and still arrives as a Date, so existing
+ * timestamp handling is unchanged.
+ */
+types.setTypeParser(1082, (value) => value);
 
 // Database-backed test suites must target a disposable database. The override is
 // only honoured while a test run is explicitly enabled, so the application can

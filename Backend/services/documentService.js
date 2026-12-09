@@ -1,0 +1,454 @@
+/**
+ * Orchestration for patient-uploaded medical documents.
+ *
+ * The upload path is deliberately split into three steps with different failure
+ * semantics:
+ *
+ *   1. validate      — pure, no I/O. A bad file never creates a row.
+ *   2. transaction   — document + version + audit commit together. The key and
+ *                      checksum are already known because the key is derived
+ *                      from ids and the checksum is computed from the buffer.
+ *   3. storage write — OUTSIDE the transaction. Holding a database transaction
+ *                      across a network/disk write is how connection pools die.
+ *                      If it fails the document becomes `upload_failed`, which is
+ *                      the recoverable ordering.
+ *
+ * Authorization is never inferred from the body: a patient's id is the session
+ * id, and a doctor must pass `accessService.assertCareAccess` for the patient.
+ */
+const crypto = require("crypto");
+const pool = require("../config/db");
+const { httpError } = require("../utils/httpError");
+const { assertUuid, withTransaction, pagination, page } = require("../utils/dbHelpers");
+const { serializeDocument } = require("../utils/documentSerializers");
+const storageService = require("./storageService");
+const auditService = require("./auditService");
+const accessService = require("./accessService");
+const ragConfig = require("../config/ragConfig");
+const documentJobRunner = require("./documentJobRunner");
+
+const ALLOWED_TYPES = new Set(["lab_result", "prescription", "radiology", "medical_report"]);
+
+const DOCUMENT_SELECT = `
+  SELECT d.id, d.patient_user_id, d.uploaded_by_user_id, d.user_selected_type,
+         d.user_selected_date, d.title, d.status, d.current_version_id,
+         d.ocr_attempts, d.rag_attempts, d.rag_requested_at,
+         d.rag_error_code, d.rag_error_message, d.deleted_at,
+         d.created_at, d.updated_at,
+         v.id AS version_id, v.version_number, v.mime_type, v.file_size_bytes,
+         v.page_count, v.ocr_raw_text, v.ocr_lines, v.ocr_detected_doc_type,
+         v.ocr_extracted_date, v.ocr_engine, v.ocr_error_code, v.ocr_error_message,
+         v.file_storage_provider, v.file_key, v.file_checksum_sha256
+    FROM patient_documents d
+    LEFT JOIN patient_document_versions v ON v.id = d.current_version_id
+`;
+
+function serialize(row, { includeText = false } = {}) {
+  return serializeDocument(row, {
+    ragConfigured: ragConfig.isConfigured(),
+    includeText,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Validation                                                          */
+/* ------------------------------------------------------------------ */
+
+function parseSelectedType(raw) {
+  const value = String(raw === undefined || raw === null ? "" : raw).trim().toLowerCase();
+  if (!value) {
+    throw httpError(400, "validation_error", "user_selected_type is required.");
+  }
+  if (value === "session_report") {
+    // Backend-only by contract: a browser must never be able to mint one.
+    throw httpError(
+      400,
+      "validation_error",
+      "session_report cannot be selected for an uploaded document."
+    );
+  }
+  if (!ALLOWED_TYPES.has(value)) {
+    throw httpError(
+      400,
+      "validation_error",
+      `user_selected_type must be one of ${[...ALLOWED_TYPES].join(", ")}.`
+    );
+  }
+  return value;
+}
+
+function parseSelectedDate(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return null;
+  const text = String(raw).trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    throw httpError(400, "validation_error", "user_selected_date must be in YYYY-MM-DD format.");
+  }
+
+  const parsed = new Date(`${text}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== text) {
+    throw httpError(400, "validation_error", "user_selected_date is not a real calendar date.");
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (text > today) {
+    throw httpError(400, "validation_error", "user_selected_date cannot be in the future.");
+  }
+
+  return text;
+}
+
+function parseTitle(raw) {
+  if (raw === undefined || raw === null) return null;
+  const text = String(raw).trim();
+  if (!text) return null;
+  if (text.length > 300) {
+    throw httpError(400, "validation_error", "title must be 300 characters or fewer.");
+  }
+  return text;
+}
+
+/* ------------------------------------------------------------------ */
+/* Upload                                                              */
+/* ------------------------------------------------------------------ */
+
+async function createDocument(ctx, patientUserId) {
+  const file = ctx.req && ctx.req.file;
+  if (!file || !file.buffer || file.buffer.length === 0) {
+    throw httpError(400, "file_required", "A document file is required.");
+  }
+
+  const userSelectedType = parseSelectedType(ctx.body.user_selected_type);
+  const userSelectedDate = parseSelectedDate(ctx.body.user_selected_date);
+  const title = parseTitle(ctx.body.title);
+
+  // Fail before any row exists. storageService re-checks on write.
+  const { mimeType, sizeBytes } = storageService.validateUpload({
+    buffer: file.buffer,
+    mimeType: file.mimetype,
+  });
+
+  const documentId = crypto.randomUUID();
+  const versionNumber = 1;
+  const fileKey = storageService.buildKey({ patientId: patientUserId, documentId, versionNumber });
+  const checksumSha256 = crypto.createHash("sha256").update(file.buffer).digest("hex");
+  const providerName = storageService.PROVIDER;
+
+  await withTransaction(async (client) => {
+    await client.query(
+      `INSERT INTO patient_documents
+         (id, patient_user_id, uploaded_by_user_id, user_selected_type,
+          user_selected_date, title, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'uploaded')`,
+      [documentId, patientUserId, ctx.actorId, userSelectedType, userSelectedDate, title]
+    );
+
+    await client.query(
+      `INSERT INTO patient_document_versions
+         (document_id, version_number, file_storage_provider, file_key,
+          file_checksum_sha256, mime_type, file_size_bytes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [documentId, versionNumber, providerName, fileKey, checksumSha256, mimeType, sizeBytes]
+    );
+
+    await client.query(
+      `UPDATE patient_documents SET current_version_id = (
+         SELECT id FROM patient_document_versions
+          WHERE document_id = $1 AND version_number = $2
+       ) WHERE id = $1`,
+      [documentId, versionNumber]
+    );
+
+    await auditService.record(client, {
+      actorUserId: ctx.actorId,
+      eventType: "document.uploaded",
+      eventCategory: "clinical_access",
+      entityType: "patient_document",
+      entityId: documentId,
+      patientUserId,
+      metadata: {
+        doc_type: userSelectedType,
+        has_user_date: Boolean(userSelectedDate),
+        mime_type: mimeType,
+        size_bytes: sizeBytes,
+        version: versionNumber,
+      },
+      context: ctx.context || {},
+    });
+  });
+
+  // Outside the transaction on purpose.
+  try {
+    await storageService.put({
+      buffer: file.buffer,
+      mimeType,
+      patientId: patientUserId,
+      documentId,
+      versionNumber,
+    });
+  } catch (err) {
+    await pool.query(`UPDATE patient_documents SET status = 'upload_failed' WHERE id = $1`, [documentId]);
+    await auditService
+      .record(pool, {
+        actorUserId: ctx.actorId,
+        eventType: "document.upload_failed",
+        eventCategory: "system",
+        entityType: "patient_document",
+        entityId: documentId,
+        patientUserId,
+        outcome: "failure",
+        metadata: { error_code: err.code || "storage_write_failed" },
+        context: ctx.context || {},
+      })
+      .catch(() => {});
+    throw httpError(503, "storage_unavailable", "The document could not be stored. Please try again.");
+  }
+
+  await pool.query(`UPDATE patient_documents SET status = 'ocr_pending' WHERE id = $1`, [documentId]);
+
+  await auditService
+    .record(pool, {
+      actorUserId: ctx.actorId,
+      eventType: "document.ocr_queued",
+      eventCategory: "system",
+      entityType: "patient_document",
+      entityId: documentId,
+      patientUserId,
+      metadata: { version: versionNumber },
+      context: ctx.context || {},
+    })
+    .catch(() => {});
+
+  documentJobRunner.kick();
+
+  const { rows } = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1`, [documentId]);
+  return { document: serialize(rows[0]) };
+}
+
+/** Patient uploading their own document. */
+async function uploadOwnDocument(ctx) {
+  return createDocument(ctx, ctx.actorId);
+}
+
+/** Doctor uploading on behalf of a patient under active care. */
+async function uploadForPatient(ctx) {
+  const patientUserId = assertUuid(ctx.params.id, "Patient");
+  await accessService.assertCareAccess(pool, ctx, patientUserId);
+  return createDocument(ctx, patientUserId);
+}
+
+/* ------------------------------------------------------------------ */
+/* Reads                                                               */
+/* ------------------------------------------------------------------ */
+
+async function listForPatient(ctx, patientUserId) {
+  const { limit, offset } = pagination(ctx.query, { defaultLimit: 20, maxLimit: 100 });
+  const { rows } = await pool.query(
+    `${DOCUMENT_SELECT}
+      WHERE d.patient_user_id = $1 AND d.deleted_at IS NULL
+      ORDER BY d.created_at DESC`,
+    [patientUserId]
+  );
+  const sliced = page(rows, { limit, offset });
+  return {
+    documents: sliced.rows.map((row) => serialize(row)),
+    pagination: sliced.pagination,
+  };
+}
+
+async function listOwnDocuments(ctx) {
+  return listForPatient(ctx, ctx.actorId);
+}
+
+async function listPatientDocumentsForDoctor(ctx) {
+  const patientUserId = assertUuid(ctx.params.id, "Patient");
+  await accessService.assertCareAccess(pool, ctx, patientUserId);
+  return listForPatient(ctx, patientUserId);
+}
+
+async function getOwnDocument(ctx) {
+  const id = assertUuid(ctx.params.id, "Document");
+  const { rows } = await pool.query(
+    `${DOCUMENT_SELECT} WHERE d.id = $1 AND d.patient_user_id = $2 AND d.deleted_at IS NULL`,
+    [id, ctx.actorId]
+  );
+  if (rows.length === 0) {
+    throw httpError(404, "not_found", "Document not found.");
+  }
+  return { document: serialize(rows[0], { includeText: true }) };
+}
+
+async function getDocumentForDoctor(ctx) {
+  const id = assertUuid(ctx.params.id, "Document");
+  const { rows } = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1 AND d.deleted_at IS NULL`, [id]);
+  if (rows.length === 0) {
+    throw httpError(404, "not_found", "Document not found.");
+  }
+  // Record-specific authorization: a doctor role alone is not enough.
+  await accessService.assertCareAccess(pool, ctx, rows[0].patient_user_id);
+  return { document: serialize(rows[0], { includeText: true }) };
+}
+
+/* ------------------------------------------------------------------ */
+/* Deletion and retry                                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Soft delete (decision D5).
+ *
+ * The row is retained with `status='deleted'` so citations and the audit trail
+ * survive, and the stored object is removed so the bytes are actually erased.
+ * The RAG vectors cannot be removed yet: midecalRag exposes no delete endpoint
+ * (audit finding G1), so that half of the erasure is recorded as outstanding
+ * rather than silently assumed.
+ */
+async function deleteOwnDocument(ctx) {
+  const id = assertUuid(ctx.params.id, "Document");
+  const { rows } = await pool.query(
+    `SELECT * FROM patient_documents WHERE id = $1 AND patient_user_id = $2 AND deleted_at IS NULL`,
+    [id, ctx.actorId]
+  );
+  if (rows.length === 0) {
+    throw httpError(404, "not_found", "Document not found.");
+  }
+  const document = rows[0];
+
+  const version = document.current_version_id
+    ? (await pool.query(`SELECT * FROM patient_document_versions WHERE id = $1`, [document.current_version_id]))
+        .rows[0]
+    : null;
+
+  await withTransaction(async (client) => {
+    await client.query(
+      `UPDATE patient_documents SET status = 'deleted', deleted_at = now() WHERE id = $1`,
+      [document.id]
+    );
+    await auditService.record(client, {
+      actorUserId: ctx.actorId,
+      eventType: "document.deleted",
+      eventCategory: "clinical_access",
+      entityType: "patient_document",
+      entityId: document.id,
+      patientUserId: document.patient_user_id,
+      metadata: { soft_delete: true },
+      context: ctx.context || {},
+    });
+  });
+
+  let objectDeleted = false;
+  if (version) {
+    try {
+      await storageService.remove({
+        provider: version.file_storage_provider,
+        key: version.file_key,
+      });
+      objectDeleted = true;
+    } catch {
+      objectDeleted = false;
+    }
+  }
+
+  await auditService
+    .record(pool, {
+      actorUserId: ctx.actorId,
+      eventType: "document.object_deleted",
+      eventCategory: "system",
+      entityType: "patient_document",
+      entityId: document.id,
+      patientUserId: document.patient_user_id,
+      outcome: objectDeleted ? "success" : "failure",
+      metadata: {
+        object_deleted: objectDeleted,
+        // Outstanding dependency, stated explicitly instead of implied.
+        rag_vectors_deleted: false,
+        rag_delete_unavailable: true,
+      },
+      context: ctx.context || {},
+    })
+    .catch(() => {});
+
+  return { deleted: true, objectDeleted, ragVectorsDeleted: false };
+}
+
+/**
+ * Retry a failed stage.
+ *
+ * `upload_failed` is deliberately NOT retryable: the bytes were never stored and
+ * the server does not keep them, so the only correct action is to upload again.
+ */
+async function retryDocument(ctx, { patientUserId = null } = {}) {
+  const id = assertUuid(ctx.params.id, "Document");
+
+  const { rows } = await pool.query(
+    `SELECT * FROM patient_documents
+      WHERE id = $1 AND deleted_at IS NULL ${patientUserId ? "AND patient_user_id = $2" : ""}`,
+    patientUserId ? [id, patientUserId] : [id]
+  );
+  if (rows.length === 0) {
+    throw httpError(404, "not_found", "Document not found.");
+  }
+  const document = rows[0];
+
+  if (!patientUserId) {
+    await accessService.assertCareAccess(pool, ctx, document.patient_user_id);
+  }
+
+  if (document.status === "upload_failed") {
+    throw httpError(
+      409,
+      "upload_must_be_repeated",
+      "This upload never reached storage. Upload the document again."
+    );
+  }
+
+  if (document.status === "rag_failed" || document.status === "ocr_succeeded") {
+    const outcome = await documentJobRunner.retryRag(document.id);
+    const refreshed = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1`, [document.id]);
+    return { retried: "rag", outcome: outcome.status, document: serialize(refreshed.rows[0]) };
+  }
+
+  if (document.status === "ocr_failed") {
+    await pool.query(
+      `UPDATE patient_documents
+          SET status = 'ocr_pending', ocr_attempts = 0, rag_attempts = 0,
+              rag_error_code = NULL, rag_error_message = NULL
+        WHERE id = $1`,
+      [document.id]
+    );
+    if (document.current_version_id) {
+      await pool.query(
+        `UPDATE patient_document_versions SET ocr_error_code = NULL, ocr_error_message = NULL WHERE id = $1`,
+        [document.current_version_id]
+      );
+    }
+    documentJobRunner.kick();
+    const refreshed = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1`, [document.id]);
+    return { retried: "ocr", outcome: "queued", document: serialize(refreshed.rows[0]) };
+  }
+
+  throw httpError(409, "not_retryable", `A document in state "${document.status}" cannot be retried.`);
+}
+
+async function retryOwnDocument(ctx) {
+  return retryDocument(ctx, { patientUserId: ctx.actorId });
+}
+
+async function retryDocumentForDoctor(ctx) {
+  return retryDocument(ctx);
+}
+
+module.exports = {
+  uploadOwnDocument,
+  uploadForPatient,
+  listOwnDocuments,
+  listPatientDocumentsForDoctor,
+  getOwnDocument,
+  getDocumentForDoctor,
+  deleteOwnDocument,
+  retryOwnDocument,
+  retryDocumentForDoctor,
+  parseSelectedType,
+  parseSelectedDate,
+  parseTitle,
+  ALLOWED_TYPES,
+};

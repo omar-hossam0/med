@@ -6,7 +6,7 @@ Compatible with both Pydantic v2 (recommended) and Pydantic v1.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Optional
 
 import pydantic
@@ -30,6 +30,52 @@ ALLOWED_DOC_TYPES: tuple[str, ...] = (
 
 MAX_RAW_TEXT_CHARS = 100_000
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+# ``extracted_date`` may arrive from a language model as a free string. The RAG
+# resolver tolerates ISO and Egyptian day-first forms but treats anything else as
+# a doc_date candidate, which silently produces wrong "latest document" answers.
+# Accepting exactly those two shapes and dropping the rest is the only safe rule.
+_ISO_DATE_PARTS_RE = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
+_DAY_FIRST_PARTS_RE = re.compile(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$")
+
+# Same clamp as app/services/date_extractor.py.
+_MIN_YEAR = 1950
+_MAX_YEAR = 2099
+
+
+def normalise_iso_date(value: Any) -> Optional[str]:
+    """Return ``YYYY-MM-DD`` for a recognisable date, otherwise ``None``.
+
+    Accepted: ``YYYY-MM-DD``, ``dd/mm/yyyy``, ``dd-mm-yyyy`` (day first, the
+    Egyptian convention). Everything else — including impossible dates such as
+    ``31/02/2026`` and out-of-range years — becomes ``None`` rather than being
+    passed downstream.
+    """
+    if value is None:
+        return None
+
+    text = str(value).strip()
+    if not text:
+        return None
+
+    match = _ISO_DATE_PARTS_RE.match(text)
+    if match:
+        year, month, day = (int(part) for part in match.groups())
+    else:
+        match = _DAY_FIRST_PARTS_RE.match(text)
+        if not match:
+            return None
+        day, month, year = (int(part) for part in match.groups())
+
+    if not (_MIN_YEAR <= year <= _MAX_YEAR):
+        return None
+
+    try:
+        resolved = date(year, month, day)
+    except ValueError:
+        return None
+
+    return resolved.isoformat()
 
 
 def dump_model(model: BaseModel) -> dict[str, Any]:
@@ -62,7 +108,7 @@ if PYDANTIC_V2:
         )
         extracted_date: Optional[str] = Field(
             default=None,
-            description="Date read from document (ISO YYYY-MM-DD or dd/mm/yyyy or dd-mm-yyyy).",
+            description="Date read from document, normalised to ISO YYYY-MM-DD, or null.",
         )
 
         @field_validator("lines", mode="before")
@@ -71,6 +117,11 @@ if PYDANTIC_V2:
             if v is None:
                 return []
             return v
+
+        @field_validator("extracted_date", mode="before")
+        @classmethod
+        def _normalise_extracted_date(cls, v: Any) -> Optional[str]:
+            return normalise_iso_date(v)
 
     class IngestRequest(BaseModel):
         """Outer envelope sent by the Backend Service to POST /rag/ingest."""
@@ -144,7 +195,7 @@ else:
         )
         extracted_date: Optional[str] = Field(
             default=None,
-            description="Date read from document (ISO YYYY-MM-DD or dd/mm/yyyy or dd-mm-yyyy).",
+            description="Date read from document, normalised to ISO YYYY-MM-DD, or null.",
         )
 
         @validator("lines", pre=True)
@@ -152,6 +203,10 @@ else:
             if v is None:
                 return []
             return v
+
+        @validator("extracted_date", pre=True)
+        def _normalise_extracted_date(cls, v: Any) -> Optional[str]:
+            return normalise_iso_date(v)
 
     class IngestRequest(BaseModel):
         """Outer envelope sent by the Backend Service to POST /rag/ingest."""

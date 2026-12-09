@@ -27,12 +27,9 @@ const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
 /**
  * Expected physical base-table count.
  *
- * Bumped to 53 when migration 022 (AI scheduling) added the scheduling run and
- * result tables.
- * Previously 51, after migration 020 (reception operations) added
- * appointment_notes; before that 42, which had already been stale for four
- * migrations (016-019 add seven tables) — see the drift this constant caused
- * before it was corrected.
+ * Bumped to 51 when migration 020 (reception operations) added appointment_notes.
+ * Previously 42, which had already been stale for four migrations (016-019 add
+ * seven tables) — see the drift this constant caused before it was corrected.
  */
 const EXPECTED_TABLE_COUNT = 53;
 
@@ -61,9 +58,9 @@ function parseDbml(source) {
 
   const tables = new Map(); // name -> Set(column)
   const groups = new Map(); // groupName -> [table]
-  const refs = [];          // { leftTable, leftCol, rightTable, rightCol, raw }
+  const refs = []; // { leftTable, leftCol, rightTable, rightCol, raw }
 
-  let current = null;        // { name, columns:Set, depth }
+  let current = null; // { name, columns:Set, depth }
   let groupName = null;
   let inIndexes = 0;
 
@@ -117,7 +114,10 @@ function parseDbml(source) {
       continue;
     }
 
-    const refMatch = /^Ref:\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\s*([<>-])\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)/.exec(line);
+    const refMatch =
+      /^Ref:\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\s*([<>-])\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)/.exec(
+        line,
+      );
     if (refMatch) {
       refs.push({
         leftTable: refMatch[1],
@@ -144,24 +144,35 @@ async function main() {
   const { tables, groups, refs } = parseDbml(source);
 
   // 1. Parse sanity
-  check(tables.size === EXPECTED_TABLE_COUNT, `DBML declares ${tables.size} tables, expected ${EXPECTED_TABLE_COUNT}`);
+  check(
+    tables.size === EXPECTED_TABLE_COUNT,
+    `DBML declares ${tables.size} tables, expected ${EXPECTED_TABLE_COUNT}`,
+  );
   for (const [name, cols] of tables) {
     check(cols.size > 0, `table ${name} has no parsed columns`);
   }
 
   // 2. Every Ref resolves
   for (const ref of refs) {
-    check(tables.has(ref.leftTable),
-      `Ref points at unknown table "${ref.leftTable}": ${ref.raw}`);
-    check(tables.has(ref.rightTable),
-      `Ref points at unknown table "${ref.rightTable}": ${ref.raw}`);
+    check(
+      tables.has(ref.leftTable),
+      `Ref points at unknown table "${ref.leftTable}": ${ref.raw}`,
+    );
+    check(
+      tables.has(ref.rightTable),
+      `Ref points at unknown table "${ref.rightTable}": ${ref.raw}`,
+    );
     if (tables.has(ref.leftTable)) {
-      check(tables.get(ref.leftTable).has(ref.leftCol),
-        `Ref points at unknown column ${ref.leftTable}.${ref.leftCol}: ${ref.raw}`);
+      check(
+        tables.get(ref.leftTable).has(ref.leftCol),
+        `Ref points at unknown column ${ref.leftTable}.${ref.leftCol}: ${ref.raw}`,
+      );
     }
     if (tables.has(ref.rightTable)) {
-      check(tables.get(ref.rightTable).has(ref.rightCol),
-        `Ref points at unknown column ${ref.rightTable}.${ref.rightCol}: ${ref.raw}`);
+      check(
+        tables.get(ref.rightTable).has(ref.rightCol),
+        `Ref points at unknown column ${ref.rightTable}.${ref.rightCol}: ${ref.raw}`,
+      );
     }
   }
 
@@ -169,10 +180,14 @@ async function main() {
   const grouped = new Map();
   for (const [name, members] of groups) {
     for (const member of members) {
-      check(tables.has(member),
-        `TableGroup "${name}" lists unknown table "${member}"`);
-      check(!grouped.has(member),
-        `table "${member}" is in both "${grouped.get(member)}" and "${name}"`);
+      check(
+        tables.has(member),
+        `TableGroup "${name}" lists unknown table "${member}"`,
+      );
+      check(
+        !grouped.has(member),
+        `table "${member}" is in both "${grouped.get(member)}" and "${name}"`,
+      );
       grouped.set(member, name);
     }
   }
@@ -184,10 +199,13 @@ async function main() {
   for (const retired of RETIRED_TABLES) {
     check(!tables.has(retired), `retired table "${retired}" is still declared`);
     const mentionedInRef = refs.some(
-      (r) => r.leftTable === retired || r.rightTable === retired
+      (r) => r.leftTable === retired || r.rightTable === retired,
     );
     check(!mentionedInRef, `a Ref still targets retired table "${retired}"`);
-    check(!grouped.has(retired), `a TableGroup still lists retired table "${retired}"`);
+    check(
+      !grouped.has(retired),
+      `a TableGroup still lists retired table "${retired}"`,
+    );
   }
 
   // 5 and 6. Compare against the live database
@@ -201,12 +219,21 @@ async function main() {
     `);
     const live = liveTables.map((r) => r.table_name);
 
-    check(live.length === EXPECTED_TABLE_COUNT, `live database has ${live.length} tables, expected ${EXPECTED_TABLE_COUNT}`);
+    check(
+      live.length === EXPECTED_TABLE_COUNT,
+      `live database has ${live.length} tables, expected ${EXPECTED_TABLE_COUNT}`,
+    );
 
     const dbmlOnly = [...tables.keys()].filter((t) => !live.includes(t));
     const liveOnly = live.filter((t) => !tables.has(t));
-    check(dbmlOnly.length === 0, `declared in DBML but missing in PostgreSQL: ${dbmlOnly.join(", ")}`);
-    check(liveOnly.length === 0, `present in PostgreSQL but missing from DBML: ${liveOnly.join(", ")}`);
+    check(
+      dbmlOnly.length === 0,
+      `declared in DBML but missing in PostgreSQL: ${dbmlOnly.join(", ")}`,
+    );
+    check(
+      liveOnly.length === 0,
+      `present in PostgreSQL but missing from DBML: ${liveOnly.join(", ")}`,
+    );
 
     const { rows: liveColumns } = await client.query(`
       SELECT table_name, column_name
@@ -225,10 +252,14 @@ async function main() {
       if (!liveCols) continue; // already reported as missing
       const missingInDbml = [...liveCols].filter((c) => !cols.has(c));
       const missingInDb = [...cols].filter((c) => !liveCols.has(c));
-      check(missingInDbml.length === 0,
-        `${table}: PostgreSQL columns absent from DBML: ${missingInDbml.join(", ")}`);
-      check(missingInDb.length === 0,
-        `${table}: DBML columns absent from PostgreSQL: ${missingInDb.join(", ")}`);
+      check(
+        missingInDbml.length === 0,
+        `${table}: PostgreSQL columns absent from DBML: ${missingInDbml.join(", ")}`,
+      );
+      check(
+        missingInDb.length === 0,
+        `${table}: DBML columns absent from PostgreSQL: ${missingInDb.join(", ")}`,
+      );
     }
 
     const { rows: views } = await client.query(`
@@ -238,9 +269,13 @@ async function main() {
 
     console.log(`DBML tables      : ${tables.size}`);
     console.log(`DBML refs        : ${refs.length}`);
-    console.log(`DBML table groups: ${groups.size} (${[...groups.keys()].join(", ")})`);
+    console.log(
+      `DBML table groups: ${groups.size} (${[...groups.keys()].join(", ")})`,
+    );
     console.log(`Live base tables : ${live.length}`);
-    console.log(`Live views       : ${views.map((v) => v.table_name).join(", ") || "(none)"}`);
+    console.log(
+      `Live views       : ${views.map((v) => v.table_name).join(", ") || "(none)"}`,
+    );
     console.log(`Checks run       : ${checks}\n`);
   } finally {
     client.release();
@@ -252,7 +287,9 @@ async function main() {
     problems.forEach((p) => console.error(` - ${p}`));
     process.exitCode = 1;
   } else {
-    console.log("[OK] DBML parses, references resolve, and it matches PostgreSQL exactly.\n");
+    console.log(
+      "[OK] DBML parses, references resolve, and it matches PostgreSQL exactly.\n",
+    );
   }
 }
 
