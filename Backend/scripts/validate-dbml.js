@@ -27,11 +27,12 @@ const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
 /**
  * Expected physical base-table count.
  *
- * Bumped to 51 when migration 020 (reception operations) added appointment_notes.
- * Previously 42, which had already been stale for four migrations (016-019 add
- * seven tables) — see the drift this constant caused before it was corrected.
+ * 55 = 51 (migration 020) + 2 for patient documents (022) + 2 for AI scheduling
+ * (023). The merge that brought these two features together dropped all four
+ * table definitions from the DBML while keeping their TableGroups and Refs, so
+ * the count and the definitions had to be restored together.
  */
-const EXPECTED_TABLE_COUNT = 53;
+const EXPECTED_TABLE_COUNT = 55;
 
 const RETIRED_TABLES = [
   "appointment_status_history",

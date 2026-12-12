@@ -82,6 +82,8 @@ const EXPECTED_TABLES = [
   "agent_executions",
   "appointment_notes",
   "appointment_proposals",
+  "appointment_scheduling_results",
+  "appointment_scheduling_runs",
   "appointments",
   "audit_logs",
   "auth_challenges",
@@ -138,7 +140,7 @@ const EXPECTED_TABLES = [
 const EXPECTED_MIGRATIONS = [
   "001", "002", "003", "004", "005", "006", "007", "008", "009", "010",
   "011", "012", "013", "014", "015", "016", "017", "018", "019", "020",
-  "021", "022",
+  "021", "022", "023",
 ];
 
 const RETIRED_TABLES = [
@@ -164,14 +166,14 @@ async function checkSchema(client) {
   `);
   const tables = tableRows.map((r) => r.table_name);
 
-  expectEqual("physical base table count", tables.length, 53);
+  expectEqual("physical base table count", tables.length, 55);
 
   const missing = EXPECTED_TABLES.filter((t) => !tables.includes(t));
   const extra = tables.filter((t) => !EXPECTED_TABLES.includes(t));
   if (missing.length === 0 && extra.length === 0) {
-    ok("table inventory matches the 53-table target exactly");
+    ok("table inventory matches the 55-table target exactly");
   } else {
-    fail("table inventory matches the 53-table target exactly",
+    fail("table inventory matches the 55-table target exactly",
       `missing: ${missing.join(",") || "none"}; unexpected: ${extra.join(",") || "none"}`);
   }
 

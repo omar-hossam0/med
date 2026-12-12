@@ -1121,6 +1121,133 @@ Table rag_citations {
 }
 
 // =============================================================================
+// G2. PATIENT DOCUMENTS AND OCR (IMPLEMENTED — migration 022)
+// =============================================================================
+Table patient_documents {
+  id uuid [pk, default: `gen_random_uuid()`]
+  patient_user_id uuid [not null]
+  uploaded_by_user_id uuid [not null, note: 'A doctor may upload on a patient''s behalf, so this differs from patient_user_id.']
+  user_selected_type varchar(20) [not null, note: 'lab_result | prescription | radiology | medical_report. Never session_report: that is Backend-only.']
+  user_selected_date date
+  title varchar(300)
+  status varchar(20) [not null, default: `'uploaded'`, note: 'uploaded | upload_failed | ocr_pending | ocr_running | ocr_succeeded | ocr_failed | rag_pending | rag_indexed | rag_failed | deleted']
+  current_version_id uuid [note: 'Composite FK (id, current_version_id) -> patient_document_versions (document_id, id): a document cannot adopt another document''s version.']
+  ocr_attempts integer [not null, default: 0]
+  rag_attempts integer [not null, default: 0]
+  rag_requested_at timestamptz [note: 'Reconciliation anchor: midecalRag has no status endpoint, so a rag_pending row older than the timeout is marked rag_failed.']
+  rag_error_code varchar(80)
+  rag_error_message text
+  deleted_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (patient_user_id, created_at) [name: 'idx_patient_documents_patient']
+    uploaded_by_user_id [name: 'idx_patient_documents_uploader']
+    created_at [name: 'idx_patient_documents_ocr_queue']
+    rag_requested_at [name: 'idx_patient_documents_rag_queue']
+  }
+
+  Note: "IMPLEMENTED (migration 022). A patient-uploaded medical document. Soft-deleted via status/deleted_at so citations and the audit trail survive. CHECK: user_selected_type is one of the four contract types; CHECK: (status = 'deleted') = (deleted_at IS NOT NULL). Every FK is ON DELETE RESTRICT — clinical history is preserved, never cascaded."
+}
+
+Table patient_document_versions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  document_id uuid [not null]
+  version_number integer [not null]
+  file_storage_provider varchar(50) [not null]
+  file_key text [not null, note: 'Server-generated from (patient, document, version). The client never supplies it, so traversal is structurally impossible.']
+  file_checksum_sha256 char(64) [not null, note: 'The OCR job refuses bytes whose checksum no longer matches this value.']
+  mime_type varchar(100) [not null]
+  file_size_bytes bigint [not null]
+  page_count integer
+  ocr_raw_text text [note: 'CLINICAL CONTENT. Never copy into audit_logs or application logs.']
+  ocr_lines jsonb [note: 'Array of strings preserving table/reading order. Retrieval quality depends on this ordering.']
+  ocr_detected_doc_type varchar(20) [note: 'The model guess. Stored separately from user_selected_type so a disagreement is auditable.']
+  ocr_extracted_date date
+  ocr_engine varchar(40)
+  ocr_execution_id uuid
+  ocr_error_code varchar(80)
+  ocr_error_message text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (document_id, version_number) [unique, name: 'patient_document_versions_document_version_key']
+    (document_id, id) [unique, name: 'patient_document_versions_document_id_id_key']
+    (document_id, version_number) [name: 'idx_patient_document_versions_document']
+    ocr_execution_id [name: 'idx_patient_document_versions_execution']
+  }
+
+  Note: "IMPLEMENTED (migration 022). One immutable file version and its OCR output. A re-upload creates version N+1, never a second version 1. A trigger refuses any edit to file_key, checksum, MIME type, size or version number; the OCR columns stay mutable because the job populates them."
+}
+
+// =============================================================================
+// G3. AI SCHEDULING (IMPLEMENTED — migration 023)
+// =============================================================================
+Table appointment_scheduling_runs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  doctor_user_id uuid [not null, note: 'A batch never mixes doctors.']
+  clinic_location_id uuid [note: 'NULL when the batch is location-agnostic.']
+  consultation_type varchar(20) [not null, note: 'in_person | online. A batch never mixes incompatible channels.']
+  window_from date [not null, note: 'Clinic-local first calendar date the run targeted.']
+  window_to date [not null]
+  requested_by_user_id uuid [note: 'The receptionist who requested the run.']
+  status varchar(20) [not null, default: `'pending'`, note: 'pending | completed | failed | superseded. Not an appointment status.']
+  engine varchar(60) [not null, default: `'scheduler_agent'`]
+  provider_model varchar(120) [note: 'e.g. openai/gpt-oss-120b. Never a credential.']
+  request_id varchar(128) [note: 'Correlation id echoed by the scheduler.']
+  eligible_count integer [not null, default: `0`]
+  slot_count integer [not null, default: `0`]
+  generated_at timestamptz
+  expires_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  completed_at timestamptz
+  error_code varchar(80)
+
+  indexes {
+    (doctor_user_id, created_at) [name: 'idx_scheduling_runs_doctor_created']
+    (created_at) [name: 'idx_scheduling_runs_pending']
+  }
+
+  Note: "IMPLEMENTED (022). One AI scheduling batch. A recommendation snapshot, never a booking."
+}
+
+Table appointment_scheduling_results {
+  id uuid [pk, default: `gen_random_uuid()`]
+  run_id uuid [not null, note: 'ON DELETE CASCADE: a run owns its results.']
+  appointment_id uuid [not null, note: 'The appointment REQUEST the recommendation is about.']
+  source_appointment_version integer [not null, note: 'Version at batch build time; confirmation compares against it.']
+  urgency_level smallint [not null, note: '1-5 model classification. Decision support only.']
+  reason text [note: 'Model explanation. Clinical field: never exposed to receptionists.']
+  red_flags jsonb [not null, default: `'[]'::jsonb`]
+  score numeric(6,2) [note: 'Diagnostic metadata only; the assignment algorithm does not order by it.']
+  max_safe_wait_hours integer [note: 'Model estimate, clamped to the level bound. NOT a validated clinical protocol.']
+  latest_safe_slot timestamptz
+  needs_human_review boolean [not null, default: `false`]
+  suggested_start_at timestamptz [note: 'NULL for waiting_list and emergency_escalation.']
+  suggested_end_at timestamptz
+  status_code varchar(32) [not null, note: 'proposed | moved_up | review_required | after_estimated_wait | waiting_list | emergency_escalation']
+  review_status varchar(20) [not null, default: `'pending'`, note: 'pending | approved | rejected']
+  reviewed_by_user_id uuid
+  reviewed_at timestamptz
+  review_note text
+  proposal_status varchar(20) [not null, default: `'active'`, note: 'active | expired | superseded | booked | invalidated']
+  booked_appointment_id uuid [unique, note: 'Set only when confirmed through the existing booking transaction.']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (run_id, appointment_id) [unique, name: 'scheduling_results_one_per_run_appointment']
+    (run_id, urgency_level, suggested_start_at) [name: 'idx_scheduling_results_run']
+    (appointment_id, created_at) [name: 'idx_scheduling_results_appointment']
+    (review_status, created_at) [name: 'idx_scheduling_results_pending_review']
+    (proposal_status, suggested_start_at) [name: 'idx_scheduling_results_active']
+  }
+
+  Note: "IMPLEMENTED (022). One AI recommendation per request. CHECK: only a real slot carries times, so waiting_list and emergency_escalation can never acquire an invented appointment time. Review and proposal lifecycle are separate columns."
+}
+
+// =============================================================================
 // H. NOTIFICATIONS, AUDIT AND SECURITY OPERATIONS
 // =============================================================================
 
