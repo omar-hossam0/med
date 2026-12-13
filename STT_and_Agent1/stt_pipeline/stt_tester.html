@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareOS STT Tester</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
+    .card { background: #1e293b; padding: 20px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #334155; }
+    label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; margin-bottom: 14px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    button { padding: 12px 18px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    #recBtn { background: #ef4444; color: white; }
+    #stopBtn { background: #64748b; color: white; }
+    #sendBtn { background: #22c55e; color: #052e16; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    audio { width: 100%; margin-top: 12px; }
+    pre { background: #020617; padding: 14px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; border: 1px solid #334155; }
+    .status { font-size: 14px; color: #38bdf8; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h2>CareOS Remote STT Tester</h2>
+
+  <div class="card">
+    <label>Colab Tunnel URL (no trailing slash)</label>
+    <input id="url" type="text" value="https://eden-chair-finder-specifically.trycloudflare.com" />
+
+    <div class="row">
+      <div style="flex:1; min-width: 160px;">
+        <label>Language</label>
+        <select id="lang">
+          <option value="">Auto-detect (Arabic + English)</option>
+          <option value="ar">Arabic (ar)</option>
+          <option value="en">English (en)</option>
+        </select>
+      </div>
+      <div style="flex:2; min-width: 240px;">
+        <label>Medical Hotwords / Prompt (optional)</label>
+        <input id="hotwords" type="text" placeholder="e.g., Panadol, hypertension, headache, ECG" />
+      </div>
+    </div>
+
+    <div class="row">
+      <button id="recBtn">Record Mic</button>
+      <button id="stopBtn" disabled>Stop</button>
+      <button id="sendBtn" disabled>Send to Whisper</button>
+    </div>
+
+    <div class="status" id="status">Ready. Click "Record Mic" to start.</div>
+    <audio id="player" controls hidden></audio>
+  </div>
+
+  <div class="card">
+    <label>Transcript Output</label>
+    <pre id="output">Waiting for audio...</pre>
+  </div>
+
+  <script>
+    let audioCtx, processor, source, stream;
+    let chunks = [];
+    let wavBlob = null;
+
+    const recBtn = document.getElementById("recBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const sendBtn = document.getElementById("sendBtn");
+    const statusEl = document.getElementById("status");
+    const player = document.getElementById("player");
+    const output = document.getElementById("output");
+
+    function encodeWAV(samples, sampleRate) {
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++, offset += 2) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    function downsample(buffer, inRate, outRate) {
+      if (outRate === inRate) return buffer;
+      const ratio = inRate / outRate;
+      const len = Math.round(buffer.length / ratio);
+      const res = new Float32Array(len);
+      for (let i = 0; i < len; i++) res[i] = buffer[Math.round(i * ratio)];
+      return res;
+    }
+
+    recBtn.onclick = async () => {
+      chunks = [];
+      wavBlob = null;
+      player.hidden = true;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioCtx = new AudioContext();
+      source = audioCtx.createMediaStreamSource(stream);
+      processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      processor.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      source.connect(processor);
+      processor.connect(audioCtx.destination);
+      recBtn.disabled = true;
+      stopBtn.disabled = false;
+      sendBtn.disabled = true;
+      statusEl.textContent = "Recording... speak now.";
+    };
+
+    stopBtn.onclick = () => {
+      processor.disconnect();
+      source.disconnect();
+      stream.getTracks().forEach((t) => t.stop());
+      const total = chunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Float32Array(total);
+      let pos = 0;
+      for (const c of chunks) { merged.set(c, pos); pos += c.length; }
+      const mono16k = downsample(merged, audioCtx.sampleRate, 16000);
+      wavBlob = encodeWAV(mono16k, 16000);
+      player.src = URL.createObjectURL(wavBlob);
+      player.hidden = false;
+      recBtn.disabled = false;
+      stopBtn.disabled = true;
+      sendBtn.disabled = false;
+      statusEl.textContent = `Recorded ${(wavBlob.size / 1024).toFixed(1)} KB WAV. Ready to send.`;
+    };
+
+    sendBtn.onclick = async () => {
+      const baseUrl = document.getElementById("url").value.trim().replace(/\/+$/, "");
+      const lang = document.getElementById("lang").value;
+      const hotwords = document.getElementById("hotwords").value;
+
+      const form = new FormData();
+      form.append("file", wavBlob, "browser_recording.wav");
+      if (lang) form.append("language", lang);
+      if (hotwords) form.append("hotwords", hotwords);
+
+      sendBtn.disabled = true;
+      statusEl.textContent = "Uploading and transcribing on Colab GPU...";
+      const t0 = performance.now();
+
+      try {
+        const res = await fetch(`${baseUrl}/transcribe`, { method: "POST", body: form });
+        const data = await res.json();
+        const ms = Math.round(performance.now() - t0);
+        const fullText = (data.segments || []).map((s) => s.text).join(" ");
+        statusEl.textContent = `Done in ${ms} ms | Detected language: ${data.language || "unknown"}`;
+        output.textContent = (fullText ? `TEXT:\n${fullText}\n\n` : "") + JSON.stringify(data, null, 2);
+      } catch (err) {
+        statusEl.textContent = "Request failed (check tunnel URL and CORS in Cell 2).";
+        output.textContent = String(err);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

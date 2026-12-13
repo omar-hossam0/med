@@ -1,0 +1,20 @@
+# =============================================================================
+# OPTIONAL extras - only needed for STT_PROVIDER=local
+#
+# The default deployment (STT_PROVIDER=remote_gpu) runs the model on Colab and
+# does NOT need anything in this file. Install these only if you want to
+# transcribe on this machine / offline:
+#
+#   python -m venv .venv
+#   .venv\Scripts\activate
+#   pip install -r requirements.txt -r requirements-stt.txt
+#   # then set STT_PROVIDER=local in .env
+#
+# Python 3.11-3.12 recommended: ctranslate2 (faster-whisper's engine) publishes
+# wheels for those versions; 3.13 support may lag.
+# =============================================================================
+
+faster-whisper>=1.0.3,<2.0
+silero-vad>=5.1,<6.0
+numpy>=1.26,<3.0
+soundfile>=0.12,<1.0

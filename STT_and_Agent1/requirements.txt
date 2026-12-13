@@ -1,0 +1,30 @@
+# =============================================================================
+# CareOS - STT + Agent 1
+# Lightweight install: the Whisper model runs on Colab (STT_PROVIDER=remote_gpu),
+# so no audio/GPU wheels are needed here.
+#
+#   python -m venv .venv
+#   .venv\Scripts\activate          (Windows)  |  source .venv/bin/activate  (macOS/Linux)
+#   pip install -r requirements.txt
+#
+# For offline/local transcription add:  pip install -r stt_pipeline/requirements-stt.txt
+# =============================================================================
+
+# --- API layer ---------------------------------------------------------------
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+python-multipart>=0.0.12,<0.1
+pydantic>=2.9,<3.0
+pydantic-settings>=2.6,<3.0
+python-dotenv>=1.0,<2.0
+
+# --- Persistence -------------------------------------------------------------
+SQLAlchemy>=2.0.36,<3.0
+
+# --- Outbound HTTP (Remote Colab STT + Groq LLM + RAG ingest) ----------------
+httpx>=0.27,<1.0
+
+# --- Dev / test --------------------------------------------------------------
+pytest>=8.3,<9.0
+pytest-asyncio>=0.24,<1.0
+respx>=0.21,<1.0
