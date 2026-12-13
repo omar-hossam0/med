@@ -7,6 +7,7 @@ import { usePatientData } from "@/lib/patient/PatientDataProvider";
 import { describeApiError, patientApi } from "@/lib/api/patient";
 import { formatPersonName } from "@/lib/format";
 import { ErrorPanel } from "@/components/patient/states";
+import { AvatarUploader } from "@/components/ui/AvatarUploader";
 import { PrivacySecurityCard } from "@/components/patient/security/PrivacySecurityCard";
 import {
   AccountSummaryCard,
@@ -196,6 +197,11 @@ export function ProfileModule() {
         onEdit={startEdit}
         editing={editing}
       />
+
+      {/* Profile picture — one picture per account, stored with the account. */}
+      <section className="rounded-2xl border border-[#E6EFEE] bg-white px-4 py-3.5 dark:border-border dark:bg-surface">
+        <AvatarUploader name={fullName} />
+      </section>
 
       {loading && !profile ? (
         <ProfileSkeleton />

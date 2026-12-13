@@ -1,27 +1,23 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
+  CalendarDays,
+  Check,
   CheckCircle2,
   CloudUpload,
   FileText,
-  Image as ImageIcon,
+  FlaskConical,
   Loader2,
+  Pill,
+  ScanLine,
   ShieldCheck,
   Upload,
   X,
 } from "lucide-react";
-import {
-  fileExtension,
-  formatBytes,
-  formatRecordDate,
-  medicalDoctors,
-  todayIso,
-  type DocumentCategory,
-  type MedicalDocument,
-} from "@/lib/mock/medicalRecords";
+import { ApiError, patientApi, type ApiMedicalDocument, type DocumentType } from "@/lib/api/patient";
 import { SectionCard } from "./ui";
 import { cn } from "@/lib/cn";
 
@@ -29,135 +25,178 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 const ALLOWED_EXTENSIONS = ["PDF", "JPG", "JPEG", "PNG"];
 
-const CATEGORIES: DocumentCategory[] = [
-  "Medical Report",
-  "Lab Result",
-  "Imaging",
-  "Prescription",
-  "Other",
+/**
+ * The four types a patient may choose. `session_report` is deliberately absent:
+ * it belongs to the doctor-approved Agent 1 workflow and the backend rejects it.
+ */
+const DOCUMENT_TYPES: {
+  value: DocumentType;
+  label: string;
+  hint: string;
+  icon: typeof FlaskConical;
+}[] = [
+  { value: "lab_result", label: "Lab Result", hint: "Blood work, cultures, pathology", icon: FlaskConical },
+  { value: "prescription", label: "Prescription", hint: "A prescription from another clinic", icon: Pill },
+  { value: "radiology", label: "Radiology Report", hint: "X-ray, CT, MRI, ultrasound", icon: ScanLine },
+  { value: "medical_report", label: "Medical Report", hint: "Discharge summary, referral, other", icon: FileText },
 ];
 
-type Status = "idle" | "uploading" | "success" | "error";
+type Status = "idle" | "uploading" | "accepted" | "error";
 
-type Errors = Partial<Record<"file" | "name" | "category" | "form", string>>;
+function extensionOf(name: string) {
+  const parts = name.split(".");
+  return parts.length > 1 ? parts.pop()!.toUpperCase() : "";
+}
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Map a gateway error onto something a patient can act on. */
+function describeFailure(error: unknown): string {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case "document_too_large":
+        return "This file is too large. The maximum size is 10 MB.";
+      case "unsupported_media_type":
+      case "invalid_document":
+        return "This file type isn't supported, or the file is damaged.";
+      case "validation_error":
+        return error.message;
+      case "document_not_retryable":
+        return "This document can't be retried right now.";
+      default:
+        break;
+    }
+    if (error.status === 401) return "Your session has expired. Please sign in again.";
+    if (error.status === 403) return "You are not authorized to upload documents.";
+    if (error.status === 429) return "Too many uploads. Please wait a moment and try again.";
+    return error.message;
+  }
+  return "The upload could not be completed. Check your connection and try again.";
+}
 
 export function UploadDocument({
   onBack,
   onUploaded,
 }: {
   onBack: () => void;
-  onUploaded: (document: MedicalDocument) => void;
+  onUploaded: (document: ApiMedicalDocument) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<DocumentCategory | "">("");
-  const [doctorId, setDoctorId] = useState("");
-  const [date, setDate] = useState(todayIso());
-  const [errors, setErrors] = useState<Errors>({});
+  const [type, setType] = useState<DocumentType | "">("");
+  const [date, setDate] = useState("");
+  const [title, setTitle] = useState("");
+  const [errors, setErrors] = useState<Partial<Record<"file" | "type" | "date" | "form", string>>>({});
   const [status, setStatus] = useState<Status>("idle");
-  const [simulateFailure, setSimulateFailure] = useState(false);
+  const [accepted, setAccepted] = useState<ApiMedicalDocument | null>(null);
 
-  const isImage = useMemo(() => {
-    if (!file) return false;
-    return ["image/jpeg", "image/png"].includes(file.type) || ["JPG", "JPEG", "PNG"].includes(fileExtension(file.name));
-  }, [file]);
+  const todayIso = () => new Date().toISOString().slice(0, 10);
 
-  // Release the object URL when the file changes or the screen unmounts.
-  // (Kept alive after a successful demo upload so the Documents list can
-  // still show the image preview; deletion revokes it there.)
-
+  /** A type must be chosen before the file picker is usable. */
   const applyFile = (next: File) => {
-    const ext = fileExtension(next.name);
-    const typeOk =
-      ALLOWED_TYPES.includes(next.type) || ALLOWED_EXTENSIONS.includes(ext);
-
-    if (!typeOk) {
-      setErrors((current) => ({
-        ...current,
-        file: "Unsupported format. Upload a PDF, JPG, or PNG file.",
-      }));
+    const ext = extensionOf(next.name);
+    if (!ALLOWED_TYPES.includes(next.type) && !ALLOWED_EXTENSIONS.includes(ext)) {
+      setErrors((current) => ({ ...current, file: "Unsupported format. Upload a PDF, JPG, or PNG file." }));
       return;
     }
     if (next.size > MAX_BYTES) {
       setErrors((current) => ({
         ...current,
-        file: `File is ${formatBytes(next.size)}. The maximum allowed size is 10 MB.`,
+        file: `File is ${formatSize(next.size)}. The maximum allowed size is 10 MB.`,
       }));
       return;
     }
-
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(next);
-    setPreviewUrl(["JPG", "JPEG", "PNG"].includes(ext) ? URL.createObjectURL(next) : null);
-    setName((current) => current || next.name.replace(/\.[^.]+$/, ""));
-    setErrors((current) => ({ ...current, file: undefined }));
+    setTitle((current) => current || next.name.replace(/\.[^.]+$/, ""));
+    setErrors((current) => ({ ...current, file: undefined, form: undefined }));
     setStatus("idle");
   };
 
   const clearFile = () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(null);
-    setPreviewUrl(null);
     setErrors((current) => ({ ...current, file: undefined }));
     if (inputRef.current) inputRef.current.value = "";
   };
 
-  const validate = (): Errors => {
-    const next: Errors = {};
-    if (!file) next.file = "Choose a PDF, JPG, or PNG file to upload.";
-    if (!name.trim()) next.name = "Document name is required.";
-    if (!category) next.category = "Choose a category for this document.";
-    return next;
-  };
-
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (status === "uploading") return;
 
-    const found = validate();
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const next: typeof errors = {};
+    if (!type) next.type = "Choose the type of document before selecting a file.";
+    if (!file) next.file = "Choose a PDF, JPG, or PNG file to upload.";
+    if (date && date > todayIso()) next.date = "The document date cannot be in the future.";
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
 
     setStatus("uploading");
-
-    // Frontend-only phase: there is no upload endpoint yet, so the file is kept
-    // in React state for this session and clearly labelled as a demo upload.
-    window.setTimeout(() => {
-      if (simulateFailure) {
-        setStatus("error");
-        setErrors({
-          form: "The demo upload was interrupted. No file was stored. Please try again.",
-        });
-        return;
-      }
-
-      if (!file || !category) {
-        setStatus("error");
-        setErrors({ form: "Something went wrong while preparing the upload." });
-        return;
-      }
-
-      setStatus("success");
-      window.setTimeout(() => {
-        onUploaded({
-          id: `doc-upload-${Date.now()}`,
-          name: name.trim(),
-          category,
-          date: date || todayIso(),
-          size: formatBytes(file.size),
-          fileType: fileExtension(file.name),
-          source: "patient",
-          status: "Awaiting Review",
-          doctorId: doctorId || undefined,
-          deletable: true,
-          previewUrl: previewUrl ?? undefined,
-        });
-      }, 800);
-    }, 900);
+    try {
+      const result = await patientApi.uploadDocument({
+        file: file!,
+        type: type as DocumentType,
+        date: date || null,
+        title: title.trim() || null,
+      });
+      setAccepted(result.document);
+      setStatus("accepted");
+    } catch (error) {
+      setStatus("error");
+      setErrors({ form: describeFailure(error) });
+    }
   };
+
+  /* ---------------------------- accepted ---------------------------- */
+  if (status === "accepted" && accepted) {
+    return (
+      <SectionCard className="p-4">
+        <div className="mx-auto max-w-[520px] py-6 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#E7FBF8] text-[#047857] dark:bg-primary/20 dark:text-[#9FE3B8]">
+            <CheckCircle2 size={26} aria-hidden />
+          </span>
+          <h2 className="mt-3 text-[17px] font-bold text-[#0F2D4A] dark:text-foreground">Document uploaded</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+            {accepted.title || accepted.typeLabel} was stored securely and queued for reading. This usually takes a
+            few moments — the document is <strong>not</strong> a clinical record until it has been processed.
+          </p>
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F4] px-2.5 py-1 text-[11px] font-semibold text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">
+            <Loader2 size={11} className="animate-spin" aria-hidden />
+            Processing document
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => onUploaded(accepted)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] dark:bg-primary dark:text-primary-foreground"
+            >
+              View in Medical Records
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatus("idle");
+                setAccepted(null);
+                setFile(null);
+                setTitle("");
+                setDate("");
+                setType("");
+              }}
+              className="inline-flex h-9 items-center rounded-full border border-[#E1EBEA] px-4 text-[12px] font-semibold text-[#33475B] dark:border-border dark:text-foreground-secondary"
+            >
+              Upload another
+            </button>
+          </div>
+        </div>
+      </SectionCard>
+    );
+  }
+
+  /* ------------------------------ form ------------------------------ */
+  const locked = !type;
 
   return (
     <SectionCard className="p-4">
@@ -166,329 +205,254 @@ export function UploadDocument({
           <button
             type="button"
             onClick={onBack}
-            className="mb-1 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:text-[#0A9189] dark:hover:text-primary-light"
+            className="mb-1 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-primary-light"
           >
             <ArrowLeft size={12} aria-hidden />
             Back to Medical Records
           </button>
           <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground">
-            Upload Document
+            Upload Medical Document
           </h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-            Add an external medical document to your records.
+            Add an external document to your records. Choose what it is first, then select the file.
           </p>
         </div>
-        <span className="hidden shrink-0 rounded-full bg-[#FFF6E5] dark:bg-[#D98A0B]/20 px-2.5 py-1 text-[11.5px] font-semibold text-[#C77A0A] dark:text-[#FCD34D] sm:inline-flex">
-          Demo — no server storage
-        </span>
       </div>
 
-      {status === "success" ? (
-        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-[#D7EFEA] bg-[#F7FCFB] dark:bg-surface-muted px-4 py-10 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
-            <CheckCircle2 size={24} aria-hidden />
-          </span>
-          <h3 className="mt-3 text-[14px] font-bold text-[#0F2D4A] dark:text-foreground">
-            Document added to this demo session
-          </h3>
-          <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-            Taking you to your Documents list. This upload is kept in the browser for
-            this session only — it is not saved to the Medora server.
-          </p>
-        </div>
-      ) : (
-        <form onSubmit={submit} noValidate className="mt-3.5">
-          <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            {/* Upload zone */}
-            <div>
-              <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  const next = event.dataTransfer.files?.[0];
-                  if (next) applyFile(next);
-                }}
-                className={cn(
-                  "flex h-full min-h-[220px] flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition",
-                  dragging
-                    ? "border-[#0A9189] dark:border-primary bg-[#F0FCFA] dark:bg-surface-muted"
-                    : errors.file
-                      ? "border-[#F3B7BF] bg-[#FFF9FA] dark:bg-[#E5484D]/10"
-                      : "border-[#D8E8E6] bg-[#FBFDFD] dark:bg-surface-muted",
-                )}
-              >
-                {file ? (
-                  <div className="w-full">
-                    <div className="mx-auto flex max-w-sm items-center gap-2.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-2.5 text-left">
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg",
-                          isImage ? "bg-[#EFF4FF] dark:bg-[#3B6EF6]/20 text-[#2563EB] dark:text-[#BFDBFE]" : "bg-[#FFE9EE] dark:bg-[#E5484D]/20 text-[#E5486B] dark:text-[#FFC9D1]",
-                        )}
-                      >
-                        {previewUrl && isImage ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={previewUrl}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : isImage ? (
-                          <ImageIcon size={18} />
-                        ) : (
-                          <FileText size={18} />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                          {file.name}
-                        </span>
-                        <span className="mt-0.5 block text-[10px] text-[#8A99A8] dark:text-foreground-muted">
-                          {fileExtension(file.name)} • {formatBytes(file.size)}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={clearFile}
-                        aria-label="Remove selected file"
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#9AA9B8] dark:text-foreground-muted transition hover:bg-[#FFF1F3] dark:hover:bg-[#E5484D]/25 dark:bg-[#E5484D]/20 hover:text-[#E5484D] dark:text-[#FFC9D1]"
-                      >
-                        <X size={13} aria-hidden />
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => inputRef.current?.click()}
-                      className="mt-2 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] hover:underline"
-                    >
-                      Choose a different file
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <span
-                      className={cn(
-                        "grid h-12 w-12 place-items-center rounded-full",
-                        dragging
-                          ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground"
-                          : "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]",
-                      )}
-                    >
-                      <CloudUpload size={22} aria-hidden />
-                    </span>
-                    <p className="mt-2.5 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                      Drag and drop your file here
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-[#7187A6] dark:text-foreground-muted">or</p>
-                    <button
-                      type="button"
-                      onClick={() => inputRef.current?.click()}
-                      className="mt-2 h-8 rounded-lg border border-[#BFE8E2] dark:border-border bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F0FCFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
-                    >
-                      Browse files
-                    </button>
-                    <p className="mt-2.5 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-                      PDF, JPG or PNG · Maximum 10 MB
-                    </p>
-                  </>
-                )}
-
-                <input
-                  ref={inputRef}
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                  className="sr-only"
-                  onChange={(event) => {
-                    const next = event.target.files?.[0];
-                    if (next) applyFile(next);
-                  }}
-                />
-              </div>
-
-              {errors.file ? (
-                <p className="mt-1.5 flex items-start gap-1 text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
-                  <AlertTriangle size={11} className="mt-[1px] shrink-0" aria-hidden />
-                  {errors.file}
-                </p>
-              ) : (
-                <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-                  <ShieldCheck size={11} className="mt-[1px] shrink-0" aria-hidden />
-                  Only upload documents you are authorised to share. Files are not sent
-                  to a server in this prototype.
-                </p>
-              )}
-            </div>
-
-            {/* Form */}
-            <div className="space-y-2.5">
-              <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
-                  Document Name <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>
-                </span>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                    setErrors((current) => ({ ...current, name: undefined }));
-                  }}
-                  placeholder="e.g. External MRI Report"
-                  aria-invalid={Boolean(errors.name)}
-                  className={cn(
-                    "h-9 w-full rounded-lg border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:ring-4",
-                    errors.name
-                      ? "border-[#F3B7BF] focus:border-[#E5484D]/50 focus:ring-[#E5484D]/10"
-                      : "border-[#E6EFEE] dark:border-border focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-[#0A9189]/10",
-                  )}
-                />
-                {errors.name ? (
-                  <span className="mt-1 block text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
-                    {errors.name}
-                  </span>
-                ) : null}
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
-                  Category <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>
-                </span>
-                <select
-                  value={category}
-                  onChange={(event) => {
-                    setCategory(event.target.value as DocumentCategory);
-                    setErrors((current) => ({ ...current, category: undefined }));
-                  }}
-                  aria-invalid={Boolean(errors.category)}
-                  className={cn(
-                    "h-9 w-full rounded-lg border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:ring-4",
-                    errors.category
-                      ? "border-[#F3B7BF] focus:border-[#E5484D]/50 focus:ring-[#E5484D]/10"
-                      : "border-[#E6EFEE] dark:border-border focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-[#0A9189]/10",
-                  )}
-                >
-                  <option value="">Select a category</option>
-                  {CATEGORIES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-                {errors.category ? (
-                  <span className="mt-1 block text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
-                    {errors.category}
-                  </span>
-                ) : null}
-              </label>
-
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
-                    Related Doctor <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
-                  </span>
-                  <select
-                    value={doctorId}
-                    onChange={(event) => setDoctorId(event.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
-                  >
-                    <option value="">Not specified</option>
-                    {medicalDoctors.map((doctor) => (
-                      <option key={doctor.id} value={doctor.id}>
-                        {doctor.name} — {doctor.specialty}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
-                    Date <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
-                  </span>
-                  <input
-                    type="date"
-                    value={date}
-                    max={todayIso()}
-                    onChange={(event) => setDate(event.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-2.5 text-[12.5px] text-[#0F2D4A] dark:text-foreground outline-none transition focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
-                  />
-                </label>
-              </div>
-
-              <label className="flex items-start gap-1.5 rounded-lg border border-[#F7E3BD] bg-[#FFFBF3] dark:bg-[#D98A0B]/10 px-2.5 py-2">
-                <input
-                  type="checkbox"
-                  checked={simulateFailure}
-                  onChange={(event) => {
-                    setSimulateFailure(event.target.checked);
+      <form onSubmit={submit} className="mt-4 space-y-4">
+        {/* Step 1 — type first */}
+        <fieldset>
+          <legend className="mb-1.5 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+            1. Document type <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>
+          </legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {DOCUMENT_TYPES.map((option) => {
+              const Icon = option.icon;
+              const selected = type === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setType(option.value);
+                    setErrors((current) => ({ ...current, type: undefined }));
                     setStatus("idle");
-                    setErrors((current) => ({ ...current, form: undefined }));
                   }}
-                  className="mt-[1px] h-3 w-3 accent-[#C77A0A]"
-                />
-                <span className="text-[10px] leading-relaxed text-[#8A5B12] dark:text-[#FCD34D]">
-                  Demo control: simulate an upload failure to preview the error state.
-                </span>
-              </label>
-
-              {errors.form ? (
-                <p
-                  role="alert"
-                  className="flex items-start gap-1.5 rounded-lg border border-[#FFD7DD] bg-[#FFF5F7] dark:bg-[#E5484D]/10 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#A83A4C] dark:text-[#FFC9D1]"
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition",
+                    selected
+                      ? "border-[#0A9189] bg-[#F1FBF9] ring-2 ring-[#0A9189]/15 dark:border-primary dark:bg-primary/15"
+                      : "border-[#E6EFEE] bg-white hover:border-[#0A9189]/40 dark:border-border dark:bg-surface",
+                  )}
                 >
-                  <AlertTriangle size={12} className="mt-[1px] shrink-0" aria-hidden />
-                  {errors.form}
-                </p>
-              ) : null}
-            </div>
+                  <span
+                    className={cn(
+                      "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
+                      selected
+                        ? "bg-[#0A9189] text-white dark:bg-primary dark:text-primary-foreground"
+                        : "bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark",
+                    )}
+                  >
+                    <Icon size={15} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                        {option.label}
+                      </span>
+                      {selected ? <Check size={12} className="text-[#0A9189] dark:text-primary-light" aria-hidden /> : null}
+                    </span>
+                    <span className="mt-0.5 block text-[10.5px] leading-snug text-[#5B6B7C] dark:text-foreground-muted">
+                      {option.hint}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
-
-          <div className="mt-3.5 flex flex-col-reverse gap-2 border-t border-[#EEF4F4] dark:border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-              Uploads in this prototype stay in the browser session and are marked
-              &ldquo;Awaiting Review&rdquo;. A backend upload endpoint is still required.
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={onBack}
-                disabled={status === "uploading"}
-                className="h-9 rounded-lg border border-[#E6EFEE] dark:border-border px-3 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={status === "uploading"}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:opacity-70"
-              >
-                {status === "uploading" ? (
-                  <>
-                    <Loader2 size={12} className="animate-spin" aria-hidden />
-                    Uploading...
-                  </>
-                ) : (
-                  <>
-                    <Upload size={12} aria-hidden />
-                    Upload Document
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {file ? (
-            <p className="mt-2 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
-              Selected: {file.name} · {formatRecordDate(date || todayIso())}
+          {errors.type ? (
+            <p className="mt-1 flex items-start gap-1 text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
+              <AlertTriangle size={11} className="mt-[1px] shrink-0" aria-hidden />
+              {errors.type}
             </p>
           ) : null}
-        </form>
-      )}
+        </fieldset>
+
+        {/* Step 2 — file */}
+        <div>
+          <span className="mb-1.5 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+            2. File <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>
+          </span>
+          <div
+            onDragOver={(event) => {
+              if (locked) return;
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              if (locked) return;
+              const next = event.dataTransfer.files?.[0];
+              if (next) applyFile(next);
+            }}
+            className={cn(
+              "rounded-xl border-2 border-dashed px-4 py-5 text-center transition",
+              locked
+                ? "border-[#E6EFEE] bg-[#FAFCFC] dark:border-border dark:bg-surface-muted"
+                : dragging
+                  ? "border-[#0A9189] bg-[#F1FBF9] dark:border-primary dark:bg-primary/10"
+                  : "border-[#D8E8E5] bg-white dark:border-border dark:bg-surface",
+            )}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              disabled={locked}
+              className="sr-only"
+              onChange={(event) => {
+                const next = event.target.files?.[0];
+                if (next) applyFile(next);
+              }}
+            />
+
+            {file ? (
+              <div className="flex flex-wrap items-center justify-center gap-2 text-left">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+                  <FileText size={15} aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    {file.name}
+                  </span>
+                  <span className="block text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
+                    {formatSize(file.size)} · {extensionOf(file.name)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={clearFile}
+                  className="ml-1 inline-flex items-center gap-1 rounded-full border border-[#E1EBEA] px-2 py-1 text-[10.5px] font-semibold text-[#5B6B7C] dark:border-border dark:text-foreground-secondary"
+                >
+                  <X size={10} aria-hidden /> Remove
+                </button>
+              </div>
+            ) : (
+              <>
+                <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+                  <CloudUpload size={18} aria-hidden />
+                </span>
+                <p className="mt-2 text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                  {locked ? "Choose a document type first" : "Drop your file here, or browse"}
+                </p>
+                <p className="mt-0.5 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
+                  PDF, JPG or PNG · up to 10 MB
+                </p>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => inputRef.current?.click()}
+                  className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0A9189]/30 bg-[#F1FBF9] px-3 text-[11.5px] font-semibold text-[#087F78] transition hover:bg-[#E7FBF8] disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary/40 dark:bg-primary/15 dark:text-primary-light"
+                >
+                  <Upload size={12} aria-hidden /> Choose file
+                </button>
+              </>
+            )}
+          </div>
+          {errors.file ? (
+            <p className="mt-1 flex items-start gap-1 text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">
+              <AlertTriangle size={11} className="mt-[1px] shrink-0" aria-hidden />
+              {errors.file}
+            </p>
+          ) : (
+            <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+              <ShieldCheck size={11} className="mt-[1px] shrink-0" aria-hidden />
+              Stored privately. Only you and clinicians with an active care relationship can open it.
+            </p>
+          )}
+        </div>
+
+        {/* Step 3 — metadata */}
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <div>
+            <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+              Document date <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
+            </span>
+            <div className="relative">
+              <CalendarDays
+                size={13}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA9B8] dark:text-foreground-muted"
+                aria-hidden
+              />
+              <input
+                type="date"
+                value={date}
+                max={todayIso()}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                  setErrors((current) => ({ ...current, date: undefined }));
+                }}
+                className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white pl-8 pr-2.5 text-[12.5px] text-[#0F2D4A] outline-none transition focus:border-[#0A9189] focus:ring-4 focus:ring-[#0A9189]/10 dark:border-border dark:bg-surface dark:text-foreground"
+              />
+            </div>
+            <p className="mt-1 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
+              When the document was issued, if you know it. Leave blank otherwise.
+            </p>
+            {errors.date ? (
+              <p className="mt-1 text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">{errors.date}</p>
+            ) : null}
+          </div>
+
+          <div>
+            <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
+              Title <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
+            </span>
+            <input
+              type="text"
+              value={title}
+              maxLength={300}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="e.g. External MRI Report"
+              className="h-9 w-full rounded-lg border border-[#E6EFEE] bg-white px-2.5 text-[12.5px] text-[#0F2D4A] outline-none transition placeholder:text-[#9AA9B8] focus:border-[#0A9189] focus:ring-4 focus:ring-[#0A9189]/10 dark:border-border dark:bg-surface dark:text-foreground dark:placeholder:text-input-placeholder"
+            />
+          </div>
+        </div>
+
+        {errors.form ? (
+          <p
+            role="alert"
+            className="flex items-start gap-1.5 rounded-lg bg-[#FDECEF] px-2.5 py-2 text-[11.5px] text-[#9B2C3A] dark:bg-[#E5484D]/15 dark:text-[#FFC9D1]"
+          >
+            <AlertTriangle size={12} className="mt-[1px] shrink-0" aria-hidden />
+            {errors.form}
+          </p>
+        ) : null}
+
+        <div className="flex items-center justify-end gap-2 border-t border-[#EDF3F3] pt-3 dark:border-border">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex h-9 items-center rounded-full border border-[#E1EBEA] px-4 text-[12px] font-semibold text-[#33475B] dark:border-border dark:text-foreground-secondary"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={status === "uploading" || !file || !type}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-primary dark:text-primary-foreground"
+          >
+            {status === "uploading" ? (
+              <Loader2 size={13} className="animate-spin" aria-hidden />
+            ) : (
+              <Upload size={13} aria-hidden />
+            )}
+            {status === "uploading" ? "Uploading…" : "Upload Document"}
+          </button>
+        </div>
+      </form>
     </SectionCard>
   );
 }

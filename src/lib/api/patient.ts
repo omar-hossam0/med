@@ -11,7 +11,7 @@
  * backend does not return are absent, and fields that are always empty
  * (`vitals`, `patientMessages`) are typed as empty arrays rather than `any`.
  */
-import { request, ApiError, type Pagination } from "./admin";
+import { request, requestForm, ApiError, type Pagination } from "./admin";
 
 export { ApiError };
 export type { Pagination };
@@ -495,6 +495,50 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const patientApi = {
+  /* ---------------------------------------------------------- documents -- */
+  /**
+   * Upload one medical document.
+   *
+   * The browser sends only the file and the patient's choices; the backend
+   * derives the patient from the session, generates the document identity and
+   * owns the OCR → RAG pipeline. A 202 here means ACCEPTED, not processed.
+   */
+  uploadDocument(input: {
+    file: File;
+    type: DocumentType;
+    date?: string | null;
+    title?: string | null;
+  }): Promise<{ success: boolean; document: ApiMedicalDocument }> {
+    const form = new FormData();
+    form.append("file", input.file, input.file.name);
+    form.append("user_selected_type", input.type);
+    // An empty string would be parsed as a date by some servers; omit it instead.
+    if (input.date) form.append("user_selected_date", input.date);
+    if (input.title) form.append("title", input.title);
+    return requestForm("/api/patient/documents", form);
+  },
+
+  listDocuments(
+    params: { type?: DocumentType; limit?: number; offset?: number } = {},
+  ): Promise<{ success: boolean; documents: ApiMedicalDocument[]; pagination: Pagination }> {
+    return request(`/api/patient/documents${qs(params)}`);
+  },
+
+  getDocument(id: string): Promise<{ success: boolean; document: ApiMedicalDocument }> {
+    return request(`/api/patient/documents/${encodeURIComponent(id)}`);
+  },
+
+  deleteDocument(id: string): Promise<{ success: boolean }> {
+    return request(`/api/patient/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
+
+  retryDocument(id: string): Promise<{ success: boolean; document: ApiMedicalDocument }> {
+    return request(`/api/patient/documents/${encodeURIComponent(id)}/retry`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+  },
+
   /* ------------------------------ profile ------------------------- */
   getProfile(): Promise<{ success: boolean; profile: PatientProfile }> {
     return request("/api/patient/profile");
@@ -763,6 +807,65 @@ export function describeApiError(error: unknown): {
     isConflict: false,
   };
 }
+
+
+/* ------------------------------------------------------------------ */
+/* Medical documents (upload → OCR → RAG)                              */
+/* ------------------------------------------------------------------ */
+
+/** The four types a patient may choose. `session_report` is backend-only. */
+export type DocumentType = "lab_result" | "prescription" | "radiology" | "medical_report";
+
+export type DocumentStatus =
+  | "uploaded"
+  | "upload_failed"
+  | "ocr_pending"
+  | "ocr_running"
+  | "ocr_succeeded"
+  | "ocr_failed"
+  | "rag_pending"
+  | "rag_indexed"
+  | "rag_failed"
+  | "deleted";
+
+export type ApiMedicalDocument = {
+  id: string;
+  patientUserId: string;
+  uploadedByUserId: string;
+  type: DocumentType;
+  typeLabel: string;
+  date: string | null;
+  title: string | null;
+  status: DocumentStatus;
+  version: {
+    id: string;
+    number: number;
+    mimeType: string;
+    sizeBytes: number;
+    pageCount: number | null;
+  } | null;
+  ocr: {
+    engine: string | null;
+    pages: number | null;
+    detectedType: DocumentType | null;
+    detectedTypeLabel: string | null;
+    extractedDate: string | null;
+    typeMismatch: boolean;
+    dateMismatch: boolean;
+    hasText: boolean;
+    errorCode: string | null;
+    errorMessage: string | null;
+  };
+  rag: {
+    configured: boolean;
+    requestedAt: string | null;
+    errorCode: string | null;
+    errorMessage: string | null;
+  };
+  canRetry: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
 
 /* ------------------------------------------------------------------ */
 /* Account security                                                    */

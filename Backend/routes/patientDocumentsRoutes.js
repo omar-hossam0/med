@@ -20,6 +20,9 @@ router.get("/", clinicalReadLimiter, documentController.listOwn);
 router.post("/", upload, documentController.uploadOwn);
 
 router.get("/:id", clinicalReadLimiter, documentController.getOwn);
+// The original file. Same ownership rule as the metadata read; the service
+// re-checks it, so this route cannot be used to probe for other patients.
+router.get("/:id/file", clinicalReadLimiter, documentController.ownFile);
 router.delete("/:id", mutate, documentController.deleteOwn);
 router.post("/:id/retry", mutate, documentController.retryOwn);
 

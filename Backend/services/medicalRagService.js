@@ -158,11 +158,14 @@ function readOptionalFilters(v, raw) {
  */
 async function resolveSources(executor, patientId, sources) {
   const reportIds = [];
+  const uploadIds = [];
   for (const source of sources) {
     const parsed = parseDocumentId(source.documentId);
-    if (parsed && parsed.namespace === "report" && isUuid(parsed.id)) {
-      reportIds.push(parsed.id);
-    }
+    if (!parsed || !isUuid(parsed.id)) continue;
+    if (parsed.namespace === "report") reportIds.push(parsed.id);
+    // `doc:<id>` is now the STABLE logical document id. Citations stored before
+    // the identity correction used `doc:<version-id>`, so both are resolved.
+    if (parsed.namespace === "doc") uploadIds.push(parsed.id);
   }
 
   const reportsById = new Map();
@@ -177,14 +180,83 @@ async function resolveSources(executor, patientId, sources) {
     for (const row of rows) reportsById.set(row.id, row);
   }
 
+  /** Keyed by whichever id the citation used: document id or legacy version id. */
+  const uploadsById = new Map();
+  if (uploadIds.length > 0) {
+    const byDocument = await executor.query(
+      `SELECT d.id AS document_id, d.patient_user_id, d.deleted_at, d.user_selected_type,
+              d.title, d.status, d.current_version_id,
+              d.current_version_id AS version_id
+         FROM patient_documents d
+        WHERE d.id = ANY($1::uuid[])`,
+      [uploadIds]
+    );
+    for (const row of byDocument.rows) uploadsById.set(row.document_id, { ...row, matchedBy: "document" });
+
+    const byVersion = await executor.query(
+      `SELECT v.id AS version_id, v.document_id, d.patient_user_id, d.deleted_at,
+              d.user_selected_type, d.title, d.status, d.current_version_id
+         FROM patient_document_versions v
+         JOIN patient_documents d ON d.id = v.document_id
+        WHERE v.id = ANY($1::uuid[])`,
+      [uploadIds]
+    );
+    for (const row of byVersion.rows) {
+      if (!uploadsById.has(row.version_id)) {
+        uploadsById.set(row.version_id, { ...row, matchedBy: "version" });
+      }
+    }
+  }
+
   return sources.map((source) => {
     const parsed = parseDocumentId(source.documentId);
     if (!parsed) {
       return { ...source, resolution: { resolvable: false, reason: "unrecognised_document" } };
     }
     if (parsed.namespace === "doc") {
-      // No patient-document table exists yet; the evidence stands on its own.
-      return { ...source, resolution: { resolvable: false, reason: "no_local_record" } };
+      const row = uploadsById.get(parsed.id);
+      if (!row) {
+        return { ...source, resolution: { resolvable: false, reason: "not_found" } };
+      }
+      if (row.patient_user_id !== patientId) {
+        // The answer was generated for this patient only; a source naming
+        // another patient's document must never become a link.
+        return { ...source, resolution: { resolvable: false, reason: "patient_mismatch" } };
+      }
+      if (row.deleted_at) {
+        // Revoked by the patient. The evidence may still be quoted, but the
+        // file is no longer accessible and must not be offered as a link.
+        return { ...source, resolution: { resolvable: false, reason: "revoked" } };
+      }
+
+      // A legacy citation names the version explicitly, so the exact file can
+      // be served even after a re-upload. A stable-id citation does not carry a
+      // version, so it can only be honoured while the index reflects the
+      // current file; otherwise the exact version cannot be established and
+      // guessing would silently open a different document.
+      const exactVersionId =
+        row.matchedBy === "version" ? row.version_id : row.current_version_id;
+
+      if (row.matchedBy === "document" && row.status !== "rag_indexed") {
+        return { ...source, resolution: { resolvable: false, reason: "version_ambiguous" } };
+      }
+
+      return {
+        ...source,
+        resolution: {
+          resolvable: true,
+          kind: "patient_document",
+          documentId: row.document_id,
+          versionId: exactVersionId,
+          docType: row.user_selected_type,
+          title: row.title,
+          // True when the document has been superseded since this version was
+          // indexed: the link still opens the cited file, but the record has
+          // moved on.
+          superseded: exactVersionId !== row.current_version_id,
+          openPath: `/api/doctor/documents/${row.document_id}/file?version=${exactVersionId}`,
+        },
+      };
     }
 
     const row = reportsById.get(parsed.id);
@@ -373,6 +445,39 @@ async function recordFailure(ctx, { patientId, operation, code, requestId, upstr
 /* Doctor: ask                                                        */
 /* ------------------------------------------------------------------ */
 
+
+/**
+ * Refuse to answer while a revocation is still owed to the RAG service.
+ *
+ * A patient can delete a document at any moment. The application hides it
+ * immediately and the worker revokes its vectors, but between those two the
+ * content is still physically present in Qdrant. Selective exclusion at query
+ * time would need a per-request filter the retriever does not expose, so the
+ * safe answer is the blunt one: do not generate an answer for this patient at
+ * all until the revocation is confirmed. An empty answer cannot leak a document
+ * that no longer exists.
+ *
+ * The condition clears itself as soon as the worker succeeds, so this is a
+ * short, self-healing window rather than a permanent block.
+ */
+async function assertNoPendingRevocation(executor, patientId) {
+  const { rows } = await executor.query(
+    `SELECT count(*)::int AS pending
+       FROM patient_documents
+      WHERE patient_user_id = $1
+        AND rag_delete_requested_at IS NOT NULL
+        AND rag_deleted_at IS NULL`,
+    [patientId]
+  );
+  if ((rows[0]?.pending ?? 0) > 0) {
+    throw httpError(
+      409,
+      "rag_revocation_pending",
+      "A document was removed from this patient's record and the AI index is still being updated. Please try again shortly."
+    );
+  }
+}
+
 async function ask(ctx) {
   const patientId = assertUuid(ctx.params.id, "Patient");
   const v = new Validator();
@@ -389,6 +494,7 @@ async function ask(ctx) {
   // Authorization BEFORE any upstream call: a denied doctor must not cause the
   // RAG service to read anything at all.
   await accessService.assertCareAccess(pool, ctx, patientId);
+  await assertNoPendingRevocation(pool, patientId);
 
   const conversationId = requestedConversationId || crypto.randomUUID();
   if (requestedConversationId) {
@@ -486,6 +592,7 @@ async function summary(ctx) {
   v.done();
 
   await accessService.assertCareAccess(pool, ctx, patientId);
+  await assertNoPendingRevocation(pool, patientId);
 
   const requestId = requestIdOf(ctx);
   const payload = { patient_id: patientId };

@@ -31,7 +31,7 @@ const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
  * Previously 42, which had already been stale for four migrations (016-019 add
  * seven tables) — see the drift this constant caused before it was corrected.
  */
-const EXPECTED_TABLE_COUNT = 53;
+const EXPECTED_TABLE_COUNT = 56;
 
 const RETIRED_TABLES = [
   "appointment_status_history",

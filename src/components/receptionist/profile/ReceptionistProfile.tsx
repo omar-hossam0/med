@@ -16,6 +16,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { Avatar } from "@/components/patient/ui";
+import { AvatarUploader } from "@/components/ui/AvatarUploader";
+import { useOwnAvatar } from "@/lib/useOwnAvatar";
 import { useAuth } from "@/lib/auth-context";
 import { staffApi, type ApiStaffProfile } from "@/lib/api/staff";
 import { cn } from "@/lib/cn";
@@ -64,6 +66,7 @@ export function ReceptionistProfile() {
   }, [load]);
 
   const fullName = profile?.fullName || user?.full_name || "Receptionist";
+  const [ownAvatar] = useOwnAvatar();
   const role = user?.roles?.includes("receptionist") ? "Receptionist" : user?.roles?.[0] ?? "Staff";
   const accountStatus = profile?.accountStatus ?? user?.status ?? null;
 
@@ -107,13 +110,18 @@ export function ReceptionistProfile() {
     <div className="space-y-3">
       <ProfileHeader />
 
+      {/* Profile picture — one picture per account, stored with the account. */}
+      <section className="rounded-2xl border border-[#E6EFEE] bg-white px-4 py-3.5 dark:border-border dark:bg-surface">
+        <AvatarUploader name={fullName} />
+      </section>
+
       {/* Identity */}
       <section className="relative overflow-hidden rounded-2xl border border-[#D6EDE8] bg-[linear-gradient(135deg,#F3FCF9_0%,#E7F8F3_55%,#DCF3ED_100%)] px-4 py-5 shadow-[0_16px_40px_-32px_rgba(10,145,137,0.55)] dark:border-border dark:bg-[linear-gradient(135deg,#1B3A2A_0%,#234A35_55%,#2C5A41_100%)] sm:px-6 sm:py-6">
         <div className="pointer-events-none absolute -right-6 -top-8 h-32 w-32 rounded-full bg-[#0A9189]/10 dark:bg-primary/10" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3.5">
             <span className="block rounded-full ring-4 ring-white/70 dark:ring-white/10">
-              <Avatar name={fullName} size={72} />
+              <Avatar name={fullName} size={72} src={ownAvatar} />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">

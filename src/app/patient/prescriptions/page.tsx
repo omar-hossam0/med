@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
-import { PrescriptionsModule } from "@/components/patient/prescriptions/PrescriptionsModule";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Prescriptions — Medora",
-  description:
-    "Manage your Medora prescriptions and medications in one place: active prescriptions, your medication list, prescription history, medication details and daily schedules.",
-};
-
-export default function PatientPrescriptionsPage() {
-  return <PrescriptionsModule />;
+/**
+ * Prescriptions and Lab Results are sections of the unified Medical Records
+ * workspace. This route is kept so old links, notifications and bookmarks keep
+ * working: it redirects into the matching tab instead of 404-ing.
+ *
+ * The detail routes (`/prescriptions/[id]`) are unchanged.
+ */
+export default function LegacyRedirect() {
+  redirect("/patient/medical-records?tab=prescriptions");
 }

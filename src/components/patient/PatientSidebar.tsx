@@ -34,9 +34,9 @@ const PRIMARY_NAV: NavItem[] = [
   { label: "Home", icon: House, href: "/patient/dashboard", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
   { label: "Appointments", icon: CalendarDays, href: "/patient/appointments", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
   { label: "My Doctors", icon: Users, href: "/patient/my-doctors", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
+  // Prescriptions and Lab Results are sections INSIDE Medical Records, not
+  // separate destinations. Their legacy routes redirect into the matching tab.
   { label: "Medical Records", icon: FileText, href: "/patient/medical-records", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
-  { label: "Prescriptions", icon: Pill, href: "/patient/prescriptions", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
-  { label: "Lab Results", icon: FlaskConical, href: "/patient/lab-results", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
   // Messaging has no backend table yet, so it carries no badge and opens an
   // honest "not available" notice instead of a fabricated conversation list.
   {

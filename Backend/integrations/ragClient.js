@@ -210,6 +210,41 @@ function validateIngestResponse(body, operation, requestId) {
   return { documentId: body.document_id, status: "processing" };
 }
 
+/** Terminal states the Backend is allowed to act on. */
+const DOCUMENT_STATUSES = new Set(["processing", "indexed", "failed", "deleted"]);
+
+function validateDocumentStatus(body, operation, requestId) {
+  if (!isObject(body)) throw invalidResponse(operation, "body", requestId);
+  if (typeof body.document_id !== "string" || !body.document_id) {
+    throw invalidResponse(operation, "document_id", requestId);
+  }
+  if (!DOCUMENT_STATUSES.has(body.status)) {
+    throw invalidResponse(operation, "status", requestId);
+  }
+  if (typeof body.patient_id !== "string" || !body.patient_id) {
+    throw invalidResponse(operation, "patient_id", requestId);
+  }
+  return {
+    patientId: body.patient_id,
+    documentId: body.document_id,
+    status: body.status,
+    version: typeof body.version === "string" ? body.version : null,
+    errorCode: typeof body.error_code === "string" ? body.error_code : null,
+    updatedAt: typeof body.updated_at === "string" ? body.updated_at : null,
+  };
+}
+
+function validateDocumentDelete(body, operation, requestId) {
+  if (!isObject(body)) throw invalidResponse(operation, "body", requestId);
+  if (body.status !== "deleted") throw invalidResponse(operation, "status", requestId);
+  return {
+    documentId: typeof body.document_id === "string" ? body.document_id : null,
+    status: "deleted",
+    alreadyDeleted: body.already_deleted === true,
+    existed: body.existed === true,
+  };
+}
+
 function validateHealthResponse(body, operation, requestId) {
   if (!isObject(body) || typeof body.status !== "string") {
     throw invalidResponse(operation, "status", requestId);
@@ -246,8 +281,11 @@ function createRagClient({
    * doctor waits. A timed-out attempt that consumed the budget simply ends the
    * operation.
    */
-  async function send(operation, path, { body, timeoutMs, retries, validate, requestId }) {
+  async function send(operation, path, { body, timeoutMs, retries, validate, requestId, method }) {
     ensureConfigured(operation);
+    // GET/DELETE carry no body; POST does. Anything else would be a new
+    // convention, so it is not allowed silently.
+    const httpMethod = method || (body === undefined ? "GET" : "POST");
 
     const url = `${config.baseUrl}${path}`;
     const deadline = now() + timeoutMs;
@@ -276,14 +314,14 @@ function createRagClient({
 
       try {
         const response = await fetchImpl(url, {
-          method: "POST",
+          method: httpMethod,
           headers: {
-            "Content-Type": "application/json",
             Accept: "application/json",
+            ...(body === undefined ? {} : { "Content-Type": "application/json" }),
             "X-API-Key": config.apiKey,
             ...(requestId ? { "X-Request-ID": requestId } : {}),
           },
-          body: JSON.stringify(body),
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           signal: controller.signal,
         });
 
@@ -446,6 +484,49 @@ function createRagClient({
         validate: validateAskResponse,
       });
       return { ...value, attempts, durationMs };
+    },
+
+    /**
+     * Real indexing state for one document.
+     *
+     * 404 is a legitimate answer (the document is unknown to this patient), so
+     * it is returned as a state rather than thrown: the worker must be able to
+     * distinguish "not there" from "the service is down".
+     */
+    async getDocumentStatus({ patientId, documentId }, { requestId } = {}) {
+      const path =
+        `/rag/documents/${encodeURIComponent(documentId)}/status` +
+        `?patient_id=${encodeURIComponent(patientId)}`;
+      try {
+        const { value } = await send("documentStatus", path, {
+          method: "GET",
+          timeoutMs: config.statusTimeoutMs,
+          retries: 0,
+          requestId: safeRequestId(requestId),
+          validate: validateDocumentStatus,
+        });
+        return value;
+      } catch (err) {
+        if (err instanceof RagServiceError && err.upstreamStatus === 404) {
+          return { patientId, documentId, status: "not_found" };
+        }
+        throw err;
+      }
+    },
+
+    /** Revoke one document's vectors. Idempotent upstream. */
+    async deleteDocument({ patientId, documentId }, { requestId } = {}) {
+      const path =
+        `/rag/documents/${encodeURIComponent(documentId)}` +
+        `?patient_id=${encodeURIComponent(patientId)}`;
+      const { value } = await send("documentDelete", path, {
+        method: "DELETE",
+        timeoutMs: config.timeoutMs,
+        retries: config.readRetries,
+        requestId: safeRequestId(requestId),
+        validate: validateDocumentDelete,
+      });
+      return value;
     },
 
     async getPatientSummary(payload, { requestId } = {}) {

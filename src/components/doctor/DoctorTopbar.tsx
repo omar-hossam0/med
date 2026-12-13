@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { formatPersonName } from "@/lib/format";
 import { useComingSoon } from "@/components/patient/ComingSoon";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { ProfilePictureDialog } from "@/components/ui/ProfilePictureDialog";
 import { AccountMenu } from "@/components/ui/AccountMenu";
 
 /** Specialty is not part of the auth session yet; this is the fixture default. */
@@ -13,6 +14,7 @@ const DEFAULT_SPECIALTY = "Cardiology";
 
 export function DoctorTopbar({ onMenu }: { onMenu: () => void }) {
   const [query, setQuery] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const { user, logout } = useAuth();
   const comingSoon = useComingSoon();
@@ -83,13 +85,19 @@ export function DoctorTopbar({ onMenu }: { onMenu: () => void }) {
           hideChevronOnMobile
           nameClassName="text-[12px]"
           subtitleClassName="text-[12px]"
-          onProfile={() => comingSoon("Profile")}
+          onProfile={() => setProfileOpen(true)}
           onSettings={() => comingSoon("Settings")}
           onSignOut={() => {
             void logout();
           }}
         />
       </div>
+
+      <ProfilePictureDialog
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        name={displayName}
+      />
     </header>
   );
 }

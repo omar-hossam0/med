@@ -1,11 +1,13 @@
 /**
  * Configuration for the Medora OCR service client.
  *
- * Validation happens at module load and throws, deliberately. The alternative —
- * starting with no OCR service configured — produces documents that sit in
- * `ocr_pending` forever with no explanation, which is the failure mode this
- * whole integration exists to avoid. A missing variable must be impossible to
- * miss, and the message must say exactly how to fix it.
+ * `loadOcrConfig()` still throws on an invalid environment, and tests call it
+ * directly to assert that. The MODULE, however, must not throw: `server.js`
+ * reaches this file through the document routes, so a load-time throw took the
+ * whole API down whenever OCR was unconfigured — including appointment booking,
+ * the patient portal and every unrelated route. An unconfigured OCR integration
+ * therefore fails CLOSED per operation (`ocr_not_configured`) instead of
+ * preventing Medora from starting.
  *
  * `OCR_SERVICE_URL` must point at port 8001: midecalRag binds 8000 and the two
  * services collide otherwise (risk R12 in OCR_INTEGRATION_ACTION_PLAN.md).
@@ -114,11 +116,40 @@ function loadOcrConfig(env = process.env) {
   });
 }
 
-const loaded = loadOcrConfig();
+/**
+ * Load without throwing, so importing this module can never break the API.
+ * Returns the parsed values when valid, or the defaults plus the problems.
+ */
+function loadOcrConfigSafe(env = process.env) {
+  try {
+    return { configured: true, problems: [], values: loadOcrConfig(env) };
+  } catch (err) {
+    if (!(err instanceof OcrConfigError)) throw err;
+    return {
+      configured: false,
+      problems: err.problems,
+      values: Object.freeze({
+        baseUrl: "",
+        apiKey: "",
+        timeoutMs: DEFAULT_TIMEOUT_MS,
+        maxBytes: DEFAULT_MAX_BYTES,
+        maxRetries: DEFAULT_MAX_RETRIES,
+        patientEngine: DEFAULT_PATIENT_ENGINE,
+        extractUrl: "",
+      }),
+    };
+  }
+}
+
+const loaded = loadOcrConfigSafe();
 
 module.exports = {
-  ...loaded,
+  ...loaded.values,
+  configured: loaded.configured,
+  problems: loaded.problems,
+  isConfigured: () => loaded.configured,
   loadOcrConfig,
+  loadOcrConfigSafe,
   OcrConfigError,
   DEFAULT_MAX_BYTES,
 };

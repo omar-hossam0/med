@@ -15,12 +15,14 @@
  *                                 collision between two patients because a
  *                                 primary key is unique across the table.
  *
- *   doc:<opaque>                  an uploaded patient document. There is no
- *                                 patient-document table in the schema yet, so
- *                                 this namespace is deliberately *unresolvable*:
- *                                 the evidence snippet is shown, the citation
- *                                 is not turned into a link to a record that
- *                                 does not exist.
+ *   doc:<version-uuid>            an uploaded patient document. The id is the
+ *                                 document VERSION (patient_document_versions),
+ *                                 not the logical document: a re-upload indexes
+ *                                 under a new id, so a citation always names the
+ *                                 exact file that was indexed. Resolution maps
+ *                                 it back through that table, so a citation is
+ *                                 only linkable when the row exists, belongs to
+ *                                 the same patient, and has not been revoked.
  *
  * The namespace is a trust boundary, not a naming convention: only the
  * approved-report path may mint a `report:` id, so synthetic or OCR content can

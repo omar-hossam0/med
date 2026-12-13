@@ -41,4 +41,26 @@ function singleDocumentFile(req, res, next) {
   });
 }
 
-module.exports = { singleDocumentFile };
+/**
+ * Profile photos: images only, 2 MB, same in-memory handling.
+ *
+ * A separate parser rather than a parameter on the document one: the limit and
+ * the accepted set are genuinely different, and a shared parser would make the
+ * avatar cap depend on the document configuration.
+ */
+const avatarParser = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 4, parts: 6 },
+});
+
+function singleAvatarFile(req, res, next) {
+  avatarParser.single("file")(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return next(httpError(413, "file_too_large", "The image must be 2 MB or smaller."));
+    }
+    return next(httpError(400, "invalid_multipart", "The upload could not be parsed."));
+  });
+}
+
+module.exports = { singleDocumentFile, singleAvatarFile };

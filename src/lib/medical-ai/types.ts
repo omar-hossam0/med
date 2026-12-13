@@ -25,7 +25,15 @@ export type MedicalDocType =
 export type MedicalSourceResolution =
   | {
       resolvable: false;
-      reason: "no_local_record" | "not_found" | "unrecognised_document" | "patient_mismatch";
+      reason:
+        | "no_local_record"
+        | "not_found"
+        | "unrecognised_document"
+        | "patient_mismatch"
+        /** The document was re-uploaded and the exact cited version cannot be established. */
+        | "version_ambiguous"
+        /** The patient deleted the document after it was cited. */
+        | "revoked";
     }
   | {
       resolvable: true;
@@ -35,6 +43,18 @@ export type MedicalSourceResolution =
       reportType: string;
       status: string;
       publicationState: string;
+      openPath: string;
+    }
+  | {
+      resolvable: true;
+      /** A patient-uploaded document, pinned to the version that was indexed. */
+      kind: "patient_document";
+      documentId: string;
+      versionId: string;
+      docType: string;
+      title: string | null;
+      /** The record moved on after this version was indexed. */
+      superseded?: boolean;
       openPath: string;
     };
 

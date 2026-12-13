@@ -16,6 +16,7 @@ const { requireAuth, requireRole } = require("./middleware/auth");
 const errorHandler = require("./middleware/errorHandler");
 const authService = require("./services/authService");
 const documentJobRunner = require("./services/documentJobRunner");
+const avatarRoutes = require("./routes/avatarRoutes");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -85,6 +86,7 @@ app.use("/api/admin", adminExtensionRoutes);
 // Clinical, scheduling and workspace routers. Each applies its own role gate.
 // Document uploads are mounted before the general patient/doctor routers so a
 // future catch-all in either cannot shadow them.
+app.use("/api/avatars", avatarRoutes);
 app.use("/api/patient/documents", patientDocumentsRoutes);
 app.use("/api/doctor", doctorDocumentsRoutes);
 

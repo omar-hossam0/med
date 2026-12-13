@@ -67,6 +67,35 @@ export function AccountMenu({
 }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  /**
+   * The picture is fetched here, once, rather than threaded through four
+   * topbars: the endpoint is session-scoped, so this component needs no props
+   * and cannot be pointed at someone else's account. The uploader dispatches
+   * `medora:avatar-updated` so the menu refreshes without a page reload.
+   */
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const response = await fetch("/api/avatars/me", { credentials: "include" });
+        if (!response.ok) return;
+        const body = await response.json().catch(() => null);
+        if (!cancelled) setAvatarUrl(typeof body?.avatar === "string" ? body.avatar : null);
+      } catch {
+        // A failed fetch simply leaves the initials in place.
+      }
+    };
+
+    void load();
+    window.addEventListener("medora:avatar-updated", load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("medora:avatar-updated", load);
+    };
+  }, []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -151,7 +180,7 @@ export function AccountMenu({
           triggerClassName,
         )}
       >
-        <Avatar name={name} size={avatarSize} />
+        <Avatar name={name} size={avatarSize} src={avatarUrl} />
         <span
           className={cn(
             "min-w-0 text-left leading-tight",

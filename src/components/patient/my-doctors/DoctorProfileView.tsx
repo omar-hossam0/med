@@ -123,7 +123,7 @@ export function DoctorProfileView({
       </nav>
 
       {/* Profile header */}
-      <div className="mt-2 rounded-2xl border border-[#E1F1EE] bg-gradient-to-br from-[#F0FBFA] via-white to-[#F8FCFB] p-4 shadow-[0_16px_40px_-38px_rgba(15,45,74,0.5)] sm:p-5">
+      <div className="mt-2 rounded-2xl border border-[#E1F1EE] bg-[#F8FCFB] p-4 shadow-[0_16px_40px_-38px_rgba(15,45,74,0.5)] dark:border-border dark:bg-[#2E5B4D] sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="relative shrink-0 self-start sm:self-center">
             <DoctorPortrait
@@ -136,7 +136,7 @@ export function DoctorProfileView({
             {doctor.verified && (
               <span
                 title="Verification status is set by clinic administration"
-                className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground ring-2 ring-white"
+                className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground ring-2 ring-white dark:ring-surface"
               >
                 <ShieldCheck size={14} />
               </span>
@@ -152,7 +152,7 @@ export function DoctorProfileView({
                 {doctor.name}
               </h1>
               {doctor.verified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#DEF7EE] dark:bg-success/15 px-2 py-0.5 text-[11.5px] font-semibold text-[#0F8A6C] dark:text-[#9FE3B8]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#DEF7EE] dark:bg-primary/20 px-2 py-0.5 text-[11.5px] font-semibold text-[#0F8A6C] dark:text-[#9FE3B8]">
                   <ShieldCheck size={11} /> Verified Doctor
                 </span>
               )}
@@ -617,7 +617,7 @@ function StatusPill({ status }: { status: "Available" | "Limited" | "Closed" }) 
       className={cn(
         "inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold",
         status === "Available"
-          ? "bg-[#DEF7EE] dark:bg-success/15 text-[#0F8A6C] dark:text-[#9FE3B8]"
+          ? "bg-[#DEF7EE] dark:bg-[#9FE3B8]/15 text-[#0F8A6C] dark:text-[#9FE3B8]"
           : status === "Limited"
             ? "bg-[#FFF1DE] dark:bg-[#D98A0B]/15 text-[#B87511] dark:text-[#FCD34D]"
             : "bg-[#F1F5F5] dark:bg-surface-muted text-[#8A99A8] dark:text-foreground-muted",

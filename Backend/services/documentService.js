@@ -320,7 +320,14 @@ async function deleteOwnDocument(ctx) {
 
   await withTransaction(async (client) => {
     await client.query(
-      `UPDATE patient_documents SET status = 'deleted', deleted_at = now() WHERE id = $1`,
+      // The revocation is owed from this moment. The worker picks it up; if the
+      // RAG service is down the intent survives, which is the whole point of
+      // storing it instead of calling out inside this transaction.
+      `UPDATE patient_documents
+          SET status = 'deleted',
+              deleted_at = now(),
+              rag_delete_requested_at = now()
+        WHERE id = $1`,
       [document.id]
     );
     await auditService.record(client, {
@@ -437,6 +444,139 @@ async function retryDocumentForDoctor(ctx) {
   return retryDocument(ctx);
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Original file                                                       */
+/* ------------------------------------------------------------------ */
+
+const FILE_COLUMNS = `
+  d.id, d.patient_user_id, d.title, d.user_selected_type, d.deleted_at,
+  v.id AS version_id, v.file_storage_provider, v.file_key, v.mime_type,
+  v.file_size_bytes, v.file_checksum_sha256
+`;
+
+/** Only formats the OCR pipeline accepts are ever served back. */
+const SERVEABLE_MIME = new Set(["application/pdf", "image/jpeg", "image/png"]);
+
+const EXTENSION_BY_MIME = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+};
+
+/**
+ * Build a Content-Disposition filename that cannot break out of the header.
+ *
+ * Everything outside a conservative ASCII set is replaced, so a title
+ * containing quotes, CR/LF or a path separator can never inject a header or
+ * escape the download name.
+ */
+function safeFilename(row) {
+  const base = String(row.title || "").trim() || `document-${row.id}`;
+  const cleaned = base
+    .replace(/[^A-Za-z0-9 ._-]/g, "_")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80) || `document-${row.id}`;
+  const extension = EXTENSION_BY_MIME[row.mime_type] || "bin";
+  return cleaned.toLowerCase().endsWith(`.${extension}`) ? cleaned : `${cleaned}.${extension}`;
+}
+
+/**
+ * Load the bytes for one document version.
+ *
+ * `requestedVersionId` comes from a citation link. When it is supplied it must
+ * belong to THIS document: serving the current version instead would silently
+ * substitute a different file for the one that was cited.
+ */
+async function loadDocumentFile(row, { requestedVersionId = null } = {}) {
+  let version = row;
+
+  if (requestedVersionId && requestedVersionId !== row.version_id) {
+    const { rows } = await pool.query(
+      `SELECT v.id AS version_id, v.file_storage_provider, v.file_key, v.mime_type,
+              v.file_size_bytes, v.file_checksum_sha256
+         FROM patient_document_versions v
+        WHERE v.id = $1 AND v.document_id = $2`,
+      [requestedVersionId, row.id]
+    );
+    if (rows.length === 0) {
+      throw httpError(404, "document_version_not_found", "That version of the document no longer exists.");
+    }
+    version = { ...row, ...rows[0] };
+  }
+
+  if (!SERVEABLE_MIME.has(version.mime_type)) {
+    // A stored type the pipeline never accepts means the row is inconsistent.
+    throw httpError(409, "document_file_unsupported", "This document cannot be served.");
+  }
+
+  const bytes = await storageService.get({
+    provider: version.file_storage_provider,
+    key: version.file_key,
+  });
+
+  // The checksum is the only proof that the bytes on disk are the bytes that
+  // were uploaded. Serving a silently corrupted clinical file is worse than a
+  // 409.
+  const digest = crypto.createHash("sha256").update(bytes).digest("hex");
+  if (digest !== version.file_checksum_sha256) {
+    throw httpError(409, "document_file_corrupt", "The stored file no longer matches its checksum.");
+  }
+
+  return {
+    bytes,
+    mimeType: version.mime_type,
+    filename: safeFilename(row),
+    size: bytes.length,
+  };
+}
+
+/** Patient downloading their own original file. */
+async function getOwnFile(ctx) {
+  const id = assertUuid(ctx.params.id, "Document");
+  const requestedVersionId = typeof ctx.query.version === "string" ? ctx.query.version : null;
+
+  const { rows } = await pool.query(
+    `SELECT ${FILE_COLUMNS}
+       FROM patient_documents d
+       JOIN patient_document_versions v ON v.id = d.current_version_id
+      WHERE d.id = $1 AND d.patient_user_id = $2 AND d.deleted_at IS NULL`,
+    [id, ctx.actorId]
+  );
+  if (rows.length === 0) throw httpError(404, "not_found", "Document not found.");
+
+  return loadDocumentFile(rows[0], { requestedVersionId });
+}
+
+/** Doctor opening the original file: a role alone is not enough. */
+async function getFileForDoctor(ctx) {
+  const id = assertUuid(ctx.params.id, "Document");
+  const requestedVersionId = typeof ctx.query.version === "string" ? ctx.query.version : null;
+
+  const { rows } = await pool.query(
+    `SELECT ${FILE_COLUMNS}
+       FROM patient_documents d
+       JOIN patient_document_versions v ON v.id = d.current_version_id
+      WHERE d.id = $1 AND d.deleted_at IS NULL`,
+    [id]
+  );
+  if (rows.length === 0) throw httpError(404, "not_found", "Document not found.");
+
+  await accessService.assertCareAccess(pool, ctx, rows[0].patient_user_id);
+
+  await auditService.recordClinicalAccess(pool, {
+    actorUserId: ctx.actorId,
+    patientUserId: rows[0].patient_user_id,
+    entityType: "patient_document_file",
+    entityId: rows[0].id,
+    metadata: { version_id: requestedVersionId || rows[0].version_id },
+    context: ctx.context,
+  });
+
+  return loadDocumentFile(rows[0], { requestedVersionId });
+}
+
 module.exports = {
   uploadOwnDocument,
   uploadForPatient,
@@ -447,6 +587,8 @@ module.exports = {
   deleteOwnDocument,
   retryOwnDocument,
   retryDocumentForDoctor,
+  getOwnFile,
+  getFileForDoctor,
   parseSelectedType,
   parseSelectedDate,
   parseTitle,

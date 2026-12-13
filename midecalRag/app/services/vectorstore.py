@@ -297,17 +297,22 @@ def delete_document(
     keep_version: str | None = None,
     collection_name: str | None = None,
     client: QdrantClient | None = None,
+    patient_id: str | None = None,
 ) -> None:
     """Delete every point of one document; with keep_version, all EXCEPT that
     version (versioned replacement: new version first, then delete the old).
-    Idempotent - deleting a missing document changes nothing."""
+    Idempotent - deleting a missing document changes nothing.
+
+    ``patient_id`` adds the mandatory patient scope. Revocation MUST pass it:
+    a document id alone would delete another patient's points if an id ever
+    collided, and the patient filter is the same one every read uses.
+    """
     c = client or _client()
-    flt = models.Filter(
-        must=[
-            models.FieldCondition(
-                key="document_id", match=models.MatchValue(value=document_id)
-            )
-        ]
+    flt = patient_filter(patient_id) if patient_id is not None else models.Filter(must=[])
+    flt.must.append(
+        models.FieldCondition(
+            key="document_id", match=models.MatchValue(value=document_id)
+        )
     )
     if keep_version is not None:
         flt.must_not = [

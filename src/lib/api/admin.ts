@@ -170,6 +170,43 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return data as T;
 }
 
+
+/**
+ * Multipart transport.
+ *
+ * `request()` forces `application/json` whenever a body is present, which
+ * corrupts a `FormData` upload: the browser must set `Content-Type` itself so it
+ * can append the multipart boundary. Everything else — credentials, CSRF echo,
+ * error envelope — is identical to `request`.
+ */
+export async function requestForm<T>(path: string, form: FormData, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  // Deliberately NO Content-Type: the browser adds it with the boundary.
+  headers.set("x-csrf-token", readCsrfToken());
+
+  const response = await fetch(path, {
+    ...init,
+    method: (init.method || "POST").toUpperCase(),
+    headers,
+    body: form,
+    credentials: "include",
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || "The request could not be completed.",
+      response.status,
+      data?.code,
+      data?.errors,
+    );
+  }
+
+  return data as T;
+}
+
 /**
  * Consume a one-time invitation or password-reset token.
  * Public endpoint: the token is the credential, so no session is required.

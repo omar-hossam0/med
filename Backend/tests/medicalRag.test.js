@@ -612,7 +612,10 @@ describe("Medical RAG routes — authorization", () => {
     assert.equal(result.body.sources.length, 1);
     assert.equal(result.body.sources[0].documentId, "doc:integration-test-lab-a-002");
     assert.equal(result.body.sources[0].resolution.resolvable, false);
-    assert.equal(result.body.sources[0].resolution.reason, "no_local_record");
+    // The id is now resolved against patient_document_versions. This fixture id
+    // is not a UUID, so it can never name a row: the honest answer is "not
+    // found", not "this namespace is never resolvable".
+    assert.equal(result.body.sources[0].resolution.reason, "not_found");
     assert.equal(result.body.conversationId.length, 36);
     assert.equal(upstreamCalls.ask, 1);
 
@@ -725,10 +728,26 @@ describe("Medical RAG routes — authorization", () => {
 
 describe("Citation resolution", () => {
   const REPORT_ID = "66666666-6666-4666-8666-666666666666";
+  const DOCUMENT_ID = "88888888-8888-4888-8888-888888888888";
+  const VERSION_ID = "99999999-9999-4999-8999-999999999999";
   const CONSULTATION_ID = "77777777-7777-4777-8777-777777777777";
 
   function executorReturning(rows) {
     return { query: async () => ({ rows, rowCount: rows.length }) };
+  }
+
+  /**
+   * resolveSources reads patient_documents and patient_document_versions with
+   * two separate queries, so a single canned row set cannot model both. This
+   * fake answers each by table.
+   */
+  function uploadExecutor({ byDocument = [], byVersion = [] } = {}) {
+    return {
+      query: async (sql) => {
+        const rows = sql.includes("patient_document_versions") ? byVersion : byDocument;
+        return { rows, rowCount: rows.length };
+      },
+    };
   }
 
   function sourceFor(documentId) {
@@ -785,12 +804,148 @@ describe("Citation resolution", () => {
     assert.equal(resolved.resolution.reason, "patient_mismatch");
   });
 
-  it("never offers a link for an uploaded document with no local record", async () => {
+  it("never offers a link for a document id that has no row", async () => {
     const [resolved] = await medicalRagService.resolveSources(executorReturning([]), PATIENT_ID, [
-      sourceFor("doc:synthetic-lab-1"),
+      sourceFor(`doc:${VERSION_ID}`),
     ]);
     assert.equal(resolved.resolution.resolvable, false);
-    assert.equal(resolved.resolution.reason, "no_local_record");
+    assert.equal(resolved.resolution.reason, "not_found");
+  });
+
+  it("links a cited uploaded document to its pinned version", async () => {
+    const executor = executorReturning([
+      {
+        version_id: VERSION_ID,
+        document_id: DOCUMENT_ID,
+        patient_user_id: PATIENT_ID,
+        deleted_at: null,
+        user_selected_type: "lab_result",
+        title: "External lab",
+      },
+    ]);
+    const [resolved] = await medicalRagService.resolveSources(executor, PATIENT_ID, [
+      sourceFor(`doc:${VERSION_ID}`),
+    ]);
+    assert.equal(resolved.resolution.resolvable, true);
+    assert.equal(resolved.resolution.kind, "patient_document");
+    assert.equal(resolved.resolution.documentId, DOCUMENT_ID);
+    // Pinned: the link names the version that was indexed, not "whatever is
+    // current now".
+    assert.equal(
+      resolved.resolution.openPath,
+      `/api/doctor/documents/${DOCUMENT_ID}/file?version=${VERSION_ID}`
+    );
+  });
+
+  it("refuses a link when the document belongs to another patient", async () => {
+    const executor = executorReturning([
+      {
+        version_id: VERSION_ID,
+        document_id: DOCUMENT_ID,
+        patient_user_id: OTHER_PATIENT_ID,
+        deleted_at: null,
+        user_selected_type: "lab_result",
+        title: null,
+      },
+    ]);
+    const [resolved] = await medicalRagService.resolveSources(executor, PATIENT_ID, [
+      sourceFor(`doc:${VERSION_ID}`),
+    ]);
+    assert.equal(resolved.resolution.resolvable, false);
+    assert.equal(resolved.resolution.reason, "patient_mismatch");
+  });
+
+  it("links a stable document id to the current version while it is indexed", async () => {
+    const executor = uploadExecutor({
+      byDocument: [
+        {
+          document_id: DOCUMENT_ID,
+          patient_user_id: PATIENT_ID,
+          deleted_at: null,
+          user_selected_type: "lab_result",
+          title: "External lab",
+          status: "rag_indexed",
+          current_version_id: VERSION_ID,
+          version_id: VERSION_ID,
+        },
+      ],
+      byVersion: [],
+    });
+    const [resolved] = await medicalRagService.resolveSources(executor, PATIENT_ID, [
+      sourceFor(`doc:${DOCUMENT_ID}`),
+    ]);
+    assert.equal(resolved.resolution.resolvable, true);
+    assert.equal(resolved.resolution.kind, "patient_document");
+    assert.equal(resolved.resolution.versionId, VERSION_ID);
+    assert.equal(resolved.resolution.superseded, false);
+  });
+
+  it("refuses a stable id when the index may not match the current file", async () => {
+    // rag_pending: the RAG may still hold the previous version, so the exact
+    // cited version cannot be established.
+    const executor = uploadExecutor({
+      byDocument: [
+        {
+          document_id: DOCUMENT_ID,
+          patient_user_id: PATIENT_ID,
+          deleted_at: null,
+          user_selected_type: "lab_result",
+          title: null,
+          status: "rag_pending",
+          current_version_id: VERSION_ID,
+          version_id: VERSION_ID,
+        },
+      ],
+      byVersion: [],
+    });
+    const [resolved] = await medicalRagService.resolveSources(executor, PATIENT_ID, [
+      sourceFor(`doc:${DOCUMENT_ID}`),
+    ]);
+    assert.equal(resolved.resolution.resolvable, false);
+    assert.equal(resolved.resolution.reason, "version_ambiguous");
+  });
+
+  it("keeps a legacy version id resolvable and marks it superseded", async () => {
+    const NEW_VERSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const executor = uploadExecutor({
+      byDocument: [],
+      byVersion: [
+        {
+          version_id: VERSION_ID,
+          document_id: DOCUMENT_ID,
+          patient_user_id: PATIENT_ID,
+          deleted_at: null,
+          user_selected_type: "lab_result",
+          title: null,
+          status: "rag_indexed",
+          current_version_id: NEW_VERSION,
+        },
+      ],
+    });
+    const [resolved] = await medicalRagService.resolveSources(executor, PATIENT_ID, [
+      sourceFor(`doc:${VERSION_ID}`),
+    ]);
+    assert.equal(resolved.resolution.resolvable, true);
+    assert.equal(resolved.resolution.versionId, VERSION_ID);
+    assert.equal(resolved.resolution.superseded, true);
+  });
+
+  it("refuses a link when the patient revoked the document", async () => {
+    const executor = executorReturning([
+      {
+        version_id: VERSION_ID,
+        document_id: DOCUMENT_ID,
+        patient_user_id: PATIENT_ID,
+        deleted_at: new Date(),
+        user_selected_type: "lab_result",
+        title: null,
+      },
+    ]);
+    const [resolved] = await medicalRagService.resolveSources(executor, PATIENT_ID, [
+      sourceFor(`doc:${VERSION_ID}`),
+    ]);
+    assert.equal(resolved.resolution.resolvable, false);
+    assert.equal(resolved.resolution.reason, "revoked");
   });
 });
 

@@ -39,6 +39,7 @@ class OcrError extends Error {
 
 /** User-facing copy. Never includes upstream internals. */
 const USER_MESSAGES = {
+  ocr_not_configured: "Document processing is not configured on this server.",
   ocr_empty_text: "We couldn't read any text from this file.",
   ocr_invalid_document: "This file type isn't supported, or the file is damaged.",
   ocr_too_large: "This document is too large to process.",
@@ -276,7 +277,25 @@ function createOcrClient({
    * @returns {Promise<{output: object, engineUsed: string, pages: number, durationMs: number}>}
    * @throws {OcrError} with `.code` and `.retryable`
    */
+  /**
+   * Fail closed per call. The module no longer throws at import, so this is the
+   * single place that decides an unconfigured OCR integration is unusable.
+   */
+  function assertConfigured() {
+    if (typeof config.isConfigured === "function" && !config.isConfigured()) {
+      throw new OcrError("ocr_not_configured", userMessageFor("ocr_not_configured"), {
+        retryable: false,
+      });
+    }
+    if (!config.extractUrl || !config.apiKey) {
+      throw new OcrError("ocr_not_configured", userMessageFor("ocr_not_configured"), {
+        retryable: false,
+      });
+    }
+  }
+
   async function extract({ fileBytes, filename, mimeType, engine, requestId, documentId = null }) {
+    assertConfigured();
     if (!Buffer.isBuffer(fileBytes) || fileBytes.length === 0) {
       throw new OcrError("ocr_invalid_document", userMessageFor("ocr_invalid_document"), {
         retryable: false,

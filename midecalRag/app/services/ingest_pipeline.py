@@ -170,7 +170,7 @@ def process_document(
     with _doc_lock(request.document_id):
         # Re-claim inside the lock (upsert) so the manifest version always
         # matches the job that ran last when two ingests of one id race.
-        manifest.claim_processing(
+        claimed = manifest.claim_processing(
             document_id=request.document_id,
             patient_id=request.patient_id,
             version=version,
@@ -181,6 +181,14 @@ def process_document(
             source="session_agent" if request.session_report_data is not None else "ocr",
             engine=engine,
         )
+
+        if not claimed:
+            # The document was revoked after this job was queued. Return before
+            # embedding or upserting: a deleted document must not become
+            # searchable again because an old job finished late.
+            logger.info("ingest_aborted_deleted document_id=%s", request.document_id)
+            return
+
         try:
             children = pipe.chunk(request, doc_type, doc_date)
             if not children:
@@ -211,6 +219,23 @@ def process_document(
                         payload,
                     )
                 )
+            # Re-check the manifest IMMEDIATELY before the vector write.
+            #
+            # The claim at the top of this function is not enough: chunking and
+            # embedding take seconds, and a revocation can land inside that
+            # window. The deletion path has already removed the points and
+            # marked the manifest `deleted`, so writing here would recreate
+            # searchable content for a document the patient removed - and the
+            # Backend's revocation worker has already finished, so nothing
+            # would ever clean it up.
+            current = manifest.get_document_status(request.document_id)
+            if current is None or current["status"] == "deleted":
+                logger.info(
+                    "ingest_aborted_revoked_before_upsert document_id=%s",
+                    request.document_id,
+                )
+                return
+
             # New version in FIRST, then remove the old ones (P12).
             ups(points, collection_name=collection_name, client=client)
             dele(

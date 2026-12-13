@@ -146,14 +146,24 @@ export function EvidencePanel({
                         {source.resolution.resolvable ? (
                           <a
                             href={source.resolution.openPath}
+                            target="_blank"
+                            rel="noreferrer"
                             className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#087F78] underline-offset-2 hover:underline dark:text-primary-dark"
                           >
                             <ExternalLink size={11} aria-hidden />
-                            Open the original clinical record
+                            {source.resolution.kind === "patient_document"
+                              ? source.resolution.superseded
+                                ? "Open the cited version (document has since been updated)"
+                                : "Open the uploaded document"
+                              : "Open the original clinical record"}
                           </a>
                         ) : (
                           <p className="mt-2 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
-                            No original record is linked to this evidence, so it is shown as text only.
+                            {source.resolution.reason === "revoked"
+                              ? "This document was removed by the patient after the answer was generated, so it can no longer be opened."
+                              : source.resolution.reason === "version_ambiguous"
+                                ? "This document has been updated since the answer was generated, so the cited version cannot be opened with certainty."
+                                : "No original record is linked to this evidence, so it is shown as text only."}
                           </p>
                         )}
                       </div>

@@ -26,10 +26,11 @@ from app.schemas.contract import (
     IngestAccepted,
     IngestRequest,
 )
-from app.schemas.errors import ApiError, text_too_large
+from app.schemas.errors import ApiError, invalid_request, text_too_large
 from app.schemas.summary import PatientSummaryRequest, PatientSummaryResponse
 from app.services.audit import get_audit_logger
 from app.services.generator import answer_question
+from app.services import vectorstore as vs
 from app.services.ingest_pipeline import process_document
 from app.services.patient_summary import build_patient_summary
 from app.services.resolver import resolve_doc_date, resolve_doc_type
@@ -131,6 +132,108 @@ async def ingest(
         result_type="accepted",
     )
     return JSONResponse(status_code=202, content=accepted.model_dump())
+
+
+@router.get("/rag/documents/{document_id}/status")
+async def document_status(document_id: str, patient_id: str, http_request: Request) -> JSONResponse:
+    """Report whether one document finished indexing.
+
+    ``202`` from /rag/ingest only means "accepted". The Backend needs the real
+    terminal state, so it polls this endpoint instead of assuming success.
+
+    Scoped by patient: a document that exists for ANOTHER patient answers 404,
+    exactly as if it did not exist, so this cannot be used to probe for ids.
+    """
+    patient = (patient_id or "").strip()
+    if not patient:
+        raise invalid_request("patient_id is required.")
+
+    snapshot = manifest.get_document_status(document_id)
+    if snapshot is None or snapshot["patient_id"] != patient:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {
+                    "code": "not_found",
+                    "message": "No document with that id exists for this patient.",
+                }
+            },
+        )
+
+    get_audit_logger().record(
+        request_id=_request_id(http_request),
+        endpoint="/rag/documents/status",
+        patient_id=patient,
+        status=200,
+        latency_ms=0.0,
+        source_count=0,
+        result_type=snapshot["status"],
+    )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "patient_id": patient,
+            "document_id": document_id,
+            "status": snapshot["status"],
+            "version": snapshot["version"],
+            "error_code": snapshot["error_code"],
+            "child_count": snapshot["child_count"],
+            "updated_at": snapshot["updated_at"],
+        },
+    )
+
+
+@router.delete("/rag/documents/{document_id}")
+async def delete_document(document_id: str, patient_id: str, http_request: Request) -> JSONResponse:
+    """Revoke one document: remove its points, then mark the manifest deleted.
+
+    Idempotent by design - the Backend retries this from a durable worker, so a
+    second call must be harmless. Points are removed BEFORE the manifest is
+    marked, so a crash between the two leaves a row that still says "indexed"
+    and a retry finishes the job; the reverse order would leave orphan vectors
+    with no record that they must go.
+    """
+    patient = (patient_id or "").strip()
+    if not patient:
+        raise invalid_request("patient_id is required.")
+
+    snapshot = manifest.get_document_status(document_id)
+    if snapshot is not None and snapshot["patient_id"] != patient:
+        # Never touch another patient's points.
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {
+                    "code": "not_found",
+                    "message": "No document with that id exists for this patient.",
+                }
+            },
+        )
+
+    already = snapshot is not None and snapshot["status"] == "deleted"
+
+    vs.delete_document(document_id, patient_id=patient)
+    manifest.mark_deleted(document_id)
+
+    get_audit_logger().record(
+        request_id=_request_id(http_request),
+        endpoint="/rag/documents/delete",
+        patient_id=patient,
+        status=200,
+        latency_ms=0.0,
+        source_count=0,
+        result_type="deleted",
+    )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "patient_id": patient,
+            "document_id": document_id,
+            "status": "deleted",
+            "existed": snapshot is not None,
+            "already_deleted": already,
+        },
+    )
 
 
 @router.post("/rag/ask", dependencies=[Depends(require_model_ready)])

@@ -1,5 +1,5 @@
 -- =============================================================================
--- Medora Healthcare — Migration 022: Patient Medical Documents + OCR
+-- Medora Healthcare — Migration 023: Patient Medical Documents + OCR
 -- =============================================================================
 -- Adds the storage and provenance model for a patient-uploaded medical
 -- document, its immutable file versions and its OCR output.
@@ -17,7 +17,7 @@
 --
 -- WHAT THIS FILE MUST NOT DO
 --   * No BEGIN/COMMIT — the migration runner owns the transaction.
---   * No DROP TABLE, no data rewrite, no change to migrations 001-020.
+--   * No DROP TABLE, no data rewrite, no change to migrations 001-022.
 --   * No blanket CASCADE: clinical history and approval data are preserved, so
 --     every FK here is ON DELETE RESTRICT. A document is retired, never deleted
 --     out from under a citation.
@@ -99,7 +99,7 @@ CREATE TABLE patient_documents (
 );
 
 COMMENT ON TABLE patient_documents IS
-    'IMPLEMENTED (migration 022). A patient-uploaded medical document. Soft-deleted via status/deleted_at so citations and the audit trail survive.';
+    'IMPLEMENTED (migration 023). A patient-uploaded medical document. Soft-deleted via status/deleted_at so citations and the audit trail survive.';
 COMMENT ON COLUMN patient_documents.user_selected_type IS
     'The human-confirmed document type. Always wins over the OCR model guess, which is stored separately on the version.';
 COMMENT ON COLUMN patient_documents.status IS
@@ -176,7 +176,7 @@ CREATE TABLE patient_document_versions (
 );
 
 COMMENT ON TABLE patient_document_versions IS
-    'IMPLEMENTED (migration 022). One immutable file version and its OCR output. A re-upload creates version N+1, never a second version 1.';
+    'IMPLEMENTED (migration 023). One immutable file version and its OCR output. A re-upload creates version N+1, never a second version 1.';
 COMMENT ON COLUMN patient_document_versions.ocr_raw_text IS
     'CLINICAL CONTENT. Never copy into audit_logs or application logs.';
 COMMENT ON COLUMN patient_document_versions.file_checksum_sha256 IS

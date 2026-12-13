@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
-import { LabResultsModule } from "@/components/patient/lab-results/LabResultsModule";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Lab Results — Medora",
-  description:
-    "View and track your Medora laboratory results: test values, reference ranges, trends, reports and related visits.",
-};
-
-export default function PatientLabResultsPage() {
-  return <LabResultsModule />;
+/**
+ * Prescriptions and Lab Results are sections of the unified Medical Records
+ * workspace. This route is kept so old links, notifications and bookmarks keep
+ * working: it redirects into the matching tab instead of 404-ing.
+ *
+ * The detail routes (`/lab-results/[id]`) are unchanged.
+ */
+export default function LegacyRedirect() {
+  redirect("/patient/medical-records?tab=lab-results");
 }

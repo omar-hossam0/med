@@ -5,6 +5,7 @@ import { Menu, Search, Bell, PanelLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useComingSoon } from "./ComingSoon";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { ProfilePictureDialog } from "@/components/ui/ProfilePictureDialog";
 import { AccountMenu } from "@/components/ui/AccountMenu";
 import { cn } from "@/lib/cn";
 
@@ -18,6 +19,7 @@ export function AdminTopbar({
   onToggleCollapse: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
   const comingSoon = useComingSoon();
   const { user, logout } = useAuth();
 
@@ -90,13 +92,19 @@ export function AdminTopbar({
           avatarSize={30}
           nameClassName="text-[12px]"
           subtitleClassName="text-[12px]"
-          onProfile={() => comingSoon("Profile")}
+          onProfile={() => setProfileOpen(true)}
           onSettings={() => comingSoon("Settings")}
           onSignOut={() => {
             void logout();
           }}
         />
       </div>
+
+      <ProfilePictureDialog
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        name={displayName}
+      />
     </header>
   );
 }

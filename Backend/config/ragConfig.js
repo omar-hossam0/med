@@ -55,6 +55,11 @@ const config = {
     max: MAX_TIMEOUT_MS,
   }),
   /** Health is a liveness probe, not a pipeline run: it gets a short budget. */
+  /** Status polling must fail fast: it runs in the worker loop. */
+  statusTimeoutMs: readInt(process.env.RAG_STATUS_TIMEOUT_MS, 8_000, {
+    min: MIN_TIMEOUT_MS,
+    max: MAX_TIMEOUT_MS,
+  }),
   healthTimeoutMs: readInt(process.env.RAG_HEALTH_TIMEOUT_MS, 5_000, {
     min: MIN_TIMEOUT_MS,
     max: MAX_TIMEOUT_MS,
@@ -88,6 +93,7 @@ function describe() {
     baseUrlPresent: Boolean(config.baseUrl),
     apiKeyPresent: Boolean(config.apiKey),
     timeoutMs: config.timeoutMs,
+    statusTimeoutMs: config.statusTimeoutMs,
     ingestRetries: config.ingestRetries,
     readRetries: config.readRetries,
   };

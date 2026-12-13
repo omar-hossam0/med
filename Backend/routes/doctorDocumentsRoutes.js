@@ -22,6 +22,9 @@ router.get("/patients/:id/documents", clinicalReadLimiter, documentController.li
 router.post("/patients/:id/documents", upload, documentController.uploadForPatient);
 
 router.get("/documents/:id", clinicalReadLimiter, documentController.getForDoctor);
+// Original file. Care access is enforced in the service, and the read is
+// audited as a clinical access event.
+router.get("/documents/:id/file", clinicalReadLimiter, documentController.doctorFile);
 router.post("/documents/:id/retry", mutate, documentController.retryForDoctor);
 
 module.exports = router;

@@ -50,10 +50,10 @@ const config: Config = {
           DEFAULT: "rgb(var(--border-rgb) / <alpha-value>)",
           soft: "rgb(var(--border-soft-rgb) / <alpha-value>)",
         },
-        success: "var(--success)",
-        warning: "var(--warning)",
-        danger: "var(--danger)",
-        info: "var(--info)",
+        success: "rgb(var(--success-rgb) / <alpha-value>)",
+        warning: "rgb(var(--warning-rgb) / <alpha-value>)",
+        danger: "rgb(var(--danger-rgb) / <alpha-value>)",
+        info: "rgb(var(--info-rgb) / <alpha-value>)",
 
         /* Semantic theme tokens — reference CSS variables for dark mode support. */
         background: "rgb(var(--background-rgb) / <alpha-value>)",

@@ -21,6 +21,9 @@ const assert = require("node:assert/strict");
 const { buildIngestPayload } = require("../services/documentJobRunner");
 
 const VERSION_ID = "11111111-1111-4111-8111-111111111111";
+const OTHER_VERSION_ID = "44444444-4444-4444-8444-444444444444";
+/** The logical document id carried by `documentRow()`. */
+const DOCUMENT_ID = "22222222-2222-4222-8222-222222222222";
 
 function documentRow(overrides = {}) {
   return {
@@ -62,12 +65,24 @@ test("a missing user date stays null rather than inheriting the model's date", (
   assert.equal(payload.ocr_output.extracted_date, "2026-10-14");
 });
 
-test("document_id is namespaced and stable for a given version", () => {
+test("document_id names the LOGICAL document, not the version", () => {
   const first = buildIngestPayload(documentRow(), versionRow());
   const second = buildIngestPayload(documentRow(), versionRow());
 
-  assert.equal(first.document_id, `doc:${VERSION_ID}`);
+  // The ingestion contract requires a stable id across updates so the RAG can
+  // replace its internal version. Keying this on the version id gave every
+  // upload a new id and left superseded vectors searchable.
+  assert.equal(first.document_id, `doc:${DOCUMENT_ID}`);
+  assert.notEqual(first.document_id, `doc:${VERSION_ID}`);
   assert.equal(second.document_id, first.document_id, "a retry must not create a second document");
+});
+
+test("a re-upload keeps the same document_id and only the version differs", () => {
+  const v1 = buildIngestPayload(documentRow(), versionRow());
+  const v2 = buildIngestPayload(documentRow(), versionRow({ id: OTHER_VERSION_ID }));
+
+  assert.equal(v1.document_id, v2.document_id, "the logical document identity must not change");
+  assert.notEqual(v1.document_id, `doc:${OTHER_VERSION_ID}`);
 });
 
 test("carries exactly the contract fields and no session report", () => {

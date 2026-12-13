@@ -32,7 +32,11 @@ const MAX_OCR_ATTEMPTS = Number(process.env.DOCUMENT_MAX_OCR_ATTEMPTS || 3);
 const MAX_RAG_ATTEMPTS = Number(process.env.DOCUMENT_MAX_RAG_ATTEMPTS || 3);
 const POLL_INTERVAL_MS = Number(process.env.DOCUMENT_JOB_POLL_MS || 5000);
 const RETRY_BASE_SECONDS = Number(process.env.DOCUMENT_RETRY_BASE_SECONDS || 30);
-/** midecalRag exposes no status endpoint, so "still pending" has to time out. */
+/**
+ * Fallback only. The RAG service DOES expose a status endpoint now, so a
+ * pending document is normally resolved by asking it. This timeout is what
+ * happens when the service cannot be reached at all.
+ */
 const RAG_RECONCILE_SECONDS = Number(process.env.RAG_RECONCILE_TIMEOUT_MS || 600_000) / 1000;
 const JOBS_PER_TICK = 5;
 
@@ -327,9 +331,13 @@ async function failOcr(document, { code, retryable, message = null }) {
 function buildIngestPayload(document, version) {
   return {
     patient_id: document.patient_user_id,
-    // Stable per document *version*: re-ingesting the same id replaces the old
-    // vectors instead of leaving an orphan behind.
-    document_id: uploadDocumentId(version.id),
+    // STABLE logical document identity, per the ingestion contract: a
+    // correction or re-upload re-ingests the SAME document_id, and the RAG
+    // replaces its own internal version. Keying this on the version id (the
+    // previous behaviour) gave every version a different document_id, so the
+    // RAG's "delete every other version of this id" never matched the old
+    // points and superseded content stayed searchable forever.
+    document_id: uploadDocumentId(document.id),
     uploaded_at: new Date(document.created_at).toISOString(),
     user_selected_type: document.user_selected_type,
     user_selected_date: dateOnly(document.user_selected_date),
@@ -452,9 +460,192 @@ async function markRagFailed(document, code, message, retryable) {
  * `rag_index_unconfirmed`. That is deliberately pessimistic: an honest "we could
  * not confirm indexing" is better than a silent "indexed" that nobody verified.
  */
-async function reconcileRag() {
-  if (!ragConfig.isConfigured()) return { reconciled: 0, retried: 0 };
+/** Clock skew tolerance when comparing the RAG's updated_at to our request time. */
+const RAG_STATUS_SKEW_MS = 120_000;
 
+/**
+ * Ask the RAG service what actually happened to each pending document.
+ *
+ * `202 Accepted` never meant "indexed". Before this existed the worker simply
+ * gave up after a timeout and reported `rag_index_unconfirmed`, which was
+ * honest but useless: a document that indexed in 3 seconds still looked
+ * unconfirmed for ten minutes.
+ */
+async function reconcilePendingIngestions() {
+  const { rows } = await pool.query(
+    `SELECT id, patient_user_id, current_version_id, rag_requested_at
+       FROM patient_documents
+      WHERE status = 'rag_pending'
+        AND deleted_at IS NULL
+        AND current_version_id IS NOT NULL
+        AND rag_requested_at IS NOT NULL
+      ORDER BY rag_requested_at ASC
+      LIMIT 25`
+  );
+
+  let reconciled = 0;
+  let unconfirmed = 0;
+
+  for (const row of rows) {
+    const documentId = uploadDocumentId(row.id);
+    const requestedAt = new Date(row.rag_requested_at).getTime();
+
+    let status;
+    try {
+      status = await ragClient.getDocumentStatus({
+        patientId: row.patient_user_id,
+        documentId,
+      });
+    } catch (err) {
+      // The service is unreachable or misbehaving. Do NOT call that a failure:
+      // the document may well be indexed. Fall through to the timeout rule.
+      unconfirmed += 1;
+      log("rag_status_unavailable", { documentId: row.id, code: err.code || "unknown" });
+      continue;
+    }
+
+    if (status.status === "indexed") {
+      const updatedAt = status.updatedAt ? Date.parse(status.updatedAt) : null;
+      // A success older than our own request belongs to a previous attempt.
+      // Marking it indexed would claim a newer ingest finished when it did not.
+      if (updatedAt !== null && updatedAt + RAG_STATUS_SKEW_MS < requestedAt) {
+        unconfirmed += 1;
+        continue;
+      }
+      await pool.query(
+        `UPDATE patient_documents
+            SET status = 'rag_indexed', rag_error_code = NULL, rag_error_message = NULL
+          WHERE id = $1 AND status = 'rag_pending'`,
+        [row.id]
+      );
+      reconciled += 1;
+      log("rag_indexed", { documentId: row.id });
+      continue;
+    }
+
+    if (status.status === "failed") {
+      await markRagFailed(
+        { id: row.id, patient_user_id: row.patient_user_id, rag_attempts: 0 },
+        `rag_${status.errorCode || "index_failed"}`,
+        "The Medical AI service could not index this document.",
+        false
+      );
+      reconciled += 1;
+      continue;
+    }
+
+    if (status.status === "deleted") {
+      // Revoked upstream while we still thought it was indexing. The local row
+      // already owns that state; just stop waiting on it.
+      await pool.query(
+        `UPDATE patient_documents
+            SET status = 'deleted', deleted_at = COALESCE(deleted_at, now())
+          WHERE id = $1 AND status = 'rag_pending'`,
+        [row.id]
+      );
+      reconciled += 1;
+      continue;
+    }
+
+    if (status.status === "not_found") {
+      // 202 guarantees a manifest row was written, so "not found" means it never
+      // arrived or was removed. Give it the same grace period as a timeout.
+      const ageSeconds = (Date.now() - requestedAt) / 1000;
+      if (ageSeconds > RAG_RECONCILE_SECONDS) {
+        await markRagFailed(
+          { id: row.id, patient_user_id: row.patient_user_id, rag_attempts: 0 },
+          "rag_index_not_found",
+          "The Medical AI service has no record of this document.",
+          true
+        );
+        reconciled += 1;
+      } else {
+        unconfirmed += 1;
+      }
+      continue;
+    }
+
+    // "processing": still working. Nothing to do.
+    unconfirmed += 1;
+  }
+
+  return { reconciled, unconfirmed, checked: rows.length };
+}
+
+/**
+ * Finish revocations the RAG service has not confirmed yet.
+ *
+ * Every version of a document has its own RAG document id (`doc:<version-id>`),
+ * so a revocation has to cover all of them - deleting only the current version
+ * would leave an older one searchable.
+ */
+async function synchronizeRevocations() {
+  const { rows } = await pool.query(
+    `SELECT id, patient_user_id
+       FROM patient_documents
+      WHERE rag_delete_requested_at IS NOT NULL
+        AND rag_deleted_at IS NULL
+        AND rag_delete_attempts < $1
+      ORDER BY rag_delete_requested_at ASC
+      LIMIT 5`,
+    [MAX_RAG_ATTEMPTS]
+  );
+
+  let revoked = 0;
+
+  for (const row of rows) {
+    const versions = await pool.query(
+      `SELECT id FROM patient_document_versions WHERE document_id = $1`,
+      [row.id]
+    );
+
+    try {
+      // The stable id is what current ingests write.
+      await ragClient.deleteDocument({
+        patientId: row.patient_user_id,
+        documentId: uploadDocumentId(row.id),
+      });
+      // Documents ingested before the identity correction left one RAG id per
+      // version. Revoking only the stable id would leave those points behind,
+      // so every legacy id is revoked too. Idempotent upstream.
+      for (const version of versions.rows) {
+        await ragClient.deleteDocument({
+          patientId: row.patient_user_id,
+          documentId: uploadDocumentId(version.id),
+        });
+      }
+      await pool.query(
+        `UPDATE patient_documents
+            SET rag_deleted_at = now(), rag_delete_error_code = NULL
+          WHERE id = $1`,
+        [row.id]
+      );
+      revoked += 1;
+      log("rag_revoked", { documentId: row.id, versions: versions.rowCount });
+    } catch (err) {
+      await pool.query(
+        `UPDATE patient_documents
+            SET rag_delete_attempts = rag_delete_attempts + 1,
+                rag_delete_error_code = $2
+          WHERE id = $1`,
+        [row.id, String(err.code || "rag_delete_failed").slice(0, 80)]
+      );
+      log("rag_revoke_failed", { documentId: row.id, code: err.code || "unknown" });
+    }
+  }
+
+  return revoked;
+}
+
+async function reconcileRag() {
+  if (!ragConfig.isConfigured()) return { reconciled: 0, retried: 0, revoked: 0 };
+
+  const ingest = await reconcilePendingIngestions();
+  const revoked = await synchronizeRevocations();
+
+  // Fallback: a document that has been pending longer than the timeout AND
+  // whose status we could not read is reported as unconfirmed rather than left
+  // pending forever. When the status endpoint answers, this never fires.
   const stale = await pool.query(
     `UPDATE patient_documents
         SET status = 'rag_failed',
@@ -502,11 +693,20 @@ async function reconcileRag() {
     await attemptRag(row.id);
   }
 
-  if (stale.rowCount > 0 || retryable.rowCount > 0) {
-    log("rag_reconciled", { unconfirmed: stale.rowCount, retried: retryable.rowCount });
+  if (ingest.reconciled > 0 || stale.rowCount > 0 || retryable.rowCount > 0 || revoked > 0) {
+    log("rag_reconciled", {
+      confirmed: ingest.reconciled,
+      unconfirmed: stale.rowCount,
+      retried: retryable.rowCount,
+      revoked,
+    });
   }
 
-  return { reconciled: stale.rowCount, retried: retryable.rowCount };
+  return {
+    reconciled: ingest.reconciled + stale.rowCount,
+    retried: retryable.rowCount,
+    revoked,
+  };
 }
 
 /* ------------------------------------------------------------------ */

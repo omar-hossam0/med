@@ -23,8 +23,7 @@ import {
   Stethoscope,
   UserRound,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon, ExternalLink } from "lucide-react";
 import { Avatar } from "@/components/patient/ui";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
@@ -45,7 +44,7 @@ import {
   type PatientLab,
   type PatientRecord,
 } from "@/lib/mock/doctorPatients";
-import { doctorApi } from "@/lib/api/doctor";
+import { doctorApi, type ApiPatientDocument } from "@/lib/api/doctor";
 import { chartToRecord } from "@/lib/doctor/adapters";
 import { StartConsultationDialog } from "./StartConsultationDialog";
 import { cn } from "@/lib/cn";
@@ -1019,52 +1018,136 @@ function FollowUpsTab({
 
 function DocumentsTab({ record }: { record: PatientRecord }) {
   return (
-    <DoctorCard className="p-3.5">
-      <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Documents</h2>
-      {record.documents.length === 0 ? (
-        <NotRecorded text="No documents have been attached to this patient record." />
-      ) : (
-        <ul className="mt-2.5 divide-y divide-[#F2F7F7] dark:divide-border">
-          {record.documents.map((document) => {
-            const Icon = DOC_ICON[document.type] ?? FileText;
-            return (
-              <li key={document.id} className="flex items-center gap-2.5 py-2.5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F1F7F6] dark:bg-surface-muted text-[#0A9189] dark:text-[#F4F8F5]">
-                  <Icon size={14} aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
-                    {document.title}
+    <div className="space-y-3">
+      <DoctorCard className="p-3.5">
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+          Patient-uploaded documents
+        </h2>
+        <p className="mt-0.5 text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+          Files this patient uploaded themselves. They are not approved clinical facts.
+        </p>
+        <UploadedPatientDocuments patientUserId={record.patient.id} />
+      </DoctorCard>
+
+      <DoctorCard className="p-3.5">
+        <h2 className="text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+          Chart attachments
+        </h2>
+        {record.documents.length === 0 ? (
+          <NotRecorded text="No documents are attached to the clinical record." />
+        ) : (
+          <ul className="mt-2.5 divide-y divide-[#F2F7F7] dark:divide-border">
+            {record.documents.map((document) => {
+              const Icon = DOC_ICON[document.type] ?? FileText;
+              return (
+                <li key={document.id} className="flex items-center gap-2.5 py-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F1F7F6] dark:bg-surface-muted text-[#0A9189] dark:text-[#F4F8F5]">
+                    <Icon size={14} aria-hidden />
                   </span>
-                  <span className="block text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
-                    {document.type} · {formatPortalDate(document.date)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
+                      {document.title}
+                    </span>
+                    <span className="block text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
+                      {document.type} · {formatPortalDate(document.date)}
+                    </span>
                   </span>
-                </span>
-                <button
-                  type="button"
-                  disabled
-                  title="File storage is not connected in this phase"
-                  className="inline-flex h-7 shrink-0 cursor-not-allowed items-center gap-1 rounded-full border border-[#E6EFEE] dark:border-border px-2.5 text-[12px] font-semibold text-[#A8B6C4] dark:text-foreground-muted"
-                >
-                  <Download size={11} aria-hidden />
-                  Download
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-        Document storage is not connected in this phase, so downloads are disabled. No files are
-        fabricated.
-      </p>
-    </DoctorCard>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </DoctorCard>
+    </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Small pieces                                                        */
-/* ------------------------------------------------------------------ */
+const UPLOAD_STATUS_LABEL: Record<string, string> = {
+  uploaded: "Uploaded",
+  upload_failed: "Upload failed",
+  ocr_pending: "Processing document",
+  ocr_running: "Processing document",
+  ocr_succeeded: "Document read",
+  ocr_failed: "Unable to read document",
+  rag_pending: "Preparing document",
+  rag_indexed: "Ready",
+  rag_failed: "Processing incomplete",
+  deleted: "Removed",
+};
+
+/**
+ * The patient's own uploads, read from the care-access-guarded doctor endpoint.
+ *
+ * A doctor who is not on this patient's care team gets a 403 from the backend,
+ * which surfaces here as an honest message instead of an empty list.
+ */
+function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) {
+  const [documents, setDocuments] = useState<ApiPatientDocument[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await doctorApi.listPatientDocuments(patientUserId, { limit: 50 });
+        if (!cancelled) setDocuments(result.documents);
+      } catch {
+        if (!cancelled) {
+          setDocuments([]);
+          setError("Uploaded documents could not be loaded, or you are not authorized to view them.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [patientUserId]);
+
+  if (error) {
+    return <p className="mt-2 text-[11.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">{error}</p>;
+  }
+  if (documents === null) {
+    return <p className="mt-2 text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">Loading…</p>;
+  }
+  if (documents.length === 0) {
+    return <NotRecorded text="This patient has not uploaded any documents." />;
+  }
+
+  return (
+    <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
+      {documents.map((document) => (
+        <li key={document.id} className="py-2.5">
+          <div className="flex flex-wrap items-start gap-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">
+                {document.title || document.typeLabel}
+              </span>
+              <span className="block text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+                {document.typeLabel} · {document.date || "date not recorded"} ·{" "}
+                {UPLOAD_STATUS_LABEL[document.status] ?? document.status}
+              </span>
+              {document.ocr.typeMismatch && document.ocr.detectedTypeLabel ? (
+                <span className="mt-1 inline-flex rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E] dark:bg-[#51452C] dark:text-[#FCD34D]">
+                  read as {document.ocr.detectedTypeLabel}
+                </span>
+              ) : null}
+            </span>
+            {document.version && document.status !== "deleted" ? (
+              <a
+                href={`/api/doctor/documents/${document.id}/file`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[#E1EBEA] px-2.5 text-[11px] font-semibold text-[#0F2D4A] transition hover:bg-[#F1FBF9] dark:border-border dark:text-foreground-secondary dark:hover:bg-surface-hover"
+              >
+                <ExternalLink size={11} aria-hidden /> Open
+              </a>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Badge({
   children,

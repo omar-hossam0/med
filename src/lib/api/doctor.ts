@@ -247,7 +247,9 @@ export type ApiRagConversation = {
 export type ApiMedicalRagSourceResolution =
   | {
       resolvable: false;
-      reason: "no_local_record" | "not_found" | "unrecognised_document" | "patient_mismatch";
+      reason: "no_local_record" | "not_found" | "unrecognised_document" | "patient_mismatch"
+        /** The document was re-uploaded and the exact cited version cannot be established. */
+        | "version_ambiguous" | "revoked";
     }
   | {
       resolvable: true;
@@ -257,6 +259,17 @@ export type ApiMedicalRagSourceResolution =
       reportType: string;
       status: string;
       publicationState: string;
+      openPath: string;
+    }
+  | {
+      resolvable: true;
+      kind: "patient_document";
+      documentId: string;
+      versionId: string;
+      docType: string;
+      title: string | null;
+      /** The record moved on after this version was indexed. */
+      superseded?: boolean;
       openPath: string;
     };
 
@@ -294,6 +307,39 @@ export type ApiMedicalRagSummary = {
   sources: ApiMedicalRagSource[];
   patientId: string;
   requestId: string;
+};
+
+
+/* ------------------------------------------------------------------ */
+/* Patient-uploaded medical documents (doctor view)                    */
+/* ------------------------------------------------------------------ */
+
+export type ApiPatientDocument = {
+  id: string;
+  patientUserId: string;
+  uploadedByUserId: string;
+  type: "lab_result" | "prescription" | "radiology" | "medical_report";
+  typeLabel: string;
+  date: string | null;
+  title: string | null;
+  status: string;
+  version: { id: string; number: number; mimeType: string; sizeBytes: number; pageCount: number | null } | null;
+  ocr: {
+    engine: string | null;
+    pages: number | null;
+    detectedType: string | null;
+    detectedTypeLabel: string | null;
+    extractedDate: string | null;
+    typeMismatch: boolean;
+    dateMismatch: boolean;
+    hasText: boolean;
+    errorCode: string | null;
+    errorMessage: string | null;
+  };
+  rag: { configured: boolean; requestedAt: string | null; errorCode: string | null; errorMessage: string | null };
+  canRetry: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type MedicalRagFilters = {
@@ -775,6 +821,17 @@ export const doctorApi = {
         messages: (ApiRagQuery & { citations: ApiRagCitation[] })[];
       };
     }>(`/api/reference/rag/conversations/${id}`),
+
+  /* patient-uploaded documents (care-access enforced server-side) */
+  listPatientDocuments: (patientId: string, params: { limit?: number; offset?: number } = {}) =>
+    request<{ documents: ApiPatientDocument[]; pagination: ApiPagination }>(
+      `/api/doctor/patients/${patientId}/documents${queryString(params)}`,
+    ),
+
+  getPatientDocument: (documentId: string) =>
+    request<{ document: ApiPatientDocument & { ocrText?: string | null } }>(
+      `/api/doctor/documents/${documentId}`,
+    ),
 
   /* AI scheduling review — only runs this doctor owns */
   listSchedulingReviews: (status: "pending" | "approved" | "rejected" | "all" = "pending") =>

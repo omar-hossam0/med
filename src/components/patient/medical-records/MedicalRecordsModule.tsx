@@ -37,8 +37,9 @@ import { VisitView } from "./VisitView";
 import { PrescriptionView } from "./PrescriptionView";
 import { LabResultView } from "./LabResultView";
 import { ImagingView } from "./ImagingView";
-import { DocumentsView } from "./DocumentsView";
+import { UploadedDocumentsList } from "./UploadedDocumentsList";
 import { UploadDocument } from "./UploadDocument";
+import type { ApiMedicalDocument } from "@/lib/api/patient";
 import { ReportsList, ReportDetail } from "./ReportsView";
 import { FilePreviewModal } from "./FilePreviewModal";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
@@ -57,6 +58,21 @@ import {
 /* ------------------------------------------------------------------ */
 
 type PageKey = MedicalTab | "upload";
+
+/**
+ * Tabs a legacy URL may deep-link to. `/patient/prescriptions` and
+ * `/patient/lab-results` now redirect here with `?tab=`, so the section the
+ * patient asked for must survive the redirect.
+ */
+const DEEP_LINK_TABS: PageKey[] = [
+  "overview",
+  "visits",
+  "prescriptions",
+  "lab-results",
+  "imaging",
+  "reports",
+  "documents",
+];
 
 type DetailType = "visit" | "prescription" | "lab" | "imaging" | "report";
 
@@ -186,11 +202,23 @@ export function MedicalRecordsModule() {
 
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<PageKey>("overview");
+
+  // Read `?tab=` once, after hydration. Doing it in the initial state would
+  // render a different tree on the server and trigger a hydration mismatch.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab") as PageKey | null;
+    if (requested && DEEP_LINK_TABS.includes(requested)) {
+      setTab(requested);
+    }
+  }, []);
   const [detail, setDetail] = useState<DetailState | null>(null);
   const [originTab, setOriginTab] = useState<MedicalTab>("overview");
   const [backStack, setBackStack] = useState<BackTarget[]>([]);
 
   const [documents, setDocuments] = useState<MedicalDocument[]>(seedDocuments);
+  // Real uploaded-document count, reported by the list itself so the tab badge
+  // matches what the backend actually holds.
+  const [uploadedCount, setUploadedCount] = useState(0);
   const [selectedKey, setSelectedKey] = useState("visit:v-general");
   const [lists, setLists] = useState<Record<string, ListState>>({});
   const [previewFile, setPreviewFile] = useState<MedicalFile | null>(null);
@@ -357,10 +385,10 @@ export function MedicalRecordsModule() {
       prescriptions: stats?.prescriptions ?? 0,
       "lab-results": stats?.labs ?? 0,
       imaging: 0,
-      documents: 0,
+      documents: uploadedCount,
       reports: stats?.reports ?? 0,
     };
-  }, [feed.data]);
+  }, [feed.data, uploadedCount]);
 
   const filtered = useCallback(
     (source: MedicalRecordEntry[], key: string): MedicalRecordEntry[] => {
@@ -495,18 +523,14 @@ export function MedicalRecordsModule() {
   );
 
   const handleUploaded = useCallback(
-    (document: MedicalDocument) => {
-      setDocuments((current) => [document, ...current]);
+    (_document: ApiMedicalDocument) => {
       updateList("documents", { query: "", filters: EMPTY_RECORD_FILTERS, category: "All" });
-      setSelectedKey(`document:${document.id}`);
       setTab("documents");
       setDetail(null);
       setBackStack([]);
       pushUrl({ tab: "documents" });
-      notify(
-        "Document added to this demo session. It is not stored on the Medora server.",
-        "success",
-      );
+      // Accepted, not processed: the list shows the real pipeline state.
+      notify("Document uploaded. It is being processed now.", "success");
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     },
     [notify, pushUrl, updateList],
@@ -863,25 +887,7 @@ export function MedicalRecordsModule() {
         />
       )}
 
-      {tab === "documents" && (
-        <DocumentsView
-          documents={documents}
-          query={listState("documents").query}
-          onQueryChange={(query) => updateList("documents", { query })}
-          filters={listState("documents").filters}
-          onFiltersChange={(filters) => updateList("documents", { filters })}
-          filterOpen={listState("documents").filterOpen}
-          onFilterOpenChange={(filterOpen) => updateList("documents", { filterOpen })}
-          sort={listState("documents").sort}
-          onSortChange={(sort) => updateList("documents", { sort })}
-          category={listState("documents").category}
-          onCategoryChange={(category) => updateList("documents", { category })}
-          onPreview={(document) => setPreviewFile(document)}
-          onDownload={downloadDocument}
-          onDelete={removeDocument}
-          onUpload={goToUpload}
-        />
-      )}
+      {tab === "documents" && <UploadedDocumentsList onUpload={goToUpload} onCount={setUploadedCount} />}
 
       {tab === "reports" && (
         <ReportsList

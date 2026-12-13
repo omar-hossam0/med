@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 
 /* ---------------- Avatar (initials placeholder) ---------------- */
 const GRADIENTS = [
@@ -20,13 +21,31 @@ export function Avatar({
   size = 40,
   className,
   roundedClassName = "rounded-full",
+  src = null,
 }: {
   name: string;
   size?: number;
   className?: string;
   /** Corner treatment for non-circular fallbacks (e.g. doctor card portraits). */
   roundedClassName?: string;
+  /**
+   * The account's uploaded picture (`/api/avatars/<id>`). When absent the
+   * initials below are shown, which is the honest "no picture yet" state.
+   */
+  src?: string | null;
 }) {
+  if (src) {
+    return (
+      <AvatarImage
+        src={src}
+        name={name}
+        size={size}
+        roundedClassName={roundedClassName}
+        className={className}
+      />
+    );
+  }
+
   const initials = name
     .replace(/^Dr\.\s*/i, "")
     .split(/\s+/)

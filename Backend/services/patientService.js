@@ -6,6 +6,7 @@
  * "own-profile only" gate.
  */
 const pool = require("../config/db");
+const avatarService = require("./avatarService");
 const auditService = require("./auditService");
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
@@ -401,7 +402,7 @@ async function getDashboard({ actorId, user }) {
         lastName: nameParts.slice(1).join(" "),
         fullName: user.full_name,
         role: "Patient",
-        avatar: null,
+        avatar: await avatarService.avatarUrl(pool, userId),
       },
       today,
       nextAppointment,

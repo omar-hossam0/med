@@ -1,0 +1,296 @@
+"use client";
+
+/**
+ * The patient's real uploaded documents.
+ *
+ * Replaces the fixture list that used to sit behind the Documents tab. Every row
+ * comes from `GET /api/patient/documents`, so what the patient sees is what the
+ * backend actually stored — including documents that are still being read, or
+ * that failed, which are shown honestly instead of being hidden.
+ *
+ * Polling is bounded and stops on unmount or once every row reaches a terminal
+ * state. It never re-uploads the file to refresh a status.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ExternalLink,
+  FileText,
+  FlaskConical,
+  Loader2,
+  Pill,
+  RefreshCw,
+  ScanLine,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { ApiError, patientApi, type ApiMedicalDocument, type DocumentStatus } from "@/lib/api/patient";
+import { EmptyState } from "./ui";
+import { cn } from "@/lib/cn";
+
+const PENDING: DocumentStatus[] = ["uploaded", "ocr_pending", "ocr_running", "rag_pending"];
+
+const STATUS_LABEL: Record<DocumentStatus, string> = {
+  uploaded: "Uploaded",
+  upload_failed: "Upload failed",
+  ocr_pending: "Processing document",
+  ocr_running: "Processing document",
+  ocr_succeeded: "Document read",
+  ocr_failed: "Unable to read document",
+  rag_pending: "Preparing document",
+  rag_indexed: "Ready",
+  rag_failed: "Processing incomplete",
+  deleted: "Removed",
+};
+
+const STATUS_TONE: Record<DocumentStatus, string> = {
+  uploaded: "bg-[#E2E8F0] text-[#475569] dark:bg-[#3A4658] dark:text-[#E2E8F0]",
+  upload_failed: "bg-[#FFE4E6] text-[#BE123C] dark:bg-[#513542] dark:text-[#FDA4AF]",
+  ocr_pending: "bg-[#DBEAFE] text-[#1D4ED8] dark:bg-[#293F60] dark:text-[#BFDBFE]",
+  ocr_running: "bg-[#DBEAFE] text-[#1D4ED8] dark:bg-[#293F60] dark:text-[#BFDBFE]",
+  ocr_succeeded: "bg-[#E7FBF8] text-[#047857] dark:bg-primary/20 dark:text-[#9FE3B8]",
+  ocr_failed: "bg-[#FFE4E6] text-[#BE123C] dark:bg-[#513542] dark:text-[#FDA4AF]",
+  rag_pending: "bg-[#DBEAFE] text-[#1D4ED8] dark:bg-[#293F60] dark:text-[#BFDBFE]",
+  rag_indexed: "bg-[#E7FBF8] text-[#047857] dark:bg-primary/20 dark:text-[#9FE3B8]",
+  rag_failed: "bg-[#FEF3C7] text-[#92400E] dark:bg-[#51452C] dark:text-[#FCD34D]",
+  deleted: "bg-[#E2E8F0] text-[#475569] dark:bg-[#3A4658] dark:text-[#E2E8F0]",
+};
+
+const TYPE_ICON = {
+  lab_result: FlaskConical,
+  prescription: Pill,
+  radiology: ScanLine,
+  medical_report: FileText,
+} as const;
+
+function formatDate(value: string | null) {
+  if (!value) return "Date not recorded";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "Date not recorded";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function UploadedDocumentsList({
+  onUpload,
+  onCount,
+}: {
+  onUpload: () => void;
+  /** Lets the tab badge show the real number of stored documents. */
+  onCount?: (total: number) => void;
+}) {
+  const [documents, setDocuments] = useState<ApiMedicalDocument[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const mounted = useRef(true);
+
+  const load = useCallback(async () => {
+    try {
+      const result = await patientApi.listDocuments({ limit: 50 });
+      if (!mounted.current) return;
+      setDocuments(result.documents);
+      onCount?.(result.pagination?.total ?? result.documents.length);
+      setStatus("ready");
+      setError(null);
+    } catch (caught) {
+      if (!mounted.current) return;
+      setStatus("error");
+      setError(
+        caught instanceof ApiError && caught.status === 401
+          ? "Your session has expired. Please sign in again."
+          : "Your documents could not be loaded.",
+      );
+    }
+  }, [onCount]);
+
+  useEffect(() => {
+    mounted.current = true;
+    void load();
+    return () => {
+      mounted.current = false;
+    };
+  }, [load]);
+
+  // Bounded polling: only while something is genuinely in flight.
+  const hasPending = documents.some((document) => PENDING.includes(document.status));
+  useEffect(() => {
+    if (!hasPending) return;
+    const timer = window.setInterval(() => void load(), 5000);
+    return () => window.clearInterval(timer);
+  }, [hasPending, load]);
+
+  const retry = async (document: ApiMedicalDocument) => {
+    if (busyId) return;
+    setBusyId(document.id);
+    try {
+      await patientApi.retryDocument(document.id);
+      await load();
+    } catch {
+      setError("This document could not be retried.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const remove = async (document: ApiMedicalDocument) => {
+    if (busyId) return;
+    setBusyId(document.id);
+    try {
+      await patientApi.deleteDocument(document.id);
+      await load();
+    } catch {
+      setError("This document could not be removed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (status === "loading") {
+    return (
+      <div className="grid place-items-center rounded-2xl border border-dashed border-[#E1EBEA] px-4 py-14 text-[12px] text-[#5B6B7C] dark:border-border dark:text-foreground-muted">
+        <Loader2 size={18} className="mb-2 animate-spin" aria-hidden />
+        Loading your documents…
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <div className="rounded-2xl border border-[#F3C9CF] bg-[#FDECEF] px-4 py-6 text-center dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15">
+        <p className="text-[12.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">{error}</p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E5A7B0] px-3 text-[11.5px] font-semibold text-[#9B2C3A] dark:border-[#E5484D]/50 dark:text-[#FFC9D1]"
+        >
+          <RefreshCw size={11} aria-hidden /> Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (documents.length === 0) {
+    return (
+      <EmptyState
+        icon={FileText}
+        title="No documents yet"
+        description="Upload a lab result, prescription, radiology report or medical report. It is stored privately and processed before it appears in your record."
+        action={
+          <button
+            type="button"
+            onClick={onUpload}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] dark:bg-primary dark:text-primary-foreground"
+          >
+            <Upload size={13} aria-hidden /> Upload Medical Document
+          </button>
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {error ? (
+        <p role="alert" className="rounded-lg bg-[#FDECEF] px-2.5 py-2 text-[11.5px] text-[#9B2C3A] dark:bg-[#E5484D]/15 dark:text-[#FFC9D1]">
+          {error}
+        </p>
+      ) : null}
+
+      <ul className="space-y-2">
+        {documents.map((document) => {
+          const Icon = TYPE_ICON[document.type] ?? FileText;
+          const pending = PENDING.includes(document.status);
+          return (
+            <li
+              key={document.id}
+              className="rounded-2xl border border-[#E6EFEE] bg-white px-3 py-2.5 dark:border-border dark:bg-surface"
+            >
+              <div className="flex flex-wrap items-start gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+                  <Icon size={15} aria-hidden />
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                    {document.title || document.typeLabel}
+                  </p>
+                  <p className="mt-0.5 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
+                    {document.typeLabel} · {formatDate(document.date)}
+                    {document.version ? ` · ${formatSize(document.version.sizeBytes)}` : ""}
+                    {document.version?.pageCount ? ` · ${document.version.pageCount} page(s)` : ""}
+                  </p>
+                  {document.ocr.typeMismatch && document.ocr.detectedTypeLabel ? (
+                    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E] dark:bg-[#51452C] dark:text-[#FCD34D]">
+                      <AlertTriangle size={9} aria-hidden />
+                      The reader recognised this as {document.ocr.detectedTypeLabel}
+                    </p>
+                  ) : null}
+                  {document.ocr.errorMessage || document.rag.errorMessage ? (
+                    <p className="mt-1 text-[10.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">
+                      {document.ocr.errorMessage || document.rag.errorMessage}
+                    </p>
+                  ) : null}
+                </div>
+
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    STATUS_TONE[document.status],
+                  )}
+                >
+                  {pending ? <Loader2 size={9} className="animate-spin" aria-hidden /> : null}
+                  {STATUS_LABEL[document.status]}
+                </span>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {document.version && document.status !== "deleted" ? (
+                    <a
+                      href={`/api/patient/documents/${document.id}/file`}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Open ${document.title || document.typeLabel}`}
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#33475B] transition hover:bg-[#F1FBF9] dark:border-border dark:text-foreground-secondary dark:hover:bg-surface-hover"
+                    >
+                      <ExternalLink size={10} aria-hidden /> Open
+                    </a>
+                  ) : null}
+                  {document.canRetry ? (
+                    <button
+                      type="button"
+                      onClick={() => void retry(document)}
+                      disabled={busyId === document.id}
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#33475B] disabled:opacity-50 dark:border-border dark:text-foreground-secondary"
+                    >
+                      <RefreshCw size={10} aria-hidden /> Retry
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => void remove(document)}
+                    disabled={busyId === document.id}
+                    aria-label={`Remove ${document.title || document.typeLabel}`}
+                    className="grid h-7 w-7 place-items-center rounded-full text-[#5B6B7C] transition hover:bg-[#FDECEF] hover:text-[#9B2C3A] disabled:opacity-50 dark:text-foreground-muted dark:hover:bg-[#E5484D]/15"
+                  >
+                    <Trash2 size={12} aria-hidden />
+                  </button>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <p className="px-1 text-[10px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+        A processed document is searchable by your care team. It is not the same as an approved prescription or a
+        confirmed lab result, which only your doctor can create.
+      </p>
+    </div>
+  );
+}

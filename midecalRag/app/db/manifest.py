@@ -75,11 +75,20 @@ def claim_processing(
     upload_date: str,
     source: str,
     engine: Any = None,
-) -> None:
+) -> bool:
     """Re-assert this version inside the per-document lock (upsert: creates
     the row when the pipeline is invoked directly). Guarantees the manifest
     version always matches the job that ran LAST when two ingests of one id
-    race: points and manifest end on the same version."""
+    race: points and manifest end on the same version.
+
+    Returns False when the row is already ``deleted``: a document revoked while
+    its ingest was still running must not be resurrected by the stale worker.
+    A genuine re-upload reaches ``create_processing`` through the API instead.
+    """
+    existing = get_document_status(document_id, engine)
+    if existing is not None and existing["status"] == "deleted":
+        logger.info("claim_refused_deleted document_id=%s", document_id)
+        return False
     create_processing(
         document_id=document_id,
         patient_id=patient_id,
@@ -91,6 +100,7 @@ def claim_processing(
         source=source,
         engine=engine,
     )
+    return True
 
 
 def mark_indexed(
@@ -108,6 +118,12 @@ def mark_indexed(
     with _write_lock, _session(engine) as session:
         row = session.get(Document, document_id)
         if row is None:
+            return
+        if row.status == "deleted":
+            # Deleted while this job was embedding. The points are removed by
+            # the deletion path; flipping the manifest back would make a
+            # revoked document look searchable again.
+            logger.info("mark_indexed_refused_deleted document_id=%s", document_id)
             return
         row.status = "indexed"
         row.version = version
@@ -175,6 +191,47 @@ def mark_failed(document_id: str, error_code: str, engine: Any = None) -> None:
 def get_document(document_id: str, engine: Any = None) -> Document | None:
     with _session(engine) as session:
         return session.get(Document, document_id)
+
+
+def get_document_status(document_id: str, engine: Any = None) -> dict[str, Any] | None:
+    """Status snapshot for the Backend's reconciliation.
+
+    Returns plain values read INSIDE the session: the ORM object is detached
+    after commit and its attributes would raise on access.
+    """
+    with _session(engine) as session:
+        row = session.get(Document, document_id)
+        if row is None:
+            return None
+        return {
+            "document_id": row.document_id,
+            "patient_id": row.patient_id,
+            "status": row.status,
+            "version": row.version,
+            "error_code": row.error_code,
+            "child_count": row.child_count,
+            "updated_at": row.updated_at.replace(tzinfo=None).isoformat() + "Z"
+            if row.updated_at
+            else None,
+        }
+
+
+def mark_deleted(document_id: str, engine: Any = None) -> bool:
+    """Revoke a document. Idempotent: True when a live row was retired.
+
+    The row is kept so provenance survives and so a stale ingest can see that
+    the document is gone instead of recreating it.
+    """
+    with _write_lock, _session(engine) as session:
+        row = session.get(Document, document_id)
+        if row is None:
+            return False
+        already = row.status == "deleted"
+        row.status = "deleted"
+        row.child_count = 0
+        row.error_code = None
+        row.updated_at = utcnow_naive()
+        return not already
 
 
 def recover_stuck(max_age_seconds: int, engine: Any = None) -> int:
