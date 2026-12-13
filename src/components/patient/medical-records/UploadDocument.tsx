@@ -21,9 +21,9 @@ import { ApiError, patientApi, type ApiMedicalDocument, type DocumentType } from
 import { SectionCard } from "./ui";
 import { cn } from "@/lib/cn";
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
-const ALLOWED_EXTENSIONS = ["PDF", "JPG", "JPEG", "PNG"];
+const MAX_BYTES = 20 * 1024 * 1024;
+const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const ALLOWED_EXTENSIONS = ["PDF", "JPG", "JPEG", "PNG", "WEBP"];
 
 /**
  * The four types a patient may choose. `session_report` is deliberately absent:
@@ -59,7 +59,7 @@ function describeFailure(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.code) {
       case "document_too_large":
-        return "This file is too large. The maximum size is 10 MB.";
+        return "This file is too large. The maximum size is 20 MB.";
       case "unsupported_media_type":
       case "invalid_document":
         return "This file type isn't supported, or the file is damaged.";
@@ -91,8 +91,10 @@ export function UploadDocument({
   const [type, setType] = useState<DocumentType | "">("");
   const [date, setDate] = useState("");
   const [title, setTitle] = useState("");
-  const [errors, setErrors] = useState<Partial<Record<"file" | "type" | "date" | "form", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"file" | "type" | "date" | "consent" | "form", string>>>({});
   const [status, setStatus] = useState<Status>("idle");
+  // External-processing acknowledgement. Never preselected.
+  const [consent, setConsent] = useState(false);
   const [accepted, setAccepted] = useState<ApiMedicalDocument | null>(null);
 
   const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -101,13 +103,13 @@ export function UploadDocument({
   const applyFile = (next: File) => {
     const ext = extensionOf(next.name);
     if (!ALLOWED_TYPES.includes(next.type) && !ALLOWED_EXTENSIONS.includes(ext)) {
-      setErrors((current) => ({ ...current, file: "Unsupported format. Upload a PDF, JPG, or PNG file." }));
+      setErrors((current) => ({ ...current, file: "Unsupported format. Upload a PDF, JPG, PNG, or WebP file." }));
       return;
     }
     if (next.size > MAX_BYTES) {
       setErrors((current) => ({
         ...current,
-        file: `File is ${formatSize(next.size)}. The maximum allowed size is 10 MB.`,
+        file: `File is ${formatSize(next.size)}. The maximum allowed size is 20 MB.`,
       }));
       return;
     }
@@ -129,7 +131,7 @@ export function UploadDocument({
 
     const next: typeof errors = {};
     if (!type) next.type = "Choose the type of document before selecting a file.";
-    if (!file) next.file = "Choose a PDF, JPG, or PNG file to upload.";
+    if (!file) next.file = "Choose a PDF, JPG, PNG, or WebP file to upload.";
     if (date && date > todayIso()) next.date = "The document date cannot be in the future.";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -141,6 +143,9 @@ export function UploadDocument({
         type: type as DocumentType,
         date: date || null,
         title: title.trim() || null,
+        // The backend is the authority: it rejects the upload with
+        // `consent_required` when the configured engine transfers externally.
+        consent: consent ? "gemini_transfer" : null,
       });
       setAccepted(result.document);
       setStatus("accepted");
@@ -310,7 +315,7 @@ export function UploadDocument({
             <input
               ref={inputRef}
               type="file"
-              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
               disabled={locked}
               className="sr-only"
               onChange={(event) => {
@@ -349,7 +354,7 @@ export function UploadDocument({
                   {locked ? "Choose a document type first" : "Drop your file here, or browse"}
                 </p>
                 <p className="mt-0.5 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
-                  PDF, JPG or PNG · up to 10 MB
+                  PDF, JPG, PNG or WebP · up to 20 MB
                 </p>
                 <button
                   type="button"
@@ -420,6 +425,25 @@ export function UploadDocument({
             />
           </div>
         </div>
+
+        <label className="flex items-start gap-2 rounded-xl border border-[#E6EFEE] bg-[#FAFCFC] px-3 py-2.5 dark:border-border dark:bg-surface-muted">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(event) => {
+              setConsent(event.target.checked);
+              setErrors((current) => ({ ...current, consent: undefined }));
+            }}
+            className="mt-[2px] h-4 w-4 shrink-0 accent-[#0A9189]"
+          />
+          <span className="text-[11px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+            I understand that this medical document may be sent to Google Gemini for automated text extraction. This
+            is used only to read the document; it does not create a diagnosis or an approved clinical record.
+          </span>
+        </label>
+        {errors.consent ? (
+          <p className="text-[11.5px] font-medium text-[#D33A4A] dark:text-[#FDA4AF]">{errors.consent}</p>
+        ) : null}
 
         {errors.form ? (
           <p

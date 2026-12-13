@@ -744,7 +744,13 @@ describe("Citation resolution", () => {
   function uploadExecutor({ byDocument = [], byVersion = [] } = {}) {
     return {
       query: async (sql) => {
-        const rows = sql.includes("patient_document_versions") ? byVersion : byDocument;
+        // Match the projection, not a table name: the logical-document query
+        // contains a correlated subquery over patient_document_versions too.
+        const rows = sql.includes("SELECT d.id AS document_id")
+          ? byDocument
+          : sql.includes("SELECT v.id AS version_id")
+            ? byVersion
+            : [];
         return { rows, rowCount: rows.length };
       },
     };

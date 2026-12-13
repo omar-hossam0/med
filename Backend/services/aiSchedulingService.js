@@ -36,7 +36,7 @@ const PROVIDER_MODEL = "openai/gpt-oss-120b";
 /** A recommendation is a snapshot; after this it must be regenerated. */
 const PROPOSAL_TTL_HOURS = 24;
 const MAX_WINDOW_DAYS = 14;
-const CASE_MAX_CHARS = 500;
+const CASE_MAX_CHARS = 1000;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -107,7 +107,11 @@ function daysBetween(from, to) {
 
 /**
  * The eligible pool: an appointment that is still a REQUEST, has no chosen
- * time, and carries a patient-supplied reason the scheduler can classify.
+ * time, and carries a patient narrative the scheduler can classify.
+ *
+ * `patient_notes` is the narrative the patient actually typed ("describe your
+ * symptoms"). `reason` is the short reason/visit-type label. The narrative is
+ * preferred, but a historical request with only a reason stays eligible.
  *
  * A request that already has `requested_start_at` is a patient-selected slot
  * and stays in the manual confirmation workflow — AI must never silently
@@ -115,7 +119,7 @@ function daysBetween(from, to) {
  */
 async function fetchEligible(executor, { doctorId, clinicLocationId, consultationType, limit }) {
   const { rows } = await executor.query(
-    `SELECT a.id, a.patient_user_id, a.version, a.requested_at, a.reason,
+    `SELECT a.id, a.patient_user_id, a.version, a.requested_at, a.reason, a.patient_notes,
             a.clinic_location_id, a.consultation_type, u.full_name AS patient_name
        FROM appointments a
        JOIN users u ON u.id = a.patient_user_id
@@ -125,7 +129,7 @@ async function fetchEligible(executor, { doctorId, clinicLocationId, consultatio
         AND a.requested_start_at IS NULL
         AND a.consultation_type = $2
         AND ($3::uuid IS NULL OR a.clinic_location_id IS NOT DISTINCT FROM $3)
-        AND btrim(COALESCE(a.reason, '')) <> ''
+        AND btrim(COALESCE(NULLIF(a.patient_notes, ''), a.reason, '')) <> ''
         AND u.status = 'active'
       ORDER BY a.requested_at ASC
       LIMIT $4`,
@@ -341,12 +345,14 @@ async function createRun(ctx) {
   }
 
   // Pseudonymous names: the provider only reads `case`, and the echoed name is
-  // never displayed. Real names stay in PostgreSQL.
+  // never displayed. Real names stay in PostgreSQL. The patient's own symptom
+  // narrative is the case; the short `reason` is only a fallback for historical
+  // requests created before the narrative field was captured.
   const payload = {
     patients: eligible.map((row, index) => ({
       id: row.id,
       name: `Patient ${index + 1}`,
-      case: String(row.reason || "").slice(0, CASE_MAX_CHARS),
+      case: String(row.patient_notes || row.reason || "").slice(0, CASE_MAX_CHARS),
       filldate: new Date(row.requested_at).toISOString(),
     })),
     freedate: slots.map((slot) => slot.startsAt.toISOString()),

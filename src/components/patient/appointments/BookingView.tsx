@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -82,6 +83,10 @@ export function BookingView({
   );
   const [dateKey, setDateKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
+  // A flexible request asks for a suggested time instead of choosing one. The
+  // backend stores it as a request with no slot; AI Smart Scheduling may propose
+  // one, and only staff confirmation makes it real.
+  const [flexible, setFlexible] = useState(false);
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
   const [step, setStep] = useState<Step>(1);
@@ -137,9 +142,13 @@ export function BookingView({
   }, [doctor, dateKey, consultationType, loadSlots]);
 
   const selectedSlot = slots.find((slot) => slot.time === time);
-  const canContinue = Boolean(
-    doctor && dateKey && time && selectedSlot?.available,
-  );
+  // A flexible request needs a meaningful narrative instead of a slot. The
+  // 20-character floor mirrors the backend's minimum for AI-assisted requests;
+  // ordinary slot booking is unaffected.
+  const narrativeReady = notes.trim().length >= 20;
+  const canContinue = flexible
+    ? Boolean(doctor && narrativeReady)
+    : Boolean(doctor && dateKey && time && selectedSlot?.available);
 
   const tips = PREPARATION_TIPS[consultationType];
 
@@ -170,7 +179,9 @@ export function BookingView({
   const goToStep = (next: Step) => {
     if (next > 1 && !canContinue) {
       setValidationMessage(
-        "Choose a consultation type, date and available time before continuing.",
+        flexible
+          ? "Describe your symptoms in at least 20 characters so a time can be proposed."
+          : "Choose a consultation type, date and available time before continuing.",
       );
       return;
     }
@@ -181,10 +192,12 @@ export function BookingView({
   const [submitting, setSubmitting] = useState(false);
 
   const handleConfirm = async () => {
-    if (!doctor || !dateKey || !time || submitting) return;
+    if (!doctor || submitting) return;
+    if (!flexible && (!dateKey || !time)) return;
+    if (flexible && !narrativeReady) return;
 
-    const slot = slots.find((item) => item.time === time);
-    if (!slot || !slot.available) {
+    const slot = flexible ? null : slots.find((item) => item.time === time);
+    if (!flexible && (!slot || !slot.available)) {
       setTime(null);
       setStep(1);
       setValidationMessage(
@@ -201,22 +214,25 @@ export function BookingView({
       const error = await onConfirm({
         doctorId: doctor.id,
         consultationType,
-        dateKey,
-        time,
+        dateKey: flexible ? "" : dateKey!,
+        time: flexible ? "" : time!,
         reason,
         notes,
-        startsAt: slot.startsAt,
-        endsAt: slot.endsAt,
+        flexible,
+        startsAt: slot?.startsAt,
+        endsAt: slot?.endsAt,
       });
       if (error) {
         setValidationMessage(error);
-        setTime(null);
-        setStep(1);
-        try {
-          const fresh = await loadSlots(dateKey, consultationType);
-          setSlots(fresh);
-        } catch {
-          /* keep the current list; the message already explains the conflict */
+        if (!flexible) {
+          setTime(null);
+          setStep(1);
+          try {
+            const fresh = await loadSlots(dateKey!, consultationType);
+            setSlots(fresh);
+          } catch {
+            /* keep the current list; the message already explains the conflict */
+          }
         }
       }
     } finally {
@@ -226,6 +242,24 @@ export function BookingView({
 
   return (
     <section aria-labelledby="book-heading">
+      {/*
+        Persistent emergency guidance. It is deliberately NOT a toast and does
+        not depend on the AI service: it is rendered before the patient touches
+        the form, on every visit. Absence of an AI emergency flag is never a
+        medical all-clear.
+      */}
+      <div
+        role="note"
+        className="mb-3 flex items-start gap-2 rounded-xl border border-[#F3C6CB] bg-[#FDECEF] px-3 py-2.5 dark:border-[#E5484D]/40 dark:bg-[#E5484D]/12"
+      >
+        <AlertTriangle size={15} className="mt-[1px] shrink-0 text-[#C0353B] dark:text-[#FFC9D1]" aria-hidden />
+        <p className="text-[11.5px] leading-relaxed text-[#8F2A32] dark:text-[#FFC9D1]">
+          <strong className="font-semibold">This is not an emergency service.</strong> If you have severe chest
+          pain, difficulty breathing, heavy bleeding, loss of consciousness, or another medical emergency, call an
+          ambulance (123) or seek emergency care now. Do not wait for an appointment.
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -367,7 +401,34 @@ export function BookingView({
                       2. Select Date &amp; Time
                     </h2>
 
-                    <div className="mt-2 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_12px_32px_-30px_rgba(15,45,74,0.45)] sm:p-4">
+                    <label className="mt-2 flex items-start gap-2 rounded-xl border border-[#E6EFEE] bg-[#FAFCFC] px-3 py-2.5 dark:border-border dark:bg-surface-muted">
+                      <input
+                        type="checkbox"
+                        checked={flexible}
+                        onChange={(event) => {
+                          setFlexible(event.target.checked);
+                          setTime(null);
+                          setValidationMessage(null);
+                        }}
+                        className="mt-[2px] h-4 w-4 shrink-0 accent-[#0A9189]"
+                      />
+                      <span className="text-[11.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+                        <strong className="font-semibold text-[#0F2D4A] dark:text-foreground">
+                          I don&apos;t have a preferred time.
+                        </strong>{" "}
+                        Ask the clinic to propose a suitable time. You will be told when it is confirmed — a
+                        proposal is not a booking.
+                      </span>
+                    </label>
+
+                    {flexible && (
+                      <div className="mt-2 rounded-xl border border-dashed border-[#CFE3DE] bg-[#F7FDFB] px-3 py-4 text-[11.5px] leading-relaxed text-[#5B6B7C] dark:border-border dark:bg-surface-muted dark:text-foreground-secondary">
+                        No date or time is needed. In the next step, describe your symptoms and when they started.
+                        The clinic reviews the request and confirms an appointment.
+                      </div>
+                    )}
+
+                    <div className={cn("mt-2 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-3 shadow-[0_12px_32px_-30px_rgba(15,45,74,0.45)] sm:p-4", flexible && "hidden")}>
                       <div className="grid gap-3 md:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)]">
                         <div className="rounded-xl border border-[#EEF4F4] dark:border-border p-2">
                           <Calendar
@@ -555,18 +616,30 @@ export function BookingView({
 
                       <label className="block">
                         <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
-                          Additional Notes
+                          Describe your symptoms
+                          {flexible ? (
+                            <span className="ml-1 font-normal text-[#D33A4A] dark:text-[#FDA4AF]">*</span>
+                          ) : (
+                            <span className="ml-1 font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
+                          )}
                         </span>
                         <textarea
                           value={notes}
-                          onChange={(event) => setNotes(event.target.value.slice(0, 500))}
-                          rows={4}
-                          maxLength={500}
-                          placeholder="Share any specific details with the doctor..."
+                          onChange={(event) => setNotes(event.target.value.slice(0, 1000))}
+                          rows={5}
+                          maxLength={1000}
+                          placeholder="Describe your symptoms, when they started, and how severe they are."
                           className="w-full resize-none rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12px] leading-relaxed text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
                         />
-                        <span className="mt-0.5 block text-right text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
-                          {notes.length}/500
+                        <span className="mt-0.5 flex items-start justify-between gap-2 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
+                          <span>
+                            {flexible
+                              ? narrativeReady
+                                ? "Enough detail for the clinic to review your request."
+                                : "At least 20 characters are needed so a time can be proposed."
+                              : "This is shared with the clinic, not a diagnosis."}
+                          </span>
+                          <span>{notes.length}/1000</span>
                         </span>
                       </label>
                     </div>
@@ -634,11 +707,17 @@ export function BookingView({
                       />
                       <ReviewRow
                         label="Date"
-                        value={dateKey ? formatLongDate(dateFromKey(dateKey)) : "—"}
+                        value={
+                          flexible
+                            ? "Flexible — the clinic proposes a time"
+                            : dateKey
+                              ? formatLongDate(dateFromKey(dateKey))
+                              : "—"
+                        }
                       />
                       <ReviewRow
                         label="Time"
-                        value={time ? formatSlotTime(time) : "—"}
+                        value={flexible ? "Not selected" : time ? formatSlotTime(time) : "—"}
                       />
                       <ReviewRow
                         label="Location"
@@ -649,7 +728,7 @@ export function BookingView({
                         }
                       />
                       <ReviewRow label="Reason for Visit" value={reason || "Not provided"} />
-                      <ReviewRow label="Additional Notes" value={notes || "Not provided"} />
+                      <ReviewRow label="Symptoms" value={notes || "Not provided"} />
                     </dl>
 
                     <div className="mt-3 rounded-xl bg-[#F4FCFA] dark:bg-primary/10 px-3 py-2 text-[11.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">

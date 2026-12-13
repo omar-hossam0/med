@@ -78,6 +78,8 @@ type Context = {
   registerRecording: (consultationId: string, metadata: RecordingMetadata) => Promise<boolean>;
   saveTranscript: (consultationId: string, text: string) => Promise<boolean>;
   approveTranscript: (consultationId: string, versionId: string) => Promise<boolean>;
+  /** Queue Agent 1 for an approved transcript version. */
+  regenerateReports: (consultationId: string, versionId: string) => Promise<boolean>;
   reviewReport: (
     consultationId: string,
     versionId: string,
@@ -313,6 +315,22 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
     [run],
   );
 
+  /**
+   * Queue Agent 1. A 202 only means the execution was queued; a 503 means the
+   * dispatch worker or provider is not configured. Either way the approved
+   * transcript is untouched and the error is shown instead of a fake draft.
+   */
+  const regenerateReports = useCallback(
+    (consultationId: string, versionId: string) =>
+      run(
+        "reports",
+        consultationId,
+        () => doctorApi.regenerateReports(versionId),
+        "Report generation could not be started.",
+      ),
+    [run],
+  );
+
   const reviewReport = useCallback(
     (consultationId: string, versionId: string, decision: "approved" | "rejected") =>
       run(
@@ -415,6 +433,7 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       registerRecording,
       saveTranscript,
       approveTranscript,
+      regenerateReports,
       reviewReport,
       publishReport1,
       reviewProposal,
@@ -440,6 +459,7 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       registerRecording,
       saveTranscript,
       approveTranscript,
+      regenerateReports,
       reviewReport,
       publishReport1,
       reviewProposal,

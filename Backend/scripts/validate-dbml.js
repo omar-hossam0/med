@@ -28,12 +28,12 @@ const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
 /**
  * Expected physical base-table count.
  *
- * 55 = 51 (migration 020) + 2 for patient documents (022) + 2 for AI scheduling
- * (023). The merge that brought these two features together dropped all four
- * table definitions from the DBML while keeping their TableGroups and Refs, so
- * the count and the definitions had to be restored together.
+ * 56 = 52 declared before the patient-documents and AI-scheduling merge,
+ * plus the four tables those features created (023 and 022). The merge kept
+ * the TableGroups and Refs but dropped the Table blocks; they are restored
+ * here so the DBML and the live schema agree again.
  */
-const EXPECTED_TABLE_COUNT = 53;
+const EXPECTED_TABLE_COUNT = 56;
 
 const RETIRED_TABLES = [
   "appointment_status_history",
@@ -216,7 +216,12 @@ async function main() {
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const { applied, pending } = await inspectHistory(client, disk);
-    console.log(`Matching migration checksums: ${applied.size}/${disk.length}`);
+    const localApplied = disk.filter((migration) => applied.has(migration.version)).length;
+    const externalApplied = applied.size - localApplied;
+    console.log(
+      `Matching migration checksums: ${localApplied}/${disk.length} local files` +
+        (externalApplied > 0 ? `, ${externalApplied} externally applied` : "")
+    );
     console.log(
       `Pending versions: ${pending.map((m) => m.version).join(", ") || "none"}`,
     );

@@ -88,6 +88,7 @@ export function ReportsStep({
   reviewKey,
   onOpenReview,
   onCloseReview,
+  onGenerate,
   onContinue,
   onBack,
 }: {
@@ -97,6 +98,8 @@ export function ReportsStep({
   reviewKey: ReportKey | null;
   onOpenReview: (key: ReportKey) => void;
   onCloseReview: () => void;
+  /** Queue Agent 1 for the approved transcript. */
+  onGenerate: () => void;
   onContinue: () => void;
   onBack: () => void;
 }) {
@@ -112,7 +115,7 @@ export function ReportsStep({
         <div className="px-4 pt-4 sm:px-5">
           <StepHeading
             title="Reports"
-            description="Agent 1 drafts three reports from the approved transcript. That service is not configured in this deployment."
+            description="Agent 1 drafts three reports from the approved transcript. Generation only starts when the dispatch worker and its provider are configured."
             badge={
               <Chip tone="amber" dot>
                 Not available yet
@@ -122,11 +125,18 @@ export function ReportsStep({
         </div>
 
         <div className="space-y-3 px-4 py-4 sm:px-5">
-          <Notice tone="amber" title="Report generation is not available yet">
-            No model provider is configured, so Agent 1 cannot produce Report 1,
-            Report 2 or Report 3. No draft was created and nothing is waiting
-            for review.
+          <Notice tone="amber" title="No drafts have been generated yet">
+            Report 1, Report 2 and Report 3 are created only by Agent 1 from the
+            approved transcript. Nothing is simulated here: if the provider is
+            not configured, starting generation returns an honest error and no
+            draft appears.
           </Notice>
+
+          {actionError ? (
+            <Notice tone="red" title="Report generation could not be started">
+              {actionError}
+            </Notice>
+          ) : null}
 
           <div className="rounded-xl border border-border bg-surface-muted/40 px-3 py-2.5 dark:bg-surface-elevated/30">
             <p className="text-[12px] font-semibold text-foreground">
@@ -158,6 +168,9 @@ export function ReportsStep({
             <ArrowLeft size={13} aria-hidden />
             Back to transcript
           </OutlineButton>
+          <PrimaryButton onClick={onGenerate} disabled={busy === "reports"}>
+            {busy === "reports" ? "Starting…" : "Generate reports"}
+          </PrimaryButton>
           <PrimaryButton onClick={onContinue} disabled={!canContinue} arrow>
             Record Updates
           </PrimaryButton>

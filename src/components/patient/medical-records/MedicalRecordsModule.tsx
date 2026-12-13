@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileQuestion, Upload } from "lucide-react";
 import {
-  documents as seedDocuments,
   isWithinRange,
   prescriptions,
   visits,
@@ -215,7 +214,10 @@ export function MedicalRecordsModule() {
   const [originTab, setOriginTab] = useState<MedicalTab>("overview");
   const [backStack, setBackStack] = useState<BackTarget[]>([]);
 
-  const [documents, setDocuments] = useState<MedicalDocument[]>(seedDocuments);
+  // Documents are NOT part of the clinical-record feed: they are uploaded
+  // files, listed by `UploadedDocumentsList` from GET /api/patient/documents.
+  // Keeping this empty removes the last fixture rows from the document flow.
+  const [documents] = useState<MedicalDocument[]>([]);
   // Real uploaded-document count, reported by the list itself so the tab badge
   // matches what the backend actually holds.
   const [uploadedCount, setUploadedCount] = useState(0);
@@ -348,8 +350,9 @@ export function MedicalRecordsModule() {
   /**
    * Real record feed from GET /api/patient/medical-records.
    *
-   * `imaging` and `documents` are 0 because the schema has no table for them —
-   * that is a true zero, not a missing fetch.
+   * `imaging` is 0 because no imaging-study table exists — that is a true
+   * zero, not a missing fetch. `documents` is a real COUNT(*) of the patient's
+   * non-deleted uploaded documents, returned by the same feed.
    */
   const feed = useResource(() => patientApi.getMedicalRecords(), []);
 
@@ -385,7 +388,10 @@ export function MedicalRecordsModule() {
       prescriptions: stats?.prescriptions ?? 0,
       "lab-results": stats?.labs ?? 0,
       imaging: 0,
-      documents: uploadedCount,
+      // The feed returns an authoritative COUNT(*); the list reports its own
+      // total after loading. Taking the larger of the two keeps the badge
+      // correct before the Documents tab has ever been opened.
+      documents: Math.max(stats?.documents ?? 0, uploadedCount),
       reports: stats?.reports ?? 0,
     };
   }, [feed.data, uploadedCount]);
@@ -514,10 +520,11 @@ export function MedicalRecordsModule() {
   const removeDocument = useCallback(
     (document: MedicalDocument) => {
       if (document.previewUrl) URL.revokeObjectURL(document.previewUrl);
-      setDocuments((current) => current.filter((item) => item.id !== document.id));
       if (previewFile?.id === document.id) setPreviewFile(null);
       if (selectedKey === `document:${document.id}`) setSelectedKey("visit:v-general");
-      notify("Document removed from this demo session.", "success");
+      // Uploaded files are removed through DELETE /api/patient/documents/:id
+      // in the Documents tab; this legacy handler no longer mutates state.
+      notify("Manage uploaded files from the Documents tab.", "info");
     },
     [notify, previewFile?.id, selectedKey],
   );

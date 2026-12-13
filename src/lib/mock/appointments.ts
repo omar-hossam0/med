@@ -51,10 +51,13 @@ export type Appointment = {
 export type BookingDraft = {
   doctorId: string;
   consultationType: ConsultationType;
+  /** Empty for a flexible request: no time is chosen by the patient. */
   dateKey: string;
   time: string;
   reason: string;
   notes: string;
+  /** True when the patient asked for a suggested time instead of picking one. */
+  flexible?: boolean;
   /**
    * Exact slot boundaries returned by the availability endpoint. The backend
    * validates these, so they are carried through instead of being rebuilt from

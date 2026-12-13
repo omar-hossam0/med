@@ -232,6 +232,24 @@ export function UploadedDocumentsList({
                       The reader recognised this as {document.ocr.detectedTypeLabel}
                     </p>
                   ) : null}
+                  {document.ocr.dateMismatch && document.ocr.extractedDate ? (
+                    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E] dark:bg-[#51452C] dark:text-[#FCD34D]">
+                      <AlertTriangle size={9} aria-hidden />
+                      The reader found a different date: {formatDate(document.ocr.extractedDate)}
+                    </p>
+                  ) : null}
+                  {document.consent.externalRequired ? (
+                    <p className="mt-1 text-[10px] text-[#8A99A8] dark:text-foreground-muted">
+                      {document.consent.grantedAt
+                        ? "External text extraction was acknowledged for this document."
+                        : "External text extraction was not acknowledged."}
+                    </p>
+                  ) : null}
+                  {document.rag.status === "not_configured" ? (
+                    <p className="mt-1 text-[10px] leading-relaxed text-[#8A99A8] dark:text-foreground-muted">
+                      This document was read, but Medical AI search is not configured, so it was not indexed.
+                    </p>
+                  ) : null}
                   {document.ocr.errorMessage || document.rag.errorMessage ? (
                     <p className="mt-1 text-[10.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">
                       {document.ocr.errorMessage || document.rag.errorMessage}

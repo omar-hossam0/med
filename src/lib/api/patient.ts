@@ -16,23 +16,6 @@ import { request, requestForm, ApiError, type Pagination } from "./admin";
 export { ApiError };
 export type { Pagination };
 
-export type DocumentStatus =
-  | "uploaded"
-  | "upload_failed"
-  | "ocr_pending"
-  | "ocr_running"
-  | "ocr_succeeded"
-  | "ocr_failed"
-  | "rag_pending"
-  | "rag_indexed"
-  | "rag_failed";
-
-export type DocumentType =
-  | "lab_result"
-  | "prescription"
-  | "radiology"
-  | "medical_report";
-
 /** Patient detail and both roles' document lists contain metadata only. */
 export type PatientDocument = {
   id: string;
@@ -661,7 +644,15 @@ export const patientApi = {
 
   createAppointment(
     payload: CreateAppointmentPayload,
-  ): Promise<{ success: boolean; appointment: PatientAppointment }> {
+  ): Promise<{
+    success: boolean;
+    appointment: PatientAppointment;
+    /**
+     * Present ONLY when the bounded booking-time triage returned Level 1.
+     * Absence is not a medical all-clear.
+     */
+    emergency?: { level: number; message: string };
+  }> {
     return request("/api/patient/appointments", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -783,6 +774,72 @@ export const patientApi = {
       `/api/patient/appointment-proposals/${encodeURIComponent(id)}/select`,
       { method: "POST", body: JSON.stringify({}) },
     );
+  },
+
+  /* ----------------------- medical documents --------------------- */
+  /**
+   * Upload is multipart: the browser must generate the boundary, so
+   * `requestForm` is used and no Content-Type header is set manually.
+   * HTTP 202 means "accepted for processing", never "indexed".
+   */
+  uploadDocument(payload: {
+    file: File;
+    type: DocumentType;
+    date?: string | null;
+    title?: string | null;
+    /** Required by the backend when the effective OCR engine transfers externally. */
+    consent?: "gemini_transfer" | null;
+  }): Promise<{ success: boolean; document: ApiMedicalDocument }> {
+    const form = new FormData();
+    form.append("file", payload.file);
+    form.append("user_selected_type", payload.type);
+    if (payload.date) form.append("user_selected_date", payload.date);
+    if (payload.title) form.append("title", payload.title);
+    if (payload.consent) form.append("consent", payload.consent);
+    return requestForm("/api/patient/documents", form);
+  },
+
+  listDocuments(
+    params: { limit?: number; offset?: number } = {},
+  ): Promise<{
+    success: boolean;
+    documents: ApiMedicalDocument[];
+    pagination: Pagination;
+  }> {
+    return request(`/api/patient/documents${qs(params)}`);
+  },
+
+  getDocument(
+    id: string,
+  ): Promise<{ success: boolean; document: ApiMedicalDocument }> {
+    return request(`/api/patient/documents/${encodeURIComponent(id)}`);
+  },
+
+  retryDocument(
+    id: string,
+  ): Promise<{
+    success: boolean;
+    retried: "ocr" | "rag";
+    outcome: string;
+    document: ApiMedicalDocument;
+  }> {
+    return request(
+      `/api/patient/documents/${encodeURIComponent(id)}/retry`,
+      { method: "POST", body: JSON.stringify({}) },
+    );
+  },
+
+  deleteDocument(
+    id: string,
+  ): Promise<{
+    success: boolean;
+    deleted: boolean;
+    objectDeleted: boolean;
+    ragVectorsDeleted: boolean;
+  }> {
+    return request(`/api/patient/documents/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
   },
 };
 
@@ -912,16 +969,31 @@ export type ApiMedicalDocument = {
     typeMismatch: boolean;
     dateMismatch: boolean;
     hasText: boolean;
+    attempts: number;
     errorCode: string | null;
     errorMessage: string | null;
   };
   rag: {
-    configured: boolean;
+    status: string;
+    attempts: number;
     requestedAt: string | null;
     errorCode: string | null;
     errorMessage: string | null;
   };
+  /** Server-side retry eligibility. The UI must not guess it. */
   canRetry: boolean;
+  /** Deterministic machine-read indicator. Never a clinical approval. */
+  quality: {
+    machineRead: boolean;
+    needsReview: boolean;
+    reason: "type_mismatch" | "date_mismatch" | null;
+  };
+  consent: {
+    externalRequired: boolean;
+    scope: string | null;
+    version: string | null;
+    grantedAt: string | null;
+  };
   createdAt: string;
   updatedAt: string;
 };

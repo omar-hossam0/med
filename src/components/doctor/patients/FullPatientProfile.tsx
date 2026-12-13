@@ -1084,6 +1084,33 @@ const UPLOAD_STATUS_LABEL: Record<string, string> = {
 function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) {
   const [documents, setDocuments] = useState<ApiPatientDocument[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Clinician-only machine-read text. Fetched on demand from the authorized
+  // detail endpoint; the list endpoint never carries OCR content.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ApiPatientDocument | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const toggleText = async (id: string) => {
+    if (openId === id) {
+      setOpenId(null);
+      setDetail(null);
+      setDetailError(null);
+      return;
+    }
+    setOpenId(id);
+    setDetail(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const result = await doctorApi.getPatientDocument(id);
+      setDetail(result.document);
+    } catch {
+      setDetailError("The machine-read text could not be loaded, or you are not authorized to view it.");
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -1132,17 +1159,74 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
                 </span>
               ) : null}
             </span>
-            {document.version && document.status !== "deleted" ? (
-              <a
-                href={`/api/doctor/documents/${document.id}/file`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[#E1EBEA] px-2.5 text-[11px] font-semibold text-[#0F2D4A] transition hover:bg-[#F1FBF9] dark:border-border dark:text-foreground-secondary dark:hover:bg-surface-hover"
-              >
-                <ExternalLink size={11} aria-hidden /> Open
-              </a>
-            ) : null}
+            <span className="flex shrink-0 items-center gap-1.5">
+              {document.ocr.hasText ? (
+                <button
+                  type="button"
+                  onClick={() => void toggleText(document.id)}
+                  aria-expanded={openId === document.id}
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2.5 text-[11px] font-semibold text-[#0F2D4A] transition hover:bg-[#F1FBF9] dark:border-border dark:text-foreground-secondary dark:hover:bg-surface-hover"
+                >
+                  <FileText size={11} aria-hidden />
+                  {openId === document.id ? "Hide text" : "Read text"}
+                </button>
+              ) : null}
+              {document.version && document.status !== "deleted" ? (
+                <a
+                  href={`/api/doctor/documents/${document.id}/file`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[#E1EBEA] px-2.5 text-[11px] font-semibold text-[#0F2D4A] transition hover:bg-[#F1FBF9] dark:border-border dark:text-foreground-secondary dark:hover:bg-surface-hover"
+                >
+                  <ExternalLink size={11} aria-hidden /> Open
+                </a>
+              ) : null}
+            </span>
           </div>
+
+          {openId === document.id ? (
+            <div className="mt-2 rounded-xl border border-[#E1EBEA] bg-[#FAFCFC] p-2.5 dark:border-border dark:bg-surface-muted">
+              <p className="flex items-start gap-1.5 text-[10.5px] font-semibold text-[#92400E] dark:text-[#FCD34D]">
+                <AlertTriangle size={11} className="mt-[1px] shrink-0" aria-hidden />
+                Machine-read text — not a verified clinical result. Confirm against the original file.
+              </p>
+              {detailLoading ? (
+                <p className="mt-2 text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">Loading extracted text…</p>
+              ) : detailError ? (
+                <p className="mt-2 text-[11.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">{detailError}</p>
+              ) : detail ? (
+                <>
+                  <dl className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+                    <span>Engine: {detail.ocr.engine || "not recorded"}</span>
+                    <span>Pages: {detail.ocr.pages ?? "not recorded"}</span>
+                    <span>Read as: {detail.ocr.detectedTypeLabel || "not detected"}</span>
+                    <span>Date: {detail.ocr.extractedDate || "not detected"}</span>
+                  </dl>
+                  {detail.ocrText ? (
+                    <pre className="mt-2 max-h-[240px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white p-2 text-[11px] leading-relaxed text-[#33475B] dark:bg-surface dark:text-foreground">
+                      {detail.ocrText}
+                    </pre>
+                  ) : (
+                    <p className="mt-2 text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+                      No extracted text is stored for this document.
+                    </p>
+                  )}
+                  {detail.ocrLines && detail.ocrLines.length > 0 ? (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-[10.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                        Ordered lines ({detail.ocrLines.length})
+                      </summary>
+                      <ol className="mt-1 max-h-[200px] list-decimal overflow-auto pl-5 text-[10.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
+                        {detail.ocrLines.slice(0, 200).map((line, index) => (
+                          <li key={`${index}-${line.slice(0, 12)}`}>{line}</li>
+                        ))}
+                      </ol>
+                    </details>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          ) : null}
         </li>
       ))}
     </ul>

@@ -14,6 +14,41 @@ const path = require("path");
 
 const MIGRATIONS_DIR = path.resolve(__dirname, "../../../database/migrations");
 
+/**
+ * Applied migrations whose .sql file is genuinely lost from the repository.
+ *
+ * A database can be ahead of the working tree — a migration was applied by a
+ * teammate and the file never committed. The runner must not pretend that
+ * version does not exist (it would then try to apply a newer file with a gap
+ * behind it), and it must not accept arbitrary unknown versions either. The
+ * manifest below is the only allowed exception, and only when the recorded
+ * checksum matches byte-for-byte.
+ */
+const EXTERNAL_MANIFEST = path.join(MIGRATIONS_DIR, "EXTERNALLY_APPLIED.json");
+
+function readExternalApplied(file = EXTERNAL_MANIFEST) {
+  if (!fs.existsSync(file)) return new Map();
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    throw new Error("EXTERNALLY_APPLIED.json is not valid JSON.");
+  }
+  const entries = parsed && parsed.external;
+  if (!entries || typeof entries !== "object") {
+    throw new Error("EXTERNALLY_APPLIED.json must contain an `external` object.");
+  }
+  const map = new Map();
+  for (const [version, entry] of Object.entries(entries)) {
+    if (!/^\d+$/.test(version)) throw new Error(`External migration version "${version}" is invalid.`);
+    if (!entry || typeof entry.checksum !== "string" || !/^[a-f0-9]{64}$/i.test(entry.checksum)) {
+      throw new Error(`External migration ${version} needs a SHA-256 checksum.`);
+    }
+    map.set(version, entry);
+  }
+  return map;
+}
+
 /** Name of the history table. Created by the runner if it does not exist. */
 const HISTORY_TABLE = "schema_migrations";
 
@@ -100,11 +135,17 @@ async function readApplied(client) {
 }
 
 // A safe upgrade has exactly one pending suffix. Never fill a hole behind
-// a later applied version or accept an applied file missing from disk.
-function validateHistory(migrations, applied) {
+// a later applied version or accept an applied file missing from disk —
+// except a version explicitly documented as externally applied, and only
+// when the database checksum still matches the manifest.
+function validateHistory(migrations, applied, external = readExternalApplied()) {
   const known = new Set(migrations.map((m) => m.version));
-  if ([...applied.keys()].some((v) => !known.has(v))) {
-    throw new Error("Unknown applied migration version. Reconcile with the database owner.");
+  for (const [version, recorded] of applied) {
+    if (known.has(version)) continue;
+    const documented = external.get(version);
+    if (!documented || documented.checksum !== recorded) {
+      throw new Error("Unknown applied migration version. Reconcile with the database owner.");
+    }
   }
   const pending = [];
   for (const m of migrations) {
@@ -155,6 +196,7 @@ module.exports = {
   CREATE_HISTORY_TABLE,
   checksum,
   readMigrations,
+  readExternalApplied,
   readApplied,
   validateHistory,
   inspectHistory,

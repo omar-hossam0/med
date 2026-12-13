@@ -93,6 +93,15 @@ async function enqueueApproval(client, versionId) {
 }
 
 async function regenerate(ctx) {
+  // An explicit "generate now" request must not queue silently into a paused
+  // deployment: the doctor would see success and no reports would ever appear.
+  if (!enabled()) {
+    throw httpError(
+      503,
+      "dispatch_paused",
+      "Report generation is not configured in this deployment. The approved transcript is preserved."
+    );
+  }
   const id = assertUuid(ctx.params.id, "Transcript version");
   const intent = assertUuid(ctx.body.generation_id, "Generation").toLowerCase();
   return withTransaction(async client => {

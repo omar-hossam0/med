@@ -415,13 +415,18 @@ function createSchedulerClient({
       return isObject(body) ? body : {};
     },
 
-    /** One batch. Returns validated rows, or throws. */
-    async generateSchedule(payload, { requestId } = {}) {
+    /**
+     * One batch. Returns validated rows, or throws.
+     *
+     * `timeoutMs` and `retries` are overridable so the booking-time single-case
+     * triage can use a short, bounded budget instead of the batch budget.
+     */
+    async generateSchedule(payload, { requestId, timeoutMs = config.timeoutMs, retries = config.readRetries } = {}) {
       const id = safeRequestId(requestId);
       const body = await send("schedule", "/schedule", {
         body: payload,
-        timeoutMs: config.timeoutMs,
-        retries: config.readRetries,
+        timeoutMs,
+        retries,
         requestId: id,
       });
       return validateScheduleResponse(body, "schedule", id);

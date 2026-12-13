@@ -25,9 +25,48 @@ const storageService = require("./storageService");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
 const ragConfig = require("../config/ragConfig");
+const ocrConfig = require("../config/ocr");
 const documentJobRunner = require("./documentJobRunner");
 
 const ALLOWED_TYPES = new Set(["lab_result", "prescription", "radiology", "medical_report"]);
+
+/** The only external-processing acknowledgement the application accepts. */
+const CONSENT_SCOPE = "gemini_transfer";
+/** Bump when the disclosure wording changes; stored with every consent. */
+const CONSENT_VERSION = "2026-12-13";
+
+/**
+ * True when the configured patient-document engine sends bytes to a provider
+ * outside this deployment. Tesseract and digital-PDF extraction stay local.
+ */
+function externalTransferRequired() {
+  return ocrConfig.patientEngine === "gemini";
+}
+
+function parseConsent(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return null;
+  const value = String(raw).trim().toLowerCase();
+  if (value !== CONSENT_SCOPE) {
+    throw httpError(400, "validation_error", `consent must be "${CONSENT_SCOPE}" when supplied.`);
+  }
+  return CONSENT_SCOPE;
+}
+
+/**
+ * Fail closed BEFORE the file is stored or queued: an external transfer
+ * without a recorded acknowledgement is refused, and no retry can add one.
+ */
+function assertConsent({ consent, grantedScope }) {
+  if (!externalTransferRequired()) return;
+  const scope = consent || grantedScope;
+  if (scope !== CONSENT_SCOPE) {
+    throw httpError(
+      400,
+      "consent_required",
+      "This document can only be read by an external OCR provider after you acknowledge the transfer."
+    );
+  }
+}
 
 // Lists, uploads, retries and patient detail need only the presence of text.
 // Storage pointers and provider diagnostics are never part of a response query.
@@ -37,6 +76,8 @@ function documentSelect({ includeText = false } = {}) {
          d.user_selected_date, d.title, d.status,
          d.ocr_attempts, d.rag_attempts, d.rag_requested_at,
          d.rag_error_code, d.created_at, d.updated_at,
+         d.ocr_consent_at, d.ocr_consent_version, d.ocr_consent_scope,
+         d.ocr_consent_actor_user_id,
          v.id AS version_id, v.version_number, v.mime_type, v.file_size_bytes,
          ${includeText ? "v.ocr_raw_text, v.ocr_lines," : ""}
          COALESCE(v.ocr_raw_text <> '', false) AS ocr_has_text,
@@ -53,6 +94,7 @@ const DOCTOR_DETAIL_SELECT = documentSelect({ includeText: true });
 function serialize(row, { includeText = false } = {}) {
   return serializeDocument(row, {
     ragConfigured: ragConfig.isConfigured(),
+    externalOcrRequired: externalTransferRequired(),
     includeText,
   });
 }
@@ -128,6 +170,9 @@ async function createDocument(ctx, patientUserId) {
   const userSelectedType = parseSelectedType(ctx.body.user_selected_type);
   const userSelectedDate = parseSelectedDate(ctx.body.user_selected_date);
   const title = parseTitle(ctx.body.title);
+  const consent = parseConsent(ctx.body.consent);
+  // Refuse before a row or a stored object exists.
+  assertConsent({ consent });
 
   // Fail before any row exists. storageService re-checks on write.
   const { mimeType, sizeBytes } = storageService.validateUpload({
@@ -145,9 +190,14 @@ async function createDocument(ctx, patientUserId) {
     await client.query(
       `INSERT INTO patient_documents
          (id, patient_user_id, uploaded_by_user_id, user_selected_type,
-          user_selected_date, title, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'uploaded')`,
-      [documentId, patientUserId, ctx.actorId, userSelectedType, userSelectedDate, title]
+          user_selected_date, title, status,
+          ocr_consent_at, ocr_consent_version, ocr_consent_scope, ocr_consent_actor_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, 'uploaded',
+               CASE WHEN $7::text IS NULL THEN NULL ELSE now() END, $8, $7, $9)`,
+      [
+        documentId, patientUserId, ctx.actorId, userSelectedType, userSelectedDate, title,
+        consent, consent ? CONSENT_VERSION : null, consent ? ctx.actorId : null,
+      ]
     );
 
     await client.query(
@@ -179,6 +229,9 @@ async function createDocument(ctx, patientUserId) {
         mime_type: mimeType,
         size_bytes: sizeBytes,
         version: versionNumber,
+        external_ocr_required: externalTransferRequired(),
+        ocr_consent_scope: consent,
+        ocr_consent_version: consent ? CONSENT_VERSION : null,
       },
       context: ctx.context || {},
     });
@@ -401,7 +454,8 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
   const id = assertUuid(ctx.params.id, "Document");
 
   const { rows } = await pool.query(
-    `SELECT id, patient_user_id, current_version_id, status FROM patient_documents
+    `SELECT id, patient_user_id, current_version_id, status, ocr_consent_scope
+       FROM patient_documents
       WHERE id = $1 AND deleted_at IS NULL ${patientUserId ? "AND patient_user_id = $2" : ""}`,
     patientUserId ? [id, patientUserId] : [id]
   );
@@ -409,6 +463,11 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
     throw httpError(404, "not_found", "Document not found.");
   }
   const document = rows[0];
+
+  // A retry must not become a back door around the consent gate: the recorded
+  // scope is checked again, and a document uploaded without consent cannot be
+  // re-queued for external processing.
+  assertConsent({ grantedScope: document.ocr_consent_scope });
 
   if (!patientUserId) {
     await accessService.assertCareAccess(pool, ctx, document.patient_user_id);
@@ -470,12 +529,13 @@ const FILE_COLUMNS = `
 `;
 
 /** Only formats the OCR pipeline accepts are ever served back. */
-const SERVEABLE_MIME = new Set(["application/pdf", "image/jpeg", "image/png"]);
+const SERVEABLE_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 
 const EXTENSION_BY_MIME = {
   "application/pdf": "pdf",
   "image/jpeg": "jpg",
   "image/png": "png",
+  "image/webp": "webp",
 };
 
 /**

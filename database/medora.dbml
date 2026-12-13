@@ -1417,6 +1417,138 @@ Table user_avatars {
   Note: "IMPLEMENTED (025/026). Not clinical data: any authenticated account may read any avatar, but no unauthenticated route exists."
 }
 
+// =============================================================================
+// G5. PATIENT MEDICAL DOCUMENTS (migration 023)
+// =============================================================================
+// The logical document and its immutable file versions are separate rows.
+// `current_version_id` points at the version the UI shows; every version keeps
+// its own storage key, checksum and OCR output so a citation can be pinned to
+// the exact file that produced it.
+
+Table patient_documents {
+  id uuid [pk, default: `gen_random_uuid()`]
+  patient_user_id uuid [not null, note: 'Owner. All reads are scoped to this column.']
+  uploaded_by_user_id uuid [not null, note: 'Patient or an authorised clinician acting for the patient.']
+  user_selected_type varchar(30) [not null, note: 'lab_result | prescription | radiology | medical_report. Authoritative over the OCR prediction.']
+  user_selected_date date [note: 'Optional clinical document date. Never prefilled with today.']
+  title varchar(200)
+  status varchar(30) [not null, default: `'uploaded'`, note: 'uploaded | upload_failed | ocr_pending | ocr_running | ocr_succeeded | ocr_failed | rag_pending | rag_indexed | rag_failed | deleted']
+  current_version_id uuid
+  ocr_attempts integer [not null, default: 0]
+  rag_attempts integer [not null, default: 0]
+  rag_requested_at timestamptz
+  rag_error_code varchar(60)
+  rag_error_message text
+  deleted_at timestamptz [note: 'Soft delete. The row and its history remain; the file and vectors are revoked.']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  rag_delete_requested_at timestamptz
+  rag_delete_attempts integer [not null, default: 0]
+  rag_delete_error_code varchar(60)
+  rag_deleted_at timestamptz
+  ocr_consent_at timestamptz [note: 'Migration 028. When external OCR processing was acknowledged. NULL = never granted.']
+  ocr_consent_version varchar(40) [note: 'Migration 028. Disclosure text version shown to the patient.']
+  ocr_consent_scope varchar(40) [note: 'Migration 028. gemini_transfer is the only accepted scope.']
+  ocr_consent_actor_user_id uuid [note: 'Migration 028. Account that granted the consent.']
+
+  indexes {
+    (patient_user_id, created_at) [name: 'idx_patient_documents_patient_created']
+    (status) [name: 'idx_patient_documents_status']
+  }
+
+  Note: "IMPLEMENTED (migration 023). Logical identity is stable: RAG indexes doc:<id>, never doc:<version-id>. Deletion is a soft delete plus a durable, retryable vector revocation."
+}
+
+Table patient_document_versions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  document_id uuid [not null]
+  version_number integer [not null]
+  file_storage_provider varchar(30) [not null]
+  file_key text [not null, note: 'Server-generated storage key. Never accepted from a client.']
+  file_checksum_sha256 varchar(64) [not null]
+  mime_type varchar(100) [not null]
+  file_size_bytes bigint [not null]
+  page_count integer
+  ocr_raw_text text [note: 'CLINICIAN-ONLY. Never serialised to a patient response.']
+  ocr_lines jsonb [note: 'CLINICIAN-ONLY ordered lines. Never serialised to a patient response.']
+  ocr_detected_doc_type varchar(30)
+  ocr_extracted_date date
+  ocr_engine varchar(30)
+  ocr_execution_id uuid
+  ocr_error_code varchar(60)
+  ocr_error_message text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (document_id, version_number) [name: 'uq_patient_document_versions_number', unique]
+  }
+
+  Note: "IMPLEMENTED (migration 023). Immutable file identity. OCR text lives here, not on the logical document, because it belongs to one exact file."
+}
+
+// =============================================================================
+// G6. AI SCHEDULING (migration 022)
+// =============================================================================
+
+Table appointment_scheduling_runs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  doctor_user_id uuid [not null]
+  clinic_location_id uuid
+  consultation_type varchar(20) [not null]
+  window_from date [not null]
+  window_to date [not null]
+  requested_by_user_id uuid
+  status varchar(30) [not null, default: `'pending'`]
+  engine varchar(40) [not null, default: `'scheduler_agent'`]
+  provider_model varchar(120)
+  request_id varchar(80)
+  eligible_count integer [not null, default: 0]
+  slot_count integer [not null, default: 0]
+  generated_at timestamptz
+  expires_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  completed_at timestamptz
+  error_code varchar(60)
+
+  indexes {
+    (doctor_user_id, created_at) [name: 'idx_scheduling_runs_doctor_created']
+  }
+
+  Note: "IMPLEMENTED (migration 022). One AI scheduling batch. A run never books; it proposes."
+}
+
+Table appointment_scheduling_results {
+  id uuid [pk, default: `gen_random_uuid()`]
+  run_id uuid [not null]
+  appointment_id uuid [not null]
+  source_appointment_version integer [not null]
+  urgency_level smallint [not null, note: '1..5. Level 1 is an emergency escalation, never a routine booking.']
+  reason text
+  red_flags jsonb [not null, default: `'[]'::jsonb`]
+  score numeric
+  max_safe_wait_hours integer
+  latest_safe_slot timestamptz
+  needs_human_review boolean [not null, default: false]
+  suggested_start_at timestamptz
+  suggested_end_at timestamptz
+  status_code varchar(40) [not null]
+  review_status varchar(30) [not null, default: `'pending'`]
+  reviewed_by_user_id uuid
+  reviewed_at timestamptz
+  review_note text
+  proposal_status varchar(30) [not null, default: `'active'`]
+  booked_appointment_id uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (run_id, urgency_level) [name: 'idx_scheduling_results_run_level']
+    (appointment_id) [name: 'idx_scheduling_results_appointment']
+  }
+
+  Note: "IMPLEMENTED (migration 022). Triage output plus the proposed slot. Confirmation is a separate, race-safe operation that rechecks availability."
+}
+
 TableGroup "Auth" {
   users
   user_avatars

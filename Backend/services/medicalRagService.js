@@ -186,7 +186,9 @@ async function resolveSources(executor, patientId, sources) {
     const byDocument = await executor.query(
       `SELECT d.id AS document_id, d.patient_user_id, d.deleted_at, d.user_selected_type,
               d.title, d.status, d.current_version_id,
-              d.current_version_id AS version_id
+              d.current_version_id AS version_id,
+              (SELECT count(*)::int FROM patient_document_versions v
+                WHERE v.document_id = d.id) AS version_count
          FROM patient_documents d
         WHERE d.id = ANY($1::uuid[])`,
       [uploadIds]
@@ -231,13 +233,18 @@ async function resolveSources(executor, patientId, sources) {
 
       // A legacy citation names the version explicitly, so the exact file can
       // be served even after a re-upload. A stable-id citation does not carry a
-      // version, so it can only be honoured while the index reflects the
-      // current file; otherwise the exact version cannot be established and
-      // guessing would silently open a different document.
+      // version: it can only be honoured while the index reflects the single
+      // file that was indexed. Once a document has more than one version, the
+      // cited text may belong to a superseded file, and opening the current one
+      // would silently substitute a different document. Report the ambiguity
+      // instead of guessing.
       const exactVersionId =
         row.matchedBy === "version" ? row.version_id : row.current_version_id;
 
-      if (row.matchedBy === "document" && row.status !== "rag_indexed") {
+      if (
+        row.matchedBy === "document" &&
+        (row.status !== "rag_indexed" || Number(row.version_count) > 1)
+      ) {
         return { ...source, resolution: { resolvable: false, reason: "version_ambiguous" } };
       }
 

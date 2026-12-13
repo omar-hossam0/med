@@ -139,13 +139,25 @@ async function loadPublishedReports(executor, patientId) {
   return rows;
 }
 
+async function loadDocumentCount(executor, patientId) {
+  const { rows } = await executor.query(
+    `SELECT count(*)::int AS n
+       FROM patient_documents
+      WHERE patient_user_id = $1
+        AND deleted_at IS NULL`,
+    [patientId]
+  );
+  return rows[0]?.n ?? 0;
+}
+
 async function getMedicalRecordFeed({ actorId, query, user }) {
   const { limit, offset } = pagination(query, { defaultLimit: 50 });
-  const [visits, labGroups, prescriptionGroups, reports] = await Promise.all([
+  const [visits, labGroups, prescriptionGroups, reports, documentCount] = await Promise.all([
     loadVisits(pool, actorId),
     loadLabGroups(pool, actorId),
     loadPrescriptionGroups(pool, actorId),
     user?.permissions?.includes("reports.view_own") ? loadPublishedReports(pool, actorId) : [],
+    loadDocumentCount(pool, actorId),
   ]);
 
   const entries = [
@@ -216,9 +228,12 @@ async function getMedicalRecordFeed({ actorId, query, user }) {
       prescriptions: prescriptionGroups.length,
       labs: labGroups.length,
       reports: reports.length,
-      // No imaging or document table exists.
+      // No imaging table exists; an uploaded image is a DOCUMENT, not an
+      // imaging study with structured findings.
       imaging: 0,
-      documents: 0,
+      // Real, authorised count of this patient's non-deleted documents. It is
+      // a COUNT(*) over the whole set, not the size of a paginated page.
+      documents: documentCount,
     },
     pagination: {
       total: filtered.length,

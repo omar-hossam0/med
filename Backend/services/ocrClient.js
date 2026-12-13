@@ -52,23 +52,6 @@ class OcrError extends Error {
   }
 }
 
-/** User-facing copy. Never includes upstream internals. */
-const USER_MESSAGES = {
-  ocr_empty_text: "We couldn't read any text from this file.",
-  ocr_invalid_document:
-    "This file type isn't supported, or the file is damaged.",
-  ocr_too_large: "This document is too large to process.",
-  ocr_unauthorized: "The document service is not configured correctly.",
-  ocr_rate_limited: "The document service is busy. Please try again shortly.",
-  ocr_upstream_error: "The document service failed to process this file.",
-  ocr_unreachable: "The document service is unavailable. Please try again.",
-  ocr_bad_response: "The document service returned an unexpected response.",
-};
-
-function userMessageFor(code) {
-  return USER_MESSAGES[code] || "The document could not be processed.";
-}
-
 /**
  * Normalise a date to `YYYY-MM-DD`, or null.
  *

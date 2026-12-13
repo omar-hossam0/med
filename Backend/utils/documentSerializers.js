@@ -42,10 +42,12 @@ function ragStatusOf(row, ragConfigured) {
   }
 }
 
-function serializeDocument(row, { ragConfigured = false, includeText = false } = {}) {
+function serializeDocument(row, { ragConfigured = false, includeText = false, externalOcrRequired = false } = {}) {
   const detected = row.ocr_detected_doc_type || null;
   const extractedDate = dateOnly(row.ocr_extracted_date);
   const selectedDate = dateOnly(row.user_selected_date);
+  const typeMismatch = Boolean(detected && detected !== row.user_selected_type);
+  const dateMismatch = Boolean(extractedDate && selectedDate && extractedDate !== selectedDate);
 
   const document = {
     id: row.id,
@@ -72,8 +74,8 @@ function serializeDocument(row, { ragConfigured = false, includeText = false } =
       detectedTypeLabel: detected ? DOC_TYPE_LABELS[detected] || detected : null,
       extractedDate,
       // Both sides of the human-in-the-loop rule, so a disagreement is visible.
-      typeMismatch: Boolean(detected && detected !== row.user_selected_type),
-      dateMismatch: Boolean(extractedDate && selectedDate && extractedDate !== selectedDate),
+      typeMismatch,
+      dateMismatch,
       hasText: row.ocr_has_text ?? Boolean(row.ocr_raw_text),
       ...ocrError(row.ocr_error_code),
       attempts: row.ocr_attempts,
@@ -83,6 +85,28 @@ function serializeDocument(row, { ragConfigured = false, includeText = false } =
       attempts: row.rag_attempts,
       ...ragError(row.rag_error_code),
       requestedAt: iso(row.rag_requested_at),
+    },
+    // Mirrors the retry rules in documentService: a failed OCR, a failed RAG
+    // stage, or an OCR-succeeded document whose RAG step never ran. An
+    // `upload_failed` row cannot be retried because the bytes were never stored.
+    canRetry: ["ocr_failed", "rag_failed", "ocr_succeeded"].includes(row.status),
+    // External-processing disclosure state. A missing record is visible, not
+    // implied: the patient can see that no transfer was authorised.
+    consent: {
+      externalRequired: Boolean(externalOcrRequired),
+      scope: row.ocr_consent_scope || null,
+      version: row.ocr_consent_version || null,
+      grantedAt: iso(row.ocr_consent_at),
+    },
+    // Machine-read evidence, never a clinical result. `needsReview` is a
+    // deterministic flag, not a confidence score: it is raised only when the
+    // machine disagrees with the human-supplied type or date. Short documents
+    // with little text are NOT flagged — a prescription may legitimately have
+    // very few lines, and line count is not evidence of accuracy.
+    quality: {
+      machineRead: true,
+      needsReview: typeMismatch || dateMismatch,
+      reason: typeMismatch ? "type_mismatch" : dateMismatch ? "date_mismatch" : null,
     },
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),

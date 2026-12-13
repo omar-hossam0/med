@@ -1,12 +1,40 @@
 const rateLimit = require("express-rate-limit");
 
 /**
+ * Login ceiling.
+ *
+ * Production is always strict (10 per 15 minutes). A developer who is repeatedly
+ * signing in against a local database can opt into a higher ceiling, but ONLY
+ * with both conditions true:
+ *   NODE_ENV !== "production"  AND  AUTH_DEV_RATE_LIMIT=true
+ *
+ * The override is therefore impossible to inherit accidentally in a deployment,
+ * and no client-controlled header can change it.
+ */
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const PRODUCTION_LOGIN_MAX = 10;
+const DEVELOPMENT_LOGIN_MAX = 100;
+
+function devLoginOverrideEnabled(env = process.env) {
+  return env.NODE_ENV !== "production" && String(env.AUTH_DEV_RATE_LIMIT || "").toLowerCase() === "true";
+}
+
+function loginMax(env = process.env) {
+  if (!devLoginOverrideEnabled(env)) return PRODUCTION_LOGIN_MAX;
+  const configured = Number(env.AUTH_LOGIN_RATE_LIMIT_MAX);
+  if (!Number.isInteger(configured) || configured < 1 || configured > 1000) {
+    return DEVELOPMENT_LOGIN_MAX;
+  }
+  return configured;
+}
+
+/**
  * Rate limiter for authentication login endpoint.
  * Restricts multiple failed attempts within a 15-minute window.
  */
 const loginRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // Limit each IP to 10 login requests per windowMs
+  windowMs: LOGIN_WINDOW_MS,
+  max: loginMax(),
   standardHeaders: true, // Return rate limit info in `RateLimit-*` headers
   legacyHeaders: false, // Disable `X-RateLimit-*` headers
   message: {
@@ -165,6 +193,8 @@ const documentUploadLimiter = rateLimit({
 
 module.exports = {
   loginRateLimiter,
+  devLoginOverrideEnabled,
+  loginMax,
   adminActionLimiter,
   activationLimiter,
   verificationLimiter,

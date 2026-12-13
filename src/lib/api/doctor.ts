@@ -342,11 +342,32 @@ export type ApiPatientDocument = {
     typeMismatch: boolean;
     dateMismatch: boolean;
     hasText: boolean;
+    attempts: number;
     errorCode: string | null;
     errorMessage: string | null;
   };
-  rag: { configured: boolean; requestedAt: string | null; errorCode: string | null; errorMessage: string | null };
+  rag: {
+    status: string;
+    attempts: number;
+    requestedAt: string | null;
+    errorCode: string | null;
+    errorMessage: string | null;
+  };
+  quality: {
+    machineRead: boolean;
+    needsReview: boolean;
+    reason: "type_mismatch" | "date_mismatch" | null;
+  };
+  consent: {
+    externalRequired: boolean;
+    scope: string | null;
+    version: string | null;
+    grantedAt: string | null;
+  };
   canRetry: boolean;
+  /** Doctor detail only, after care access is checked. */
+  ocrText?: string | null;
+  ocrLines?: string[];
   createdAt: string;
   updatedAt: string;
 };
@@ -752,6 +773,27 @@ export const doctorApi = {
     request<{ version: ApiTranscriptVersion }>(
       `/api/doctor/transcript-versions/${versionId}/review`,
       { method: "POST", body: JSON.stringify({ decision: body.decision, note: body.note }) },
+    ),
+
+  /**
+   * Queue Agent 1 for an approved transcript version. 202 means the execution
+   * was queued, not that reports exist; 503 means no provider is configured.
+   * `generation_id` is the server's idempotency intent: one UUID per explicit
+   * generation request, so a retried HTTP call cannot create a duplicate job.
+   */
+  regenerateReports: (versionId: string, generationId?: string) =>
+    request<{ queued: boolean; duplicate: boolean }>(
+      `/api/doctor/transcript-versions/${encodeURIComponent(versionId)}/regenerate`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          generation_id:
+            generationId ??
+            (typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(16).slice(2)}`),
+        }),
+      },
     ),
 
   /* reports */

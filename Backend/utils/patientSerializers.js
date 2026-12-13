@@ -35,12 +35,12 @@ const UI_CONSULTATION_TYPE = {
  * invents a state.
  */
 const APPOINTMENT_STATUS_LABEL = {
-  requested: "Awaiting confirmation",
-  pending_confirmation: "Awaiting confirmation",
-  confirmed: "Confirmed",
+  requested: "Request submitted",
+  pending_confirmation: "Under review",
+  confirmed: "Appointment confirmed",
   checked_in: "Checked in",
   waiting: "Waiting",
-  in_progress: "In progress",
+  in_progress: "In consultation",
   completed: "Completed",
   cancelled: "Cancelled",
   no_show: "Did not attend",

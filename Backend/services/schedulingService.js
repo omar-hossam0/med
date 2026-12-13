@@ -12,6 +12,7 @@
  */
 const pool = require("../config/db");
 const auditService = require("./auditService");
+const triageService = require("./triageService");
 const { Validator, UUID_REGEX } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const {
@@ -592,13 +593,13 @@ async function createAppointment(ctx) {
   if (!flexible && new Date(requestedEnd) <= new Date(requestedStart)) {
     throw httpError(400, "validation_error", "The end time must be after the start time.");
   }
-  if (flexible && !reason) {
+  if (flexible && !reason && !patientNotes) {
     // The scheduler classifies the patient's own description; without one there
     // is nothing to classify and the request would be silently ineligible.
-    throw httpError(400, "validation_error", "Please describe the reason for the visit so a time can be proposed.");
+    throw httpError(400, "validation_error", "Please describe your symptoms so a time can be proposed.");
   }
 
-  return withTransaction(async (client) => {
+  const booked = await withTransaction(async (client) => {
     const doctor = await doctorContext(client, doctorId);
     if (doctor.status !== "active" || doctor.verification_status !== "verified") {
       throw httpError(400, "validation_error", "The selected doctor is not available for booking.");
@@ -651,6 +652,15 @@ async function createAppointment(ctx) {
 
     return { appointment: serializeAppointment(await fetchAppointment(client, id)) };
   });
+
+  // The request is committed at this point. Triage is a bounded, best-effort
+  // AFTER-COMMIT step: a slow or unavailable provider must never roll back a
+  // valid appointment request, and its absence is not a medical all-clear.
+  const triage = await triageService.triageOne({
+    caseText: patientNotes || reason,
+    requestId: ctx.requestId,
+  });
+  return triage.emergency ? { ...booked, emergency: triage.emergency } : booked;
 }
 
 async function rescheduleAppointment(ctx) {

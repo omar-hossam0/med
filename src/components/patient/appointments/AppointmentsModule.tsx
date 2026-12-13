@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, CheckCircle2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, X } from "lucide-react";
 import {
   formatLongDate,
   type Appointment,
@@ -50,6 +50,10 @@ export function AppointmentsModule() {
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [successId, setSuccessId] = useState<string | null>(null);
+  // Level-1 triage response from the booking call. Kept separate from the
+  // ordinary success modal so the urgent message is never presented as a
+  // celebratory confirmation.
+  const [emergency, setEmergency] = useState<{ level: number; message: string; appointmentId: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const appointmentsRef = useRef<Appointment[]>(appointments);
@@ -208,22 +212,35 @@ export function AppointmentsModule() {
   /* ---------------- Real mutations ---------------- */
 
   const handleBook = async (draft: BookingDraft): Promise<string | null> => {
-    if (!draft.startsAt || !draft.endsAt) {
+    if (!draft.flexible && (!draft.startsAt || !draft.endsAt)) {
       return "The selected slot has expired. Please choose another time.";
+    }
+    if (draft.flexible && draft.notes.trim().length < 20) {
+      return "Describe your symptoms in at least 20 characters so a time can be proposed.";
     }
     try {
       const res = await patientApi.createAppointment({
         doctor_id: draft.doctorId,
         consultation_type: draft.consultationType === "Online" ? "online" : "in_person",
-        requested_start_at: draft.startsAt,
-        requested_end_at: draft.endsAt,
+        ...(draft.flexible
+          ? { flexible: true }
+          : {
+              requested_start_at: draft.startsAt,
+              requested_end_at: draft.endsAt,
+            }),
         reason: draft.reason || undefined,
         patient_notes: draft.notes || undefined,
       });
       const created = toUiAppointment(res.appointment);
       setAppointments((current) => [created, ...current]);
       appointmentsRef.current = [created, ...appointmentsRef.current];
-      setSuccessId(created.id);
+      if (res.emergency) {
+        // The request is already persisted; the urgent panel must not hide it.
+        setEmergency({ ...res.emergency, appointmentId: created.id });
+        setSuccessId(null);
+      } else {
+        setSuccessId(created.id);
+      }
       refreshDashboard();
       return null;
     } catch (err) {
@@ -409,6 +426,58 @@ export function AppointmentsModule() {
         onViewAll={successViewAll}
         onBookAnother={successBookAnother}
       />
+
+      {/* Level-1 triage: a prominent, blocking urgent panel. The appointment
+          request is already saved; this never replaces it with a routine
+          "booked" celebration. */}
+      {emergency && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="emergency-title"
+          className="fixed inset-0 z-[140] grid place-items-center bg-[#0F2D4A]/55 p-4 backdrop-blur-[2px] dark:bg-[#041412]/80"
+        >
+          <div className="w-full max-w-[460px] rounded-2xl border-2 border-[#C0353B] bg-white p-5 shadow-pop dark:border-[#E5484D] dark:bg-surface">
+            <div className="flex items-start gap-2.5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FDECEF] text-[#C0353B] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]">
+                <AlertTriangle size={18} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <h2 id="emergency-title" className="text-[15px] font-bold text-[#8F2A32] dark:text-[#FFC9D1]">
+                  Seek emergency care now
+                </h2>
+                <p className="mt-1 text-[12px] leading-relaxed text-[#5B3A3D] dark:text-[#FFD9DE]">
+                  {emergency.message}
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 rounded-lg bg-[#FFF7F7] px-2.5 py-2 text-[11px] leading-relaxed text-[#7A4A4E] dark:bg-[#E5484D]/10 dark:text-[#FFD9DE]">
+              Your appointment request was saved, but it is <strong>not</strong> a substitute for emergency care.
+              Do not wait for confirmation.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEmergency(null)}
+                className="inline-flex h-9 items-center rounded-full border border-[#E1EBEA] px-4 text-[12px] font-semibold text-[#33475B] dark:border-border dark:text-foreground-secondary"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = emergency.appointmentId;
+                  setEmergency(null);
+                  navigate("details", { id });
+                }}
+                className="inline-flex h-9 items-center rounded-full bg-[#C0353B] px-4 text-[12px] font-semibold text-white transition hover:bg-[#A82C32] dark:bg-[#E5484D] dark:hover:bg-[#CF3B40]"
+              >
+                View my request
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AnimatePresence>
         {toast && (

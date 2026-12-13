@@ -359,6 +359,10 @@ export function ConsultationRun({
           reviewKey={reviewKey}
           onOpenReview={setReviewKey}
           onCloseReview={() => setReviewKey(null)}
+          onGenerate={() => {
+            const versionId = state.transcript.approvedVersionId;
+            if (versionId) void workflow.regenerateReports(state.consultationId, versionId);
+          }}
           onContinue={() => go("record-updates")}
           onBack={() => go("transcript")}
         />

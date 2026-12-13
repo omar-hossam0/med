@@ -1,0 +1,16 @@
+{
+  "_comment": [
+    "Applied migrations whose source file is irrecoverably absent from this repository.",
+    "The database remains the authority: a version listed here is accepted ONLY when the",
+    "checksum recorded in schema_migrations matches the checksum below. If the file is",
+    "restored later, remove the entry and the normal file/checksum checks apply again.",
+    "Never add a version here to hide drift in a file that still exists."
+  ],
+  "external": {
+    "025": {
+      "name": "025_user_avatars.sql",
+      "checksum": "ee866f71141c0c91695d057c3de7a592b6750145ed3a0a692b2e1801bf6d21bb",
+      "reason": "Applied to the development database on 2026-12-09 but never committed. Migration 026 recreates the user_avatars schema idempotently so a fresh clone is unaffected."
+    }
+  }
+}
