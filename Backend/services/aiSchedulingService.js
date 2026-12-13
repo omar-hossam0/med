@@ -547,6 +547,7 @@ const RUN_ROW_SELECT = `
     JOIN appointments a ON a.id = r.appointment_id
     JOIN users u ON u.id = a.patient_user_id
     JOIN appointment_scheduling_runs run ON run.id = r.run_id
+      AND run.doctor_user_id = a.doctor_user_id
 `;
 
 async function listRunRows(runId) {
@@ -595,15 +596,13 @@ const REVIEW_SELECT = `
     JOIN appointments a ON a.id = r.appointment_id
     JOIN users u ON u.id = a.patient_user_id
     JOIN appointment_scheduling_runs run ON run.id = r.run_id
+      AND run.doctor_user_id = a.doctor_user_id
 `;
 
 /**
  * Review queue for ONE doctor: only runs that doctor owns.
  *
- * A doctor role does not imply access to every pending case, and the existing
- * care-access rule is not widened here. Because every run is scoped to a single
- * doctor, "owns the run" is the narrowest correct rule; the detail route also
- * re-checks care access.
+ * Apply the detail route's care check before ordering and limiting the queue.
  */
 async function listReviews(ctx) {
   const status = ctx.query.status ? String(ctx.query.status) : "pending";
@@ -614,15 +613,18 @@ async function listReviews(ctx) {
     `${REVIEW_SELECT}
       WHERE run.doctor_user_id = $1
         AND ($2::text = 'all' OR r.review_status = $2)
+        AND ${accessService.careAccessSql("a.patient_user_id", "$1", "$3")}
       ORDER BY r.urgency_level ASC, a.requested_at ASC
       LIMIT 100`,
-    [ctx.actorId, status]
+    [ctx.actorId, status, accessService.LIVE_APPOINTMENT_STATUSES]
   );
   return { reviews: rows.map(serializeReviewRow), count: rows.length };
 }
 
-async function loadReview(executor, id) {
-  const { rows } = await executor.query(`${REVIEW_SELECT} WHERE r.id = $1`, [id]);
+async function loadReview(executor, id, { forUpdate = false } = {}) {
+  const { rows } = await executor.query(
+    `${REVIEW_SELECT} WHERE r.id = $1${forUpdate ? " FOR UPDATE OF r, a" : ""}`, [id]
+  );
   if (rows.length === 0) throw httpError(404, "not_found", "Scheduling review not found.");
   return rows[0];
 }
@@ -646,18 +648,17 @@ async function decideReview(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const row = await loadReview(client, id);
+    const row = await loadReview(client, id, { forUpdate: true });
     if (row.doctor_user_id !== ctx.actorId) {
       throw httpError(404, "not_found", "Scheduling review not found.");
     }
+    await accessService.assertCareAccess(client, ctx, row.patient_user_id);
     if (row.review_status !== "pending") {
       throw httpError(409, "review_already_decided", "This recommendation already has a review decision.");
     }
     if (row.proposal_status !== "active") {
       throw httpError(409, "proposal_not_actionable", "This recommendation is no longer active.");
     }
-    await accessService.assertCareAccess(client, ctx, row.patient_user_id);
-
     await client.query(
       `UPDATE appointment_scheduling_results
           SET review_status = $1, reviewed_by_user_id = $2, reviewed_at = now(),
@@ -677,7 +678,7 @@ async function decideReview(ctx) {
       requestId: requestIdOf(ctx),
       ip: ctx.context?.ip ?? null,
       userAgent: ctx.context?.userAgent ?? null,
-      metadata: { run_id: row.run_id, urgency_level: row.urgency_level, note: note || null },
+      metadata: { run_id: row.run_id, urgency_level: row.urgency_level, has_note: Boolean(note) },
     });
 
     const updated = await loadReview(client, id);
@@ -737,6 +738,9 @@ async function confirmProposal(ctx) {
     }
 
     const appointment = await schedulingService.lockAppointment(client, result.appointment_id);
+    if (appointment.doctor_user_id !== result.doctor_user_id) {
+      throw httpError(409, "stale_proposal", "The request changed after this schedule was generated. Generate a new schedule.");
+    }
     if (appointment.status !== "requested") {
       throw httpError(409, "invalid_appointment_transition", "This appointment is no longer a pending request.");
     }

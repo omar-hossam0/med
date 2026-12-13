@@ -10,10 +10,10 @@
  *
  *   # terminal 1 — Scheduler
  *   cd <repo root>
- *   SCHEDULER_API_KEY=<from Backend/.env> \
- *     ./.venv-scheduler/Scripts/python.exe -m uvicorn scheduler_api:app --port 8002
+ *   # Configure .env.scheduler first. Use the same service key in Backend/.env.
+ *   ./.venv-scheduler/Scripts/python.exe -m uvicorn scheduler_api:app --host 127.0.0.1 --port 8002
  *
- *   # terminal 2
+ *   # terminal 2 — set MEDORA_RUN_DB_TESTS=1 and MEDORA_TEST_DB_NAME=medora_test
  *   node Backend/scripts/verify-ai-scheduling.js
  *
  * Every row the script creates is removed at the end. Audit rows are kept: they
@@ -22,17 +22,13 @@
 process.env.SCHEDULER_ALLOW_REAL_PATIENTS = "true";
 
 const crypto = require("crypto");
-const pool = require("../config/db");
+const pool = require("../config/testDb");
 const authService = require("../services/authService");
 const { generateCsrfToken } = require("../middleware/csrf");
 const app = require("../server");
 
-const DOCTOR_EMAIL = "ahmed@gmail.com";
-const PATIENT_EMAILS = [
-  "patient_1796496726120@medora.test",
-  "patient_1796496729799@medora.test",
-  "omar@gmail.com",
-];
+const DOCTOR_EMAIL = "doctor@medora.example";
+const PATIENT_EMAILS = ["patient-a@medora.example", "patient-b@medora.example", "patient-c@medora.example"];
 
 const results = [];
 function record(name, ok, detail) {

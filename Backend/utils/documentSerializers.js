@@ -10,6 +10,10 @@
  *     trail that the human-in-the-loop rule depends on.
  */
 const { iso, dateOnly } = require("./dbHelpers");
+const { ocrError, ragError } = require("./documentErrors");
+
+// OCR engine names originate in a service response header.
+const OCR_ENGINES = new Set(["pdfplumber_digital", "tesseract_pdf_ocr", "tesseract", "gemini_vision", "unknown"]);
 
 const DOC_TYPE_LABELS = {
   lab_result: "Lab result",
@@ -62,7 +66,7 @@ function serializeDocument(row, { ragConfigured = false, includeText = false } =
         }
       : null,
     ocr: {
-      engine: row.ocr_engine || null,
+      engine: OCR_ENGINES.has(row.ocr_engine) ? row.ocr_engine : null,
       pages: row.page_count || null,
       detectedType: detected,
       detectedTypeLabel: detected ? DOC_TYPE_LABELS[detected] || detected : null,
@@ -70,16 +74,14 @@ function serializeDocument(row, { ragConfigured = false, includeText = false } =
       // Both sides of the human-in-the-loop rule, so a disagreement is visible.
       typeMismatch: Boolean(detected && detected !== row.user_selected_type),
       dateMismatch: Boolean(extractedDate && selectedDate && extractedDate !== selectedDate),
-      hasText: Boolean(row.ocr_raw_text),
-      errorCode: row.ocr_error_code || null,
-      errorMessage: row.ocr_error_message || null,
+      hasText: row.ocr_has_text ?? Boolean(row.ocr_raw_text),
+      ...ocrError(row.ocr_error_code),
       attempts: row.ocr_attempts,
     },
     rag: {
       status: ragStatusOf(row, ragConfigured),
       attempts: row.rag_attempts,
-      errorCode: row.rag_error_code || null,
-      errorMessage: row.rag_error_message || null,
+      ...ragError(row.rag_error_code),
       requestedAt: iso(row.rag_requested_at),
     },
     createdAt: iso(row.created_at),
@@ -87,7 +89,7 @@ function serializeDocument(row, { ragConfigured = false, includeText = false } =
   };
 
   if (includeText) {
-    // Clinical content. Only on the detail endpoint, never in a list.
+    // Only doctor detail after the service has checked care access.
     document.ocrText = row.ocr_raw_text || null;
     document.ocrLines = Array.isArray(row.ocr_lines) ? row.ocr_lines : [];
   }

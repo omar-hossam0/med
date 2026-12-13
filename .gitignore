@@ -8,6 +8,10 @@ build/
 .env
 .env.*
 !.env.example
+!/.env.scheduler.example
+/.venv-scheduler/
+__pycache__/
+.pytest_cache/
 .vercel
 *.tsbuildinfo
 next-env.d.ts

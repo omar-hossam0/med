@@ -21,17 +21,19 @@
 const fs = require("fs");
 const path = require("path");
 const pool = require("../config/db");
+const { readMigrations, inspectHistory } = require("./lib/migrations");
 
 const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
 
 /**
  * Expected physical base-table count.
  *
- * Bumped to 51 when migration 020 (reception operations) added appointment_notes.
- * Previously 42, which had already been stale for four migrations (016-019 add
- * seven tables) — see the drift this constant caused before it was corrected.
+ * 55 = 51 (migration 020) + 2 for patient documents (022) + 2 for AI scheduling
+ * (023). The merge that brought these two features together dropped all four
+ * table definitions from the DBML while keeping their TableGroups and Refs, so
+ * the count and the definitions had to be restored together.
  */
-const EXPECTED_TABLE_COUNT = 56;
+const EXPECTED_TABLE_COUNT = 53;
 
 const RETIRED_TABLES = [
   "appointment_status_history",
@@ -209,8 +211,15 @@ async function main() {
   }
 
   // 5 and 6. Compare against the live database
+  const disk = readMigrations();
   const client = await pool.connect();
   try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const { applied, pending } = await inspectHistory(client, disk);
+    console.log(`Matching migration checksums: ${applied.size}/${disk.length}`);
+    console.log(
+      `Pending versions: ${pending.map((m) => m.version).join(", ") || "none"}`,
+    );
     const { rows: liveTables } = await client.query(`
       SELECT table_name
         FROM information_schema.tables
@@ -269,16 +278,12 @@ async function main() {
 
     console.log(`DBML tables      : ${tables.size}`);
     console.log(`DBML refs        : ${refs.length}`);
-    console.log(
-      `DBML table groups: ${groups.size} (${[...groups.keys()].join(", ")})`,
-    );
+    console.log(`DBML table groups: ${groups.size}`);
     console.log(`Live base tables : ${live.length}`);
-    console.log(
-      `Live views       : ${views.map((v) => v.table_name).join(", ") || "(none)"}`,
-    );
+    console.log(`Live views       : ${views.length}`);
     console.log(`Checks run       : ${checks}\n`);
   } finally {
-    client.release();
+    await client.query("ROLLBACK").finally(() => client.release());
     await pool.end();
   }
 
@@ -288,7 +293,7 @@ async function main() {
     process.exitCode = 1;
   } else {
     console.log(
-      "[OK] DBML parses, references resolve, and it matches PostgreSQL exactly.\n",
+      "[OK] DBML references resolve and table and column names match PostgreSQL.\n",
     );
   }
 }

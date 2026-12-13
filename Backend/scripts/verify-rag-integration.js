@@ -14,7 +14,7 @@
  *   DB_URL=sqlite:///./careos_manifest_test.db \
  *   ./.venv/Scripts/python.exe -m uvicorn app.main:app --port 8001
  *
- *   # terminal 2
+ *   # terminal 2 — set MEDORA_RUN_DB_TESTS=1 and MEDORA_TEST_DB_NAME=medora_test
  *   RAG_BASE_URL=http://127.0.0.1:8001 RAG_ALLOW_SYNTHETIC_REPORTS=1 \
  *     node Backend/scripts/verify-rag-integration.js
  *
@@ -28,16 +28,15 @@ const path = require("path");
 process.env.RAG_BASE_URL = process.env.RAG_BASE_URL || "http://127.0.0.1:8001";
 process.env.RAG_ALLOW_SYNTHETIC_REPORTS = process.env.RAG_ALLOW_SYNTHETIC_REPORTS || "1";
 
-const pool = require("../config/db");
+const pool = require("../config/testDb");
 const authService = require("../services/authService");
 const { generateCsrfToken } = require("../middleware/csrf");
 const app = require("../server");
 
-const PATIENT_A_EMAIL = "patient_1796496726120@medora.test";
-const PATIENT_B_EMAIL = "patient_1796496729799@medora.test";
-// Never granted care access: the negative control for authorization.
-const PATIENT_C_EMAIL = "omar@gmail.com";
-const DOCTOR_EMAIL = "ahmed@gmail.com";
+const PATIENT_A_EMAIL = "patient-a@medora.example";
+const PATIENT_B_EMAIL = "patient-b@medora.example";
+const PATIENT_C_EMAIL = "patient-c@medora.example";
+const DOCTOR_EMAIL = "doctor@medora.example";
 
 const MANIFEST = path.resolve(__dirname, "../../midecalRag/careos_manifest_test.db");
 const PYTHON = path.resolve(__dirname, "../../midecalRag/.venv/Scripts/python.exe");
@@ -97,7 +96,7 @@ async function main() {
   const patientC = patients.find((row) => row.email === PATIENT_C_EMAIL);
   const { rows: doctors } = await pool.query(`SELECT id FROM users WHERE email = $1`, [DOCTOR_EMAIL]);
   if (!patientA || !patientB || !patientC || doctors.length === 0) {
-    throw new Error("Synthetic fixture users are missing; run the demo seed first.");
+    throw new Error("Synthetic fixture users are missing; use the isolated verification accounts.");
   }
   const doctorId = doctors[0].id;
 

@@ -5,7 +5,7 @@
  *
  * Usage: node scripts/probe-patient-writes.js
  */
-const pool = require("../config/db");
+const pool = require("../config/testDb");
 
 const DOCTOR = process.env.PROBE_DOCTOR_ID;
 const PATIENT = process.env.PROBE_PATIENT_ID;

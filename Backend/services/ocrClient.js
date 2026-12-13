@@ -20,13 +20,28 @@
 
 const crypto = require("crypto");
 const ocrConfig = require("../config/ocr");
+const { userMessageFor } = require("../utils/documentErrors");
 
-const DOC_TYPES = new Set(["lab_result", "prescription", "radiology", "medical_report"]);
+const DOC_TYPES = new Set([
+  "lab_result",
+  "prescription",
+  "radiology",
+  "medical_report",
+]);
 const MAX_RAW_TEXT_CHARS = 100_000;
 
 /** Stable, machine-readable failures. `code` is what the API returns to the UI. */
 class OcrError extends Error {
-  constructor(code, message, { retryable = false, statusCode = null, upstreamCode = null, retryAfterMs = null } = {}) {
+  constructor(
+    code,
+    message,
+    {
+      retryable = false,
+      statusCode = null,
+      upstreamCode = null,
+      retryAfterMs = null,
+    } = {},
+  ) {
     super(message);
     this.name = "OcrError";
     this.code = code;
@@ -39,9 +54,9 @@ class OcrError extends Error {
 
 /** User-facing copy. Never includes upstream internals. */
 const USER_MESSAGES = {
-  ocr_not_configured: "Document processing is not configured on this server.",
   ocr_empty_text: "We couldn't read any text from this file.",
-  ocr_invalid_document: "This file type isn't supported, or the file is damaged.",
+  ocr_invalid_document:
+    "This file type isn't supported, or the file is damaged.",
   ocr_too_large: "This document is too large to process.",
   ocr_unauthorized: "The document service is not configured correctly.",
   ocr_rate_limited: "The document service is busy. Please try again shortly.",
@@ -101,27 +116,44 @@ function normaliseIsoDate(value) {
  */
 function parseOcrOutput(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new OcrError("ocr_bad_response", userMessageFor("ocr_bad_response"), { retryable: true });
+    throw new OcrError("ocr_bad_response", userMessageFor("ocr_bad_response"), {
+      retryable: true,
+    });
   }
 
   const rawText = typeof body.raw_text === "string" ? body.raw_text : null;
   if (rawText === null) {
-    throw new OcrError("ocr_bad_response", userMessageFor("ocr_bad_response"), { retryable: true });
+    throw new OcrError("ocr_bad_response", userMessageFor("ocr_bad_response"), {
+      retryable: true,
+    });
   }
   if (!rawText.trim()) {
-    throw new OcrError("ocr_empty_text", userMessageFor("ocr_empty_text"), { retryable: false });
+    throw new OcrError("ocr_empty_text", userMessageFor("ocr_empty_text"), {
+      retryable: false,
+    });
   }
   if (rawText.length > MAX_RAW_TEXT_CHARS) {
-    throw new OcrError("ocr_too_large", userMessageFor("ocr_too_large"), { retryable: false });
+    throw new OcrError("ocr_too_large", userMessageFor("ocr_too_large"), {
+      retryable: false,
+    });
   }
 
-  if (body.lines !== undefined && body.lines !== null && !Array.isArray(body.lines)) {
-    throw new OcrError("ocr_bad_response", userMessageFor("ocr_bad_response"), { retryable: true });
+  if (
+    body.lines !== undefined &&
+    body.lines !== null &&
+    !Array.isArray(body.lines)
+  ) {
+    throw new OcrError("ocr_bad_response", userMessageFor("ocr_bad_response"), {
+      retryable: true,
+    });
   }
-  const lines = Array.isArray(body.lines) ? body.lines.map((line) => String(line)) : [];
+  const lines = Array.isArray(body.lines)
+    ? body.lines.map((line) => String(line))
+    : [];
 
   const detected =
-    typeof body.detected_doc_type === "string" && DOC_TYPES.has(body.detected_doc_type)
+    typeof body.detected_doc_type === "string" &&
+    DOC_TYPES.has(body.detected_doc_type)
       ? body.detected_doc_type
       : null;
 
@@ -138,7 +170,8 @@ function retryAfterMsFrom(response) {
   if (!header) return null;
 
   const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000);
+  if (Number.isFinite(seconds) && seconds >= 0)
+    return Math.round(seconds * 1000);
 
   const asDate = Date.parse(header);
   if (!Number.isNaN(asDate)) return Math.max(0, asDate - Date.now());
@@ -151,28 +184,58 @@ function mapUpstreamFailure(status, upstreamCode, retryAfterMs) {
   const base = { statusCode: status, upstreamCode, retryAfterMs };
 
   if (status === 401 || status === 403) {
-    return new OcrError("ocr_unauthorized", userMessageFor("ocr_unauthorized"), { ...base, retryable: false });
+    return new OcrError(
+      "ocr_unauthorized",
+      userMessageFor("ocr_unauthorized"),
+      { ...base, retryable: false },
+    );
   }
   if (status === 413) {
-    return new OcrError("ocr_too_large", userMessageFor("ocr_too_large"), { ...base, retryable: false });
+    return new OcrError("ocr_too_large", userMessageFor("ocr_too_large"), {
+      ...base,
+      retryable: false,
+    });
   }
   if (status === 429) {
-    return new OcrError("ocr_rate_limited", userMessageFor("ocr_rate_limited"), { ...base, retryable: true });
+    return new OcrError(
+      "ocr_rate_limited",
+      userMessageFor("ocr_rate_limited"),
+      { ...base, retryable: true },
+    );
   }
   if (status >= 500) {
-    return new OcrError("ocr_upstream_error", userMessageFor("ocr_upstream_error"), { ...base, retryable: true });
+    return new OcrError(
+      "ocr_upstream_error",
+      userMessageFor("ocr_upstream_error"),
+      { ...base, retryable: true },
+    );
   }
   if (status === 400) {
     if (upstreamCode === "empty_text") {
-      return new OcrError("ocr_empty_text", userMessageFor("ocr_empty_text"), { ...base, retryable: false });
+      return new OcrError("ocr_empty_text", userMessageFor("ocr_empty_text"), {
+        ...base,
+        retryable: false,
+      });
     }
-    return new OcrError("ocr_invalid_document", userMessageFor("ocr_invalid_document"), { ...base, retryable: false });
+    return new OcrError(
+      "ocr_invalid_document",
+      userMessageFor("ocr_invalid_document"),
+      { ...base, retryable: false },
+    );
   }
   if (status === 404 || status === 405) {
     // Wrong OCR_SERVICE_URL: a configuration problem, not a transient one.
-    return new OcrError("ocr_unauthorized", userMessageFor("ocr_unauthorized"), { ...base, retryable: false });
+    return new OcrError(
+      "ocr_unauthorized",
+      userMessageFor("ocr_unauthorized"),
+      { ...base, retryable: false },
+    );
   }
-  return new OcrError("ocr_upstream_error", userMessageFor("ocr_upstream_error"), { ...base, retryable: true });
+  return new OcrError(
+    "ocr_upstream_error",
+    userMessageFor("ocr_upstream_error"),
+    { ...base, retryable: true },
+  );
 }
 
 function createOcrClient({
@@ -182,11 +245,25 @@ function createOcrClient({
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   function logEvent(event, fields) {
-    logger.log(JSON.stringify({ scope: "ocrClient", event, at: new Date().toISOString(), ...fields }));
+    logger.log(
+      JSON.stringify({
+        scope: "ocrClient",
+        event,
+        at: new Date().toISOString(),
+        ...fields,
+      }),
+    );
   }
 
   function logWarning(event, fields) {
-    logger.warn(JSON.stringify({ scope: "ocrClient", event, at: new Date().toISOString(), ...fields }));
+    logger.warn(
+      JSON.stringify({
+        scope: "ocrClient",
+        event,
+        at: new Date().toISOString(),
+        ...fields,
+      }),
+    );
   }
 
   async function readJsonSafely(response) {
@@ -199,9 +276,19 @@ function createOcrClient({
     }
   }
 
-  async function attemptExtract({ fileBytes, filename, mimeType, engine, requestId }) {
+  async function attemptExtract({
+    fileBytes,
+    filename,
+    mimeType,
+    engine,
+    requestId,
+  }) {
     const form = new FormData();
-    form.append("file", new Blob([fileBytes], { type: mimeType }), filename || "document");
+    form.append(
+      "file",
+      new Blob([fileBytes], { type: mimeType }),
+      filename || "document",
+    );
     if (engine) form.append("engine", engine);
 
     const startedAt = Date.now();
@@ -219,7 +306,8 @@ function createOcrClient({
       });
     } catch (err) {
       // Connection refused, DNS failure, TLS error, or the timeout abort.
-      const timedOut = err && (err.name === "TimeoutError" || err.name === "AbortError");
+      const timedOut =
+        err && (err.name === "TimeoutError" || err.name === "AbortError");
       logWarning("ocr_unreachable", {
         requestId,
         timedOut,
@@ -235,8 +323,13 @@ function createOcrClient({
     const body = await readJsonSafely(response);
 
     if (!response.ok) {
-      const upstreamCode = body && typeof body.error === "string" ? body.error : null;
-      const mapped = mapUpstreamFailure(response.status, upstreamCode, retryAfterMsFrom(response));
+      const upstreamCode =
+        body && typeof body.error === "string" ? body.error : null;
+      const mapped = mapUpstreamFailure(
+        response.status,
+        upstreamCode,
+        retryAfterMsFrom(response),
+      );
       logWarning("ocr_upstream_failure", {
         requestId,
         status: response.status,
@@ -283,26 +376,47 @@ function createOcrClient({
    */
   function assertConfigured() {
     if (typeof config.isConfigured === "function" && !config.isConfigured()) {
-      throw new OcrError("ocr_not_configured", userMessageFor("ocr_not_configured"), {
-        retryable: false,
-      });
+      throw new OcrError(
+        "ocr_not_configured",
+        userMessageFor("ocr_not_configured"),
+        {
+          retryable: false,
+        },
+      );
     }
     if (!config.extractUrl || !config.apiKey) {
-      throw new OcrError("ocr_not_configured", userMessageFor("ocr_not_configured"), {
-        retryable: false,
-      });
+      throw new OcrError(
+        "ocr_not_configured",
+        userMessageFor("ocr_not_configured"),
+        {
+          retryable: false,
+        },
+      );
     }
   }
 
-  async function extract({ fileBytes, filename, mimeType, engine, requestId, documentId = null }) {
+  async function extract({
+    fileBytes,
+    filename,
+    mimeType,
+    engine,
+    requestId,
+    documentId = null,
+  }) {
     assertConfigured();
     if (!Buffer.isBuffer(fileBytes) || fileBytes.length === 0) {
-      throw new OcrError("ocr_invalid_document", userMessageFor("ocr_invalid_document"), {
-        retryable: false,
-      });
+      throw new OcrError(
+        "ocr_invalid_document",
+        userMessageFor("ocr_invalid_document"),
+        {
+          retryable: false,
+        },
+      );
     }
     if (fileBytes.length > config.maxBytes) {
-      throw new OcrError("ocr_too_large", userMessageFor("ocr_too_large"), { retryable: false });
+      throw new OcrError("ocr_too_large", userMessageFor("ocr_too_large"), {
+        retryable: false,
+      });
     }
 
     const correlationId = requestId || crypto.randomUUID();
@@ -333,9 +447,15 @@ function createOcrClient({
         return result;
       } catch (err) {
         lastError = err;
-        if (!(err instanceof OcrError) || !err.retryable || attempt >= config.maxRetries) break;
+        if (
+          !(err instanceof OcrError) ||
+          !err.retryable ||
+          attempt >= config.maxRetries
+        )
+          break;
 
-        const delay = err.retryAfterMs !== null ? err.retryAfterMs : backoffMs(attempt);
+        const delay =
+          err.retryAfterMs !== null ? err.retryAfterMs : backoffMs(attempt);
         logWarning("ocr_retry", {
           requestId: correlationId,
           documentId,

@@ -4,16 +4,16 @@
  * These are service workflows, not human roles. They are reachable only through
  * /api/internal/agents/* behind x-service-token, are idempotent by
  * (agent_code, idempotency_key, attempt_number), and rely on the database
- * triggers as the final approval gate. No LLM provider is configured in this
- * repository: model output is accepted from the caller (a worker) or recorded
- * as honest draft scaffolding, never invented as clinical fact.
+ * triggers as the final approval gate. Report callbacks must finish a live
+ * claim and never register another attempt.
  */
 const pool = require("../config/db");
 const auditService = require("./auditService");
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const { assertUuid, sha256, withTransaction, isPlainObject } = require("../utils/dbHelpers");
-const { createReportScaffolding } = require("./clinicalReviewService");
+const reportDispatch = require("./reportDispatch");
+const { saveAgentDrafts } = require("./clinicalReviewService");
 const { assertSlotFree } = require("./schedulingService");
 
 const PROPOSAL_TARGETS = [
@@ -114,23 +114,6 @@ async function loadConsultation(client, consultationId) {
   return rows[0];
 }
 
-async function assertApprovedTranscriptVersion(client, versionId, consultationId) {
-  const { rows } = await client.query(
-    `SELECT tv.id, tv.review_decision, t.consultation_id
-       FROM transcript_versions tv
-       JOIN transcripts t ON t.id = tv.transcript_id
-      WHERE tv.id = $1`,
-    [versionId]
-  );
-  if (rows.length === 0 || rows[0].consultation_id !== consultationId) {
-    throw httpError(404, "not_found", "Transcript version not found.");
-  }
-  if (rows[0].review_decision !== "approved") {
-    throw httpError(409, "transcript_not_approved", "Agent 1 requires a doctor-approved transcript version.");
-  }
-  return rows[0];
-}
-
 async function assertApprovedReportVersion(client, versionId, { requireReport2 = false } = {}) {
   const { rows } = await client.query(
     `SELECT rv.id, rv.review_decision, mr.report_type, mr.consultation_id,
@@ -209,44 +192,8 @@ async function transcription({ body }) {
 
 /* ------------------------------ Agent 1 ----------------------------------- */
 
-async function reports({ body }) {
-  const envelope = validateEnvelope(body);
-  const v = new Validator();
-  const consultationId = v.uuid(body.consultation_id, "consultation_id", { required: true });
-  const transcriptVersionId = v.uuid(body.source_transcript_version_id, "source_transcript_version_id", { required: true });
-  const contentByType = v.jsonObject(body.reports, "reports");
-  v.done();
-
-  return withTransaction(async (client) => {
-    const consultation = await loadConsultation(client, consultationId);
-    await assertApprovedTranscriptVersion(client, transcriptVersionId, consultationId);
-    const output = JSON.stringify(contentByType || {});
-
-    const execution = await insertExecution(client, envelope, {
-      agentCode: "agent_1_report_generation",
-      status: "succeeded",
-      patientUserId: consultation.patient_user_id,
-      consultationId,
-      sourceTranscriptVersionId: transcriptVersionId,
-      input: { consultation_id: consultationId, source_transcript_version_id: transcriptVersionId },
-      outputHash: sha256(output),
-      startedAt: new Date(),
-      completedAt: new Date(),
-      metadata: { report_count: 3 },
-    });
-
-    const created = await createReportScaffolding(client, {
-      consultation,
-      transcriptVersionId,
-      executionId: execution.id,
-      contentByType: contentByType || {},
-    });
-
-    return {
-      execution: { id: execution.id, status: execution.status, agentCode: execution.agent_code },
-      reports: created,
-    };
-  });
+function reports(ctx) {
+  return reportDispatch.complete(ctx, saveAgentDrafts);
 }
 
 /* ------------------------------ Agent 2 ----------------------------------- */

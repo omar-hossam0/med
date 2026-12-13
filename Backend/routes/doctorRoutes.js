@@ -21,10 +21,8 @@ const medicalAi = [medicalRagLimiter, verifyCsrf];
 
 /* --------------------------- own workspace ------------------------------ */
 
-// Aggregate reads for the overview and the patient directory. Role-only, like
-// /consultations: the permission catalogue has no patient-directory or
-// overview permission, and both queries are already scoped to the caller's own
-// rows, so a doctor can never read another doctor's panel.
+// There is no overview or directory permission. Scope the underlying records
+// and check each appointment or consultation permission in the dashboard.
 router.get("/dashboard", doctorController.getDashboard);
 router.get("/me", doctorController.getMe);
 router.patch("/me", mutate, doctorController.updateMe);
@@ -43,11 +41,12 @@ router.post("/appointments/:id/complete", mutate, doctorController.completeAppoi
 
 /* --------------------------- consultations ------------------------------ */
 
+router.use("/consultations", requirePermission("consultations.view_authorized"));
 router.get("/consultations", doctorController.listConsultations);
 router.get("/consultations/:id", readClinical, doctorController.getConsultation);
 // One snapshot for the six-step workspace: consent, recording metadata,
 // transcript, reports, proposals and follow-ups plus the derived gates.
-router.get("/consultations/:id/workflow", readClinical, doctorController.getConsultationWorkflow);
+router.get("/consultations/:id/workflow", requirePermission("transcripts.review"), readClinical, doctorController.getConsultationWorkflow);
 router.post("/consultations/:id/start", mutate, doctorController.startConsultation);
 router.post("/consultations/:id/complete", mutate, doctorController.completeConsultation);
 router.post("/consultations/:id/consents", mutate, doctorController.createConsent);
@@ -57,10 +56,17 @@ router.patch("/consultations/:id/recordings/:recordingId", mutate, doctorControl
 
 /* ---------------------------- transcripts ------------------------------- */
 
-router.get("/consultations/:id/transcripts", readClinical, doctorController.listConsultationTranscripts);
+router.use("/transcripts", requirePermission("transcripts.review"));
+router.get("/consultations/:id/transcripts", requirePermission("transcripts.review"), readClinical, doctorController.listConsultationTranscripts);
 router.get("/transcripts/:id", readClinical, doctorController.getTranscript);
 router.post("/transcripts", mutate, doctorController.createTranscript);
 router.post("/transcripts/:id/versions", mutate, doctorController.createTranscriptVersion);
+router.post(
+  "/transcript-versions/:id/regenerate",
+  requirePermission("transcripts.approve"),
+  mutate,
+  doctorController.regenerateReports
+);
 router.post(
   "/transcript-versions/:id/review",
   requirePermission("transcripts.approve"),
@@ -80,8 +86,8 @@ router.post(
   mutate,
   doctorController.reviewReportVersion
 );
-router.post("/reports/:id/publish", mutate, doctorController.publishReport);
-router.post("/reports/:id/withdraw", mutate, doctorController.withdrawReport);
+router.post("/reports/:id/publish", requirePermission("reports.approve"), mutate, doctorController.publishReport);
+router.post("/reports/:id/withdraw", requirePermission("reports.approve"), mutate, doctorController.withdrawReport);
 
 /* --------------------- Agent 2 + patient chart -------------------------- */
 

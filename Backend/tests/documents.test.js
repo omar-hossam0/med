@@ -40,6 +40,12 @@ const STUB_OUTPUT = {
   extracted_date: "2026-10-15",
 };
 
+function assertMetadataOnly(document) {
+  assert.equal(Object.hasOwn(document, "ocrText"), false);
+  assert.equal(Object.hasOwn(document, "ocrLines"), false);
+  assert.equal(JSON.stringify(document).includes(STUB_OUTPUT.lines[0]), false);
+}
+
 describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
   let server;
   let baseUrl;
@@ -215,7 +221,8 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
 
   it("stores the exact bytes with a matching checksum", async () => {
     const response = await uploadLab({ fields: { title: "Blood work" } });
-    assert.equal(response.status, 202, JSON.stringify(response.body));
+    assert.equal(response.status, 202);
+    assertMetadataOnly(response.body.document);
 
     const documentId = response.body.document.id;
     assert.equal(response.body.document.status, "ocr_pending");
@@ -250,6 +257,8 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     const documentId = response.body.document.id;
 
     const queued = await detail(documentId);
+    assert.equal(queued.status, 200);
+    assertMetadataOnly(queued.body.document);
     assert.equal(queued.body.document.status, "ocr_pending");
     assert.equal(queued.body.document.ocr.hasText, false);
 
@@ -259,8 +268,8 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(result.status, 200);
     const document = result.body.document;
     assert.equal(document.status, "ocr_succeeded");
-    assert.ok(document.ocrText.includes("Hemoglobin"), "OCR text must be stored");
-    assert.deepEqual(document.ocrLines, STUB_OUTPUT.lines);
+    assertMetadataOnly(document);
+    assert.equal(document.ocr.hasText, true);
     assert.equal(document.ocr.detectedType, "lab_result");
     assert.equal(document.ocr.extractedDate, "2026-10-15");
     assert.equal(document.ocr.typeMismatch, false);
@@ -315,6 +324,7 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(mine.status, 200);
     assert.ok(mine.body.documents.length >= 1);
     assert.ok(mine.body.documents.every((doc) => doc.patientUserId === patient.id));
+    mine.body.documents.forEach(assertMetadataOnly);
 
     const theirs = await fixtures.api(baseUrl, "/api/patient/documents", { session: otherPatientSession });
     assert.equal(theirs.status, 200);
@@ -332,12 +342,16 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
   it("lets a doctor with care access read it, and refuses one without", async () => {
     const created = await uploadLab();
     const documentId = created.body.document.id;
+    await drainJobs();
+    assertMetadataOnly((await detail(documentId)).body.document);
 
     const allowed = await fixtures.api(baseUrl, `/api/doctor/documents/${documentId}`, {
       session: doctorSession,
     });
     assert.equal(allowed.status, 200);
     assert.equal(allowed.body.document.id, documentId);
+    assert.equal(allowed.body.document.ocrText, STUB_OUTPUT.raw_text);
+    assert.deepEqual(allowed.body.document.ocrLines, STUB_OUTPUT.lines);
 
     const denied = await fixtures.api(baseUrl, `/api/doctor/documents/${documentId}`, {
       session: outsiderDoctorSession,
@@ -351,7 +365,8 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
       session: doctorSession,
       fields: { user_selected_type: "lab_result" },
     });
-    assert.equal(response.status, 202, JSON.stringify(response.body));
+    assert.equal(response.status, 202);
+    assertMetadataOnly(response.body.document);
     assert.equal(response.body.document.patientUserId, patient.id);
     assert.equal(response.body.document.uploadedByUserId, doctor.id);
   });
@@ -386,6 +401,10 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
 
     const afterDelete = await detail(documentId);
     assert.equal(afterDelete.status, 404, "a deleted document must not be readable");
+    const doctorRead = await fixtures.api(baseUrl, `/api/doctor/documents/${documentId}`, {
+      session: doctorSession,
+    });
+    assert.equal(doctorRead.status, 404);
 
     const list = await fixtures.api(baseUrl, "/api/patient/documents", { session: patientSession });
     assert.ok(!list.body.documents.some((doc) => doc.id === documentId));
@@ -433,6 +452,7 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     });
     assert.equal(retried.status, 202);
     assert.equal(retried.body.retried, "ocr");
+    assertMetadataOnly(retried.body.document);
     assert.equal(retried.body.document.status, "ocr_pending");
   });
 });

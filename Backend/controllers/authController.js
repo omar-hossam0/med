@@ -65,8 +65,8 @@ async function register(req, res, next) {
         email: user.email,
         fullName: user.full_name,
       });
-    } catch (mailError) {
-      console.error("[email] Verification email could not be sent:", mailError.message);
+    } catch {
+      console.error("[email] Verification email could not be sent.");
     }
 
     res.status(201).json({
@@ -255,8 +255,8 @@ async function googleLogin(req, res, next) {
           email: result.user.email,
           fullName: result.user.full_name,
         });
-      } catch (mailError) {
-        console.error("[email] Verification email could not be sent:", mailError.message);
+      } catch {
+        console.error("[email] Verification email could not be sent.");
       }
 
       return res.status(202).json({
@@ -307,15 +307,6 @@ async function verifyEmail(req, res, next) {
     // verification is a sign-in in its own right. Issuing the session here
     // removes the old "verify, then sign in a second time" detour that left
     // every new Google patient staring at the login form again.
-    if (!result.user) {
-      return res.status(200).json({
-        success: true,
-        message: "Email verified. You can now sign in.",
-        authenticated: false,
-        email: result.email,
-      });
-    }
-
     const session = await authService.createSessionForUser(result.user);
     revokeSessionIfUndelivered(res, session.token);
 

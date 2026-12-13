@@ -235,16 +235,24 @@ function localDateIn(timeZone, at = new Date()) {
 function dayWindow(today, timeZone) {
   const [year, month, day] = today.split("-").map(Number);
   const next = new Date(Date.UTC(year, month - 1, day + 1));
+  // Some zones skip local midnight or change offset between the local
+  // midnight and our UTC guess. Return the first instant of the requested date.
+  function startOfDate(y, m, d) {
+    const target = new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+    const guess = zonedTimeToUtc(y, m, d, 0, 0, timeZone).getTime();
+    const reached = (ms) => localDateIn(timeZone, new Date(ms)) >= target;
+    if (reached(guess) && !reached(guess - 1)) return new Date(guess);
+    let low = guess - 86400000, high = guess + 86400000;
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (reached(mid)) high = mid;
+      else low = mid;
+    }
+    return new Date(high);
+  }
   return {
-    start: zonedTimeToUtc(year, month, day, 0, 0, timeZone),
-    end: zonedTimeToUtc(
-      next.getUTCFullYear(),
-      next.getUTCMonth() + 1,
-      next.getUTCDate(),
-      0,
-      0,
-      timeZone
-    ),
+    start: startOfDate(year, month, day),
+    end: startOfDate(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()),
   };
 }
 

@@ -4,6 +4,7 @@
  * are admin-owned and are never editable here.
  */
 const pool = require("../config/db");
+const { lockDoctorSchedule } = require("./schedulingService");
 const auditService = require("./auditService");
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
@@ -202,6 +203,7 @@ async function createAvailability(ctx) {
   }
 
   return withTransaction(async (client) => {
+    await lockDoctorSchedule(client, ctx.actorId);
     const location = await client.query(
       `SELECT id FROM clinic_locations WHERE id = $1 AND is_active`,
       [fields.clinic_location_id]
@@ -242,6 +244,7 @@ async function updateAvailability(ctx) {
   }
 
   return withTransaction(async (client) => {
+    await lockDoctorSchedule(client, ctx.actorId);
     const current = await client.query(
       `SELECT * FROM doctor_availability WHERE id = $1 AND doctor_user_id = $2 FOR UPDATE`,
       [id, ctx.actorId]
@@ -302,6 +305,7 @@ async function createTimeOff(ctx) {
   }
 
   return withTransaction(async (client) => {
+    await lockDoctorSchedule(client, ctx.actorId);
     const { rows } = await client.query(
       `INSERT INTO doctor_time_off (doctor_user_id, starts_at, ends_at, reason, created_by_user_id)
        VALUES ($1, $2, $3, $4, $1) RETURNING id`,
@@ -324,6 +328,7 @@ async function createTimeOff(ctx) {
 async function cancelTimeOff(ctx) {
   const id = assertUuid(ctx.params.id, "Time-off period");
   return withTransaction(async (client) => {
+    await lockDoctorSchedule(client, ctx.actorId);
     const current = await client.query(
       `SELECT * FROM doctor_time_off WHERE id = $1 AND doctor_user_id = $2 FOR UPDATE`,
       [id, ctx.actorId]

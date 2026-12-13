@@ -7,10 +7,11 @@ const { agentRunLimiter } = require("../middleware/rateLimiter");
 const router = express.Router();
 
 // No browser session is accepted here. Every route requires the service token
-// and an idempotency_key in the body (validated by the service layer).
+// and report callbacks must present the lease returned by the claim route.
 router.use(requireServiceAuth, agentRunLimiter);
 
 router.post("/transcription", internalAgentController.transcription);
+router.post("/reports/claim", internalAgentController.claimReport);
 router.post("/reports", internalAgentController.reports);
 router.post("/profile-organization", internalAgentController.profileOrganization);
 router.post("/follow-up-scheduling", internalAgentController.followUpScheduling);

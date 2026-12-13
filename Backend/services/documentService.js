@@ -29,19 +29,26 @@ const documentJobRunner = require("./documentJobRunner");
 
 const ALLOWED_TYPES = new Set(["lab_result", "prescription", "radiology", "medical_report"]);
 
-const DOCUMENT_SELECT = `
+// Lists, uploads, retries and patient detail need only the presence of text.
+// Storage pointers and provider diagnostics are never part of a response query.
+function documentSelect({ includeText = false } = {}) {
+  return `
   SELECT d.id, d.patient_user_id, d.uploaded_by_user_id, d.user_selected_type,
-         d.user_selected_date, d.title, d.status, d.current_version_id,
+         d.user_selected_date, d.title, d.status,
          d.ocr_attempts, d.rag_attempts, d.rag_requested_at,
-         d.rag_error_code, d.rag_error_message, d.deleted_at,
-         d.created_at, d.updated_at,
+         d.rag_error_code, d.created_at, d.updated_at,
          v.id AS version_id, v.version_number, v.mime_type, v.file_size_bytes,
-         v.page_count, v.ocr_raw_text, v.ocr_lines, v.ocr_detected_doc_type,
-         v.ocr_extracted_date, v.ocr_engine, v.ocr_error_code, v.ocr_error_message,
-         v.file_storage_provider, v.file_key, v.file_checksum_sha256
+         ${includeText ? "v.ocr_raw_text, v.ocr_lines," : ""}
+         COALESCE(v.ocr_raw_text <> '', false) AS ocr_has_text,
+         v.page_count, v.ocr_detected_doc_type, v.ocr_extracted_date,
+         v.ocr_engine, v.ocr_error_code
     FROM patient_documents d
     LEFT JOIN patient_document_versions v ON v.id = d.current_version_id
 `;
+}
+
+const DOCUMENT_SELECT = documentSelect();
+const DOCTOR_DETAIL_SELECT = documentSelect({ includeText: true });
 
 function serialize(row, { includeText = false } = {}) {
   return serializeDocument(row, {
@@ -221,8 +228,7 @@ async function createDocument(ctx, patientUserId) {
 
   documentJobRunner.kick();
 
-  const { rows } = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1`, [documentId]);
-  return { document: serialize(rows[0]) };
+  return { document: await readMetadata(documentId, patientUserId) };
 }
 
 /** Patient uploading their own document. */
@@ -266,21 +272,26 @@ async function listPatientDocumentsForDoctor(ctx) {
   return listForPatient(ctx, patientUserId);
 }
 
-async function getOwnDocument(ctx) {
-  const id = assertUuid(ctx.params.id, "Document");
+// Recheck ownership and soft deletion when an upload or retry finishes too.
+async function readMetadata(id, patientUserId) {
   const { rows } = await pool.query(
     `${DOCUMENT_SELECT} WHERE d.id = $1 AND d.patient_user_id = $2 AND d.deleted_at IS NULL`,
-    [id, ctx.actorId]
+    [id, patientUserId]
   );
   if (rows.length === 0) {
     throw httpError(404, "not_found", "Document not found.");
   }
-  return { document: serialize(rows[0], { includeText: true }) };
+  return serialize(rows[0]);
+}
+
+async function getOwnDocument(ctx) {
+  const id = assertUuid(ctx.params.id, "Document");
+  return { document: await readMetadata(id, ctx.actorId) };
 }
 
 async function getDocumentForDoctor(ctx) {
   const id = assertUuid(ctx.params.id, "Document");
-  const { rows } = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1 AND d.deleted_at IS NULL`, [id]);
+  const { rows } = await pool.query(`${DOCTOR_DETAIL_SELECT} WHERE d.id = $1 AND d.deleted_at IS NULL`, [id]);
   if (rows.length === 0) {
     throw httpError(404, "not_found", "Document not found.");
   }
@@ -305,7 +316,8 @@ async function getDocumentForDoctor(ctx) {
 async function deleteOwnDocument(ctx) {
   const id = assertUuid(ctx.params.id, "Document");
   const { rows } = await pool.query(
-    `SELECT * FROM patient_documents WHERE id = $1 AND patient_user_id = $2 AND deleted_at IS NULL`,
+    `SELECT id, patient_user_id, current_version_id FROM patient_documents
+      WHERE id = $1 AND patient_user_id = $2 AND deleted_at IS NULL`,
     [id, ctx.actorId]
   );
   if (rows.length === 0) {
@@ -314,8 +326,10 @@ async function deleteOwnDocument(ctx) {
   const document = rows[0];
 
   const version = document.current_version_id
-    ? (await pool.query(`SELECT * FROM patient_document_versions WHERE id = $1`, [document.current_version_id]))
-        .rows[0]
+    ? (await pool.query(
+        `SELECT file_storage_provider, file_key FROM patient_document_versions WHERE id = $1`,
+        [document.current_version_id]
+      )).rows[0]
     : null;
 
   await withTransaction(async (client) => {
@@ -387,7 +401,7 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
   const id = assertUuid(ctx.params.id, "Document");
 
   const { rows } = await pool.query(
-    `SELECT * FROM patient_documents
+    `SELECT id, patient_user_id, current_version_id, status FROM patient_documents
       WHERE id = $1 AND deleted_at IS NULL ${patientUserId ? "AND patient_user_id = $2" : ""}`,
     patientUserId ? [id, patientUserId] : [id]
   );
@@ -410,8 +424,8 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
 
   if (document.status === "rag_failed" || document.status === "ocr_succeeded") {
     const outcome = await documentJobRunner.retryRag(document.id);
-    const refreshed = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1`, [document.id]);
-    return { retried: "rag", outcome: outcome.status, document: serialize(refreshed.rows[0]) };
+    const refreshed = await readMetadata(document.id, document.patient_user_id);
+    return { retried: "rag", outcome: outcome.status, document: refreshed };
   }
 
   if (document.status === "ocr_failed") {
@@ -429,8 +443,8 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
       );
     }
     documentJobRunner.kick();
-    const refreshed = await pool.query(`${DOCUMENT_SELECT} WHERE d.id = $1`, [document.id]);
-    return { retried: "ocr", outcome: "queued", document: serialize(refreshed.rows[0]) };
+    const refreshed = await readMetadata(document.id, document.patient_user_id);
+    return { retried: "ocr", outcome: "queued", document: refreshed };
   }
 
   throw httpError(409, "not_retryable", `A document in state "${document.status}" cannot be retried.`);

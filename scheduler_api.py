@@ -38,6 +38,7 @@ import logging
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Literal, TypedDict
 
 from dotenv import load_dotenv
@@ -49,19 +50,23 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-load_dotenv()
+# Never search the web application's .env or a parent directory for secrets.
+load_dotenv(dotenv_path=Path(__file__).resolve().with_name(".env.scheduler"), override=False)
 
 logger = logging.getLogger("scheduler")
 logging.basicConfig(level=os.environ.get("SCHEDULER_LOG_LEVEL", "INFO"))
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
+GROQ_API_KEY = (os.environ.get("GROQ_API_KEY") or "").strip()
 if not GROQ_API_KEY:
-    raise RuntimeError("GROQ_API_KEY is missing. Put it in your .env file.")
+    raise RuntimeError("Set GROQ_API_KEY in the scheduler environment or .env.scheduler.")
 
 MODEL_NAME = "openai/gpt-oss-120b"
 PROVIDER_BASE_URL = "https://api.groq.com/openai/v1"
 
 SCHEDULER_API_KEY = (os.environ.get("SCHEDULER_API_KEY") or "").strip()
+if SCHEDULER_API_KEY == GROQ_API_KEY:
+    raise RuntimeError("SCHEDULER_API_KEY must be separate from GROQ_API_KEY.")
+
 PROVIDER_TIMEOUT_SECONDS = float(os.environ.get("SCHEDULER_PROVIDER_TIMEOUT_SECONDS") or 45)
 MAX_BATCH = int(os.environ.get("SCHEDULER_MAX_BATCH") or 25)
 MAX_SLOTS = int(os.environ.get("SCHEDULER_MAX_SLOTS") or 200)

@@ -679,7 +679,7 @@ async function authenticateWithFirebase({ uid, email, fullName, emailVerified })
       );
       const roles = rolesRes.rows.map((r) => r.name);
 
-      if (roles.some((role) => role !== "patient")) {
+      if (roles.length !== 1 || roles[0] !== "patient") {
         const error = new Error(
           "Google sign-in is available for patient accounts only. Please use your staff password."
         );
@@ -693,11 +693,12 @@ async function authenticateWithFirebase({ uid, email, fullName, emailVerified })
         throw error;
       }
 
+      // A verified Google claim identifies the account. Only the Medora
+      // verification link may complete a pending email verification.
       await client.query(
         `UPDATE users
          SET firebase_uid = $1,
              auth_provider = 'google',
-             email_verified_at = COALESCE(email_verified_at, now()),
              updated_at = now()
          WHERE id = $2`,
         [uid, existing.id]

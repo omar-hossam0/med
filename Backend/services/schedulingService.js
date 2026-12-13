@@ -33,7 +33,7 @@ const {
   serializeSlot,
   toDbConsultationType,
 } = require("../utils/patientSerializers");
-const { assertAppointmentAccess } = require("./accessService");
+const { assertAppointmentAccess, assertVisitTransition } = require("./accessService");
 
 const DEFAULT_TIMEZONE = "Africa/Cairo";
 const CANCEL_REASONS = [
@@ -184,32 +184,8 @@ async function lockDoctorSchedule(executor, doctorId) {
  * lead time is intentionally not applied here — staff may confirm an
  * appointment that is starting shortly.
  */
-async function assertNoSchedulingConflict(executor, {
-  doctorId,
-  startAt,
-  endAt,
-  excludeAppointmentId = null,
-}) {
-  const start = new Date(startAt);
-  const end = new Date(endAt);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
-    throw httpError(400, "validation_error", "A valid start and end time are required.");
-  }
-
-  await lockDoctorSchedule(executor, doctorId);
-  const doctor = await doctorContext(executor, doctorId);
-  if (doctor.status !== "active" || doctor.verification_status !== "verified") {
-    throw httpError(409, "dependency_conflict", "The doctor is no longer available for booking.");
-  }
-
-  const blocked = await blockingIntervals(executor, {
-    doctorId, start, end, excludeAppointmentId,
-  });
-  if (blocked.some((range) => overlaps(start.getTime(), end.getTime(), range.start, range.end))) {
-    throw httpError(409, "slot_taken", "The doctor is no longer free at that time. Choose another slot.");
-  }
-
-  return { start, end, timezone: doctor.timezone || DEFAULT_TIMEZONE };
+async function assertNoSchedulingConflict(executor, options) {
+  return assertSlotFree(executor, { ...options, allowShortNotice: true });
 }
 
 /**
@@ -219,6 +195,7 @@ async function assertNoSchedulingConflict(executor, {
  */
 async function generateSlots(executor, {
   doctorId,
+  allowShortNotice = false,
   date,
   consultationType,
   excludeAppointmentId = null,
@@ -233,9 +210,8 @@ async function generateSlots(executor, {
 
   const [year, month, day] = date.split("-").map(Number);
   const weekday = new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay();
-  const dayStart = zonedTimeToUtc(year, month, day, 0, 0, timezone);
-  const dayEnd = zonedTimeToUtc(year, month, day + 1, 0, 0, timezone);
-  const leadTime = Date.now() + 60 * 60 * 1000;
+  const { start: dayStart, end: dayEnd } = dayWindow(date, timezone);
+  const leadTime = Date.now() + (allowShortNotice ? 0 : 60 * 60 * 1000);
 
   const [windows, blocked] = await Promise.all([
     executor.query(
@@ -244,7 +220,7 @@ async function generateSlots(executor, {
          JOIN clinic_locations cl ON cl.id = da.clinic_location_id
         WHERE da.doctor_user_id = $1
           AND da.weekday = $2
-          AND da.is_active
+          AND da.is_active AND cl.is_active
           AND da.effective_from <= $3::date
           AND (da.effective_to IS NULL OR da.effective_to >= $3::date)
           AND (da.consultation_type = $4 OR da.consultation_type = 'both')
@@ -285,6 +261,7 @@ async function generateSlots(executor, {
           startMs,
           endMs,
           available:
+            doctor.status === 'active' && doctor.verification_status === 'verified' &&
             startMs >= leadTime &&
             !blocked.some((range) => overlaps(startMs, endMs, range.start, range.end)),
         });
@@ -332,6 +309,7 @@ async function getSlots({ query }) {
  */
 async function assertSlotFree(executor, {
   doctorId,
+  allowShortNotice = false,
   startAt,
   endAt,
   consultationType,
@@ -352,7 +330,7 @@ async function assertSlotFree(executor, {
   const timezone = doctor.timezone || DEFAULT_TIMEZONE;
   const date = localDateIn(timezone, start);
   const generated = await generateSlots(executor, {
-    doctorId, date, consultationType, excludeAppointmentId, excludeProposalId,
+    doctorId, date, consultationType, excludeAppointmentId, excludeProposalId, allowShortNotice,
   });
 
   const match = generated.slots.find(
@@ -447,6 +425,10 @@ async function applyTransition(client, ctx, id, {
   changeSource = "staff",
 }) {
   const current = await lockAppointment(client, id);
+  if (status === "in_progress" || status === "completed") {
+    // Authorize before disclosing the locked row's state or version.
+    changeSource = await assertVisitTransition(ctx, current, "appointment");
+  }
   if (!allowedFrom.includes(current.status)) {
     throw httpError(409, "invalid_appointment_transition", `An appointment in status ${current.status} cannot move to ${status}.`);
   }
@@ -488,6 +470,9 @@ async function applyTransition(client, ctx, id, {
     userAgent: ctx.context?.userAgent,
   });
 
+  if (["cancelled", "rescheduled", "no_show"].includes(status)) {
+    await closeUnusedEncounter(client, ctx, updated.rows[0]);
+  }
   return updated.rows[0];
 }
 
@@ -703,17 +688,9 @@ async function rescheduleAppointment(ctx) {
 
     // The superseded appointment keeps its history; the replacement is a new
     // row linked by rescheduled_from_appointment_id.
-    const updated = await client.query(
-      `UPDATE appointments SET status = 'rescheduled', version = version + 1
-        WHERE id = $1 AND version = $2 RETURNING *`,
-      [id, version]
-    );
-    if (updated.rowCount === 0) throw httpError(409, "version_conflict", "This appointment was changed by someone else.");
-    await auditService.recordAppointmentTransition(client, {
-      actorUserId: ctx.actorId, appointmentId: id, patientUserId: current.patient_user_id,
-      fromStatus: current.status, toStatus: "rescheduled", changeSource: "patient",
+    await applyTransition(client, ctx, id, {
+      allowedFrom: allowed, status: "rescheduled", version, changeSource: "patient",
       changeReason: reason || "Patient requested a new slot",
-      ip: ctx.context?.ip, userAgent: ctx.context?.userAgent,
     });
 
     const inserted = await client.query(
@@ -1081,6 +1058,7 @@ async function staffConfirm(ctx) {
     // been deactivated, or been given another appointment in the meantime.
     await assertNoSchedulingConflict(client, {
       doctorId: current.doctor_user_id,
+      consultationType: current.consultation_type,
       startAt: start,
       endAt: end,
       excludeAppointmentId: id,
@@ -1138,45 +1116,106 @@ async function staffCheckIn(ctx) {
   });
 }
 
-async function staffStart(ctx) {
+// Both route families lock the appointment before its single encounter.
+// A retry may repair an older split start without replaying either event.
+async function lockEncounter(client, appointment) {
+  const { rows: [encounter] } = await client.query(
+    "SELECT * FROM consultations WHERE appointment_id = $1 FOR UPDATE", [appointment.id]
+  );
+  if (encounter && (encounter.patient_user_id !== appointment.patient_user_id ||
+      encounter.doctor_user_id !== appointment.doctor_user_id)) {
+    throw httpError(409, "visit_conflict", "The appointment and consultation do not match.");
+  }
+  return encounter;
+}
+
+async function moveEncounter(client, ctx, encounter, status) {
+  const event = { in_progress: "started", completed: "completed", cancelled: "cancelled" }[status];
+  const stamp = status === "in_progress" ? ", started_at = clock_timestamp()"
+    : status === "completed" ? ", ended_at = clock_timestamp()" : "";
+  const { rows } = await client.query(
+    `UPDATE consultations SET status = $1${stamp} WHERE id = $2 RETURNING *`,
+    [status, encounter.id]
+  );
+  await auditService.recordMutation(client, {
+    actorUserId: ctx.actorId, eventType: "consultation." + event, eventCategory: "clinical_access",
+    entityType: "consultation", entityId: encounter.id, patientUserId: encounter.patient_user_id,
+    before: { status: encounter.status }, after: { status },
+    metadata: { appointment_id: encounter.appointment_id }, context: ctx.context,
+  });
+  return rows[0];
+}
+
+async function closeUnusedEncounter(client, ctx, appointment) {
+  const encounter = await lockEncounter(client, appointment);
+  if (!encounter || encounter.status === "cancelled") return;
+  if (encounter.status !== "scheduled" || encounter.started_at) {
+    throw httpError(409, "visit_conflict", "A started consultation cannot be cancelled by changing the booking.");
+  }
+  await moveEncounter(client, ctx, encounter, "cancelled");
+}
+
+async function transitionVisit(ctx, status, { byConsultation = false } = {}) {
+  const id = assertUuid(ctx.params.id, byConsultation ? "Consultation" : "Appointment");
   const v = new Validator();
-  const version = v.integer(ctx.body.version, "version", { min: 1, max: 1000000, label: "Version" });
+  const version = v.integer(ctx.body?.version, "version", { min: 1, max: 1000000, label: "Version" });
   v.done();
+  const starting = status === "in_progress";
   return withTransaction(async (client) => {
-    const id = assertUuid(ctx.params.id, "Appointment");
-    const updated = await applyTransition(client, ctx, id, {
-      // 'waiting' added by migration 020: a patient called from the waiting
-      // area starts the consultation exactly like one called from check-in.
-      allowedFrom: ["checked_in", "waiting"], status: "in_progress", version,
-      changeSource: (ctx.user.roles || []).includes("doctor") ? "doctor" : "staff",
-      changeReason: "Consultation started",
-    });
-    // Normally created when staff confirm the booking. An appointment that
-    // reached checked_in without one would leave the clinical workspace with
-    // nothing to attach consent, transcripts or reports to.
-    await ensureConsultation(client, updated);
-    return { appointment: serializeAppointment(await fetchAppointment(client, id), { includeInternal: true }) };
+    let appointmentId = id;
+    if (byConsultation) {
+      // Resolve the parent without taking the child lock out of order.
+      const { rows: [row] } = await client.query("SELECT * FROM consultations WHERE id = $1", [id]);
+      if (!row) throw httpError(404, "not_found", "Consultation not found.");
+      await assertVisitTransition(ctx, row, "consultation");
+      appointmentId = row.appointment_id;
+    }
+
+    const current = await lockAppointment(client, appointmentId);
+    await assertVisitTransition(ctx, current, "appointment");
+    if (version !== null && version !== Number(current.version)) {
+      throw httpError(409, "version_conflict", "This appointment was changed by someone else. Reload and try again.");
+    }
+    const allowed = starting ? ["checked_in", "waiting"] : ["in_progress"];
+    if (current.status !== status && !allowed.includes(current.status)) {
+      throw httpError(409, "invalid_appointment_transition", "This visit cannot advance from its current status.");
+    }
+
+    let encounter = await lockEncounter(client, current);
+    if (!encounter && starting && !byConsultation) {
+      await ensureConsultation(client, current);
+      encounter = await lockEncounter(client, current);
+    }
+    if (!encounter || (byConsultation && encounter.id !== id) || encounter.status === "cancelled" ||
+        (starting && encounter.status === "completed") || (!starting && encounter.status === "scheduled")) {
+      throw httpError(409, "visit_conflict", "Refresh the visit and resolve its consultation status before continuing.");
+    }
+    if (ctx.user.roles.includes("doctor")) {
+      await assertVisitTransition(ctx, encounter, "consultation");
+    }
+    if (current.status !== status) {
+      await applyTransition(client, ctx, appointmentId, {
+        allowedFrom: allowed, status, version,
+        changeReason: starting ? "Consultation started" : "Consultation completed",
+        patch: starting ? {} : { completed_at: new Date() },
+      });
+    }
+    if (encounter.status !== status) {
+      encounter = await moveEncounter(client, ctx, encounter, status);
+    }
+    if (byConsultation) return encounter;
+    return { appointment: serializeAppointment(await fetchAppointment(client, appointmentId), {
+      includeInternal: !ctx.user.roles.includes("doctor"),
+    }) };
   });
 }
 
-async function staffComplete(ctx) {
-  const v = new Validator();
-  const version = v.integer(ctx.body.version, "version", { min: 1, max: 1000000, label: "Version" });
-  v.done();
-  return withTransaction(async (client) => {
-    const id = assertUuid(ctx.params.id, "Appointment");
-    const updated = await applyTransition(client, ctx, id, {
-      allowedFrom: ["in_progress"], status: "completed", version,
-      changeSource: (ctx.user.roles || []).includes("doctor") ? "doctor" : "staff",
-      changeReason: "Consultation completed", patch: { completed_at: new Date() },
-    });
-    await client.query(
-      `UPDATE consultations SET status = 'completed', ended_at = now()
-        WHERE appointment_id = $1 AND status <> 'completed'`,
-      [id]
-    );
-    return { appointment: serializeAppointment(await fetchAppointment(client, id), { includeInternal: true }) };
-  });
+function staffStart(ctx) {
+  return transitionVisit(ctx, "in_progress");
+}
+
+function staffComplete(ctx) {
+  return transitionVisit(ctx, "completed");
 }
 
 async function staffNoShow(ctx) {
@@ -1237,6 +1276,7 @@ module.exports = {
   resolveStaffTimezone,
   generateSlots,
   assertSlotFree,
+  lockDoctorSchedule,
   assertNoSchedulingConflict,
   blockingIntervals,
   doctorContext,
@@ -1263,6 +1303,7 @@ module.exports = {
   staffConfirm,
   staffCheckIn,
   staffStart,
+  transitionVisit,
   staffComplete,
   staffNoShow,
   staffNotes,

@@ -532,21 +532,20 @@ require. This is a test-harness ordering bug, not a product change.
 
 ## P. Environment and startup
 
-Root `.env` (tracked — see N) holds `GROQ_API_KEY`. `Backend/.env` (untracked) holds:
+The credential findings above refer to the original integration run. For current setup, see the [scheduler startup guide](SCHEDULER_AGENT_GUIDE.md#14-running-the-standalone-api). Keep `GROQ_API_KEY` in the ignored `.env.scheduler` and set a separate shared `SCHEDULER_API_KEY` there and in `Backend/.env`. The Express defaults are shown below.
 
 ```
-SCHEDULER_ENABLED=true
+SCHEDULER_ENABLED=false
 SCHEDULER_BASE_URL=http://127.0.0.1:8002
-SCHEDULER_API_KEY=<64-hex shared secret>
+SCHEDULER_API_KEY=
 SCHEDULER_REQUEST_TIMEOUT_MS=60000
-SCHEDULER_ALLOW_REAL_PATIENTS=false      # development override: set true only for local tests
+SCHEDULER_ALLOW_REAL_PATIENTS=false
 ```
 
-**1. Scheduler** (from the repository root, so `load_dotenv()` finds `.env`):
+**1. Start the scheduler from the repository root.**
 
 ```powershell
-SCHEDULER_API_KEY=<value from Backend/.env> `
-  ./.venv-scheduler/Scripts/python.exe -m uvicorn scheduler_api:app --host 127.0.0.1 --port 8002
+./.venv-scheduler/Scripts/python.exe -m uvicorn scheduler_api:app --host 127.0.0.1 --port 8002
 ```
 
 **2. Backend + frontend.** The root `npm run dev` already starts **both** Express (:5000) and

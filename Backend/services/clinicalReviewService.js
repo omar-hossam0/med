@@ -7,6 +7,7 @@
  * and only a doctor-approved Report 1 may be published to a patient.
  */
 const pool = require("../config/db");
+const reportDispatch = require("./reportDispatch");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
 const { Validator } = require("../utils/validators");
@@ -19,17 +20,6 @@ const REPORT_TYPES = [
   "report_2_structured_profile",
   "report_3_medical_report",
 ];
-
-/** Minimal, honest draft structure. No clinical statements are invented. */
-function draftContent(reportType, transcriptVersionId) {
-  return {
-    generated: false,
-    report_type: reportType,
-    source_transcript_version_id: transcriptVersionId,
-    sections: [],
-    note: "AI draft scaffolding; no model output has been attached yet.",
-  };
-}
 
 function transcriptRow(row) {
   return {
@@ -182,9 +172,7 @@ async function createTranscriptVersion(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const transcript = await accessService.assertTranscriptAccess(client, ctx, transcriptId);
-    // Lock the parent document so concurrent corrections cannot reuse a number.
-    await client.query(`SELECT id FROM transcripts WHERE id = $1 FOR UPDATE`, [transcriptId]);
+    const transcript = await accessService.assertTranscriptAccess(client, ctx, transcriptId, { forUpdate: true });
     const max = await client.query(
       `SELECT COALESCE(MAX(version_number), 0) + 1 AS next FROM transcript_versions WHERE transcript_id = $1`,
       [transcriptId]
@@ -220,7 +208,7 @@ async function reviewTranscriptVersion(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const current = await accessService.assertTranscriptVersionAccess(client, ctx, versionId);
+    const current = await accessService.assertTranscriptVersionAccess(client, ctx, versionId, { forReview: true });
     if (current.review_decision) {
       throw httpError(409, "version_conflict", "This version has already been reviewed. Create a new version instead.");
     }
@@ -242,6 +230,7 @@ async function reviewTranscriptVersion(ctx) {
       metadata: { transcript_id: current.transcript_id, version_number: current.version_number },
       context: ctx.context,
     });
+    if (decision === "approved") await reportDispatch.enqueueApproval(client, versionId);
     return { version: transcriptVersionRow(rows[0]) };
   });
 }
@@ -271,56 +260,42 @@ async function getPatientTranscript(ctx) {
 
 /* --------------------------------- reports -------------------------------- */
 
-/**
- * Agent 1 scaffolding: exactly one report row per type per consultation plus
- * one version per row, always linked to the approved transcript version.
- * Exported so the internal agent service can call it inside its transaction.
- */
-async function createReportScaffolding(client, {
-  consultation,
-  transcriptVersionId,
-  executionId = null,
-  contentByType = {},
-}) {
+// Called with the verified execution and locked consultation. Keep Report 3
+// reserved without inventing a version. Each fresh generation appends drafts.
+async function saveAgentDrafts(client, { consultation, transcriptVersionId, executionId, contentByType }) {
   const reports = [];
-  for (const reportType of REPORT_TYPES) {
-    const inserted = await client.query(
-      `INSERT INTO medical_reports
-         (consultation_id, patient_user_id, doctor_user_id, report_type)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (consultation_id, report_type) DO NOTHING
-       RETURNING id, report_type`,
-      [consultation.id, consultation.patient_user_id, consultation.doctor_user_id, reportType]
-    );
-    if (inserted.rowCount === 0) continue;
-
-    const supplied = contentByType[reportType];
-    const content = isPlainObject(supplied) ? supplied : draftContent(reportType, transcriptVersionId);
-    const version = await client.query(
-      `INSERT INTO report_versions
-         (report_id, version_number, content, content_schema_version,
+  for (const type of REPORT_TYPES) {
+    await client.query(
+      `INSERT INTO medical_reports (consultation_id, patient_user_id, doctor_user_id, report_type)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (consultation_id, report_type) DO NOTHING`,
+      [consultation.id, consultation.patient_user_id, consultation.doctor_user_id, type]);
+    const content = contentByType[type];
+    if (!content) continue;
+    const { rows: [report] } = await client.query(
+      `SELECT id FROM medical_reports WHERE consultation_id = $1 AND report_type = $2
+         AND patient_user_id = $3 AND doctor_user_id = $4 FOR UPDATE`,
+      [consultation.id, type, consultation.patient_user_id, consultation.doctor_user_id]);
+    if (!report) throw httpError(409, "report_conflict", "Report ownership does not match this consultation.");
+    const json = JSON.stringify(content);
+    const { rows: [version] } = await client.query(
+      `INSERT INTO report_versions (report_id, version_number, content, content_schema_version,
           source_transcript_version_id, generated_by_execution_id, content_hash)
-       VALUES ($1, 1, $2::jsonb, 'v1', $3, $4, $5)
-       RETURNING id`,
-      [
-        inserted.rows[0].id,
-        JSON.stringify(content),
-        transcriptVersionId,
-        executionId,
-        sha256(JSON.stringify(content)),
-      ]
-    );
-    reports.push({ id: inserted.rows[0].id, reportType, versionId: version.rows[0].id });
+       SELECT $1, COALESCE(MAX(version_number), 0) + 1, $2::jsonb, 'v1', $3, $4, $5
+         FROM report_versions WHERE report_id = $1 RETURNING id`,
+      [report.id, json, transcriptVersionId, executionId, sha256(json)]);
+    reports.push({ id: report.id, reportType: type, versionId: version.id });
   }
   return reports;
 }
 
 async function listConsultationReports(ctx) {
   const consultationId = assertUuid(ctx.params.id, "Consultation");
-  await accessService.assertConsultationAccess(pool, ctx, consultationId);
+  const consultation = await accessService.assertConsultationAccess(pool, ctx, consultationId);
   const { rows } = await pool.query(
-    `SELECT * FROM medical_reports WHERE consultation_id = $1 ORDER BY report_type`,
-    [consultationId]
+    `SELECT * FROM medical_reports
+      WHERE consultation_id = $1 AND patient_user_id = $2 AND doctor_user_id = $3
+      ORDER BY report_type`,
+    [consultationId, consultation.patient_user_id, consultation.doctor_user_id]
   );
   const reports = [];
   for (const row of rows) {
@@ -365,6 +340,26 @@ async function getReportVersion(ctx) {
   return { version: reportVersionRow(version, { includeContent: true }) };
 }
 
+// Agent-generated drafts and manual edits must use the same approved source
+// from this report's encounter. Authorization for another chart is irrelevant.
+async function assertApprovedTranscriptVersion(client, versionId, consultationId, patientId) {
+  const { rows } = await client.query(
+    `SELECT tv.review_decision, t.consultation_id, c.patient_user_id
+       FROM transcript_versions tv
+       JOIN transcripts t ON t.id = tv.transcript_id
+       JOIN consultations c ON c.id = t.consultation_id
+      WHERE tv.id = $1 FOR SHARE OF tv, t, c`,
+    [versionId]
+  );
+  const source = rows[0];
+  if (!source || source.consultation_id !== consultationId || source.patient_user_id !== patientId) {
+    throw httpError(404, "not_found", "Transcript version not found.");
+  }
+  if (source.review_decision !== "approved") {
+    throw httpError(409, "transcript_not_approved", "A doctor-approved transcript version is required.");
+  }
+}
+
 async function createReportVersion(ctx) {
   const reportId = assertUuid(ctx.params.id, "Report");
   const v = new Validator();
@@ -375,8 +370,8 @@ async function createReportVersion(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const report = await accessService.assertReportAccess(client, ctx, reportId);
-    await client.query(`SELECT id FROM medical_reports WHERE id = $1 FOR UPDATE`, [reportId]);
+    const report = await accessService.assertReportAccess(client, ctx, reportId, { forUpdate: true });
+    await assertApprovedTranscriptVersion(client, transcriptVersionId, report.consultation_id, report.patient_user_id);
     const max = await client.query(
       `SELECT COALESCE(MAX(version_number), 0) + 1 AS next FROM report_versions WHERE report_id = $1`,
       [reportId]
@@ -415,7 +410,7 @@ async function reviewReportVersion(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const current = await accessService.assertReportVersionAccess(client, ctx, versionId);
+    const current = await accessService.assertReportVersionAccess(client, ctx, versionId, { forReview: true });
     if (current.review_decision) {
       throw httpError(409, "version_conflict", "This version has already been reviewed. Create a new version instead.");
     }
@@ -558,7 +553,7 @@ async function listPatientReports({ actorId, query }) {
   const { rows } = await pool.query(
     `SELECT mr.*, s.name AS specialty, cl.name AS location_name
        FROM medical_reports mr
-       JOIN report_versions rv ON rv.id = mr.published_version_id
+       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
        LEFT JOIN consultations c  ON c.id = mr.consultation_id
        LEFT JOIN appointments a  ON a.id = c.appointment_id
        LEFT JOIN specialties s   ON s.id = a.specialty_id
@@ -579,7 +574,7 @@ async function getPatientReport({ actorId, params }) {
     `SELECT mr.*, rv.content, rv.rendered_text, rv.version_number, rv.review_decision,
             s.name AS specialty, cl.name AS location_name
        FROM medical_reports mr
-       JOIN report_versions rv ON rv.id = mr.published_version_id
+       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
        LEFT JOIN consultations c  ON c.id = mr.consultation_id
        LEFT JOIN appointments a  ON a.id = c.appointment_id
        LEFT JOIN specialties s   ON s.id = a.specialty_id
@@ -603,9 +598,9 @@ async function getPatientReport({ actorId, params }) {
 }
 
 module.exports = {
+  assertApprovedTranscriptVersion,
   REPORT_TYPES,
-  draftContent,
-  createReportScaffolding,
+  saveAgentDrafts,
   listConsultationTranscripts,
   getTranscript,
   createTranscript,

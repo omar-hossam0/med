@@ -5,11 +5,23 @@
  * classification, secret redaction), the error mapping, and the route-level
  * authorization/gating that must happen BEFORE any upstream call.
  *
- * Run with `npm run test:ai-scheduling` (also part of `npm run test:offline`).
+ * Run with `npm run test:ai-scheduling`.
  */
-const { describe, it, before, after, beforeEach } = require("node:test");
+const { describe, it, before, after, beforeEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("crypto");
+
+// The gateway snapshots its configuration on import. Keep this test process
+// independent of both developer files and inherited scheduler credentials.
+mock.method(require("dotenv"), "config", () => ({ parsed: {} }));
+delete process.env.GROQ_API_KEY;
+process.env.SCHEDULER_ENABLED = "true";
+process.env.SCHEDULER_BASE_URL = "http://127.0.0.1:1";
+process.env.SCHEDULER_API_KEY = crypto.randomBytes(32).toString("hex");
+process.env.SCHEDULER_ALLOW_REAL_PATIENTS = "false";
+// Express imports the OCR routes at startup even for scheduling-only tests.
+process.env.OCR_SERVICE_URL = "http://127.0.0.1:1";
+process.env.OCR_SERVICE_API_KEY = crypto.randomBytes(32).toString("hex");
 
 const pool = require("../config/db");
 const authService = require("../services/authService");
@@ -109,16 +121,22 @@ describe("Scheduler HTTP client", () => {
     assert.equal(result.rows[0].appointment.toISOString(), SLOT_A);
   });
 
-  it("fails closed when the service is not configured", async () => {
+  it("blocks readiness and generation before sending a request without a service key", async () => {
+    let calls = 0;
     const client = createSchedulerClient({
-      config: { ...CLIENT_CONFIG, baseUrl: "", apiKey: "" },
+      config: { ...CLIENT_CONFIG, apiKey: "" },
       logger: silentLogger(),
-      fetchImpl: async () => jsonResponse(200, validBody()),
+      fetchImpl: async () => {
+        calls += 1;
+        return jsonResponse(200, validBody());
+      },
     });
+    await assert.rejects(() => client.readiness(), { code: "scheduler_not_configured" });
     await assert.rejects(
       () => client.generateSchedule({ patients: [] }),
       (err) => err.code === "scheduler_not_configured"
     );
+    assert.equal(calls, 0);
   });
 
   it("maps an upstream 401 to a non-retryable credential error", async () => {
@@ -355,8 +373,6 @@ const originalQuery = pool.query;
 const originalConnect = pool.connect;
 const originalGetSession = authService.getSessionByToken;
 const originalGenerate = schedulerClient.generateSchedule;
-const originalEnabled = process.env.SCHEDULER_ENABLED;
-const originalAllowReal = process.env.SCHEDULER_ALLOW_REAL_PATIENTS;
 
 const sessions = new Map();
 let server;
@@ -394,10 +410,6 @@ describe("AI scheduling routes — authorization and gating", () => {
   let doctor;
 
   before(async () => {
-    // Gates are read from config at call time via env, so set them explicitly.
-    process.env.SCHEDULER_ENABLED = "true";
-    process.env.SCHEDULER_ALLOW_REAL_PATIENTS = "false";
-
     staff = mint(STAFF_ID, ["receptionist"], ["appointments.manage"]);
     doctor = mint(DOCTOR_ID, ["doctor"], ["appointments.view_own"]);
 
@@ -426,10 +438,6 @@ describe("AI scheduling routes — authorization and gating", () => {
     pool.connect = originalConnect;
     authService.getSessionByToken = originalGetSession;
     schedulerClient.generateSchedule = originalGenerate;
-    if (originalEnabled === undefined) delete process.env.SCHEDULER_ENABLED;
-    else process.env.SCHEDULER_ENABLED = originalEnabled;
-    if (originalAllowReal === undefined) delete process.env.SCHEDULER_ALLOW_REAL_PATIENTS;
-    else process.env.SCHEDULER_ALLOW_REAL_PATIENTS = originalAllowReal;
   });
 
   async function api(path, { method = "GET", body, session, csrf = true } = {}) {

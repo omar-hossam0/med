@@ -41,6 +41,7 @@ module.exports = {
   getTranscript: handler(clinicalReviewService.getTranscript),
   createTranscript: handler(clinicalReviewService.createTranscript, 201),
   createTranscriptVersion: handler(clinicalReviewService.createTranscriptVersion, 201),
+  regenerateReports: handler(require("../services/reportDispatch").regenerate, 202),
   reviewTranscriptVersion: handler(clinicalReviewService.reviewTranscriptVersion),
 
   listConsultationReports: handler(clinicalReviewService.listConsultationReports),

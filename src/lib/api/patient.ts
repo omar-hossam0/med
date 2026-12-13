@@ -16,6 +16,64 @@ import { request, requestForm, ApiError, type Pagination } from "./admin";
 export { ApiError };
 export type { Pagination };
 
+export type DocumentStatus =
+  | "uploaded"
+  | "upload_failed"
+  | "ocr_pending"
+  | "ocr_running"
+  | "ocr_succeeded"
+  | "ocr_failed"
+  | "rag_pending"
+  | "rag_indexed"
+  | "rag_failed";
+
+export type DocumentType =
+  | "lab_result"
+  | "prescription"
+  | "radiology"
+  | "medical_report";
+
+/** Patient detail and both roles' document lists contain metadata only. */
+export type PatientDocument = {
+  id: string;
+  patientUserId: string;
+  uploadedByUserId: string;
+  type: DocumentType;
+  typeLabel: string;
+  date: string | null;
+  title: string | null;
+  status: DocumentStatus;
+  version: {
+    id: string;
+    number: number;
+    mimeType: string;
+    sizeBytes: number;
+    pageCount: number | null;
+  } | null;
+  ocr: {
+    engine: string | null;
+    pages: number | null;
+    detectedType: DocumentType | null;
+    detectedTypeLabel: string | null;
+    extractedDate: string | null;
+    typeMismatch: boolean;
+    dateMismatch: boolean;
+    hasText: boolean;
+    errorCode: string | null;
+    errorMessage: string | null;
+    attempts: number;
+  };
+  rag: {
+    status: "not_started" | "not_configured" | "pending" | "indexed" | "failed";
+    attempts: number;
+    errorCode: string | null;
+    errorMessage: string | null;
+    requestedAt: string | null;
+  };
+  createdAt: string;
+  updatedAt: string;
+};
+
 /* ------------------------------------------------------------------ */
 /* Primitives                                                          */
 /* ------------------------------------------------------------------ */
@@ -361,7 +419,13 @@ export type AppointmentProposal = {
   startsAt: string | null;
   endsAt: string | null;
   expiresAt: string | null;
-  status: "proposed" | "selected" | "booked" | "declined" | "expired" | "cancelled";
+  status:
+    | "proposed"
+    | "selected"
+    | "booked"
+    | "declined"
+    | "expired"
+    | "cancelled";
   bookedAppointmentId: string | null;
   createdAt: string | null;
 };
@@ -446,11 +510,22 @@ export type PatientDashboard = {
   today: string;
   nextAppointment: DashboardNextAppointment | null;
   recentAppointments: DashboardAppointment[];
-  activePrescriptions: { id: string; medication: string; dosage: string; status: string }[];
+  activePrescriptions: {
+    id: string;
+    medication: string;
+    dosage: string;
+    status: string;
+  }[];
   /** Always empty — no vitals table exists. */
   vitals: unknown[];
   quickActions: { key: string; label: string; icon: string }[];
-  medicalRecords: { id: string; title: string; doctor: string; date: string; icon: string }[];
+  medicalRecords: {
+    id: string;
+    title: string;
+    doctor: string;
+    date: string;
+    icon: string;
+  }[];
   labResults: {
     id: string;
     name: string;
@@ -484,7 +559,9 @@ export type PatientDashboard = {
 /* Endpoints                                                           */
 /* ------------------------------------------------------------------ */
 
-function qs(params: Record<string, string | number | undefined | null>): string {
+function qs(
+  params: Record<string, string | number | undefined | null>,
+): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === "") continue;
@@ -495,50 +572,6 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const patientApi = {
-  /* ---------------------------------------------------------- documents -- */
-  /**
-   * Upload one medical document.
-   *
-   * The browser sends only the file and the patient's choices; the backend
-   * derives the patient from the session, generates the document identity and
-   * owns the OCR → RAG pipeline. A 202 here means ACCEPTED, not processed.
-   */
-  uploadDocument(input: {
-    file: File;
-    type: DocumentType;
-    date?: string | null;
-    title?: string | null;
-  }): Promise<{ success: boolean; document: ApiMedicalDocument }> {
-    const form = new FormData();
-    form.append("file", input.file, input.file.name);
-    form.append("user_selected_type", input.type);
-    // An empty string would be parsed as a date by some servers; omit it instead.
-    if (input.date) form.append("user_selected_date", input.date);
-    if (input.title) form.append("title", input.title);
-    return requestForm("/api/patient/documents", form);
-  },
-
-  listDocuments(
-    params: { type?: DocumentType; limit?: number; offset?: number } = {},
-  ): Promise<{ success: boolean; documents: ApiMedicalDocument[]; pagination: Pagination }> {
-    return request(`/api/patient/documents${qs(params)}`);
-  },
-
-  getDocument(id: string): Promise<{ success: boolean; document: ApiMedicalDocument }> {
-    return request(`/api/patient/documents/${encodeURIComponent(id)}`);
-  },
-
-  deleteDocument(id: string): Promise<{ success: boolean }> {
-    return request(`/api/patient/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
-  },
-
-  retryDocument(id: string): Promise<{ success: boolean; document: ApiMedicalDocument }> {
-    return request(`/api/patient/documents/${encodeURIComponent(id)}/retry`, {
-      method: "POST",
-      body: JSON.stringify({}),
-    });
-  },
-
   /* ------------------------------ profile ------------------------- */
   getProfile(): Promise<{ success: boolean; profile: PatientProfile }> {
     return request("/api/patient/profile");
@@ -559,13 +592,15 @@ export const patientApi = {
   },
 
   /* ----------------------------- directory ------------------------ */
-  listDoctors(params: {
-    search?: string;
-    specialty?: string;
-    department?: string;
-    location?: string;
-    consultation_type?: "in_person" | "online";
-  } = {}): Promise<{ success: boolean; doctors: DoctorSummary[]; total: number }> {
+  listDoctors(
+    params: {
+      search?: string;
+      specialty?: string;
+      department?: string;
+      location?: string;
+      consultation_type?: "in_person" | "online";
+    } = {},
+  ): Promise<{ success: boolean; doctors: DoctorSummary[]; total: number }> {
     return request(`/api/patient/doctors${qs(params)}`);
   },
 
@@ -593,12 +628,14 @@ export const patientApi = {
   },
 
   /* ---------------------------- appointments ---------------------- */
-  listAppointments(params: {
-    status?: string;
-    tab?: "Upcoming" | "Completed" | "Cancelled";
-    limit?: number;
-    offset?: number;
-  } = {}): Promise<{
+  listAppointments(
+    params: {
+      status?: string;
+      tab?: "Upcoming" | "Completed" | "Cancelled";
+      limit?: number;
+      offset?: number;
+    } = {},
+  ): Promise<{
     success: boolean;
     appointments: PatientAppointment[];
     pagination: Pagination;
@@ -606,9 +643,7 @@ export const patientApi = {
     return request(`/api/patient/appointments${qs(params)}`);
   },
 
-  getAppointment(
-    id: string,
-  ): Promise<{
+  getAppointment(id: string): Promise<{
     success: boolean;
     appointment: PatientAppointment;
     timeline: TimelineEntry[];
@@ -619,7 +654,9 @@ export const patientApi = {
   getTimeline(
     id: string,
   ): Promise<{ success: boolean; timeline: TimelineEntry[] }> {
-    return request(`/api/patient/appointments/${encodeURIComponent(id)}/timeline`);
+    return request(
+      `/api/patient/appointments/${encodeURIComponent(id)}/timeline`,
+    );
   },
 
   createAppointment(
@@ -639,29 +676,37 @@ export const patientApi = {
     appointment: PatientAppointment;
     supersededAppointmentId: string;
   }> {
-    return request(`/api/patient/appointments/${encodeURIComponent(id)}/reschedule`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return request(
+      `/api/patient/appointments/${encodeURIComponent(id)}/reschedule`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
   },
 
   cancelAppointment(
     id: string,
     payload: CancelPayload,
   ): Promise<{ success: boolean; appointment: PatientAppointment }> {
-    return request(`/api/patient/appointments/${encodeURIComponent(id)}/cancel`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return request(
+      `/api/patient/appointments/${encodeURIComponent(id)}/cancel`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
   },
 
   /* ------------------------- medical information ------------------ */
-  getMedicalRecords(params: {
-    type?: RecordType;
-    search?: string;
-    limit?: number;
-    offset?: number;
-  } = {}): Promise<{ success: boolean } & MedicalRecordFeed> {
+  getMedicalRecords(
+    params: {
+      type?: RecordType;
+      search?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+  ): Promise<{ success: boolean } & MedicalRecordFeed> {
     return request(`/api/patient/medical-records${qs(params)}`);
   },
 
@@ -675,11 +720,19 @@ export const patientApi = {
   },
 
   listLabResults(
-    params: { status?: "Normal" | "Abnormal" | "Pending"; search?: string } = {},
+    params: {
+      status?: "Normal" | "Abnormal" | "Pending";
+      search?: string;
+    } = {},
   ): Promise<{
     success: boolean;
     labResults: LabResult[];
-    counts: { total: number; normal: number; attention: number; pending: number };
+    counts: {
+      total: number;
+      normal: number;
+      attention: number;
+      pending: number;
+    };
   }> {
     return request(`/api/patient/lab-results${qs(params)}`);
   },
@@ -712,7 +765,9 @@ export const patientApi = {
     return request("/api/patient/reports");
   },
 
-  getReport(id: string): Promise<{ success: boolean; report: PublishedReport }> {
+  getReport(
+    id: string,
+  ): Promise<{ success: boolean; report: PublishedReport }> {
     return request(`/api/patient/reports/${encodeURIComponent(id)}`);
   },
 
@@ -736,7 +791,9 @@ export const patientApi = {
 /* ------------------------------------------------------------------ */
 
 export const notificationApi = {
-  list(params: { unread?: boolean; limit?: number; offset?: number } = {}): Promise<{
+  list(
+    params: { unread?: boolean; limit?: number; offset?: number } = {},
+  ): Promise<{
     success: boolean;
     notifications: PatientNotification[];
     unreadCount: number;
@@ -801,20 +858,22 @@ export function describeApiError(error: unknown): {
     };
   }
   return {
-    message:
-      "We could not reach Medora. Check your connection and try again.",
+    message: "We could not reach Medora. Check your connection and try again.",
     isSession: false,
     isConflict: false,
   };
 }
-
 
 /* ------------------------------------------------------------------ */
 /* Medical documents (upload → OCR → RAG)                              */
 /* ------------------------------------------------------------------ */
 
 /** The four types a patient may choose. `session_report` is backend-only. */
-export type DocumentType = "lab_result" | "prescription" | "radiology" | "medical_report";
+export type DocumentType =
+  | "lab_result"
+  | "prescription"
+  | "radiology"
+  | "medical_report";
 
 export type DocumentStatus =
   | "uploaded"

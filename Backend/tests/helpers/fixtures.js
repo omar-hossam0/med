@@ -16,10 +16,7 @@ const crypto = require("crypto");
 const pool = require("../../config/db");
 const authService = require("../../services/authService");
 
-const DB_ENABLED =
-  Boolean(process.env.DB_PASSWORD) &&
-  process.env.MEDORA_RUN_DB_TESTS === "1" &&
-  Boolean(process.env.MEDORA_TEST_DB_NAME);
+const DB_ENABLED = pool.isTestDatabase;
 const PASSWORD = "FixturePassword123";
 
 function unique(prefix) {
@@ -273,10 +270,7 @@ async function cleanup(userIds, sessionHashes) {
   }
 }
 
-module.exports = {
-  DB_ENABLED,
-  PASSWORD,
-  unique,
+const helpers = {
   startServer,
   mintSession,
   api,
@@ -288,3 +282,12 @@ module.exports = {
   createAdmin,
   cleanup,
 };
+
+function disabledFixture() {
+  throw new Error("Database fixtures require an explicitly enabled disposable target.");
+}
+
+module.exports = { DB_ENABLED, PASSWORD, unique };
+for (const [name, fn] of Object.entries(helpers)) {
+  module.exports[name] = DB_ENABLED ? fn : disabledFixture;
+}

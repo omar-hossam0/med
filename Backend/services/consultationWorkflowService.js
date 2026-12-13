@@ -11,6 +11,7 @@
  * endpoint and its own transaction; nothing here bypasses a gate.
  */
 const pool = require("../config/db");
+const reportDispatch = require("./reportDispatch");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
 const { assertUuid, iso, dateOnly } = require("../utils/dbHelpers");
@@ -160,20 +161,21 @@ async function loadTranscript(client, consultationId) {
   };
 }
 
-async function loadReports(client, consultationId) {
+async function loadReports(client, consultation) {
   const { rows } = await client.query(
-    `SELECT * FROM medical_reports WHERE consultation_id = $1 ORDER BY report_type`,
-    [consultationId]
+    `SELECT * FROM medical_reports
+      WHERE consultation_id = $1 AND patient_user_id = $2 AND doctor_user_id = $3
+      ORDER BY report_type`,
+    [consultation.id, consultation.patient_user_id, consultation.doctor_user_id]
   );
   if (rows.length === 0) return [];
 
   const versions = await client.query(
     `SELECT rv.*
        FROM report_versions rv
-       JOIN medical_reports mr ON mr.id = rv.report_id
-      WHERE mr.consultation_id = $1
+      WHERE rv.report_id = ANY($1::uuid[])
       ORDER BY rv.version_number`,
-    [consultationId]
+    [rows.map((row) => row.id)]
   );
 
   const byReport = new Map();
@@ -188,31 +190,32 @@ async function loadReports(client, consultationId) {
     .sort((a, b) => REPORT_TYPES.indexOf(a.reportType) - REPORT_TYPES.indexOf(b.reportType));
 }
 
-async function loadProposals(client, consultationId) {
+async function loadProposals(client, consultation) {
   const { rows } = await client.query(
     `SELECT p.*
        FROM record_update_proposals p
        JOIN report_versions rv ON rv.id = p.source_report_version_id
        JOIN medical_reports mr ON mr.id = rv.report_id
       WHERE mr.consultation_id = $1
+        AND mr.patient_user_id = $2 AND p.patient_user_id = $2 AND mr.doctor_user_id = $3
       ORDER BY p.created_at`,
-    [consultationId]
+    [consultation.id, consultation.patient_user_id, consultation.doctor_user_id]
   );
   return rows.map(serializeProposal);
 }
 
-async function loadFollowUps(client, consultationId) {
+async function loadFollowUps(client, consultation) {
   const { rows } = await client.query(
-    `SELECT * FROM follow_ups WHERE consultation_id = $1 ORDER BY created_at`,
-    [consultationId]
+    `SELECT * FROM follow_ups WHERE consultation_id = $1 AND patient_user_id = $2 ORDER BY created_at`,
+    [consultation.id, consultation.patient_user_id]
   );
   if (rows.length === 0) return [];
 
   const proposals = await client.query(
     `SELECT * FROM appointment_proposals
-      WHERE follow_up_id = ANY($1::uuid[])
+      WHERE follow_up_id = ANY($1::uuid[]) AND patient_user_id = $2
       ORDER BY proposed_start_at`,
-    [rows.map((row) => row.id)]
+    [rows.map((row) => row.id), consultation.patient_user_id]
   );
   const byFollowUp = new Map();
   for (const row of proposals.rows) {
@@ -263,20 +266,22 @@ function deriveGates({ consents, recordings, transcript, reports, proposals, fol
 async function getWorkflow(ctx) {
   const consultationId = assertUuid(ctx.params.id, "Consultation");
   const consultation = await accessService.assertConsultationAccess(pool, ctx, consultationId);
+  // An assigned historical encounter can outlive access to the broader chart.
+  const chartAccess = await accessService.hasCareAccess(pool, ctx.actorId, consultation.patient_user_id);
 
-  const [profile, allergies, consents, recordings, transcript, reports, proposals, followUps] =
+  const [profile, allergies, consents, recordings, transcript, reports, proposals, followUps, reportGeneration] =
     await Promise.all([
-      pool.query(
+      chartAccess ? pool.query(
         `SELECT date_of_birth, phone, gender FROM patient_profiles WHERE user_id = $1`,
         [consultation.patient_user_id]
-      ),
-      pool.query(
+      ) : { rows: [] },
+      chartAccess ? pool.query(
         `SELECT id, allergen, severity, status
            FROM patient_allergies
           WHERE patient_user_id = $1 AND status = 'active' AND superseded_by_id IS NULL
           ORDER BY recorded_at DESC`,
         [consultation.patient_user_id]
-      ),
+      ) : { rows: [] },
       pool.query(
         `SELECT * FROM consultation_consents WHERE consultation_id = $1 ORDER BY created_at`,
         [consultationId]
@@ -286,9 +291,10 @@ async function getWorkflow(ctx) {
         [consultationId]
       ),
       loadTranscript(pool, consultationId),
-      loadReports(pool, consultationId),
-      loadProposals(pool, consultationId),
-      loadFollowUps(pool, consultationId),
+      loadReports(pool, consultation),
+      chartAccess ? loadProposals(pool, consultation) : [],
+      chartAccess ? loadFollowUps(pool, consultation) : [],
+      reportDispatch.snapshot(pool, consultation),
     ]);
 
   const consentViews = consents.rows.map(consentView);
@@ -325,6 +331,7 @@ async function getWorkflow(ctx) {
     reports,
     proposals,
     followUps,
+    reportGeneration,
     gates: deriveGates({
       consents: consentViews,
       recordings: recordingViews,

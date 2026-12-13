@@ -5,6 +5,7 @@
  * stored — this service never accepts or persists audio bytes.
  */
 const pool = require("../config/db");
+const { transitionVisit } = require("./schedulingService");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
 const { Validator, UUID_REGEX } = require("../utils/validators");
@@ -59,18 +60,19 @@ async function listConsultations({ actorId, query }) {
 async function getConsultation(ctx) {
   const executor = pool;
   const consultation = await accessService.assertConsultationAccess(executor, ctx, ctx.params.id);
+  const chartAccess = await accessService.hasCareAccess(executor, ctx.actorId, consultation.patient_user_id);
 
   const [profile, allergies, consents, recordings, access] = await Promise.all([
-    executor.query(
+    chartAccess ? executor.query(
       `SELECT date_of_birth, phone, gender FROM patient_profiles WHERE user_id = $1`,
       [consultation.patient_user_id]
-    ),
-    executor.query(
+    ) : { rows: [] },
+    chartAccess ? executor.query(
       `SELECT id, allergen, severity, status FROM patient_allergies
         WHERE patient_user_id = $1 AND status = 'active' AND superseded_by_id IS NULL
         ORDER BY recorded_at DESC`,
       [consultation.patient_user_id]
-    ),
+    ) : { rows: [] },
     executor.query(
       `SELECT id, consent_type, status, method, granted_at, revoked_at
          FROM consultation_consents WHERE consultation_id = $1 ORDER BY created_at`,
@@ -122,69 +124,13 @@ async function getConsultation(ctx) {
 }
 
 async function startConsultation(ctx) {
-  const id = assertUuid(ctx.params.id, "Consultation");
-  return withTransaction(async (client) => {
-    const current = await client.query(`SELECT * FROM consultations WHERE id = $1 FOR UPDATE`, [id]);
-    if (current.rows.length === 0) throw httpError(404, "not_found", "Consultation not found.");
-    const consultation = current.rows[0];
-    if (consultation.doctor_user_id !== ctx.actorId) {
-      await accessService.assertCareAccess(client, ctx, consultation.patient_user_id);
-    }
-    if (consultation.status !== "scheduled") {
-      throw httpError(409, "invalid_status_transition", "Only a scheduled consultation can be started.");
-    }
-    await client.query(
-      `UPDATE consultations SET status = 'in_progress', started_at = now() WHERE id = $1`,
-      [id]
-    );
-    await auditService.recordMutation(client, {
-      actorUserId: ctx.actorId,
-      eventType: "consultation.started",
-      eventCategory: "clinical_access",
-      entityType: "consultation",
-      entityId: id,
-      patientUserId: consultation.patient_user_id,
-      before: { status: consultation.status },
-      after: { status: "in_progress" },
-      metadata: {},
-      context: ctx.context,
-    });
-    const { rows } = await client.query(`SELECT * FROM consultations WHERE id = $1`, [id]);
-    return { consultation: consultationSummary(rows[0]) };
-  });
+  const row = await transitionVisit(ctx, "in_progress", { byConsultation: true });
+  return { consultation: consultationSummary(row) };
 }
 
 async function completeConsultation(ctx) {
-  const id = assertUuid(ctx.params.id, "Consultation");
-  return withTransaction(async (client) => {
-    const current = await client.query(`SELECT * FROM consultations WHERE id = $1 FOR UPDATE`, [id]);
-    if (current.rows.length === 0) throw httpError(404, "not_found", "Consultation not found.");
-    const consultation = current.rows[0];
-    if (consultation.doctor_user_id !== ctx.actorId) {
-      await accessService.assertCareAccess(client, ctx, consultation.patient_user_id);
-    }
-    if (consultation.status !== "in_progress") {
-      throw httpError(409, "invalid_status_transition", "Only an in-progress consultation can be completed.");
-    }
-    await client.query(
-      `UPDATE consultations SET status = 'completed', ended_at = now() WHERE id = $1`,
-      [id]
-    );
-    await auditService.recordMutation(client, {
-      actorUserId: ctx.actorId,
-      eventType: "consultation.completed",
-      eventCategory: "clinical_access",
-      entityType: "consultation",
-      entityId: id,
-      patientUserId: consultation.patient_user_id,
-      before: { status: consultation.status },
-      after: { status: "completed" },
-      metadata: {},
-      context: ctx.context,
-    });
-    const { rows } = await client.query(`SELECT * FROM consultations WHERE id = $1`, [id]);
-    return { consultation: consultationSummary(rows[0]) };
-  });
+  const row = await transitionVisit(ctx, "completed", { byConsultation: true });
+  return { consultation: consultationSummary(row) };
 }
 
 async function createConsent(ctx) {
