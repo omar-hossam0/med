@@ -729,6 +729,17 @@ async function updateStatus(id, payload, actor, context = {}) {
 
     if (nextStatus === "disabled") {
       await invitationService.revokeLiveInvitations(client, id);
+      // Re-enabling the account must not revive old sign-in credentials.
+      await client.query(
+        `UPDATE email_verification_tokens SET consumed_at = now()
+         WHERE user_id = $1 AND consumed_at IS NULL`,
+        [id]
+      );
+      await client.query(
+        `UPDATE sessions SET revoked_at = now()
+         WHERE user_id = $1 AND revoked_at IS NULL`,
+        [id]
+      );
     }
 
     await auditService.record(client, {

@@ -182,18 +182,19 @@ const QUICK_ACTIONS = [
 const DASHBOARD_COUNTS_SQL = `
   SELECT
     (SELECT count(*) FROM appointments
-      WHERE patient_user_id = $1
+      WHERE patient_user_id = $1 AND $2::boolean
         AND status IN ('confirmed', 'checked_in', 'in_progress'))::int AS confirmed_upcoming,
     (SELECT count(*) FROM appointments
-      WHERE patient_user_id = $1
+      WHERE patient_user_id = $1 AND $2::boolean
         AND status IN ('requested', 'pending_confirmation'))::int AS pending_requests,
     (SELECT count(*) FROM consultations
       WHERE patient_user_id = $1 AND status = 'completed')::int AS completed_visits,
-    (SELECT count(*) FROM medical_reports
-      WHERE patient_user_id = $1
-        AND report_type = 'report_1_patient_summary'
-        AND publication_state = 'published'
-        AND published_version_id IS NOT NULL)::int AS published_reports,
+    (SELECT count(*) FROM medical_reports mr
+       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
+      WHERE mr.patient_user_id = $1 AND $3::boolean
+        AND mr.report_type = 'report_1_patient_summary'
+        AND mr.publication_state = 'published'
+        AND rv.review_decision = 'approved')::int AS published_reports,
     (SELECT count(*) FROM patient_medications
       WHERE patient_user_id = $1
         AND superseded_by_id IS NULL AND status = 'active')::int AS active_medications,
@@ -218,6 +219,8 @@ const UPCOMING_STATUSES = ["requested", "pending_confirmation", "confirmed", "ch
 
 async function getDashboard({ actorId, user }) {
   const userId = actorId;
+  const canViewAppointments = Boolean(user.permissions?.includes("appointments.view_own"));
+  const canViewReports = Boolean(user.permissions?.includes("reports.view_own"));
 
   const [appointments, medications, labs, careTeam, records, reports, next, counts, notes, followUps] =
     await Promise.all([
@@ -228,10 +231,10 @@ async function getDashboard({ actorId, user }) {
            JOIN specialties s ON s.id = a.specialty_id
            JOIN users u       ON u.id = a.doctor_user_id
            LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
-          WHERE a.patient_user_id = $1
+          WHERE a.patient_user_id = $1 AND $2::boolean
           ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST
           LIMIT 20`,
-        [userId]
+        [userId, canViewAppointments]
       ),
       pool.query(
         `SELECT id, medication_name, dosage, status, started_on, ended_on
@@ -277,15 +280,16 @@ async function getDashboard({ actorId, user }) {
         [userId]
       ),
       pool.query(
-        `SELECT id, consultation_id, report_type, created_at, published_at
-           FROM medical_reports
-          WHERE patient_user_id = $1
-            AND report_type = 'report_1_patient_summary'
-            AND publication_state = 'published'
-            AND published_version_id IS NOT NULL
-          ORDER BY published_at DESC NULLS LAST
+        `SELECT mr.id, mr.consultation_id, mr.report_type, mr.created_at, mr.published_at
+           FROM medical_reports mr
+           JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
+          WHERE mr.patient_user_id = $1 AND $2::boolean
+            AND mr.report_type = 'report_1_patient_summary'
+            AND mr.publication_state = 'published'
+            AND rv.review_decision = 'approved'
+          ORDER BY mr.published_at DESC NULLS LAST
           LIMIT 10`,
-        [userId]
+        [userId, canViewReports]
       ),
       // The nearest upcoming appointment, computed in SQL. The previous
       // implementation searched a DESC-ordered slice, so "next" was actually
@@ -302,9 +306,9 @@ async function getDashboard({ actorId, user }) {
             AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= now()
           ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) ASC
           LIMIT 1`,
-        [userId, UPCOMING_STATUSES]
+        [userId, canViewAppointments ? UPCOMING_STATUSES : []]
       ),
-      pool.query(DASHBOARD_COUNTS_SQL, [userId]),
+      pool.query(DASHBOARD_COUNTS_SQL, [userId, canViewAppointments, canViewReports]),
       pool.query(
         `SELECT id, category, title, body, status, created_at, related_entity_type, related_entity_id
            FROM notifications

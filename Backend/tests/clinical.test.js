@@ -9,13 +9,14 @@ const pool = require("../config/db");
 const fixtures = require("./helpers/fixtures");
 
 const { DB_ENABLED } = fixtures;
-const SERVICE_TOKEN = "clinical-fixture-service-token";
+const SERVICE_TOKEN = crypto.randomUUID();
 
 describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
   let server;
   let baseUrl;
   const userIds = [];
   const sessionHashes = [];
+  const originalDispatch = process.env.AGENT_DISPATCH_ENABLED;
   const originalToken = process.env.AGENT_SERVICE_TOKEN;
   let patient;
   let doctor;
@@ -31,6 +32,7 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
 
   before(async () => {
     process.env.AGENT_SERVICE_TOKEN = SERVICE_TOKEN;
+    process.env.AGENT_DISPATCH_ENABLED = 'true';
     refs = await fixtures.referenceIds();
     patient = await fixtures.createPatient("clinical", userIds);
     doctor = await fixtures.createDoctor("clinical", userIds, refs);
@@ -72,6 +74,8 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
   after(async () => {
     if (server) await new Promise((resolve) => server.close(resolve));
     await fixtures.cleanup(userIds, sessionHashes);
+    if (originalDispatch === undefined) delete process.env.AGENT_DISPATCH_ENABLED;
+    else process.env.AGENT_DISPATCH_ENABLED = originalDispatch;
     if (originalToken === undefined) delete process.env.AGENT_SERVICE_TOKEN;
     else process.env.AGENT_SERVICE_TOKEN = originalToken;
   });
@@ -83,6 +87,29 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
       headers: { "x-service-token": SERVICE_TOKEN },
     });
   }
+
+  it("audits a denied visit transition outside the rolled-back transaction", async () => {
+    const outsider = await fixtures.mintSession(outsiderDoctor.id, sessionHashes);
+    const state = async () => (await pool.query(
+      `SELECT status, version, (SELECT count(*) FROM notifications WHERE related_entity_id = $1) AS notices
+         FROM appointments WHERE id = $1`, [appointmentId]
+    )).rows[0];
+    const before = await state();
+    const denied = await fixtures.api(baseUrl, `/api/staff/appointments/${appointmentId}/start`, {
+      method: "POST", session: outsider, body: { version: before.version, note: "private-test-marker" },
+    });
+    assert.equal(denied.status, 403);
+    assert.equal(denied.body.code, "clinical_access_denied");
+    assert.deepEqual(await state(), before);
+    const result = await pool.query(
+      `SELECT metadata FROM audit_logs
+        WHERE actor_user_id = $1 AND event_type = 'security.clinical_access_denied'
+          AND metadata->>'entity_id' = $2 AND outcome = 'denied'`,
+      [outsiderDoctor.id, appointmentId]
+    );
+    assert.equal(result.rowCount, 1);
+    assert.equal(JSON.stringify(result.rows).includes("private-test-marker"), false);
+  });
 
   it("refuses a recording without granted audio consent", async () => {
     const response = await fixtures.api(baseUrl, `/api/doctor/consultations/${consultationId}/recordings`, {
@@ -162,6 +189,11 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(second.body.version.versionNumber, 2);
     approvedTranscriptVersionId = second.body.version.id;
 
+    const consent = await fixtures.api(baseUrl, `/api/doctor/consultations/${consultationId}/consents`, {
+      method: "POST", session: doctorSession,
+      body: { consent_type: "ai_assisted_documentation", status: "granted", method: "written" },
+    });
+    assert.equal(consent.status, 201);
     const approved = await fixtures.api(baseUrl, `/api/doctor/transcript-versions/${approvedTranscriptVersionId}/review`, {
       method: "POST", session: doctorSession, body: { decision: "approved", note: "Fixture approval" },
     });
@@ -176,39 +208,33 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(status.rows[0].status, "approved", "trigger maintains transcripts.status");
   });
 
-  it("Agent 1 rejects an unapproved and a missing transcript version", async () => {
-    const unapproved = await serviceApi("/api/internal/agents/reports", {
-      consultation_id: consultationId,
-      source_transcript_version_id: unapprovedTranscriptVersionId,
-      idempotency_key: `fixture-unapproved-${Date.now()}`,
-    });
-    assert.equal(unapproved.status, 409);
-    assert.equal(unapproved.body.code, "transcript_not_approved");
-
-    const missing = await serviceApi("/api/internal/agents/reports", {
-      consultation_id: consultationId,
-      source_transcript_version_id: crypto.randomUUID(),
-      idempotency_key: `fixture-missing-${Date.now()}`,
-    });
-    assert.equal(missing.status, 404);
+  it("Agent 1 rejects unclaimed callbacks even for an approved version", async () => {
+    for (const id of [unapprovedTranscriptVersionId, crypto.randomUUID(), approvedTranscriptVersionId]) {
+      const result = await serviceApi("/api/internal/agents/reports", {
+        consultation_id: consultationId, source_transcript_version_id: id, idempotency_key: crypto.randomUUID(),
+      });
+      assert.equal(result.status, 409);
+      assert.equal(result.body.code, "claim_conflict");
+    }
   });
 
-  it("Agent 1 consumes the approved version and creates three report drafts", async () => {
-    const response = await serviceApi("/api/internal/agents/reports", {
-      consultation_id: consultationId,
-      source_transcript_version_id: approvedTranscriptVersionId,
-      idempotency_key: `fixture-approved-${Date.now()}`,
+  it("Agent 1 produces two unapproved drafts once and reserves the third identity", async () => {
+    const claim = await serviceApi("/api/internal/agents/reports/claim", {
+      model_provider: "synthetic", model_name: "fixture", model_version: "1", prompt_version: "1",
     });
-    assert.equal(response.status, 201, JSON.stringify(response.body));
-    assert.equal(response.body.reports.length, 3);
-    const replay = await serviceApi("/api/internal/agents/reports", {
-      consultation_id: consultationId,
-      source_transcript_version_id: approvedTranscriptVersionId,
-      idempotency_key: response.body.execution.idempotencyKey || `fixture-approved-${Date.now()}`,
-    });
-    // A fresh key is a new execution; scaffolding is idempotent per consultation/type.
-    assert.equal(replay.status, 201);
-    assert.equal(replay.body.reports.length, 0, "no duplicate reports for the same consultation/type");
+    assert.equal(claim.status, 200);
+    assert.equal(claim.body.job?.source_transcript_version_id, approvedTranscriptVersionId);
+    const { input, ...receipt } = claim.body.job;
+    assert.equal(input.content, "Fixture transcript v2 (doctor edited)");
+    const payload = { ...receipt, reports: {
+      report_1_patient_summary: { sections: [{ heading: "Fixture", body: "Synthetic summary" }] },
+      report_2_structured_profile: { sections: [{ heading: "Fixture", body: "Synthetic profile" }] },
+    } };
+    const response = await serviceApi("/api/internal/agents/reports", payload);
+    assert.equal(response.status, 200);
+    assert.equal(response.body.reports.length, 2);
+    const replay = await serviceApi("/api/internal/agents/reports", payload);
+    assert.equal(replay.status, 409);
   });
 
   it("only a doctor-approved Report 1 can be published to the patient", async () => {
@@ -218,6 +244,8 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
 
     const report1 = reports.body.reports.find((row) => row.reportType === "report_1_patient_summary");
     const report2 = reports.body.reports.find((row) => row.reportType === "report_2_structured_profile");
+    assert.equal(reports.body.reports.find(r => r.reportType === "report_3_medical_report").versions.length, 0);
+    assert.equal(report1.versions.length, 1);
     const version1 = report1.versions[0].id;
 
     const blocked = await fixtures.api(baseUrl, `/api/doctor/reports/${report1.id}/publish`, {

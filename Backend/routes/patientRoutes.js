@@ -27,11 +27,11 @@ router.get("/dashboard", patientController.getDashboard);
 
 router.get("/availability/slots", patientController.getSlots);
 router.get("/appointments", requirePermission("appointments.view_own"), patientController.listAppointments);
-router.get("/appointments/:id", patientController.getAppointment);
-router.get("/appointments/:id/timeline", patientController.getAppointmentTimeline);
+router.get("/appointments/:id", requirePermission("appointments.view_own"), patientController.getAppointment);
+router.get("/appointments/:id/timeline", requirePermission("appointments.view_own"), patientController.getAppointmentTimeline);
 router.post("/appointments", requirePermission("appointments.create"), mutate, patientController.createAppointment);
-router.post("/appointments/:id/reschedule", mutate, patientController.rescheduleAppointment);
-router.post("/appointments/:id/cancel", mutate, patientController.cancelAppointment);
+router.post("/appointments/:id/reschedule", requirePermission("appointments.view_own", "appointments.create"), mutate, patientController.rescheduleAppointment);
+router.post("/appointments/:id/cancel", requirePermission("appointments.view_own"), mutate, patientController.cancelAppointment);
 
 /* ------------------------ clinical portal ------------------------------- */
 
@@ -44,7 +44,7 @@ router.get("/prescriptions/:id", readClinical, patientController.getPrescription
 router.get("/medications", readClinical, patientController.getMedications);
 
 router.get("/reports", requirePermission("reports.view_own"), readClinical, patientController.listReports);
-router.get("/reports/:id", readClinical, patientController.getReport);
+router.get("/reports/:id", requirePermission("reports.view_own"), readClinical, patientController.getReport);
 router.get("/transcripts/:id", readClinical, patientController.getTranscript);
 
 /* ------------------------- follow-ups ----------------------------------- */

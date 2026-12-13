@@ -8,7 +8,8 @@ const { clinicalMutationLimiter } = require("../middleware/rateLimiter");
 const router = express.Router();
 
 // The two status transitions that a doctor may perform are mounted with a
-// wider role guard; every other staff endpoint is receptionist-only (§8).
+// wider role guard. The shared service checks the appropriate permission
+// and doctor assignment against the locked appointment on both URL families.
 const staff = [requireAuth, requireRole("receptionist", "staff"), requirePermission("appointments.manage")];
 const staffOrDoctor = [requireAuth, requireRole("receptionist", "staff", "doctor")];
 const mutate = [clinicalMutationLimiter, verifyCsrf];

@@ -1,16 +1,15 @@
 /**
  * Doctor patient directory — GET /api/doctor/patients.
  *
- * The directory is the set of patients this doctor has actually seen: anyone
- * with a non-cancelled appointment or consultation. That is the same rule
- * `accessService.hasCareAccess` uses, so every row in the list is a record the
- * doctor may open.
+ * Only list patients with a visit on this doctor's panel who still pass the
+ * chart access check. A no-show alone cannot grant access.
  *
  * The list returns one row per patient with the columns the table renders.
  * Full clinical detail stays behind /patients/:id/record, which audits the read.
  */
 
 const pool = require("../config/db");
+const { careAccessSql, LIVE_APPOINTMENT_STATUSES } = require("./accessService");
 const { iso, dateOnly, pagination, optionalText } = require("../utils/dbHelpers");
 const { patientReference, ageFromDateOfBirth, conditionGroupOf } = require("../utils/doctorWorkspace");
 
@@ -37,6 +36,7 @@ const PANEL_CTE = `
            count(*)::int AS visits
       FROM events
      WHERE at IS NOT NULL
+       AND ${careAccessSql("events.patient_id", "$1", "$2")}
      GROUP BY 1
   )
 `;
@@ -75,26 +75,26 @@ async function listPatients({ actorId, query }) {
          FROM per_patient pp
          JOIN users u ON u.id = pp.patient_id
          LEFT JOIN patient_profiles pr ON pr.user_id = pp.patient_id
-        WHERE ($2::text IS NULL
-               OR u.full_name ILIKE '%' || $2 || '%'
-               OR u.email     ILIKE '%' || $2 || '%')
+        WHERE ($3::text IS NULL
+               OR u.full_name ILIKE '%' || $3 || '%'
+               OR u.email     ILIKE '%' || $3 || '%')
         ORDER BY pp.last_visit DESC
-        LIMIT $3 OFFSET $4`,
-      [actorId, search, limit, offset]
+        LIMIT $4 OFFSET $5`,
+      [actorId, LIVE_APPOINTMENT_STATUSES, search, limit, offset]
     ),
     pool.query(
       `${PANEL_CTE}
        SELECT
          (SELECT count(*) FROM per_patient)::int AS total,
          (SELECT count(*) FROM per_patient
-           WHERE last_visit >= now() - ($2 || ' days')::interval)::int AS seen_this_week,
+           WHERE last_visit >= now() - ($3 || ' days')::interval)::int AS seen_this_week,
          (SELECT count(*) FROM per_patient
-           WHERE first_visit >= now() - ($3 || ' days')::interval)::int AS new_patients,
+           WHERE first_visit >= now() - ($4 || ' days')::interval)::int AS new_patients,
          (SELECT count(DISTINCT f.patient_user_id) FROM follow_ups f
            WHERE f.doctor_user_id = $1
-             AND f.status = ANY($4::varchar[])
+             AND f.status = ANY($5::varchar[])
              AND f.patient_user_id IN (SELECT patient_id FROM per_patient))::int AS follow_ups`,
-      [actorId, SEEN_THIS_WEEK_DAYS, NEW_PATIENT_DAYS, OPEN_FOLLOW_UP_STATUSES]
+      [actorId, LIVE_APPOINTMENT_STATUSES, SEEN_THIS_WEEK_DAYS, NEW_PATIENT_DAYS, OPEN_FOLLOW_UP_STATUSES]
     ),
     pool.query(
       `${PANEL_CTE}
@@ -103,7 +103,7 @@ async function listPatients({ actorId, query }) {
         WHERE mc.patient_user_id IN (SELECT patient_id FROM per_patient)
           AND mc.superseded_by_id IS NULL
           AND mc.clinical_status = 'active'`,
-      [actorId]
+      [actorId, LIVE_APPOINTMENT_STATUSES]
     ),
   ]);
 

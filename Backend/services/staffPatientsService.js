@@ -82,9 +82,8 @@ async function deliverInvite({ to, name, token, expiresAt }) {
     // A previewUrl means the dev fallback ran and nobody was emailed.
     if (!result.delivered) return { sent: false, reason: "mail_not_configured" };
     return { sent: true, reason: null };
-  } catch (err) {
-    // Logged, never thrown: the response shape must not reveal provider state.
-    console.error(`[staff] activation email failed for ${to}: ${err.message}`);
+  } catch {
+    console.error("[staff] Activation email could not be sent.");
     return { sent: false, reason: "delivery_failed" };
   }
 }

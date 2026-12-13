@@ -24,20 +24,21 @@ User clicks the emailed link
   └─ POST /api/auth/verify-email
   └─ users.email_verified_at = now()
   └─ token consumed
-  └─ session created + HttpOnly medora_session / medora_csrf cookies
+  └─ session created with HttpOnly medora_session and readable medora_csrf cookies
   └─ UI shows "Email verified" → auto-navigates into the app, already signed in
 
 Login
-  └─ password/Google credential verified
-  └─ email_verified_at IS NULL → 403 email_not_verified
+  └─ pending Medora verification with password → 403 email_not_verified
+  └─ pending Medora verification with Google → 202 verificationRequired, no session
   └─ otherwise → normal session
 ```
 
 Verifying no longer forces a second sign-in. The emailed token is proof enough,
 so the response carries `authenticated`, `profileComplete` and a `csrfToken`,
 and the frontend navigates to `/patient/dashboard` or
-`/patient/profile?complete=1`. `/login?verified=1` remains the fallback when the
-token is valid but no user could be resolved.
+`/patient/profile?complete=1`. The link must still match an active, unverified
+patient with the same email and no other role. Stale or consumed links return
+`400 invalid_verification_token` without creating a session.
 
 ## Database
 
@@ -67,7 +68,7 @@ Security:
 - Tokens are random 32 bytes, stored only as SHA-256 hashes.
 - Single use, 24-hour expiry.
 - Resending invalidates the previous live token.
-- Resend always returns a generic message (no account enumeration).
+- Resend returns a generic message. Only the local development preview can include a link.
 - **Delivery failures never change the resend response.** A provider error is caught,
   logged server-side, and the endpoint still answers `200` with the same generic body.
   It previously returned `500` for a real unverified account and `200` for an unknown
@@ -168,13 +169,14 @@ Two Gmail specifics that will bite if ignored:
 
 If no provider is configured and `NODE_ENV !== "production"`:
 
-- the verification URL is printed in the backend console;
-- the API returns `previewUrl`;
+- the backend logs a generic warning without the address or link
+- the API returns `previewUrl`
 - the verify page shows **Open verification link (development)**.
 
-This fallback is never returned in production. **A `previewUrl` in any response
-means the real transport did not run** — its absence is the signal that mail
-actually shipped.
+The link grants access to the account. Use this fallback only with synthetic
+accounts in isolated development. Production omits it. The absence of a preview
+does not prove delivery. Check `verificationSent` for provider acceptance on
+registration and Google responses, and use an approved inbox to verify receipt.
 
 ## Verification performed
 

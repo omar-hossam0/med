@@ -15,9 +15,14 @@ function safeEqual(left, right) {
   return crypto.timingSafeEqual(a, b);
 }
 
+function configuredSecret(value) {
+  if (typeof value !== "string" || value.length < 16 || /\s/.test(value)) return false;
+  return !/^(?:change[-_]?me|replace[-_]?me|your[-_]|example|placeholder|<|\$\{|(.)\1+$)/i.test(value);
+}
+
 function requireServiceAuth(req, res, next) {
   const expected = process.env.AGENT_SERVICE_TOKEN;
-  if (!expected) {
+  if (!configuredSecret(expected)) {
     console.error("[serviceAuth] AGENT_SERVICE_TOKEN is not configured; internal agent routes are disabled.");
     return next(httpError(503, "service_auth_failed", "Internal agent service is not configured."));
   }
@@ -40,4 +45,4 @@ function requireServiceAuth(req, res, next) {
   return next();
 }
 
-module.exports = { requireServiceAuth, safeEqual };
+module.exports = { requireServiceAuth, safeEqual, configuredSecret };

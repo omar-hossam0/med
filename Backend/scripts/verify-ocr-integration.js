@@ -34,7 +34,7 @@ if (process.env.MEDORA_RUN_DB_TESTS !== "1" || !process.env.MEDORA_TEST_DB_NAME)
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const pool = require("../config/db");
+const pool = require("../config/testDb");
 const authService = require("../services/authService");
 const { generateCsrfToken } = require("../middleware/csrf");
 const storageService = require("../services/storageService");
@@ -67,7 +67,7 @@ const LAB_PDF = makePdf([
 
 /**
  * Upload source. Defaults to a generated digital PDF (no Tesseract needed);
- * set OCR_VERIFY_FILE to drive the real pipeline with any real document.
+ * set OCR_VERIFY_FILE to exercise the pipeline with another synthetic fixture.
  *
  *   OCR_VERIFY_FILE="C:/path/prescription.jpg" OCR_VERIFY_TYPE=prescription ...
  */
@@ -79,7 +79,7 @@ const UPLOAD_MIME = INPUT_FILE
     ? "application/pdf"
     : "image/jpeg"
   : "application/pdf";
-// With a real document the type is whatever the human chose; only assert the
+// With a custom fixture the type is whatever the human chose. Only assert the
 // detected type when it was explicitly declared.
 const SELECTED_TYPE = process.env.OCR_VERIFY_TYPE || (INPUT_FILE ? "prescription" : "lab_result");
 const EXPECTED_TYPE = process.env.OCR_VERIFY_TYPE || (INPUT_FILE ? null : "lab_result");
@@ -89,12 +89,12 @@ let server;
 let patientId = null;
 let documentId = null;
 
+function metadataOnly(document) {
+  return document && !Object.hasOwn(document, "ocrText") && !Object.hasOwn(document, "ocrLines");
+}
+
 async function main() {
   console.log("\n=== OCR integration — live verification ===\n");
-  console.log(`  database      : ${(await pool.query("SELECT current_database() AS d")).rows[0].d}`);
-  console.log(`  ocr service   : ${ocrConfig.baseUrl}`);
-  console.log(`  storage       : ${storageService.PROVIDER} (${storageService.LOCAL_ROOT})`);
-  console.log("");
 
   // 1. The OCR service must be reachable and authenticated.
   const health = await fetch(`${ocrConfig.baseUrl}/health`).catch(() => null);
@@ -144,12 +144,12 @@ async function main() {
   const uploadBody = await uploadResponse.json().catch(() => null);
   check("upload returns 202 Accepted", uploadResponse.status === 202, `HTTP ${uploadResponse.status}`);
   if (uploadResponse.status !== 202) {
-    console.error(JSON.stringify(uploadBody));
     finish(1);
     return;
   }
 
   documentId = uploadBody.document.id;
+  check("upload omits extracted content", metadataOnly(uploadBody.document));
   check("document starts in ocr_pending", uploadBody.document.status === "ocr_pending", uploadBody.document.status);
 
   // 4. Run the worker exactly as production does, then poll for a terminal state.
@@ -163,27 +163,23 @@ async function main() {
     });
     const body = await response.json();
     document = body.document;
+    if (!metadataOnly(document)) {
+      check("patient detail omits extracted content", false);
+      return finish(1);
+    }
     if (TERMINAL.has(document.status)) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
   check("document reaches a terminal state", document && TERMINAL.has(document.status), document ? document.status : "timeout");
-  check("OCR produced text", Boolean(document && document.ocrText && document.ocrText.length > 0));
-  check("OCR produced ordered lines", Boolean(document && document.ocrLines && document.ocrLines.length >= 3));
+  check("patient detail omits extracted content", metadataOnly(document));
+  check("patient metadata reports extracted text", document?.ocr.hasText === true);
   if (EXPECTED_TYPE) {
-    check("document type detected", document && document.ocr.detectedType === EXPECTED_TYPE, document && document.ocr.detectedType);
-  } else {
-    console.log(`  [INFO] detected type: ${document && document.ocr.detectedType}`);
+    check("document type detected", document && document.ocr.detectedType === EXPECTED_TYPE);
   }
   if (EXPECTED_DATE) {
-    check(
-      "extracted date normalised to ISO",
-      document && document.ocr.extractedDate === EXPECTED_DATE,
-      document && document.ocr.extractedDate
-    );
-    check("the user's date is what was stored", document && document.date === EXPECTED_DATE, document && document.date);
-  } else {
-    console.log(`  [INFO] extracted date: ${document && document.ocr.extractedDate}`);
+    check("extracted date normalised to ISO", document && document.ocr.extractedDate === EXPECTED_DATE);
+    check("the user's date is what was stored", document && document.date === EXPECTED_DATE);
   }
   check("no type disagreement", document && document.ocr.typeMismatch === false);
   check("RAG state is reported honestly", document && ["not_configured", "pending", "indexed"].includes(document.rag.status), document && document.rag.status);
@@ -196,12 +192,17 @@ async function main() {
   check("run recorded in agent_executions", executions.length === 1, `${executions.length} row(s)`);
   check("the run carries no consultation", executions[0] && executions[0].consultation_id === null);
   check("the run points at the document version", Boolean(executions[0] && executions[0].patient_document_version_id));
-  check("the engine is recorded", Boolean(executions[0] && executions[0].engine), executions[0] && executions[0].engine);
+  check("the engine is recorded", Boolean(executions[0] && executions[0].engine));
 
   const { rows: versions } = await pool.query(
-    `SELECT file_key, file_storage_provider, file_checksum_sha256 FROM patient_document_versions WHERE document_id = $1`,
+    `SELECT file_key, file_storage_provider, file_checksum_sha256,
+            COALESCE(length(ocr_raw_text), 0) AS text_length,
+            COALESCE(jsonb_array_length(ocr_lines), 0) AS line_count
+       FROM patient_document_versions WHERE document_id = $1`,
     [documentId]
   );
+  check("stored OCR produced text", versions[0]?.text_length > 0);
+  check("stored OCR produced ordered lines", versions[0]?.line_count >= 3);
   const stored = await storageService.get({ provider: versions[0].file_storage_provider, key: versions[0].file_key });
   check(
     "stored bytes match the recorded checksum",
@@ -216,12 +217,7 @@ async function main() {
   );
   const auditText = audit.map((row) => `${row.m || ""}${row.b || ""}${row.a || ""}`).join(" ");
   const leaked = ["Hemoglobin", "Glucose", "Ahmed Hassan", "MOKHTABAR"].filter((needle) => auditText.includes(needle));
-  check("no clinical content in audit_logs", leaked.length === 0, leaked.join(", "));
-
-  if (document && document.ocrText) {
-    console.log("\n  --- extracted text (first 300 chars) ---");
-    console.log(document.ocrText.slice(0, 300).split("\n").map((line) => `  | ${line}`).join("\n"));
-  }
+  check("no clinical content in audit_logs", leaked.length === 0);
 
   finish(results.every((r) => r.ok) ? 0 : 1);
 }
@@ -258,8 +254,8 @@ async function cleanup() {
     await pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [patientId]);
     await pool.query(`DELETE FROM patient_profiles WHERE user_id = $1`, [patientId]).catch(() => {});
     await pool.query(`DELETE FROM users WHERE id = $1`, [patientId]);
-  } catch (err) {
-    console.warn(`[verify-ocr] cleanup incomplete: ${err.message}`);
+  } catch {
+    console.warn("[verify-ocr] cleanup incomplete");
   }
 }
 
@@ -275,7 +271,7 @@ async function finish(code) {
   process.exit(code);
 }
 
-main().catch(async (err) => {
-  console.error(`\n[verify-ocr] ${err.message}\n`);
+main().catch(async () => {
+  console.error("[verify-ocr] verification failed");
   await finish(1);
 });

@@ -3,7 +3,7 @@
 /**
  * Medora Healthcare — Database Simplification V2 verification suite.
  *
- * Runs against the REAL configured database (Backend/config/db.js), inside ONE
+ * Runs against an authorized disposable database, inside ONE
  * transaction that is always rolled back. It therefore proves real PostgreSQL
  * behaviour — constraints, triggers, foreign keys — without leaving a single
  * fake row behind.
@@ -18,7 +18,7 @@
  * Usage: npm run test:schema
  */
 
-const pool = require("../config/db");
+const pool = require("../config/testDb");
 
 let passed = 0;
 let failed = 0;
@@ -140,7 +140,7 @@ const EXPECTED_TABLES = [
 const EXPECTED_MIGRATIONS = [
   "001", "002", "003", "004", "005", "006", "007", "008", "009", "010",
   "011", "012", "013", "014", "015", "016", "017", "018", "019", "020",
-  "021", "022", "023",
+  "021", "022", "023", "024",
 ];
 
 const RETIRED_TABLES = [
@@ -194,6 +194,17 @@ async function checkSchema(client) {
     history.map((r) => r.version).join(","),
     EXPECTED_MIGRATIONS.join(",")
   );
+
+  const singleAdmin = await client.query(`
+    SELECT 1 FROM pg_index i
+    JOIN roles r ON r.name = 'admin'
+    WHERE i.indexrelid = to_regclass('public.uq_user_roles_single_admin')
+      AND i.indrelid = 'public.user_roles'::regclass
+      AND i.indisvalid AND i.indisunique AND i.indnkeyatts = 1
+      AND pg_get_indexdef(i.indexrelid, 1, true) = 'role_id'
+      AND strpos(pg_get_expr(i.indpred, i.indrelid), r.id::text) > 0
+  `);
+  expectEqual("single-admin unique index covers the seeded role", singleAdmin.rowCount, 1);
 
   const { rows: unvalidated } = await client.query(`
     SELECT count(*)::int AS n
@@ -1179,12 +1190,8 @@ async function main() {
 
   const client = await pool.connect();
   try {
-    const { rows } = await client.query(
-      "SELECT current_database() AS db, current_user AS usr"
-    );
-    console.log(`\nDatabase: ${rows[0].db}   User: ${rows[0].usr}`);
-
     await checkSchema(client);
+    if (failed) throw new Error("Schema checks failed before workflow fixtures.");
 
     await client.query("BEGIN");
     try {

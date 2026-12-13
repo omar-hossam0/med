@@ -1,19 +1,8 @@
 // =============================================================================
 // Medora Healthcare — Master Logical Database Schema (PostgreSQL 18)
 // =============================================================================
-// SIMPLIFICATION V2 — 43 tables, all IMPLEMENTED.
-//
-// 39 tables are the simplified V2 medical platform; 4 more (departments,
-// department_services, staff_profiles, user_invitations) carry the Admin
-// workforce directory and account lifecycle and are required by the Admin
-// backend. They were added by the teammate's migrations 004/005 and the
-// department-management migration 014, not by V2, and they are kept rather
-// than folded into V2 tables because they model employment, department
-// metadata and invitation data that has no other home.
-//
-// STATUS LEGEND
-//   IMPLEMENTED — created by an applied migration and verified against the live
-//                 development database (medora_v1). Migrations 001-014.
+// 55 base tables through migration 024. The partial admin index adds no table.
+// Check schema_migrations on each installation before assuming a version is live.
 //
 // Six tables from the previous 45-table design were consolidated into existing
 // tables and no longer exist:
@@ -31,7 +20,7 @@
 
 Project medora {
   database_type: "PostgreSQL"
-  Note: "Master canonical schema for Medora. 43 tables, all present in PostgreSQL as of migration 014. 39 are the simplified V2 medical platform; departments, department_services, staff_profiles and user_invitations carry the Admin workforce directory and account lifecycle. The first Admin is provisioned by a separate secure bootstrap process. Admin access does not imply access to private clinical records. Authorization is enforced by the Node.js backend using role, permission and record-specific care relationships, not by frontend routing. AI agents are internal service workflows, not rows in roles. Six previously proposed tables were consolidated into existing tables during Simplification V2; see database/DATABASE_ARCHITECTURE_V2.md."
+  Note: "Master canonical schema for Medora. 55 tables through migration 024. The first Admin is provisioned by a separate secure bootstrap process. Admin access does not imply access to private clinical records. Authorization is enforced by the Node.js backend using role, permission and record-specific care relationships, not by frontend routing. AI agents are internal service workflows, not rows in roles. Six previously proposed tables were consolidated into existing tables during Simplification V2; see database/DATABASE_ARCHITECTURE_V2.md."
 }
 
 // =============================================================================
@@ -71,7 +60,7 @@ Table user_roles {
     (user_id, role_id) [pk]
   }
 
-  Note: "Public Sign Up creates patient accounts only and automatically assigns patient. Only an authorized Admin may assign privileged roles; role assignment is controlled by backend authorization rules."
+  Note: "Public sign-up assigns patient only. Backend authorization controls privileged assignments. Migration 024 adds a partial unique index on role_id for the seeded admin UUID only, so concurrent assignments cannot create a second admin."
 }
 
 Table permissions {

@@ -16,6 +16,53 @@ import { request, ApiError, type Pagination } from "./admin";
 export { ApiError };
 export type { Pagination };
 
+export type DocumentStatus =
+  | "uploaded" | "upload_failed" | "ocr_pending" | "ocr_running"
+  | "ocr_succeeded" | "ocr_failed" | "rag_pending" | "rag_indexed" | "rag_failed";
+
+export type DocumentType = "lab_result" | "prescription" | "radiology" | "medical_report";
+
+/** Patient detail and both roles' document lists contain metadata only. */
+export type PatientDocument = {
+  id: string;
+  patientUserId: string;
+  uploadedByUserId: string;
+  type: DocumentType;
+  typeLabel: string;
+  date: string | null;
+  title: string | null;
+  status: DocumentStatus;
+  version: {
+    id: string;
+    number: number;
+    mimeType: string;
+    sizeBytes: number;
+    pageCount: number | null;
+  } | null;
+  ocr: {
+    engine: string | null;
+    pages: number | null;
+    detectedType: DocumentType | null;
+    detectedTypeLabel: string | null;
+    extractedDate: string | null;
+    typeMismatch: boolean;
+    dateMismatch: boolean;
+    hasText: boolean;
+    errorCode: string | null;
+    errorMessage: string | null;
+    attempts: number;
+  };
+  rag: {
+    status: "not_started" | "not_configured" | "pending" | "indexed" | "failed";
+    attempts: number;
+    errorCode: string | null;
+    errorMessage: string | null;
+    requestedAt: string | null;
+  };
+  createdAt: string;
+  updatedAt: string;
+};
+
 /* ------------------------------------------------------------------ */
 /* Primitives                                                          */
 /* ------------------------------------------------------------------ */
@@ -495,6 +542,10 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const patientApi = {
+  getDocument(id: string): Promise<{ success: boolean; document: PatientDocument }> {
+    return request(`/api/patient/documents/${encodeURIComponent(id)}`);
+  },
+
   /* ------------------------------ profile ------------------------- */
   getProfile(): Promise<{ success: boolean; profile: PatientProfile }> {
     return request("/api/patient/profile");

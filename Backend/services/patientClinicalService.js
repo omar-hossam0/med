@@ -124,7 +124,7 @@ async function loadPublishedReports(executor, patientId) {
     `SELECT mr.*, rv.content, rv.rendered_text, rv.version_number, rv.review_decision,
             s.name AS specialty, cl.name AS location_name
        FROM medical_reports mr
-       LEFT JOIN report_versions rv ON rv.id = mr.published_version_id
+       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
        LEFT JOIN consultations c  ON c.id = mr.consultation_id
        LEFT JOIN appointments a  ON a.id = c.appointment_id
        LEFT JOIN specialties s   ON s.id = a.specialty_id
@@ -132,19 +132,20 @@ async function loadPublishedReports(executor, patientId) {
       WHERE mr.patient_user_id = $1
         AND mr.report_type = 'report_1_patient_summary'
         AND mr.publication_state = 'published'
+        AND rv.review_decision = 'approved'
       ORDER BY mr.published_at DESC NULLS LAST`,
     [patientId]
   );
   return rows;
 }
 
-async function getMedicalRecordFeed({ actorId, query }) {
+async function getMedicalRecordFeed({ actorId, query, user }) {
   const { limit, offset } = pagination(query, { defaultLimit: 50 });
   const [visits, labGroups, prescriptionGroups, reports] = await Promise.all([
     loadVisits(pool, actorId),
     loadLabGroups(pool, actorId),
     loadPrescriptionGroups(pool, actorId),
-    loadPublishedReports(pool, actorId),
+    user?.permissions?.includes("reports.view_own") ? loadPublishedReports(pool, actorId) : [],
   ]);
 
   const entries = [
@@ -229,7 +230,7 @@ async function getMedicalRecordFeed({ actorId, query }) {
   };
 }
 
-async function getRecordDetail({ actorId, params }) {
+async function getRecordDetail({ actorId, params, user }) {
   const type = String(params.type || "");
   const id = assertUuid(params.id, "Record");
   if (!RECORD_TYPES.includes(type)) throw httpError(404, "not_found", "Record not found.");
@@ -260,6 +261,9 @@ async function getRecordDetail({ actorId, params }) {
     return { record: serializeLabResult(match.order, match.results, trends) };
   }
 
+  if (!user?.permissions?.includes("reports.view_own")) {
+    throw httpError(403, "forbidden", "Access denied: insufficient permission privileges.");
+  }
   const reports = await loadPublishedReports(pool, actorId);
   const report = reports.find((row) => row.id === id);
   if (!report) throw httpError(404, "not_found", "Record not found.");

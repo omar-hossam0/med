@@ -43,7 +43,7 @@ yet. They are reported, not hidden, so the UI can disable the control honestly.
 | Policy | ≥8 chars, upper + lower + digit, must differ from the current one |
 | Storage | New Argon2id hash; `users.updated_at` bumped |
 | Sessions | The calling session survives, **every other session is revoked** |
-| Audit | `account.password_changed` with `revoked_other_sessions` |
+| Audit | `security.password_changed` with `revoked_other_sessions` |
 | Response | `{ message, revokedOtherSessions }` — never a hash |
 
 ### `GET /api/auth/sessions`
@@ -55,20 +55,21 @@ yet. They are reported, not hidden, so the UI can disable the control honestly.
 ]}
 ```
 
-`device` and `lastActiveAt` are **always null**: the `sessions` table stores only
-`id`, `user_id`, `token_hash`, `created_at`, `expires_at`, `revoked_at`. Inventing
-"Chrome on macOS · Cairo" would be worse than showing nothing.
+The API leaves `device` and `lastActiveAt` null. Migration 019 added a throttled
+internal `last_used_at` timestamp. Session lists omit the token and hash.
 
 ### `DELETE /api/auth/sessions/:id`
 
 Revokes one of the caller's own sessions. Another user's session id returns **404** —
 ownership is not disclosed. Revoking the current session is allowed; the client then follows
 the normal logout flow.
+The audit event is `security.session_revoked`.
 
 ### `POST /api/auth/logout-all`
 
 Revokes every active session for the caller, including the current one. The client calls
 `logout()` afterwards to clear state and redirect.
+The audit event is `security.all_sessions_revoked`.
 
 ---
 
@@ -79,6 +80,7 @@ Revokes every active session for the caller, including the current one. The clie
 | How long is a session? | 7 days (`SESSION_TTL_MS`), unchanged |
 | Does a password change end other sessions? | **Yes** — all except the caller's |
 | Does it end the caller's session? | No, deliberately, to avoid a surprise sign-out mid-task |
+| What happens after an administrator disables an account? | All sessions, outstanding verification links and invitations are invalidated. Re-enabling requires a fresh sign-in. |
 | Can a patient revoke another patient's session? | No — 404 |
 | Can a patient see another patient's sessions? | No — query is scoped to `user_id = session user` |
 

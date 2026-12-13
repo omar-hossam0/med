@@ -350,8 +350,8 @@ async function getReportEvents({ params }) {
     events.push({
       id: `${row.id}-finished`,
       at: iso(row.completed_at),
-      title: row.status === "failed" ? "Processing failed" : "Processing finished",
-      detail: row.status === "failed" ? `Error code: ${row.error_code || "unknown"}.` : "Job completed successfully.",
+      title: row.status === "cancelled" ? "Processing cancelled" : row.status === "failed" ? "Processing failed" : "Processing finished",
+      detail: row.status === "cancelled" ? "Job cancelled." : row.status === "failed" ? `Error code: ${row.error_code || "unknown"}.` : "Job completed successfully.",
     });
   }
   return { events };

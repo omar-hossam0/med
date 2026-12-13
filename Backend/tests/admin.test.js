@@ -1,7 +1,7 @@
 /**
  * Medora — Admin dashboard API test suite
  *
- * Drives the real Express app over HTTP against the development database.
+ * Drives the real Express app over HTTP against a disposable database.
  * Fixtures use @medora.example addresses and are removed in `after`.
  *
  * Requires an admin account (npm run bootstrap:admin) and migrations 004–005.
@@ -15,7 +15,7 @@ const pool = require("../config/db");
 const app = require("../server");
 const authService = require("../services/authService");
 
-describe("Admin dashboard API", () => {
+describe("Admin dashboard API", { skip: !pool.isTestDatabase }, () => {
   let server;
   let baseUrl;
   let adminId;

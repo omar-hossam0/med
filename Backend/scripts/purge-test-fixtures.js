@@ -4,7 +4,7 @@
  * Medora Healthcare — Test Fixture Purge Utility
  *
  * Removes accounts created by the database-backed endpoint suites from a
- * database that is NOT disposable. Those suites write users with the reserved
+ * disposable database. Those suites write users with the reserved
  * `@medora.example` address domain (see `tests/helpers/fixtures.js`) and rely
  * on their own `cleanup()` to remove them. If a run is killed before `after()`
  * executes, the fixtures stay behind and inflate every admin KPI, directory
@@ -26,10 +26,9 @@
  *   node scripts/purge-test-fixtures.js --apply --include-clinical
  */
 
-const pool = require("../config/db");
-
 const FIXTURE_DOMAIN = "@medora.example";
 const APPLY = process.argv.includes("--apply");
+const pool = APPLY ? require("../config/testDb") : require("../config/db");
 const INCLUDE_CLINICAL = process.argv.includes("--include-clinical");
 
 /**
@@ -106,7 +105,7 @@ async function main() {
   const client = await pool.connect();
   try {
     const { rows } = await client.query(
-      `SELECT id, full_name, email, created_at FROM users
+      `SELECT id FROM users
         WHERE email LIKE $1 ORDER BY created_at`,
       [`%${FIXTURE_DOMAIN}`]
     );
@@ -118,9 +117,6 @@ async function main() {
 
     const ids = rows.map((row) => row.id);
     console.log(`Fixture accounts: ${ids.length}`);
-    for (const row of rows) {
-      console.log(`  ${row.created_at.toISOString()}  ${row.email}  (${row.full_name})`);
-    }
 
     console.log("\nRows owned by those accounts:");
     let clinical = 0;

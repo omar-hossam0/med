@@ -16,32 +16,13 @@
  * 12. Admin bootstrap does not create duplicate Admin accounts
  */
 
-const { describe, it, before, after } = require("node:test");
+const { describe, it, after } = require("node:test");
 const assert = require("node:assert/strict");
 const pool = require("../config/db");
 const authService = require("../services/authService");
 const { requireAuth, requireRole } = require("../middleware/auth");
 
 describe("Medora Authentication & Authorization Test Suite", () => {
-  let dbTablesExist = false;
-
-  before(async () => {
-    try {
-      const res = await pool.query(`
-        SELECT table_name 
-        FROM information_schema.tables 
-        WHERE table_schema = 'public' 
-          AND table_name IN ('users', 'roles', 'user_roles', 'sessions');
-      `);
-      const tables = res.rows.map((r) => r.table_name);
-      dbTablesExist = ["users", "roles", "user_roles", "sessions"].every((t) =>
-        tables.includes(t)
-      );
-    } catch {
-      dbTablesExist = false;
-    }
-  });
-
   after(async () => {
     await pool.end();
   });
@@ -174,23 +155,8 @@ describe("Medora Authentication & Authorization Test Suite", () => {
     });
   });
 
-  describe("Database Integration Scenarios", () => {
-    it("Database readiness check and end-to-end scenarios", async (t) => {
-      if (!dbTablesExist) {
-        console.log(
-          "\n[NOTICE] Database tables ('users', 'roles', 'user_roles', 'sessions') are not yet created in medora_db."
-        );
-        console.log(
-          "As requested in Phase 1 safety rules, database migrations must be reviewed and approved before execution."
-        );
-        console.log(
-          "Migration files ready for execution: database/migrations/001_identity_access.sql and 002_single_admin_enforcement.sql\n"
-        );
-        t.skip("Skipping end-to-end database writes until migration is approved and applied.");
-        return;
-      }
-
-      // If tables exist, run end-to-end test cases in isolated fashion
+  describe("Database Integration Scenarios", { skip: !pool.isTestDatabase }, () => {
+    it("registers a patient and exercises the session lifecycle", async () => {
       const testTimestamp = Date.now();
       const patientEmail = `patient_${testTimestamp}@medora.test`;
       const patientPassword = "PatientPassword123";

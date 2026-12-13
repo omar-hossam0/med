@@ -21,6 +21,7 @@
 const fs = require("fs");
 const path = require("path");
 const pool = require("../config/db");
+const { readMigrations, inspectHistory } = require("./lib/migrations");
 
 const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
 
@@ -210,8 +211,13 @@ async function main() {
   }
 
   // 5 and 6. Compare against the live database
+  const disk = readMigrations();
   const client = await pool.connect();
   try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const { applied, pending } = await inspectHistory(client, disk);
+    console.log(`Matching migration checksums: ${applied.size}/${disk.length}`);
+    console.log(`Pending versions: ${pending.map((m) => m.version).join(", ") || "none"}`);
     const { rows: liveTables } = await client.query(`
       SELECT table_name
         FROM information_schema.tables
@@ -270,16 +276,12 @@ async function main() {
 
     console.log(`DBML tables      : ${tables.size}`);
     console.log(`DBML refs        : ${refs.length}`);
-    console.log(
-      `DBML table groups: ${groups.size} (${[...groups.keys()].join(", ")})`,
-    );
+    console.log(`DBML table groups: ${groups.size}`);
     console.log(`Live base tables : ${live.length}`);
-    console.log(
-      `Live views       : ${views.map((v) => v.table_name).join(", ") || "(none)"}`,
-    );
+    console.log(`Live views       : ${views.length}`);
     console.log(`Checks run       : ${checks}\n`);
   } finally {
-    client.release();
+    await client.query("ROLLBACK").finally(() => client.release());
     await pool.end();
   }
 
@@ -289,7 +291,7 @@ async function main() {
     process.exitCode = 1;
   } else {
     console.log(
-      "[OK] DBML parses, references resolve, and it matches PostgreSQL exactly.\n",
+      "[OK] DBML references resolve and table and column names match PostgreSQL.\n",
     );
   }
 }

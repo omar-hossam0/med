@@ -21,30 +21,39 @@ const LIVE_APPOINTMENT_STATUSES = [
   "completed",
 ];
 
-/** Pure predicate usable inside a transaction or with the pool. */
+// Share the exact same predicate between detail checks and paginated lists.
+// Arguments are fixed SQL column references or placeholders, never request data.
+function activeGrantSql(patient, doctor) {
+  return `EXISTS (
+    SELECT 1 FROM care_relationships cr
+     WHERE cr.patient_user_id = ${patient}
+       AND cr.doctor_user_id = ${doctor}
+       AND cr.status = 'active'
+       AND (cr.expires_at IS NULL OR cr.expires_at > now())
+  )`;
+}
+
+function careAccessSql(patient, doctor, statuses) {
+  return `(
+        ${activeGrantSql(patient, doctor)}
+        OR EXISTS (
+          SELECT 1 FROM appointments care_a
+           WHERE care_a.patient_user_id = ${patient}
+             AND care_a.doctor_user_id  = ${doctor}
+             AND care_a.status = ANY(${statuses}::varchar[])
+        )
+        OR EXISTS (
+          SELECT 1 FROM consultations care_c
+           WHERE care_c.patient_user_id = ${patient}
+             AND care_c.doctor_user_id  = ${doctor}
+             AND care_c.status <> 'cancelled'
+        )
+      )`;
+}
+
 async function hasCareAccess(executor, doctorUserId, patientUserId) {
   const { rows } = await executor.query(
-    `SELECT (
-        EXISTS (
-          SELECT 1 FROM care_relationships cr
-           WHERE cr.patient_user_id = $1
-             AND cr.doctor_user_id  = $2
-             AND cr.status = 'active'
-             AND (cr.expires_at IS NULL OR cr.expires_at > now())
-        )
-        OR EXISTS (
-          SELECT 1 FROM appointments a
-           WHERE a.patient_user_id = $1
-             AND a.doctor_user_id  = $2
-             AND a.status = ANY($3::varchar[])
-        )
-        OR EXISTS (
-          SELECT 1 FROM consultations c
-           WHERE c.patient_user_id = $1
-             AND c.doctor_user_id  = $2
-             AND c.status <> 'cancelled'
-        )
-      ) AS granted`,
+    `SELECT ${careAccessSql("$1", "$2", "$3")} AS granted`,
     [patientUserId, doctorUserId, LIVE_APPOINTMENT_STATUSES]
   );
   return rows[0].granted === true;
@@ -67,10 +76,10 @@ async function denyAndAudit(ctx, { patientUserId = null, entityType = "clinical_
       },
       context: ctx.context || {},
     });
-  } catch (err) {
+  } catch {
     // A failed security log must not turn a 403 into a 500, but it is worth
     // surfacing in server logs for the operator.
-    console.error("[accessService] could not write denial event:", err.message);
+    console.error("[accessService] could not write denial event");
   }
   throw httpError(403, "clinical_access_denied", "You are not authorized to access this clinical record.");
 }
@@ -82,6 +91,25 @@ async function assertCareAccess(executor, ctx, patientUserId) {
     await denyAndAudit(ctx, { patientUserId, entityType: "patient_record", reason: "no_active_care_relationship" });
   }
   return true;
+}
+
+/** Only for starting or completing an already locked visit. Chart access alone
+ * never grants control of an encounter. A doctor uses the same scope on either URL. */
+async function assertVisitTransition(ctx, row, entityType) {
+  const { roles = [], permissions = [] } = ctx.user;
+  if (roles.includes("doctor")) {
+    const permission = entityType === "appointment" ? "appointments.view_own" : "consultations.view_authorized";
+    if (row.doctor_user_id === ctx.actorId && permissions.includes(permission)) return "doctor";
+  } else if (entityType === "appointment" && (roles.includes("receptionist") || roles.includes("staff"))
+    && permissions.includes("appointments.manage")) {
+    return "staff";
+  }
+  await denyAndAudit(ctx, {
+    patientUserId: row.patient_user_id,
+    entityType,
+    entityId: row.id,
+    reason: "visit_transition_denied",
+  });
 }
 
 /** Load a consultation and verify the caller is its assigned/authorized doctor. */
@@ -173,61 +201,56 @@ async function assertTranscriptAccess(executor, ctx, transcriptId, { forUpdate =
   return transcript;
 }
 
+// Migrations 008 and 009 require assignment or an explicit current grant for
+// a review decision. A historical visit can independently allow a read.
+async function assertVersionDoctor(executor, ctx, row, entityType, forReview) {
+  if (row.doctor_user_id === ctx.actorId) return;
+  const allowed = forReview
+    ? (await executor.query(`SELECT ${activeGrantSql("$1", "$2")} AS granted`,
+        [row.patient_user_id, ctx.actorId])).rows[0].granted
+    : await hasCareAccess(executor, ctx.actorId, row.patient_user_id);
+  if (!allowed) {
+    await denyAndAudit(ctx, {
+      patientUserId: row.patient_user_id, entityType, entityId: row.id, reason: "not_authorized",
+    });
+  }
+}
+
 /** Load a report version with its report/consultation and check doctor access. */
-async function assertReportVersionAccess(executor, ctx, versionId) {
+async function assertReportVersionAccess(executor, ctx, versionId, { forReview = false } = {}) {
   assertUuid(versionId, "Report version");
   const { rows } = await executor.query(
     `SELECT rv.*, mr.report_type, mr.publication_state, mr.patient_user_id,
             mr.doctor_user_id, mr.consultation_id, mr.published_version_id
        FROM report_versions rv
        JOIN medical_reports mr ON mr.id = rv.report_id
-      WHERE rv.id = $1`,
+      WHERE rv.id = $1${forReview ? " FOR UPDATE OF rv, mr" : ""}`,
     [versionId]
   );
   if (rows.length === 0) {
     await denyAndAudit(ctx, { entityType: "report_version", entityId: versionId, reason: "not_found" });
   }
   const row = rows[0];
-  if (row.doctor_user_id !== ctx.actorId) {
-    const granted = await hasCareAccess(executor, ctx.actorId, row.patient_user_id);
-    if (!granted) {
-      await denyAndAudit(ctx, {
-        patientUserId: row.patient_user_id,
-        entityType: "report_version",
-        entityId: versionId,
-        reason: "not_authorized",
-      });
-    }
-  }
+  await assertVersionDoctor(executor, ctx, row, "report_version", forReview);
   return row;
 }
 
 /** Load a transcript version with its transcript/consultation and check access. */
-async function assertTranscriptVersionAccess(executor, ctx, versionId) {
+async function assertTranscriptVersionAccess(executor, ctx, versionId, { forReview = false } = {}) {
   assertUuid(versionId, "Transcript version");
   const { rows } = await executor.query(
     `SELECT tv.*, t.consultation_id, c.patient_user_id, c.doctor_user_id
        FROM transcript_versions tv
        JOIN transcripts t    ON t.id = tv.transcript_id
        JOIN consultations c  ON c.id = t.consultation_id
-      WHERE tv.id = $1`,
+      WHERE tv.id = $1${forReview ? " FOR UPDATE OF tv, t, c" : ""}`,
     [versionId]
   );
   if (rows.length === 0) {
     await denyAndAudit(ctx, { entityType: "transcript_version", entityId: versionId, reason: "not_found" });
   }
   const row = rows[0];
-  if (row.doctor_user_id !== ctx.actorId) {
-    const granted = await hasCareAccess(executor, ctx.actorId, row.patient_user_id);
-    if (!granted) {
-      await denyAndAudit(ctx, {
-        patientUserId: row.patient_user_id,
-        entityType: "transcript_version",
-        entityId: versionId,
-        reason: "not_authorized",
-      });
-    }
-  }
+  await assertVersionDoctor(executor, ctx, row, "transcript_version", forReview);
   return row;
 }
 
@@ -280,6 +303,8 @@ async function assertPatientOwnership(ctx, patientUserId) {
 
 module.exports = {
   LIVE_APPOINTMENT_STATUSES,
+  careAccessSql,
+  assertVisitTransition,
   hasCareAccess,
   denyAndAudit,
   assertCareAccess,

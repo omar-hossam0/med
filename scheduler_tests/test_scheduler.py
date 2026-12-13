@@ -11,7 +11,10 @@ Run from the repository root:
 
 from __future__ import annotations
 
+import runpy
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +23,7 @@ import scheduler_api as api
 
 UTC = timezone.utc
 NOW = datetime(2026, 12, 7, 20, 0, tzinfo=UTC)
-AUTH = {"X-API-Key": "test-service-key"}
+AUTH = {"X-API-Key": api.SCHEDULER_API_KEY}
 
 
 # ---------------------------------------------------------------------------
@@ -66,10 +69,9 @@ def run(patients, slots, triages):
 
 
 @pytest.fixture(autouse=True)
-def _restore_triage():
-    original = api._triage_batch
-    yield
-    api._triage_batch = original
+def _offline_triage(monkeypatch):
+    # Also cover HTTP success cases that do not go through run().
+    monkeypatch.setattr(api, "_triage_batch", lambda cases: [triage() for _ in cases])
 
 
 # ---------------------------------------------------------------------------
@@ -310,10 +312,38 @@ def client():
     return TestClient(api.app)
 
 
+def test_startup_loads_only_scheduler_file_and_requires_provider_key(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY")
+    with patch("dotenv.load_dotenv", return_value=False) as load:
+        with pytest.raises(RuntimeError, match="GROQ_API_KEY"):
+            runpy.run_path(api.__file__)
+    load.assert_called_once_with(
+        dotenv_path=Path(api.__file__).resolve().with_name(".env.scheduler"), override=False
+    )
+
+
+def test_startup_rejects_reusing_provider_key_for_service_auth(monkeypatch):
+    monkeypatch.setenv("SCHEDULER_API_KEY", api.GROQ_API_KEY)
+    with pytest.raises(RuntimeError, match="SCHEDULER_API_KEY must be separate"):
+        runpy.run_path(api.__file__)
+
+
 def test_health_is_liveness_only(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+def test_missing_service_key_disables_protected_routes(client, monkeypatch):
+    monkeypatch.setattr(api, "SCHEDULER_API_KEY", "")
+    payload = {"patients": [json_patient("a")], "freedate": []}
+    assert client.get("/health").status_code == 200
+    for response in (
+        client.get("/ready", headers=AUTH),
+        client.post("/schedule", json=payload, headers=AUTH),
+    ):
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "scheduler_unavailable"
 
 
 def test_ready_requires_the_service_key(client):

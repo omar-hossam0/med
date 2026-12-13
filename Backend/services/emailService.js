@@ -11,9 +11,8 @@ const nodemailer = require("nodemailer");
  * whenever its key is present — which is a trap when both are configured, since
  * a Resend account with no verified domain only delivers to its own owner.
  *
- * In development, when neither is configured, the verification link is logged
- * to the backend console and returned to the caller as a preview URL so the
- * flow can still be tested end-to-end.
+ * In development, when neither is configured, the caller gets a preview
+ * URL. The link is a credential and must stay out of logs.
  */
 
 /**
@@ -173,7 +172,7 @@ async function sendVerificationEmail({ to, name, verificationUrl }) {
   }
 
   if (process.env.NODE_ENV !== "production") {
-    console.warn(`[email] Mail is not configured. Verification link for ${to}:\n${verificationUrl}`);
+    console.warn("[email] Mail is not configured. Using a verification preview.");
     return { delivered: false, previewUrl: verificationUrl };
   }
 
@@ -259,7 +258,7 @@ async function sendActivationEmail({ to, name, activationUrl, expiresInHours = 1
   }
 
   if (process.env.NODE_ENV !== "production") {
-    console.warn(`[email] Mail is not configured. Activation link for ${to}:\n${activationUrl}`);
+    console.warn("[email] Mail is not configured. Using an activation preview.");
     return { delivered: false, previewUrl: activationUrl };
   }
 

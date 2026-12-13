@@ -128,7 +128,7 @@ async function changePassword(ctx) {
 
     await auditService.recordMutation(client, {
       actorUserId: ctx.actorId,
-      eventType: "account.password_changed",
+      eventType: "security.password_changed",
       eventCategory: "security",
       entityType: "user",
       entityId: ctx.actorId,
@@ -195,7 +195,7 @@ async function revokeSession(ctx) {
 
     await auditService.recordMutation(client, {
       actorUserId: ctx.actorId,
-      eventType: "account.session_revoked",
+      eventType: "security.session_revoked",
       eventCategory: "security",
       entityType: "session",
       entityId: id,
@@ -218,7 +218,7 @@ async function revokeAllSessions(ctx) {
 
     await auditService.recordMutation(client, {
       actorUserId: ctx.actorId,
-      eventType: "account.all_sessions_revoked",
+      eventType: "security.all_sessions_revoked",
       eventCategory: "security",
       entityType: "user",
       entityId: ctx.actorId,

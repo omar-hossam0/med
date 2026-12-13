@@ -1,5 +1,7 @@
 # Scheduler Triage Agent — Detailed Technical Guide
 
+> The prototype description below dates from commit `cc8ed2b`. For the current credentials and startup steps, see [section 14](#14-running-the-standalone-api). The current service authenticates Express on both `/ready` and `/schedule`.
+
 ## 1. Scope and source of truth
 
 This document describes the standalone FastAPI application in [`scheduler_api.py`](./scheduler_api.py), added in commit `cc8ed2b` (`Add files via upload`, 2026-12-07). It is a request-time appointment-priority and slot-assignment prototype.
@@ -10,7 +12,7 @@ The guide distinguishes:
 
 - **Implemented:** behavior directly present in the current Python source.
 - **Not established:** runtime deployment, successful provider calls, and integration with Medora are not proven by source alone.
-- **Not implemented in this file:** persistence, booking confirmation, doctor-calendar validation, authentication, and human approval workflows.
+- **Handled outside Python:** persistence, booking confirmation, doctor-calendar validation, user authorization and human approval workflows.
 
 No `.env` values or API-key values are reproduced here.
 
@@ -47,7 +49,7 @@ The application is a single module:
 
 | Source area | Responsibility |
 |---|---|
-| [`scheduler_api.py` lines 1–23](./scheduler_api.py#L1) | Imports, `.env` loading, required Groq key, model client |
+| [`scheduler_api.py` configuration](./scheduler_api.py) | Imports, `.env.scheduler` loading, required Groq key, model client |
 | [`scheduler_api.py` lines 26–64](./scheduler_api.py#L26) | Structured triage result and prompt |
 | [`scheduler_api.py` lines 67–101](./scheduler_api.py#L67) | Shared workflow state and LLM classification/waiting score |
 | [`scheduler_api.py` lines 104–160](./scheduler_api.py#L104) | Deterministic emergency placement, slot assignment, response-row construction |
@@ -55,7 +57,7 @@ The application is a single module:
 | [`scheduler_api.py` lines 172–214](./scheduler_api.py#L172) | Pydantic HTTP request and response models |
 | [`scheduler_api.py` lines 217–260](./scheduler_api.py#L217) | FastAPI app, CORS, UTC normalization, health and scheduling routes |
 
-There is no scheduler-specific `requirements.txt`, `pyproject.toml`, or package lock tracked alongside this root-level file. Imported libraries identify its direct runtime dependencies, but compatible versions are not pinned for this API in the repository.
+The current API pins its dependencies in [scheduler_requirements.txt](./scheduler_requirements.txt).
 
 ## 4. Runtime, model, and graph
 
@@ -63,13 +65,13 @@ There is no scheduler-specific `requirements.txt`, `pyproject.toml`, or package 
 
 At module import:
 
-1. `python-dotenv`'s `load_dotenv()` loads values from a local `.env`, if present.
+1. Python loads `.env.scheduler` beside `scheduler_api.py`. Existing process variables take precedence.
 2. The module reads `GROQ_API_KEY`.
 3. If the key is missing or empty, it raises `RuntimeError` and the API process will not start.
 4. It constructs `ChatOpenAI` using the OpenAI-compatible Groq endpoint, model name `openai/gpt-oss-120b`, and the key.
 5. `with_structured_output(TriageResult)` requests the triage fields in a Pydantic-compatible shape.
 
-The model name and endpoint are hard-coded in this file; only the key is read from the environment. The API does not expose a model/provider setting or per-request model choice.
+The model name and endpoint are fixed in the service. Startup fails if the service key equals the provider key. Without a service key, the protected routes return HTTP 503.
 
 ### 4.2 LangGraph workflow
 
@@ -283,23 +285,20 @@ The response does **not** expose the internal score, maximum safe wait, computed
 
 ### `GET /health`
 
-Returns `{"status":"ok"}`. This is a liveness response only; it does not check model credentials, provider reachability, or inference readiness.
+Returns `{"status":"ok","service":"medora-scheduler"}` for liveness. It does not check provider credentials or reachability.
+
+### `GET /ready` and service authentication
+
+Readiness reports configuration and the last successful provider call. Both protected routes require the shared `X-API-Key`. A missing server-side key returns 503. A missing or incorrect caller key returns 401.
 
 ### `POST /schedule`
 
 - Uses the `ScheduleRequest` Pydantic body and returns the `ScheduleResponse` model.
-- Catches any exception from graph invocation and raises HTTP 502 with a detail string prefixed by `"Scheduling agent failed: "`.
-- This catch does not log the error or distinguish provider timeouts from schema, runtime, or internal graph errors.
+- Reports provider timeouts as 504, rate limits as 429 and provider failures as 502. Raw provider exceptions stay out of the response.
 
 ### CORS
 
-The module enables CORS with:
-
-- `allow_origins=["*"]`
-- all methods
-- all headers
-
-The source itself comments that origins should be restricted in production. There is no API-key, service-token, user-session, or role-authentication dependency on either route.
+Cross-origin access is off by default. `SCHEDULER_CORS_ORIGINS` can allow specific development origins. The web app should use Express and never receive the shared key.
 
 FastAPI's standard OpenAPI/Swagger routes are supplied by the framework defaults; they are not customized in this file.
 
@@ -311,10 +310,10 @@ The scheduling request carries patient identifiers, names, and free-text case de
 - record consent or provider disclosure;
 - encrypt request bodies at this application layer;
 - persist a copy of the input or output in a database;
-- authenticate or authorize the caller;
+- authorize the underlying human user;
 - verify that the caller may access each patient's case;
 - add a dedicated rate limiter;
-- define a provider timeout, retry policy, or privacy/retention settings.
+- define provider privacy or retention policy.
 
 The API is therefore not safe to expose as a public or production clinical endpoint as currently written. Restrict network access and review provider privacy, credentials, data retention, authentication, authorization, logging, and clinical governance before any real patient information is submitted.
 
@@ -349,10 +348,9 @@ These observations follow from the current source; they are not recommendations 
 ### API operations
 
 - The Groq key is required at import time, so without the key even `/health` is unavailable because the module cannot finish importing.
-- CORS is wide open and there is no authentication in this service.
-- The 502 error detail may include the underlying exception text. The application does not sanitize it.
+- Express authenticates to Python with a separate service key. User permissions and record access remain the responsibility of Express.
 - The service has no durable state, retry queue, audit trail, idempotency key, or appointment booking transaction.
-- No scheduler-specific automated test suite or pinned dependency manifest was found in the repository during this documentation pass.
+- The [offline tests](./scheduler_tests/test_scheduler.py) cover service authentication and sanitized provider failures.
 
 ## 13. Relationship to the existing Medora appointment workflows
 
@@ -365,7 +363,7 @@ The standalone scheduler API is not the same as the existing Medora scheduling i
 | Slot validation | Sorts caller-provided datetimes only | Checks doctor availability, time off, live appointments/proposals, timezone, and conflicts |
 | Persistence | None | PostgreSQL transactions and audit history |
 | Booking | Returns a suggested schedule | Staff/patient workflows create requests, select proposals, and staff confirms/books |
-| Identity/access | None in this file | Session/service authentication, role checks, record-level care access |
+| Identity/access | Shared service key | Session authentication, role checks, record-level care access |
 
 The Backend also has an internal endpoint `/api/internal/agents/follow-up-scheduling` for **Agent 3**, but that workflow is different: it accepts a doctor's follow-up recommendation and proposed slots linked to an approved report, creates persisted `follow_ups`/`appointment_proposals`, and relies on separate patient selection and staff booking. It is not a caller of this `scheduler_api.py` service.
 
@@ -384,24 +382,25 @@ The source imports these direct libraries:
 - `langgraph`
 - `pydantic`
 
-The repository does not pin compatible versions for this root module. Install and test a compatible environment separately; do not assume dependencies from `midecalRag/` or `Medora-ocr-service/` also cover it.
-
-With compatible dependencies installed and `GROQ_API_KEY` supplied in a local environment or an untracked `.env`, a local development command is:
+From the repository root, create a separate Python environment if needed.
 
 ```powershell
-python -m uvicorn scheduler_api:app --host 127.0.0.1 --port 8000
+python -m venv .venv-scheduler
+./.venv-scheduler/Scripts/python.exe -m pip install -r scheduler_requirements.txt
+./.venv-scheduler/Scripts/python.exe -m pytest scheduler_tests -q
 ```
 
-Routes:
+Offline tests supply their own credentials. For local service startup, use these settings.
 
-```text
-GET  /health
-POST /schedule
+1. If `.env.scheduler` is missing, copy [the blank scheduler example](./.env.scheduler.example) to that filename. Put a valid `GROQ_API_KEY` there only. Keep it out of the web app and Express. The notebook also expects to run from the repository root.
+2. Set `SCHEDULER_API_KEY` to a separate random secret in both `.env.scheduler` and `Backend/.env`. Preserve existing settings. Use [the Express example](./Backend/.env.example) for the loopback URL and disabled defaults.
+3. Restart Python after changing the provider key. Restart both services after changing the shared key. Keep real-patient scheduling disabled pending approval.
+
+```powershell
+./.venv-scheduler/Scripts/python.exe -m uvicorn scheduler_api:app --host 127.0.0.1 --port 8002
 ```
 
-FastAPI's interactive API documentation is normally available at `/docs` while the service is running.
-
-Do not bind to a public interface or submit real patient data without first adding and validating appropriate service authentication, authorization, restricted CORS, error/log redaction, provider/privacy approval, and safe integration with the existing appointment conflict checks.
+`GET /health` checks liveness. `GET /ready` checks configuration without contacting Groq. Express supplies the shared key in `X-API-Key` for `GET /ready` and `POST /schedule`. Only the latter can submit cases to the provider. Keep the service on loopback.
 
 ## 15. Verification status
 
@@ -422,5 +421,5 @@ The API should be treated as the HTTP wrapper/current implementation for this re
 
 ## 17. Repository security note
 
-The latest commit also lists a root `.env` file as an added file. Its contents were deliberately not inspected or copied into this guide. Verify locally whether it contains a live `GROQ_API_KEY` or any other credential. If a real secret was committed, revoke/rotate it with the provider and remove it from repository history according to the project's incident-handling process; deleting the file in a later commit alone does not erase it from prior Git history.
+Commit `cc8ed2b` included a provider credential in the root `.env`. Treat it as exposed. The provider owner must revoke it and review usage. Removing the file from tracking leaves earlier copies in Git history. Coordinate history cleanup with repository maintainers.
 

@@ -249,24 +249,9 @@ async function rescheduleAppointment(ctx) {
       excludeAppointmentId: id,
     });
 
-    const updated = await client.query(
-      `UPDATE appointments SET status = 'rescheduled', version = version + 1
-        WHERE id = $1 AND version = $2 RETURNING *`,
-      [id, version]
-    );
-    if (updated.rowCount === 0) {
-      throw httpError(409, "version_conflict", "This appointment was changed by someone else.");
-    }
-    await auditService.recordAppointmentTransition(client, {
-      actorUserId: actorId,
-      appointmentId: id,
-      patientUserId: current.patient_user_id,
-      fromStatus: current.status,
-      toStatus: "rescheduled",
-      changeSource: "staff",
+    await applyTransition(client, ctx, id, {
+      allowedFrom: RESCHEDULE_ALLOWED_FROM, status: "rescheduled", version, changeSource: "staff",
       changeReason: reason || "Rescheduled by staff",
-      ip: context?.ip,
-      userAgent: context?.userAgent,
     });
 
     const inserted = await client.query(

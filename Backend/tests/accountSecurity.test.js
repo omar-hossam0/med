@@ -39,6 +39,8 @@ describe("Account security (DB)", { skip: !DB_ENABLED }, () => {
     ({ server, baseUrl } = await fixtures.startServer());
     patientA = await fixtures.createPatient("sec-a", userIds);
     patientB = await fixtures.createPatient("sec-b", userIds);
+    // The password-login assertion below requires a verified fixture.
+    await pool.query("UPDATE users SET email_verified_at = now() WHERE id = $1", [patientA.id]);
     sessionA = await fixtures.mintSession(patientA.id, sessionHashes);
     sessionA2 = await fixtures.mintSession(patientA.id, sessionHashes);
     sessionB = await fixtures.mintSession(patientB.id, sessionHashes);
@@ -46,10 +48,7 @@ describe("Account security (DB)", { skip: !DB_ENABLED }, () => {
 
   after(async () => {
     if (server) await new Promise((resolve) => server.close(resolve));
-    if (sessionHashes.length) {
-      await pool.query(`DELETE FROM sessions WHERE token_hash = ANY($1::text[])`, [sessionHashes]);
-    }
-    await fixtures.cleanup(userIds);
+    await fixtures.cleanup(userIds, sessionHashes);
     await pool.end();
   });
 

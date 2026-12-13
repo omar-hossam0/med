@@ -16,7 +16,7 @@
 
 const pool = require("../config/db");
 const { httpError } = require("../utils/httpError");
-const { iso, localDateIn, zonedTimeToUtc } = require("../utils/dbHelpers");
+const { iso, localDateIn, dayWindow } = require("../utils/dbHelpers");
 const {
   LIVE_STATUSES,
   toDoctorAppointmentStatus,
@@ -51,23 +51,6 @@ async function getDoctorContext(doctorId) {
   return rows[0];
 }
 
-/** UTC window covering "today" in the doctor's clinic timezone. */
-function dayWindow(today, timeZone) {
-  const [year, month, day] = today.split("-").map(Number);
-  const next = new Date(Date.UTC(year, month - 1, day + 1));
-  return {
-    start: zonedTimeToUtc(year, month, day, 0, 0, timeZone),
-    end: zonedTimeToUtc(
-      next.getUTCFullYear(),
-      next.getUTCMonth() + 1,
-      next.getUTCDate(),
-      0,
-      0,
-      timeZone
-    ),
-  };
-}
-
 function serializeTodayAppointment(row, timeZone) {
   const start = row.scheduled_start_at || row.requested_start_at;
   const end = row.scheduled_end_at || row.requested_end_at;
@@ -91,12 +74,12 @@ function serializeTodayAppointment(row, timeZone) {
   };
 }
 
-async function getDashboard({ actorId }) {
+async function getDashboard({ actorId, user }) {
   const doctor = await getDoctorContext(actorId);
   const timezone = doctor.timezone || "Africa/Cairo";
-  const today = localDateIn(timezone);
-  const window = dayWindow(today, timezone);
   const now = new Date();
+  const today = localDateIn(timezone, now);
+  const window = dayWindow(today, timezone);
 
   const [appointments, pendingReports, followUps, recentPatients] = await Promise.all([
     pool.query(
@@ -114,14 +97,17 @@ async function getDashboard({ actorId }) {
          LEFT JOIN LATERAL (
            SELECT id FROM consultations
             WHERE appointment_id = a.id AND status <> 'cancelled'
+              AND patient_user_id = a.patient_user_id AND doctor_user_id = a.doctor_user_id
+              AND $5::boolean
             ORDER BY created_at DESC
             LIMIT 1
          ) c ON true
-        WHERE a.doctor_user_id = $1
+        WHERE a.doctor_user_id = $1 AND $4::boolean AND a.status <> 'rescheduled'
           AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= $2
           AND COALESCE(a.scheduled_start_at, a.requested_start_at) <  $3
         ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) ASC`,
-      [actorId, window.start, window.end]
+      [actorId, window.start, window.end, user?.permissions?.includes("appointments.view_own"),
+        user?.permissions?.includes("consultations.view_authorized")]
     ),
     pool.query(
       `SELECT count(*)::int AS total

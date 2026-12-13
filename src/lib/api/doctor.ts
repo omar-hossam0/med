@@ -11,8 +11,17 @@
  */
 
 import { ApiError, request } from "./admin";
+import type { PatientDocument } from "./patient";
 
 export { ApiError };
+
+/** Display alongside the engine when presenting unreviewed OCR to a doctor. */
+export const DOCUMENT_OCR_LABEL = "Machine-read text · Unreviewed";
+
+export type DoctorDocumentDetail = PatientDocument & {
+  ocrText: string | null;
+  ocrLines: string[];
+};
 
 /* ------------------------------------------------------------------ */
 /* Response shapes                                                     */
@@ -530,6 +539,11 @@ function queryString(params: Record<string, string | number | undefined | null>)
 /* ------------------------------------------------------------------ */
 
 export const doctorApi = {
+  getDocument: (id: string) =>
+    request<{ success: boolean; document: DoctorDocumentDetail }>(
+      `/api/doctor/documents/${encodeURIComponent(id)}`,
+    ),
+
   /* overview + directory */
   getDashboard: () => request<ApiDashboard>("/api/doctor/dashboard"),
 

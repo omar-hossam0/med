@@ -11,6 +11,30 @@ function errorHandler(err, req, res, next) {
   const statusCode = err.statusCode || err.status || 500;
   const isClientError = statusCode >= 400 && statusCode < 500;
 
+  // The JSON parser can quote part of a password. Unexpected driver errors
+  // and query strings can contain credentials too. Keep deliberate validation
+  // errors intact and never copy provider fields or headers on these failures.
+  const agentRoute = /^\/api\/internal\/agents(?:[/?]|$)/i.test(req.originalUrl);
+  if (agentRoute && (statusCode >= 500 || err.type === "entity.parse.failed")) {
+    const disabled = ["service_auth_failed", "dispatch_paused"].includes(err.code);
+    if (statusCode >= 500) console.error("[agents] Request failed", req.method, statusCode);
+    return res.status(statusCode).json({
+      code: disabled ? err.code : isClientError ? "validation_error" : "agent_service_error",
+      message: disabled ? "Internal agent service is disabled." : "Agent request failed.",
+    });
+  }
+  const identityRoute = /^\/api\/(?:auth|admin\/users|staff\/patients)(?:[/?]|$)/i.test(req.originalUrl);
+  if (identityRoute && err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Bad Request", message: "Invalid JSON request." });
+  }
+  if (identityRoute && statusCode >= 500) {
+    console.error("[identity] Request failed", req.method, statusCode);
+    return res.status(statusCode).json({
+      error: "Internal Server Error",
+      message: "An unexpected error occurred. Please try again later.",
+    });
+  }
+
   // Log server errors internally (do not print client credentials)
   if (statusCode >= 500) {
     console.error(`[Server Error] ${req.method} ${req.originalUrl}:`, err.message);

@@ -28,7 +28,8 @@ const {
   ADVISORY_LOCK_KEY,
   CREATE_HISTORY_TABLE,
   readMigrations,
-  readApplied,
+  inspectHistory,
+  validateHistory,
 } = require("./lib/migrations");
 
 const EXPECTED_ROLES = ["admin", "doctor", "patient", "receptionist"];
@@ -114,12 +115,10 @@ async function runBaseline(requestedVersions) {
   const migrations = readMigrations();
   const byVersion = new Map(migrations.map((m) => [m.version, m]));
 
-  const unknown = requestedVersions.filter((v) => !byVersion.has(v));
-  if (unknown.length > 0) {
-    throw new Error(
-      `Unknown migration version(s): ${unknown.join(", ")}. ` +
-        `Available: ${migrations.map((m) => m.version).join(", ")}`
-    );
+  // The fingerprint below establishes only the original two migrations.
+  if (!requestedVersions.length || requestedVersions.some((v) => !["001", "002"].includes(v) || !byVersion.has(v)) ||
+      new Set(requestedVersions).size !== requestedVersions.length) {
+    throw new Error("Only distinct Phase 1 versions 001 and 002 can be baselined.");
   }
 
   const client = await pool.connect();
@@ -143,35 +142,30 @@ async function runBaseline(requestedVersions) {
 
     console.log("[OK] Phase 1 fingerprint verified.\n");
 
-    await client.query(CREATE_HISTORY_TABLE);
-    const applied = await readApplied(client);
-
-    let recorded = 0;
-    for (const version of requestedVersions) {
-      const migration = byVersion.get(version);
-
-      if (applied.has(version)) {
-        if (applied.get(version) !== migration.checksum) {
-          console.warn(
-            `[WARN] ${migration.name} is recorded with a different checksum. ` +
-              `The file has changed since it was baselined.`
-          );
-        } else {
-          console.log(`[SKIP] ${migration.name} — already recorded`);
-        }
-        continue;
-      }
-
-      await client.query(
-        `INSERT INTO ${HISTORY_TABLE} (version, name, checksum) VALUES ($1, $2, $3)`,
-        [version, migration.name, migration.checksum]
-      );
-      console.log(`[BASELINED] ${migration.name} — recorded without executing`);
-      recorded += 1;
+    const { tracked, applied } = await inspectHistory(client, migrations, { baseline: true });
+    const requested = requestedVersions.map((v) => byVersion.get(v)).filter((m) => !applied.has(m.version));
+    const projected = new Map(applied);
+    for (const m of requested) projected.set(m.version, m.checksum);
+    validateHistory(migrations, projected);
+    if (!projected.has("001") || !projected.has("002")) {
+      throw new Error("The Phase 1 fingerprint requires both versions to be recorded.");
     }
 
-    console.log(`\nRecorded ${recorded} version(s). No SQL was executed.\n`);
-    console.log("Next: run `npm run db:migrate` — it should report nothing pending.\n");
+    await client.query("BEGIN");
+    try {
+      if (!tracked) await client.query(CREATE_HISTORY_TABLE);
+      for (const m of requested) {
+        await client.query(
+          `INSERT INTO ${HISTORY_TABLE} (version, name, checksum) VALUES ($1, $2, $3)`,
+          [m.version, m.name, m.checksum]
+        );
+      }
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    }
+    console.log(`Recorded ${requested.length} Phase 1 versions without executing migration files.`);
   } finally {
     try {
       await client.query("SELECT pg_advisory_unlock($1)", [ADVISORY_LOCK_KEY]);

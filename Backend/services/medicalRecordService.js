@@ -103,6 +103,16 @@ async function insertClinicalFact(client, {
   if (!definition) throw httpError(400, "validation_error", "Unknown target entity type.");
   const picked = pickChanges(changes, definition);
 
+  if (entityType === "test_order" && picked.consultation_id != null) {
+    const encounter = await client.query(
+      `SELECT id FROM consultations WHERE id = $1 AND patient_user_id = $2 FOR SHARE`,
+      [assertUuid(picked.consultation_id, "Consultation"), patientUserId]
+    );
+    if (encounter.rowCount === 0) {
+      throw httpError(404, "not_found", "Consultation not found.");
+    }
+  }
+
   if (entityType === "test_result" && picked.test_order_id) {
     const order = await client.query(
       `SELECT id FROM test_orders WHERE id = $1 AND patient_user_id = $2`,

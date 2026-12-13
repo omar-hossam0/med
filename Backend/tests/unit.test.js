@@ -12,7 +12,7 @@ const crypto = require("crypto");
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const {
-  mapDbError, sha256, pagination, page, zonedTimeToUtc, localDateIn, dateOnly, iso,
+  mapDbError, sha256, pagination, page, zonedTimeToUtc, localDateIn, dayWindow, dateOnly, iso,
 } = require("../utils/dbHelpers");
 const {
   serializeAppointment, serializeDoctor, serializeSlot, appointmentReference,
@@ -338,6 +338,20 @@ describe("Clinical serializers", () => {
     assert.deepEqual(medication.times, []);
     assert.equal(medication.status, "Active");
   });
+});
+
+describe("Clinic day boundaries", () => {
+  for (const [date, hours] of [["2026-04-24", 23], ["2026-10-29", 25], ["2026-12-31", 24]]) {
+    it(`covers exactly the ${hours} local hours of ${date} in Cairo`, () => {
+      const zone = "Africa/Cairo";
+      const { start, end } = dayWindow(date, zone);
+      assert.equal((end - start) / 3600000, hours);
+      assert.notEqual(localDateIn(zone, new Date(start.getTime() - 1)), date);
+      assert.equal(localDateIn(zone, start), date);
+      assert.equal(localDateIn(zone, new Date(end.getTime() - 1)), date);
+      assert.notEqual(localDateIn(zone, end), date);
+    });
+  }
 });
 
 describe("Slot generation (fake executor)", () => {

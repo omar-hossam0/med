@@ -102,12 +102,18 @@ async function verifyEmailToken(rawToken) {
 
     const userRes = await client.query(
       `UPDATE users
-       SET email_verified_at = COALESCE(email_verified_at, now()),
+       SET email_verified_at = now(),
            updated_at = now()
        WHERE id = $1
+         AND status = 'active' AND email_verified_at IS NULL
+         AND LOWER(email) = LOWER($2)
+         AND (SELECT array_agg(r.name::text) FROM user_roles ur
+              JOIN roles r ON r.id = ur.role_id
+              WHERE ur.user_id = users.id) = ARRAY['patient']
        RETURNING id, full_name, email, status, created_at`,
-      [token.user_id]
+      [token.user_id, token.email]
     );
+    if (!userRes.rows.length) throw invalidTokenError();
 
     await client.query(
       `UPDATE email_verification_tokens
@@ -118,14 +124,8 @@ async function verifyEmailToken(rawToken) {
 
     await client.query("COMMIT");
 
-    const verifiedUser = userRes.rows[0] ?? null;
-
-    return {
-      email: verifiedUser?.email ?? token.email,
-      // The caller signs the patient in on the strength of this token, so it
-      // needs the identity fields `createSessionForUser` expects.
-      user: verifiedUser,
-    };
+    const user = userRes.rows[0];
+    return { email: user.email, user };
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     throw err;
@@ -150,9 +150,9 @@ async function resendVerification(email) {
      FROM users u
      JOIN user_roles ur ON ur.user_id = u.id
      JOIN roles r ON r.id = ur.role_id
-     WHERE LOWER(u.email) = LOWER($1)
-       AND r.name = 'patient'
-     LIMIT 1`,
+     WHERE LOWER(u.email) = LOWER($1) AND u.status = 'active'
+     GROUP BY u.id
+     HAVING array_agg(r.name::text) = ARRAY['patient']`,
     [normalizedEmail]
   );
 
@@ -180,11 +180,8 @@ async function resendVerification(email) {
       delivered: delivery.delivered,
       previewUrl: delivery.previewUrl,
     };
-  } catch (mailError) {
-    console.error(
-      "[email] Verification email could not be resent:",
-      mailError.message
-    );
+  } catch {
+    console.error("[email] Verification email could not be resent.");
     return { requested: true, delivered: false };
   }
 }

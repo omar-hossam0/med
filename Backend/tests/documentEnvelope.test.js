@@ -91,6 +91,13 @@ test("carries exactly the contract fields and no session report", () => {
   ]);
 });
 
+test("internal indexing retains the version's text and ordered lines", () => {
+  const version = versionRow({ ocr_raw_text: "first\nsecond", ocr_lines: ["first", "second"] });
+  const payload = buildIngestPayload(documentRow(), version);
+  assert.equal(payload.ocr_output.raw_text, version.ocr_raw_text);
+  assert.deepEqual(payload.ocr_output.lines, version.ocr_lines);
+});
+
 test("uploaded_at is ISO-8601 UTC", () => {
   const payload = buildIngestPayload(documentRow(), versionRow());
   assert.equal(payload.uploaded_at, "2026-10-15T12:00:00.000Z");
