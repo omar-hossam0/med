@@ -25,7 +25,7 @@ const rawText = marker + "-text";
 const lines = [marker + "-line"];
 const documentKeys = [
   "id", "patientUserId", "uploadedByUserId", "type", "typeLabel", "date", "title",
-  "status", "version", "ocr", "rag", "createdAt", "updatedAt",
+  "status", "version", "ocr", "rag", "canRetry", "consent", "quality", "createdAt", "updatedAt",
 ];
 const ocrKeys = [
   "engine", "pages", "detectedType", "detectedTypeLabel", "extractedDate",
@@ -43,6 +43,16 @@ function assertPrivateFieldsAbsent(body) {
   assert.equal(privateKey.test(json), false, "response contains a private key");
 }
 
+function assertDisclosureMetadata(doc) {
+  keys(doc.consent, ["externalRequired", "scope", "version", "grantedAt"]);
+  keys(doc.quality, ["machineRead", "needsReview", "reason"]);
+  assert.equal(typeof doc.consent.externalRequired, "boolean");
+  assert.equal(doc.canRetry, ["ocr_failed", "rag_failed", "ocr_succeeded"].includes(doc.status));
+  assert.equal(doc.quality.machineRead, true);
+  assert.equal(doc.quality.needsReview, doc.ocr.typeMismatch || doc.ocr.dateMismatch);
+  assert.equal(doc.quality.reason, doc.ocr.typeMismatch ? "type_mismatch" : doc.ocr.dateMismatch ? "date_mismatch" : null);
+}
+
 function assertMetadata(doc) {
   assert.equal(Object.hasOwn(doc, "ocrText"), false);
   assert.equal(Object.hasOwn(doc, "ocrLines"), false);
@@ -50,6 +60,7 @@ function assertMetadata(doc) {
   keys(doc.ocr, ocrKeys);
   keys(doc.rag, ["status", "attempts", "errorCode", "errorMessage", "requestedAt"]);
   keys(doc.version, ["id", "number", "mimeType", "sizeBytes", "pageCount"]);
+  assertDisclosureMetadata(doc);
   assertPrivateFieldsAbsent(doc);
 }
 
@@ -61,10 +72,27 @@ beforeEach(() => {
     title: "Fixture", status: "ocr_succeeded", created_at: new Date(), updated_at: new Date(),
     version_id: randomUUID(), version_number: 1, mime_type: "application/pdf", file_size_bytes: 400,
     file_key: marker, file_storage_provider: marker, file_checksum_sha256: marker,
+    ocr_consent_actor_user_id: marker,
     ocr_raw_text: rawText, ocr_lines: lines, ocr_attempts: 1, rag_attempts: 0,
     ocr_engine: "pdfplumber_digital", page_count: 1,
     ocr_detected_doc_type: "lab_result", ocr_extracted_date: "2026-10-14",
   };
+});
+
+test("consent metadata distinguishes absent and recorded consent without exposing the actor", () => {
+  const options = { externalOcrRequired: true };
+  const missing = serializeDocument(row, options);
+  assertMetadata(missing);
+  assert.deepEqual(missing.consent, { externalRequired: true, scope: null, version: null, grantedAt: null });
+  const grantedAt = "2026-12-13T10:00:00.000Z";
+  const granted = serializeDocument({
+    ...row, ocr_consent_scope: "gemini_transfer", ocr_consent_version: "2026-12-13",
+    ocr_consent_at: new Date(grantedAt),
+  }, options);
+  assertMetadata(granted);
+  assert.deepEqual(granted.consent, {
+    externalRequired: true, scope: "gemini_transfer", version: "2026-12-13", grantedAt,
+  });
 });
 
 test("the serializer omits raw properties by default, even with null or empty OCR", () => {
@@ -155,6 +183,7 @@ test("only a doctor with care access gets the stored text and ordered lines", as
   const body = await request(doctorUrl, clinician, 200);
   keys(body, ["success", "document"]);
   keys(body.document, [...documentKeys, "ocrText", "ocrLines"]);
+  assertDisclosureMetadata(body.document);
   keys(body.document.ocr, ocrKeys);
   assert.equal(body.document.ocrText, rawText);
   assert.deepEqual(body.document.ocrLines, lines);

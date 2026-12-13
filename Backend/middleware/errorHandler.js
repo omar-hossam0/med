@@ -14,6 +14,15 @@ function errorHandler(err, req, res, next) {
   // The JSON parser can quote part of a password. Unexpected driver errors
   // and query strings can contain credentials too. Keep deliberate validation
   // errors intact and never copy provider fields or headers on these failures.
+  const recordingRoute = /^\/api\/doctor\/consultations\/[^/?]+\/recordings(?:[/?]|$)/i.test(req.originalUrl);
+  if (recordingRoute && (statusCode >= 500 || err.type === "entity.parse.failed")) {
+    const known = ["transcription_disabled", "recording_capacity"].includes(err.code);
+    if (statusCode >= 500 && !known) console.error("[recording] Request failed", req.method, statusCode);
+    return res.status(statusCode).json({
+      code: known ? err.code : isClientError ? "validation_error" : "recording_service_error",
+      message: known ? "Recording transfer is unavailable. Manual transcription is available." : "Recording request failed.",
+    });
+  }
   const agentRoute = /^\/api\/internal\/agents(?:[/?]|$)/i.test(req.originalUrl);
   if (agentRoute && (statusCode >= 500 || err.type === "entity.parse.failed")) {
     const disabled = ["service_auth_failed", "dispatch_paused"].includes(err.code);

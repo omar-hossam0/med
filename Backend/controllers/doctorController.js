@@ -2,6 +2,7 @@
 const { handler } = require("../utils/controllerHelpers");
 const doctorService = require("../services/doctorService");
 const schedulingService = require("../services/schedulingService");
+const speech = require("../services/transcriptionService");
 const consultationService = require("../services/consultationService");
 const clinicalReviewService = require("../services/clinicalReviewService");
 const medicalRecordService = require("../services/medicalRecordService");
@@ -36,6 +37,8 @@ module.exports = {
   revokeConsent: handler(consultationService.revokeConsent),
   registerRecording: handler(consultationService.registerRecording, 201),
   updateRecording: handler(consultationService.updateRecording),
+  uploadRecording: handler(speech.upload),
+  transcribeRecording: handler(speech.transcribe, 201),
 
   listConsultationTranscripts: handler(clinicalReviewService.listConsultationTranscripts),
   getTranscript: handler(clinicalReviewService.getTranscript),

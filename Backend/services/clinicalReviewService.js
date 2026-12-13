@@ -132,7 +132,9 @@ async function createTranscript(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const consultation = await accessService.assertConsultationAccess(client, ctx, consultationId);
+    // Serialize a manual start with delivery of a first machine draft. A late
+    // callback must observe any doctor-authored transcript before inserting.
+    const consultation = await accessService.assertConsultationAccess(client, ctx, consultationId, { forUpdate: true });
     const created = await client.query(
       `INSERT INTO transcripts (consultation_id, source, language, created_by_user_id)
        VALUES ($1, 'manual', $2, $3) RETURNING *`,

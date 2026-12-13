@@ -143,7 +143,7 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(withAudio.status, 400);
   });
 
-  it("registers recording metadata only, and advances status forward", async () => {
+  it("metadata registration cannot assert a successful transfer", async () => {
     const key = `fixture/${crypto.randomBytes(6).toString("hex")}.wav`;
     const created = await fixtures.api(baseUrl, `/api/doctor/consultations/${consultationId}/recordings`, {
       method: "POST", session: doctorSession,
@@ -155,7 +155,8 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
     const updated = await fixtures.api(baseUrl, `/api/doctor/consultations/${consultationId}/recordings/${recordingId}`, {
       method: "PATCH", session: doctorSession, body: { status: "uploaded" },
     });
-    assert.equal(updated.status, 200);
+    assert.equal(updated.status, 409);
+    assert.equal(updated.body.code, "invalid_status_transition");
     const backwards = await fixtures.api(baseUrl, `/api/doctor/consultations/${consultationId}/recordings/${recordingId}`, {
       method: "PATCH", session: doctorSession, body: { status: "pending_upload" },
     });

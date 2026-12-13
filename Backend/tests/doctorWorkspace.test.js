@@ -278,7 +278,7 @@ describe("Doctor workspace (DB)", { skip: !DB_ENABLED }, () => {
     // No provider is configured: the API must say so rather than imply a run.
     assert.equal(body.gates.canGenerateReports, false);
     assert.equal(body.gates.canRecordAudio, false);
-    assert.equal(body.gates.canAuthorTranscript, false);
+    assert.equal(body.gates.canAuthorTranscript, true);
     assert.equal(body.gates.canReviewTranscript, false);
     assert.equal(body.gates.canReviewReports, false);
     assert.equal(body.gates.canPublishReport1, false);
@@ -296,7 +296,7 @@ describe("Doctor workspace (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(denied.body.code, "clinical_access_denied");
   });
 
-  it("recording consent unlocks recording and authoring, never generation", async () => {
+  it("recording consent unlocks recording and preserves manual authoring", async () => {
     const consent = await fixtures.api(
       baseUrl,
       `/api/doctor/consultations/${consultationId}/consents`,

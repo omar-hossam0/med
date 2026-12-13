@@ -5,6 +5,9 @@
  * stored — this service never accepts or persists audio bytes.
  */
 const pool = require("../config/db");
+const { randomUUID } = require("node:crypto");
+const audio = require("./syntheticAudio");
+const speech = require("./transcriptionService");
 const { transitionVisit } = require("./schedulingService");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
@@ -15,7 +18,6 @@ const { assertUuid, iso, dateOnly, withTransaction } = require("../utils/dbHelpe
 const CONSENT_TYPES = ["audio_recording", "transcription", "ai_assisted_documentation"];
 const CONSENT_STATUSES = ["granted", "declined", "revoked"];
 const CONSENT_METHODS = ["in_person_verbal", "patient_portal", "written"];
-const RECORDING_STATUS_ORDER = ["pending_upload", "uploaded", "processing", "available"];
 
 function consultationSummary(row) {
   return {
@@ -204,8 +206,8 @@ async function revokeConsent(ctx) {
   const reason = v.text(ctx.body.revocation_reason, "revocation_reason", { max: 500, label: "Revocation reason" });
   v.done();
 
-  return withTransaction(async (client) => {
-    const consultation = await accessService.assertConsultationAccess(client, ctx, consultationId);
+  const result = await withTransaction(async (client) => {
+    const consultation = await accessService.assertConsultationAccess(client, ctx, consultationId, { forUpdate: true });
     const current = await client.query(
       `SELECT * FROM consultation_consents WHERE id = $1 AND consultation_id = $2 FOR UPDATE`,
       [consentId, consultationId]
@@ -233,25 +235,29 @@ async function revokeConsent(ctx) {
       metadata: { consultation_id: consultationId },
       context: ctx.context,
     });
-    return { consent: { ...rows[0], revoked_at: iso(rows[0].revoked_at) } };
+    const discard = ["audio_recording", "transcription"].includes(rows[0].consent_type)
+      ? await speech.cancelForConsent(client, consultation) : [];
+    return { consent: { ...rows[0], revoked_at: iso(rows[0].revoked_at) }, discard };
   });
+  result.discard.forEach(audio.discard);
+  return { consent: result.consent };
 }
 
 async function registerRecording(ctx) {
   const consultationId = assertUuid(ctx.params.id, "Consultation");
   const { body } = ctx;
 
-  // Audio bytes are never accepted: reject the common shapes explicitly, then
-  // use a strict allowlist for every stored column.
-  for (const forbidden of ["audio", "audio_bytes", "bytes", "base64", "content"]) {
-    if (Object.prototype.hasOwnProperty.call(body, forbidden)) {
-      throw httpError(400, "validation_error", "Audio bytes cannot be submitted to this endpoint; register metadata only.");
-    }
+  const fields = ["storage_provider", "storage_key", "mime_type", "size_bytes", "duration_seconds",
+    "checksum_sha256", "retention_expires_at", "recorded_started_at", "recorded_ended_at"];
+  if (Object.keys(body).some(key => !fields.includes(key))) {
+    throw httpError(400, "validation_error", "Register recording metadata only.");
   }
 
   const v = new Validator();
   const storageProvider = v.text(body.storage_provider, "storage_provider", { required: true, max: 50 });
-  const storageKey = v.text(body.storage_key, "storage_key", { required: true, max: 2000 });
+  // Accept legacy metadata fields, never dereference or store a submitted path.
+  const managed = storageProvider === audio.PROVIDER;
+  const storageKey = randomUUID();
   const mimeType = v.text(body.mime_type, "mime_type", { required: true, max: 100 });
   const sizeBytes = v.integer(body.size_bytes, "size_bytes", { min: 0, max: 10_000_000_000, label: "Size" });
   const durationSeconds = v.integer(body.duration_seconds, "duration_seconds", { min: 1, max: 1000000, label: "Duration" });
@@ -260,18 +266,32 @@ async function registerRecording(ctx) {
   const startedAt = v.datetime(body.recorded_started_at, "recorded_started_at");
   const endedAt = v.datetime(body.recorded_ended_at, "recorded_ended_at");
   v.done();
+  if (!/^audio\/[a-z0-9.+-]+(?:;[a-z0-9= ,.-]+)?$/i.test(mimeType) ||
+      !/^[a-z0-9_-]+$/i.test(storageProvider) || (startedAt && endedAt && endedAt <= startedAt)) {
+    throw httpError(400, "validation_error", "Invalid recording metadata.");
+  }
+  if (managed && (body.storage_key !== undefined || body.retention_expires_at !== undefined ||
+      mimeType !== "audio/wav" || (sizeBytes !== null && sizeBytes !== audio.SIZE) ||
+      (checksum !== null && checksum !== audio.DIGEST) ||
+      (durationSeconds !== null && durationSeconds !== audio.SECONDS))) {
+    throw httpError(400, "validation_error", "Synthetic recordings use server-controlled fixture metadata.");
+  }
 
   return withTransaction(async (client) => {
-    const consultation = await accessService.assertConsultationAccess(client, ctx, consultationId);
+    const consultation = await accessService.assertConsultationAccess(client, ctx, consultationId, { forUpdate: true });
+    if (managed) speech.assertOwner(consultation, ctx);
     const consent = await client.query(
-      `SELECT id FROM consultation_consents
-        WHERE consultation_id = $1 AND consent_type = 'audio_recording' AND status = 'granted'`,
-      [consultationId]
+      `SELECT id, granted_at FROM consultation_consents
+        WHERE consultation_id = $1 AND patient_user_id = $2 AND consent_type = 'audio_recording'
+          AND status = 'granted' AND granted_at <= clock_timestamp() AND revoked_at IS NULL FOR SHARE`,
+      [consultationId, consultation.patient_user_id]
     );
-    if (consent.rowCount === 0) {
+    if (!consent.rowCount || consultation.status === "cancelled" ||
+        (startedAt && Date.parse(startedAt) < new Date(consent.rows[0].granted_at).getTime())) {
       throw httpError(403, "consent_required", "A granted audio recording consent is required before registering a recording.");
     }
 
+    if (managed) audio.requireEnabled();
     const { rows } = await client.query(
       `INSERT INTO consultation_recordings
          (consultation_id, consent_id, storage_provider, storage_key, mime_type,
@@ -281,7 +301,8 @@ async function registerRecording(ctx) {
        RETURNING *`,
       [
         consultationId, consent.rows[0].id, storageProvider, storageKey, mimeType,
-        sizeBytes, durationSeconds, checksum, retentionExpiresAt, startedAt, endedAt, ctx.actorId,
+        managed ? null : sizeBytes, managed ? null : durationSeconds, managed ? null : checksum,
+        managed ? new Date(Date.now() + audio.TTL_MS) : retentionExpiresAt, startedAt, endedAt, ctx.actorId,
       ]
     );
     await auditService.recordMutation(client, {
@@ -295,49 +316,23 @@ async function registerRecording(ctx) {
       metadata: { consultation_id: consultationId, consent_id: consent.rows[0].id },
       context: ctx.context,
     });
-    return { recording: { ...rows[0], created_at: iso(rows[0].created_at) } };
+    const { storage_key, ...recording } = rows[0];
+    return { recording: { ...recording, created_at: iso(recording.created_at) } };
   });
 }
 
+// Retain the route for existing clients, but only the transfer service can
+// attest that bytes arrived or that a recognizer processed them.
 async function updateRecording(ctx) {
   const consultationId = assertUuid(ctx.params.id, "Consultation");
   const recordingId = assertUuid(ctx.params.recordingId, "Recording");
-  const v = new Validator();
-  const status = v.oneOf(ctx.body.status, "status", RECORDING_STATUS_ORDER, { label: "Recording status" });
-  v.done();
-
-  return withTransaction(async (client) => {
-    const consultation = await accessService.assertConsultationAccess(client, ctx, consultationId);
-    const current = await client.query(
-      `SELECT * FROM consultation_recordings WHERE id = $1 AND consultation_id = $2 FOR UPDATE`,
-      [recordingId, consultationId]
-    );
-    if (current.rowCount === 0) throw httpError(404, "not_found", "Recording not found.");
-    const from = current.rows[0].status;
-    const fromIndex = RECORDING_STATUS_ORDER.indexOf(from);
-    const toIndex = RECORDING_STATUS_ORDER.indexOf(status);
-    if (fromIndex < 0 || toIndex <= fromIndex) {
-      throw httpError(409, "invalid_status_transition", "Recording status may only move forward.");
-    }
-
-    const { rows } = await client.query(
-      `UPDATE consultation_recordings SET status = $1 WHERE id = $2 RETURNING *`,
-      [status, recordingId]
-    );
-    await auditService.recordMutation(client, {
-      actorUserId: ctx.actorId,
-      eventType: "recording.status_changed",
-      eventCategory: "configuration",
-      entityType: "consultation_recording",
-      entityId: recordingId,
-      patientUserId: consultation.patient_user_id,
-      before: { status: from },
-      after: { status },
-      metadata: { consultation_id: consultationId },
-      context: ctx.context,
-    });
-    return { recording: { ...rows[0], created_at: iso(rows[0].created_at) } };
-  });
+  await accessService.assertConsultationAccess(pool, ctx, consultationId);
+  const current = await pool.query(
+    "SELECT id FROM consultation_recordings WHERE id = $1 AND consultation_id = $2",
+    [recordingId, consultationId]
+  );
+  if (!current.rowCount) throw httpError(404, "not_found", "Recording not found.");
+  throw httpError(409, "invalid_status_transition", "Recording status is managed by the transfer service.");
 }
 
 module.exports = {

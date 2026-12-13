@@ -135,60 +135,8 @@ async function assertApprovedReportVersion(client, versionId, { requireReport2 =
 
 /* --------------------------- speech-to-text ------------------------------- */
 
-async function transcription({ body }) {
-  const envelope = validateEnvelope(body);
-  const v = new Validator();
-  const consultationId = v.uuid(body.consultation_id, "consultation_id", { required: true });
-  const recordingId = v.uuid(body.recording_id, "recording_id", { required: true });
-  const storageKey = v.text(body.storage_key, "storage_key", { required: true, max: 2000 });
-  const content = v.text(body.content, "content", { max: 200000, label: "Transcript content" });
-  const language = v.text(body.language, "language", { max: 16 });
-  const engine = v.text(body.engine, "engine", { max: 80 });
-  v.done();
-
-  return withTransaction(async (client) => {
-    const consultation = await loadConsultation(client, consultationId);
-    const recording = await client.query(
-      `SELECT id FROM consultation_recordings WHERE id = $1 AND consultation_id = $2`,
-      [recordingId, consultationId]
-    );
-    if (recording.rowCount === 0) throw httpError(404, "not_found", "Recording not found for this consultation.");
-    const execution = await insertExecution(client, envelope, {
-      agentCode: "speech_to_text",
-      status: content ? "succeeded" : "queued",
-      patientUserId: consultation.patient_user_id,
-      consultationId,
-      engine,
-      input: { consultation_id: consultationId, recording_id: recordingId, storage_key: storageKey },
-      outputHash: content ? sha256(content) : null,
-      startedAt: content ? new Date() : null,
-      completedAt: content ? new Date() : null,
-      metadata: { recording_id: recordingId },
-    });
-
-    let transcript = null;
-    if (content) {
-      const created = await client.query(
-        `INSERT INTO transcripts (consultation_id, recording_id, source, language, created_by_user_id)
-         VALUES ($1, $2, 'speech_to_text', $3, NULL) RETURNING id`,
-        [consultationId, recordingId, language || "en"]
-      );
-      await client.query(
-        `INSERT INTO transcript_versions
-           (transcript_id, version_number, content, content_format,
-            generated_by_execution_id, content_hash)
-         VALUES ($1, 1, $2, 'plain_text', $3, $4)`,
-        [created.rows[0].id, content, execution.id, sha256(content)]
-      );
-      transcript = created.rows[0].id;
-    }
-
-    return {
-      execution: { id: execution.id, status: execution.status, agentCode: execution.agent_code },
-      transcriptId: transcript,
-    };
-  });
-}
+// No free-form transcript submissions or worker-supplied storage keys.
+const transcription = require("./transcriptionService").complete;
 
 /* ------------------------------ Agent 1 ----------------------------------- */
 

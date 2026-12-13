@@ -1,4 +1,6 @@
 const express = require("express");
+const { beforeUpload } = require("../services/transcriptionService");
+const { MAX_BYTES } = require("../services/syntheticAudio");
 const doctorController = require("../controllers/doctorController");
 const medicalRagController = require("../controllers/medicalRagController");
 const aiSchedulingController = require("../controllers/aiSchedulingController");
@@ -53,6 +55,10 @@ router.post("/consultations/:id/consents", mutate, doctorController.createConsen
 router.post("/consultations/:id/consents/:consentId/revoke", mutate, doctorController.revokeConsent);
 router.post("/consultations/:id/recordings", mutate, doctorController.registerRecording);
 router.patch("/consultations/:id/recordings/:recordingId", mutate, doctorController.updateRecording);
+router.put("/consultations/:id/recordings/:recordingId/audio", requirePermission("transcripts.review"),
+  mutate, beforeUpload, express.raw({ type: "audio/wav", limit: MAX_BYTES, inflate: false }), doctorController.uploadRecording);
+router.post("/consultations/:id/recordings/:recordingId/transcribe", requirePermission("transcripts.review"),
+  mutate, doctorController.transcribeRecording);
 
 /* ---------------------------- transcripts ------------------------------- */
 

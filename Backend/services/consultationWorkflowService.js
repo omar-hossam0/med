@@ -11,6 +11,8 @@
  * endpoint and its own transaction; nothing here bypasses a gate.
  */
 const pool = require("../config/db");
+const speech = require("./transcriptionService");
+const audio = require("./syntheticAudio");
 const reportDispatch = require("./reportDispatch");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
@@ -58,7 +60,27 @@ function consentView(row) {
 }
 
 function recordingView(row) {
+  const managed = row.storage_provider === audio.PROVIDER;
+  const stale = speech.stale({ status: row.job_status, started_at: row.job_started_at });
+  let transferStatus = "metadata_only";
+  if (managed) {
+    if (row.status === "deleted") transferStatus = "deleted";
+    else if (speech.expired(row)) transferStatus = "expired";
+    else if (row.status === "failed" && !row.checksum_sha256) transferStatus = "failed";
+    else if (audio.get(row)) transferStatus = "uploaded";
+    else transferStatus = row.status === "pending_upload" ? "pending_upload" : "upload_required";
+  }
   return {
+    transferStatus,
+    transferErrorCode: transferStatus === "failed" ? "fixture_required" :
+      transferStatus === "upload_required" ? "audio_lost" : transferStatus === "expired" ? "recording_expired" : null,
+    transcription: {
+      status: stale ? "interrupted" : row.job_status || "idle",
+      attempt: row.attempt_number || 0,
+      errorCode: stale ? "lease_expired" : row.job_error || null,
+      retryable: audio.enabled() && transferStatus === "uploaded" &&
+        (stale || row.job_status === "failed") && row.attempt_number < speech.MAX_ATTEMPTS,
+    },
     id: row.id,
     status: row.status,
     storageProvider: row.storage_provider,
@@ -236,16 +258,22 @@ async function loadFollowUps(client, consultation) {
  * `canGenerateReports` is false because no model provider is configured, so
  * the Reports step must say so instead of animating a progress bar.
  */
-function deriveGates({ consents, recordings, transcript, reports, proposals, followUps }) {
-  const audioConsent = consents.some(
-    (consent) => consent.consentType === "audio_recording" && consent.status === "granted"
-  );
+function deriveGates({ consents, recordings, transcript, reports, proposals, followUps, owner, visitStatus }) {
+  const granted = type => consents.some(consent => consent.consentType === type && consent.status === "granted" &&
+    consent.grantedAt && Date.parse(consent.grantedAt) <= Date.now() && !consent.revokedAt);
+  const audioConsent = granted("audio_recording") && visitStatus !== "cancelled";
+  const canTransfer = audio.enabled() && owner && audioConsent && ["in_progress", "completed"].includes(visitStatus);
   const latestVersion = transcript?.versions?.[transcript.versions.length - 1] || null;
   const report1 = reports.find((report) => report.reportType === "report_1_patient_summary");
 
   return {
     canRecordAudio: audioConsent,
-    canAuthorTranscript: consents.length > 0 || recordings.length > 0,
+    canCaptureLiveAudio: false,
+    syntheticTransferEnabled: canTransfer,
+    canTranscribe: canTransfer && granted("transcription") && !transcript && recordings.some(r =>
+      r.transferStatus === "uploaded" && (r.transcription.status === "idle" || r.transcription.retryable)),
+    // Manual authoring is independent of consent to capture or process audio.
+    canAuthorTranscript: true,
     canReviewTranscript: Boolean(latestVersion && !latestVersion.reviewDecision),
     canGenerateReports: false,
     canReviewReports: reports.some((report) =>
@@ -287,7 +315,15 @@ async function getWorkflow(ctx) {
         [consultationId]
       ),
       pool.query(
-        `SELECT * FROM consultation_recordings WHERE consultation_id = $1 ORDER BY created_at`,
+        `SELECT r.*, job.status AS job_status, job.error_code AS job_error, job.attempt_number,
+                job.started_at AS job_started_at
+           FROM consultation_recordings r
+           LEFT JOIN LATERAL (
+             SELECT status, error_code, attempt_number, started_at FROM agent_executions
+              WHERE agent_code = 'speech_to_text' AND engine = 'synthetic_fixture'
+                AND consultation_id = r.consultation_id AND idempotency_key = 'synthetic-stt-v1:' || r.id::text
+              ORDER BY attempt_number DESC LIMIT 1
+           ) job ON true WHERE r.consultation_id = $1 ORDER BY r.created_at`,
         [consultationId]
       ),
       loadTranscript(pool, consultationId),
@@ -333,6 +369,8 @@ async function getWorkflow(ctx) {
     followUps,
     reportGeneration,
     gates: deriveGates({
+      owner: consultation.doctor_user_id === ctx.actorId,
+      visitStatus: consultation.status,
       consents: consentViews,
       recordings: recordingViews,
       transcript,
