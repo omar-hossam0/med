@@ -302,6 +302,28 @@ def test_gemini_request_without_key_is_rejected(monkeypatch):
         extract_document(make_pdf(LAB_PDF_PAGES), engine="gemini")
 
 
+def test_tesseract_preserves_arabic_and_english_word_order(monkeypatch):
+    from app.services import ocr_engine as engine_module
+
+    # Tesseract emits logical reading order even when x positions decrease.
+    data = {
+        "text": ["الرقم", "المرجعي", "12345", "للمقارنة", "Sample", "volume", "12.5"],
+        "conf": [95] * 7,
+        "block_num": [1] * 7,
+        "par_num": [1] * 7,
+        "line_num": [1, 1, 1, 1, 2, 2, 2],
+        "left": [1861, 1415, 999, 607, 494, 882, 1273],
+    }
+    monkeypatch.setattr(engine_module, "_find_tesseract_cmd", lambda: "tesseract")
+    monkeypatch.setattr(engine_module, "_resolve_tesseract_lang", lambda: "ara+eng")
+    monkeypatch.setattr(engine_module.pytesseract, "image_to_data", lambda *args, **kwargs: data)
+
+    assert engine_module._tesseract_extract_lines(Image.new("RGB", (300, 100))) == [
+        "الرقم المرجعي 12345 للمقارنة",
+        "Sample volume 12.5",
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Size limits (S9)
 # ---------------------------------------------------------------------------

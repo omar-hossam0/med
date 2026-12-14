@@ -204,8 +204,9 @@ def _tesseract_extract_lines(pil_img: Image.Image) -> list[str]:
             "أو اطلب صراحةً engine=gemini مع إعداد GEMINI_API_KEY."
         ) from exc
 
-    # Group tokens by (block_num, par_num, line_num) to preserve reading & table order
-    line_buckets: dict[tuple[int, int, int], list[tuple[int, str]]] = {}
+    # Group tokens by line and keep Tesseract's logical order within each line.
+    # Sorting by the x coordinate reverses Arabic and can shift embedded numbers.
+    line_buckets: dict[tuple[int, int, int], list[str]] = {}
     n = len(data.get("text", []))
     for i in range(n):
         word = (data["text"][i] or "").strip()
@@ -219,15 +220,9 @@ def _tesseract_extract_lines(pil_img: Image.Image) -> list[str]:
         if conf < 15:
             continue
         key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
-        left = int(data["left"][i])
-        line_buckets.setdefault(key, []).append((left, word))
+        line_buckets.setdefault(key, []).append(word)
 
-    lines: list[str] = []
-    for key in sorted(line_buckets.keys()):
-        tokens = [w for _, w in sorted(line_buckets[key], key=lambda x: x[0])]
-        line_text = " ".join(tokens).strip()
-        if line_text:
-            lines.append(line_text)
+    lines = [" ".join(line_buckets[key]) for key in sorted(line_buckets)]
 
     # Fallback to image_to_string if structured data filtered too aggressively
     if not lines:

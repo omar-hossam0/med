@@ -67,12 +67,14 @@ export function localDateOf(iso: string | null, timeZone: string): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: timeZone || "UTC",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(date);
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((value) => value.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 /** "HH:MM" in the clinic timezone. */
@@ -128,7 +130,7 @@ export function toScheduleAppointment(
 ): ScheduleAppointment {
   return {
     id: row.id,
-    patientId: "",
+    patientId: row.patientId ?? "",
     time: clockOf(row.startsAt, timeZone),
     durationMinutes: row.durationMinutes,
     reason: row.reason ?? "Consultation",
@@ -136,6 +138,7 @@ export function toScheduleAppointment(
     status: toUiStatus(row.status),
     date: localDateOf(row.startsAt, timeZone),
     visitType: visitTypeFor(row.reason),
+    pendingConfirmation: row.rawStatus === "requested" || row.rawStatus === "pending_confirmation",
     notes: row.notes,
   };
 }

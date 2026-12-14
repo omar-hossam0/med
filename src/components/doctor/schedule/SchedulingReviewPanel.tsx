@@ -166,7 +166,9 @@ export function SchedulingReviewPanel() {
 
           {!loading && reviews.length === 0 && !error ? (
             <p className="rounded-xl border border-dashed border-[#E1EBEA] px-3 py-6 text-center text-[11.5px] text-[#5B6B7C] dark:border-border dark:text-foreground-muted">
-              Nothing to review. Recommendations appear here after the front desk runs AI Smart Scheduling for you.
+              {status === "pending"
+                ? "No pending recommendations. Select All to see previous decisions."
+                : "No recommendations found. Results appear here after the front desk runs AI Smart Scheduling for you."}
             </p>
           ) : null}
 

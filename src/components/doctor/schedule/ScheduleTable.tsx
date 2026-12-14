@@ -115,7 +115,7 @@ export function ScheduleTable({
                 </span>
 
                 <span>
-                  <DoctorStatusBadge status={appointment.status} />
+                  <DoctorStatusBadge status={appointment.status} label={appointment.pendingConfirmation ? "Requested" : undefined} />
                 </span>
 
                 <span className="flex items-center justify-end gap-1">
@@ -175,7 +175,7 @@ export function ScheduleTable({
                       {formatClock(appointment.time)}
                       {showDate ? ` · ${formatShortDate(appointment.date)}` : ""}
                     </span>
-                    <DoctorStatusBadge status={appointment.status} />
+                    <DoctorStatusBadge status={appointment.status} label={appointment.pendingConfirmation ? "Requested" : undefined} />
                   </div>
                 </div>
                 <button

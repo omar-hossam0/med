@@ -536,8 +536,7 @@ export function MedicalRecordsModule() {
       setDetail(null);
       setBackStack([]);
       pushUrl({ tab: "documents" });
-      // Accepted, not processed: the list shows the real pipeline state.
-      notify("Document uploaded. It is being processed now.", "success");
+      notify("Document uploaded.", "success");
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     },
     [notify, pushUrl, updateList],

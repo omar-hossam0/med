@@ -22,6 +22,7 @@ export type ScheduleAppointment = PortalAppointment & {
   date: string;
   /** Short visit label used in the table ("Follow-up", "Check-up", …). */
   visitType: string;
+  pendingConfirmation?: boolean;
   notes?: string;
 };
 

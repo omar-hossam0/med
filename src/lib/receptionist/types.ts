@@ -213,6 +213,14 @@ export function formatDate(value: string | null | undefined) {
   });
 }
 
+export function appointmentDateLabel(appointment: ReceptionistAppointment): string {
+  const date = formatDate(appointment.date);
+  if (date) return date;
+  return appointment.rawStatus === "requested" || appointment.rawStatus === "pending_confirmation"
+    ? "Flexible request"
+    : "No date recorded";
+}
+
 /** yyyy-mm-dd → "March 15, 1996". Returns "" for an absent value. */
 export function formatDateLong(value: string | null | undefined) {
   if (!value) return "";

@@ -53,7 +53,7 @@ export function AppointmentDetailsDialog({
     setConfirmCancel(false);
   }, [appointment?.id]);
 
-  const canMarkArrived = appointment?.status === "Upcoming";
+  const canMarkArrived = appointment?.status === "Upcoming" && !appointment.pendingConfirmation;
 
   return (
     <DoctorOverlay
@@ -74,7 +74,7 @@ export function AppointmentDetailsDialog({
                   <h3 className="text-[19px] font-bold leading-tight text-[#0F2D4A] dark:text-foreground">
                     {patient.name}
                   </h3>
-                  <DoctorStatusBadge status={appointment.status} />
+                  <DoctorStatusBadge status={appointment.status} label={appointment.pendingConfirmation ? "Requested" : undefined} />
                 </div>
                 <p className="mt-1 text-[12px] text-[#7187A6] dark:text-foreground-muted">MRN: {patient.mrn}</p>
               </div>
@@ -89,7 +89,7 @@ export function AppointmentDetailsDialog({
             <dl className="mt-4 divide-y divide-[#F2F7F7] dark:divide-border">
               <DetailRow
                 icon={CalendarClock}
-                label="Appointment Time"
+                label={appointment.pendingConfirmation ? "Requested Time" : "Appointment Time"}
                 value={`${formatLongDate(appointment.date)} · ${formatClock(appointment.time)} (${appointment.durationMinutes} min)`}
               />
               <DetailRow icon={Stethoscope} label="Visit Type" value={appointment.reason} />

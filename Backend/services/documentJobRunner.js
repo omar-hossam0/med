@@ -21,7 +21,9 @@
 const crypto = require("crypto");
 const pool = require("../config/db");
 const { withTransaction, dateOnly } = require("../utils/dbHelpers");
+const { hasRecordedGeminiConsent } = require("../utils/documentOcrConsent");
 const storageService = require("./storageService");
+const ocrConfig = require("../config/ocr");
 const ocrClient = require("./ocrClient");
 const ragConfig = require("../config/ragConfig");
 const ragClient = require("../integrations/ragClient");
@@ -184,12 +186,18 @@ async function processClaimed(document) {
   }
 
   const startedAt = new Date();
+  const configuredEngine = ocrConfig.patientEngineFor(document.patient_user_id);
+  // Jobs queued before Gemini was enabled may have no external-transfer consent.
+  const engine = configuredEngine === "gemini" && !hasRecordedGeminiConsent(document)
+    ? "tesseract"
+    : configuredEngine;
   let result;
   try {
     result = await ocrClient.extract({
       fileBytes: bytes,
       filename: `${version.id}`,
       mimeType: version.mime_type,
+      engine,
       requestId: requestIdFor(document.id),
       documentId: document.id,
     });

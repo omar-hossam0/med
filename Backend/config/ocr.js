@@ -15,6 +15,7 @@
 
 const path = require("path");
 const dotenv = require("dotenv");
+const { UUID_REGEX } = require("../utils/validators");
 
 // Load the same file the rest of the backend uses. `dotenv` never overrides a
 // variable that already exists, so this is safe alongside config/db.js. Doing it
@@ -95,12 +96,12 @@ function loadOcrConfig(env = process.env) {
       `OCR_PATIENT_ENGINE must be one of auto, tesseract, gemini (got "${patientEngine}").`
     );
   }
-  if (patientEngine === "gemini") {
-    // Allowed only as an explicit, recorded decision — it sends PHI to a third party.
-    console.warn(
-      "[ocr] OCR_PATIENT_ENGINE=gemini: patient document images will be sent to Google Gemini. " +
-        "This requires an explicit compliance decision (D6)."
-    );
+  const geminiDemoPatientIds = String(env.OCR_GEMINI_DEMO_PATIENT_IDS || "")
+    .split(",")
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean);
+  if (geminiDemoPatientIds.some((id) => !UUID_REGEX.test(id))) {
+    problems.push("OCR_GEMINI_DEMO_PATIENT_IDS must contain comma-separated patient UUIDs.");
   }
 
   if (problems.length > 0) throw new OcrConfigError(problems);
@@ -112,6 +113,7 @@ function loadOcrConfig(env = process.env) {
     maxBytes,
     maxRetries,
     patientEngine,
+    geminiDemoPatientIds: Object.freeze(geminiDemoPatientIds),
     extractUrl: `${baseUrl}/ocr/extract`,
   });
 }
@@ -135,6 +137,7 @@ function loadOcrConfigSafe(env = process.env) {
         maxBytes: DEFAULT_MAX_BYTES,
         maxRetries: DEFAULT_MAX_RETRIES,
         patientEngine: DEFAULT_PATIENT_ENGINE,
+        geminiDemoPatientIds: Object.freeze([]),
         extractUrl: "",
       }),
     };
@@ -143,11 +146,22 @@ function loadOcrConfigSafe(env = process.env) {
 
 const loaded = loadOcrConfigSafe();
 
+function patientEngineFor(patientUserId) {
+  const { patientEngine, geminiDemoPatientIds } = loaded.values;
+  if (patientEngine === "gemini" && geminiDemoPatientIds.length > 0) {
+    return geminiDemoPatientIds.includes(String(patientUserId).toLowerCase())
+      ? patientEngine
+      : DEFAULT_PATIENT_ENGINE;
+  }
+  return patientEngine;
+}
+
 module.exports = {
   ...loaded.values,
   configured: loaded.configured,
   problems: loaded.problems,
   isConfigured: () => loaded.configured,
+  patientEngineFor,
   loadOcrConfig,
   loadOcrConfigSafe,
   OcrConfigError,

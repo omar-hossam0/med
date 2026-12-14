@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { DoctorStatusBadge } from "@/components/doctor/overview/OverviewSections";
-import { formatShortDate, todayISO } from "@/lib/mock/doctorSchedule";
+import { formatShortDate } from "@/lib/mock/doctorSchedule";
 import type { DoctorAppointmentStatus } from "@/lib/mock/doctorPortal";
 
 export type ScheduleFilters = {
@@ -14,10 +14,10 @@ export type ScheduleFilters = {
 
 export const EMPTY_FILTERS: ScheduleFilters = { visitTypes: [], statuses: [] };
 
-export function filterCount(filters: ScheduleFilters, date: string): number {
+export function filterCount(filters: ScheduleFilters, date: string, today: string): number {
   const applied = filters.visitTypes.length + filters.statuses.length;
   // The date chip is shown alongside the others, so it is counted with them.
-  const showDate = applied > 0 || date !== todayISO();
+  const showDate = applied > 0 || date !== today;
   return applied + (showDate ? 1 : 0);
 }
 
@@ -27,6 +27,7 @@ export function ScheduleToolbar({
   onSearch,
   filters,
   selectedDate,
+  today,
   open,
   onTogglePanel,
 }: {
@@ -34,10 +35,11 @@ export function ScheduleToolbar({
   onSearch: (value: string) => void;
   filters: ScheduleFilters;
   selectedDate: string;
+  today: string;
   open: boolean;
   onTogglePanel: () => void;
 }) {
-  const count = filterCount(filters, selectedDate);
+  const count = filterCount(filters, selectedDate, today);
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -88,6 +90,7 @@ export function ScheduleToolbar({
 export function ActiveFilterChips({
   filters,
   selectedDate,
+  today,
   onRemoveVisitType,
   onRemoveStatus,
   onResetDate,
@@ -95,13 +98,14 @@ export function ActiveFilterChips({
 }: {
   filters: ScheduleFilters;
   selectedDate: string;
+  today: string;
   onRemoveVisitType: (value: string) => void;
   onRemoveStatus: (value: DoctorAppointmentStatus) => void;
   onResetDate: () => void;
   onClearAll: () => void;
 }) {
   const hasFilters = filters.visitTypes.length > 0 || filters.statuses.length > 0;
-  const showDate = hasFilters || selectedDate !== todayISO();
+  const showDate = hasFilters || selectedDate !== today;
   if (!hasFilters && !showDate) return null;
 
   return (

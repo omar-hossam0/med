@@ -354,12 +354,12 @@ These observations follow from the current source; they are not recommendations 
 
 ## 13. Relationship to the existing Medora appointment workflows
 
-The standalone scheduler API is not the same as the existing Medora scheduling implementation:
+The Python scheduler recommends slots. Medora's Express gateway controls access, selects eligible requests and authoritative slots, stores the recommendations, and books through the existing appointment transaction after clinical review and staff confirmation.
 
 | Capability | `scheduler_api.py` | Existing Medora Backend |
 |---|---|---|
 | Input | Caller-supplied patients, case text, and free slots | Users, doctors, clinic locations, availability, appointments, proposals |
-| Priority | LLM classifies case text into levels 1–5 | No link from this API to the appointment DB was found |
+| Priority | LLM classifies case text into levels 1–5 | Express selects eligible requests and sends case text with pseudonymous labels when authorized |
 | Slot validation | Sorts caller-provided datetimes only | Checks doctor availability, time off, live appointments/proposals, timezone, and conflicts |
 | Persistence | None | PostgreSQL transactions and audit history |
 | Booking | Returns a suggested schedule | Staff/patient workflows create requests, select proposals, and staff confirms/books |
@@ -367,7 +367,7 @@ The standalone scheduler API is not the same as the existing Medora scheduling i
 
 The Backend also has an internal endpoint `/api/internal/agents/follow-up-scheduling` for **Agent 3**, but that workflow is different: it accepts a doctor's follow-up recommendation and proposed slots linked to an approved report, creates persisted `follow_ups`/`appointment_proposals`, and relies on separate patient selection and staff booking. It is not a caller of this `scheduler_api.py` service.
 
-The source search for this guide found no reference from the existing Backend or frontend to `scheduler_api.py`, `/schedule`, or a scheduler service URL. Treat integration as **not established** unless deployment configuration or new call-site code is added.
+The Express scheduler client calls `/ready` and `/schedule`. Reception opens **Appointments → Pending Requests → AI Smart Scheduling** to generate proposals. The assigned doctor reviews them in **My Schedule → AI Scheduling Reviews**, and reception confirms eligible approved proposals from the original scheduling panel.
 
 For the authoritative existing booking rules, see [`Backend/services/schedulingService.js`](./Backend/services/schedulingService.js), [`Backend/services/followUpService.js`](./Backend/services/followUpService.js), and [`Backend/services/agentService.js`](./Backend/services/agentService.js).
 
@@ -387,14 +387,22 @@ From the repository root, create a separate Python environment if needed.
 ```powershell
 python -m venv .venv-scheduler
 ./.venv-scheduler/Scripts/python.exe -m pip install -r scheduler_requirements.txt
+```
+
+For offline verification, use a separate terminal with dummy credentials. The tests replace inference with fixtures. Close that terminal before starting the live service because process settings take precedence over `.env.scheduler`.
+
+```powershell
+$env:GROQ_API_KEY = "scheduler-test-provider"
+$env:SCHEDULER_API_KEY = "scheduler-test-service"
 ./.venv-scheduler/Scripts/python.exe -m pytest scheduler_tests -q
 ```
 
-Offline tests supply their own credentials. For local service startup, use these settings.
+For local service startup, use these settings.
 
 1. If `.env.scheduler` is missing, copy [the blank scheduler example](./.env.scheduler.example) to that filename. Put a valid `GROQ_API_KEY` there only. Keep it out of the web app and Express. The notebook also expects to run from the repository root.
 2. Set `SCHEDULER_API_KEY` to a separate random secret in both `.env.scheduler` and `Backend/.env`. Preserve existing settings. Use [the Express example](./Backend/.env.example) for the loopback URL and disabled defaults.
-3. Restart Python after changing the provider key. Restart both services after changing the shared key. Keep real-patient scheduling disabled pending approval.
+3. Set `SCHEDULER_BASE_URL=http://127.0.0.1:8002` and `SCHEDULER_ENABLED=true` in `Backend/.env` for gateway readiness. This workstation also explicitly sets `SCHEDULER_ALLOW_REAL_PATIENTS=true` in that file. With both switches enabled, eligible booking reasons and symptom notes can be sent to Groq by AI scheduling and booking triage. Use the disposable database and fictional cases for demonstrations.
+4. Restart Python after changing the provider key. Restart Python and Express after changing the shared key. Start the scheduler separately from OCR on port 8001 and RAG on port 8000.
 
 ```powershell
 ./.venv-scheduler/Scripts/python.exe -m uvicorn scheduler_api:app --host 127.0.0.1 --port 8002
@@ -404,14 +412,9 @@ Offline tests supply their own credentials. For local service startup, use these
 
 ## 15. Verification status
 
-This is a documentation pass; no API request, model call, or test suite was run.
+On 14 December 2026, the local Python service started on loopback port 8002. The public health check returned 200. Protected readiness accepted the rotated shared key and rejected the previous key with 401.
 
-Pylance inspection of the current editor environment reported:
-
-- unresolved imports for `langchain_core.prompts`, `langchain_openai`, and `langgraph.graph`;
-- possible missing-key access warnings for `patients`, `freedate`, and `scored` on the `total=False` `SchedulerState`.
-
-The import warnings indicate those dependencies were not resolvable in the selected Pylance environment during this inspection; they do not prove that no other Python environment has them installed.
+The deterministic suites passed 35 Python scheduler cases and 33 Express gateway cases. Separately, the live verifier passed all 20 checks against the isolated synthetic Medora database and Groq. It stored recommendations, refused confirmation before doctor review, booked the approved slot through reception, and refused duplicate, stale, and escalation confirmations. The live check exercises the software workflow with fictional cases. See the [Medora user testing guide](MEDORA_USER_TESTING_GUIDE.md) for the browser walkthrough.
 
 ## 16. Notebook relationship
 
@@ -422,4 +425,6 @@ The API should be treated as the HTTP wrapper/current implementation for this re
 ## 17. Repository security note
 
 Commit `cc8ed2b` included a provider credential in the root `.env`. Treat it as exposed. The provider owner must revoke it and review usage. Removing the file from tracking leaves earlier copies in Git history. Coordinate history cleanup with repository maintainers.
+
+The tracked scheduler example also contained a provider key and a shared service key. Both example values are now blank. Groq rejected that provider key, and the running scheduler rejected the previous shared key after rotation. Earlier Git revisions still contain the original values.
 

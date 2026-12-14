@@ -17,11 +17,10 @@ import {
   addDays,
   formatLongDate,
   formatShortDate,
-  todayISO,
   type ScheduleAppointment,
 } from "@/lib/mock/doctorSchedule";
 import { doctorApi, messageFor } from "@/lib/api/doctor";
-import { toScheduleAppointment } from "@/lib/doctor/adapters";
+import { localDateOf, toScheduleAppointment } from "@/lib/doctor/adapters";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import { ScheduleTable } from "./ScheduleTable";
 import {
@@ -59,18 +58,23 @@ export function DoctorSchedule() {
   const followUps = getDoctorFollowUps(entries());
 
   const timeZone = doctor?.timezone || "Africa/Cairo";
-  const today = todayISO();
+  const today = localDateOf(new Date().toISOString(), timeZone);
   const [appointments, setAppointments] = useState<ScheduleAppointment[]>([]);
   const [patientsById, setPatientsById] = useState<Record<string, PortalPatient>>({});
   const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState(today);
+  const [calendarDate, setCalendarDate] = useState<string | null>(null);
+  const selectedDate = calendarDate ?? today;
   const [tab, setTab] = useState<TabKey>(() =>
     resolveTab(searchParams.get("tab"), SCHEDULE_TABS, "day"),
   );
   const changeTab = (next: TabKey) => {
     setTab(next);
-    router.replace(scheduleUrl(next), { scroll: false });
+    if (next !== tab) router.replace(scheduleUrl(next), { scroll: false });
+  };
+  const showDay = (date: string) => {
+    setCalendarDate(date === today ? null : date);
+    changeTab("day");
   };
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<ScheduleFilters>(EMPTY_FILTERS);
@@ -209,7 +213,7 @@ export function DoctorSchedule() {
   const clearAll = () => {
     setFilters(EMPTY_FILTERS);
     setSearch("");
-    setSelectedDate(today);
+    setCalendarDate(null);
   };
 
   const updateStatus = (id: string, status: ScheduleAppointment["status"], message: string) => {
@@ -259,7 +263,7 @@ export function DoctorSchedule() {
           <div className="flex items-center gap-0.5 rounded-full border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-0.5">
             <button
               type="button"
-              onClick={() => setSelectedDate((current) => addDays(current, -1))}
+              onClick={() => showDay(addDays(selectedDate, -1))}
               aria-label="Previous day"
               className="grid h-8 w-8 place-items-center rounded-full text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
@@ -267,7 +271,7 @@ export function DoctorSchedule() {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedDate((current) => addDays(current, 1))}
+              onClick={() => showDay(addDays(selectedDate, 1))}
               aria-label="Next day"
               className="grid h-8 w-8 place-items-center rounded-full text-[#7A8CA0] dark:text-foreground-muted transition hover:bg-[#F1F7F6] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-[#0F2D4A] dark:hover:text-foreground dark:text-foreground"
             >
@@ -276,7 +280,7 @@ export function DoctorSchedule() {
           </div>
           <button
             type="button"
-            onClick={() => setSelectedDate(today)}
+            onClick={() => showDay(today)}
             className="h-9 rounded-full bg-[#0A9189] dark:bg-primary px-4 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
           >
             Today
@@ -285,7 +289,7 @@ export function DoctorSchedule() {
       </div>
 
       <div className="grid items-start gap-3 xl:grid-cols-[268px_minmax(0,1fr)]">
-        <ScheduleCalendar value={selectedDate} onChange={setSelectedDate} />
+        <ScheduleCalendar value={selectedDate} today={today} onChange={showDay} />
 
         <DoctorCard className="min-w-0 p-3.5">
           <div className="relative">
@@ -293,7 +297,8 @@ export function DoctorSchedule() {
               search={search}
               onSearch={setSearch}
               filters={filters}
-              selectedDate={selectedDate}
+              selectedDate={tab === "day" ? selectedDate : today}
+              today={today}
               open={filtersOpen}
               onTogglePanel={() => setFiltersOpen((current) => !current)}
             />
@@ -351,11 +356,12 @@ export function DoctorSchedule() {
 
           {(filters.visitTypes.length > 0 ||
             filters.statuses.length > 0 ||
-            selectedDate !== today) && (
+            (tab === "day" && selectedDate !== today)) && (
             <div className="mt-2.5">
               <ActiveFilterChips
                 filters={filters}
-                selectedDate={selectedDate}
+                selectedDate={tab === "day" ? selectedDate : today}
+                today={today}
                 onRemoveVisitType={(value) =>
                   setFilters((current) => ({
                     ...current,
@@ -368,7 +374,7 @@ export function DoctorSchedule() {
                     statuses: current.statuses.filter((item) => item !== value),
                   }))
                 }
-                onResetDate={() => setSelectedDate(today)}
+                onResetDate={() => setCalendarDate(null)}
                 onClearAll={clearAll}
               />
             </div>
@@ -402,10 +408,7 @@ export function DoctorSchedule() {
                   ) : null}
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedDate(today);
-                      changeTab("day");
-                    }}
+                    onClick={() => showDay(today)}
                     className="h-8 rounded-full bg-[#0A9189] dark:bg-primary px-3 text-[12.5px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
                   >
                     Go to today
@@ -452,6 +455,7 @@ export function DoctorSchedule() {
         patient={details ? patientOf(details.patientId) : undefined}
         canStartConsultation={Boolean(
           details &&
+            !details.pendingConfirmation &&
             details.date === today &&
             consultationIds.has(details.id) &&
             isConsultationEligible(details),
@@ -502,8 +506,7 @@ export function DoctorSchedule() {
         time={success?.time ?? "09:00"}
         onBack={() => {
           if (success) {
-            setSelectedDate(success.date);
-            changeTab("day");
+            showDay(success.date);
           }
           setSuccess(null);
         }}
@@ -516,6 +519,7 @@ export function DoctorSchedule() {
           const appointment = appointments.find(
             (item) =>
               item.patientId === id &&
+              !item.pendingConfirmation &&
               item.date === today &&
               consultationIds.has(item.id) &&
               isConsultationEligible(item),

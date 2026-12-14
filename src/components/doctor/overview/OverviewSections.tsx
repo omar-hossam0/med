@@ -67,7 +67,7 @@ const STATUS_TONE: Record<DoctorAppointmentStatus, string> = {
   Cancelled: "bg-[#FDECEF] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]",
 };
 
-export function DoctorStatusBadge({ status }: { status: DoctorAppointmentStatus }) {
+export function DoctorStatusBadge({ status, label = status }: { status: DoctorAppointmentStatus; label?: string }) {
   return (
     <span
       className={cn(
@@ -76,7 +76,7 @@ export function DoctorStatusBadge({ status }: { status: DoctorAppointmentStatus 
       )}
     >
       <span className="h-[5px] w-[5px] rounded-full bg-current" aria-hidden />
-      {status}
+      {label}
     </span>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
@@ -103,6 +103,20 @@ export function BookingView({
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
 
+  /**
+   * The alert lives above the form, but the wizard's action buttons sit at the
+   * bottom of a scrolled page. Without this, a rejected step looks like a dead
+   * button because the explanation is rendered off-screen.
+   */
+  const validationRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    if (!validationMessage) return;
+    validationRef.current?.scrollIntoView({
+      block: "center",
+      behavior: reduce ? "auto" : "smooth",
+    });
+  }, [validationMessage, reduce]);
+
   const loadSlots = useCallback(
     async (date: string, type: ConsultationType) => {
       if (!doctor) return [] as AvailabilitySlot[];
@@ -149,6 +163,14 @@ export function BookingView({
   const canContinue = flexible
     ? Boolean(doctor && narrativeReady)
     : Boolean(doctor && dateKey && time && selectedSlot?.available);
+  /**
+   * Step 1 only chooses doctor, type, date and time. The flexible narrative is
+   * entered on step 2, so requiring it here would deadlock the wizard: the
+   * textarea is not rendered yet, and the patient could never reach it.
+   */
+  const canLeaveStep1 = flexible
+    ? Boolean(doctor)
+    : Boolean(doctor && dateKey && time && selectedSlot?.available);
 
   const tips = PREPARATION_TIPS[consultationType];
 
@@ -177,7 +199,13 @@ export function BookingView({
   };
 
   const goToStep = (next: Step) => {
-    if (next > 1 && !canContinue) {
+    if (next === 2 && !canLeaveStep1) {
+      setValidationMessage(
+        "Choose a consultation type, date and available time before continuing.",
+      );
+      return;
+    }
+    if (next === 3 && !canContinue) {
       setValidationMessage(
         flexible
           ? "Describe your symptoms in at least 20 characters so a time can be proposed."
@@ -297,13 +325,16 @@ export function BookingView({
         <>
           <StepIndicator
             step={step}
+            canLeaveStep1={canLeaveStep1}
             canContinue={canContinue}
             onSelect={(next) => goToStep(next)}
           />
 
           {validationMessage && (
             <p
+              ref={validationRef}
               role="alert"
+              aria-live="assertive"
               className="mx-auto mt-2 max-w-xl rounded-lg bg-[#FFF6E5] dark:bg-[#D98A0B]/20 px-3 py-2 text-center text-[12.5px] font-medium text-[#A86A08] dark:text-[#FCD34D]"
             >
               {validationMessage}
@@ -535,9 +566,11 @@ export function BookingView({
 
                   <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-                      Selecting a slot does not confirm it — continue to review first.
+                      {flexible
+                        ? "Describe your symptoms next — the clinic reviews the request and confirms a time."
+                        : "Selecting a slot does not confirm it — continue to review first."}
                     </p>
-                    <PrimaryButton disabled={!canContinue} onClick={() => goToStep(2)}>
+                    <PrimaryButton disabled={!canLeaveStep1} onClick={() => goToStep(2)}>
                       Continue to Details
                       <ArrowRight size={14} />
                     </PrimaryButton>
@@ -629,18 +662,44 @@ export function BookingView({
                           rows={5}
                           maxLength={1000}
                           placeholder="Describe your symptoms, when they started, and how severe they are."
-                          className="w-full resize-none rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 py-2 text-[12px] leading-relaxed text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:border-[#0A9189] dark:focus:border-primary dark:border-primary/40 focus:ring-4 focus:ring-[#0A9189]/10"
+                          aria-invalid={flexible && !narrativeReady}
+                          aria-describedby="symptoms-hint"
+                          className={cn(
+                            "w-full resize-none rounded-xl border bg-white dark:bg-surface px-3 py-2 text-[12px] leading-relaxed text-[#0F2D4A] dark:text-foreground outline-none transition placeholder:text-[#9AA9B8] dark:placeholder:text-input-placeholder dark:text-foreground-muted focus:ring-4 focus:ring-[#0A9189]/10",
+                            flexible && !narrativeReady
+                              ? "border-[#E7B65A] focus:border-[#D98A0B] dark:border-[#D98A0B]/60"
+                              : "border-[#E6EFEE] focus:border-[#0A9189] dark:border-border dark:focus:border-primary",
+                          )}
                         />
-                        <span className="mt-0.5 flex items-start justify-between gap-2 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
-                          <span>
-                            {flexible
-                              ? narrativeReady
-                                ? "Enough detail for the clinic to review your request."
-                                : "At least 20 characters are needed so a time can be proposed."
-                              : "This is shared with the clinic, not a diagnosis."}
+                        <div
+                          id="symptoms-hint"
+                          className="mt-1 flex items-start justify-between gap-2 text-[11.5px]"
+                        >
+                          <span
+                            className={cn(
+                              "flex items-start gap-1.5",
+                              flexible && !narrativeReady
+                                ? "font-medium text-[#A86A08] dark:text-[#FCD34D]"
+                                : "text-[#9AA9B8] dark:text-foreground-muted",
+                            )}
+                          >
+                            {flexible && !narrativeReady && (
+                              <AlertTriangle size={12} className="mt-[1px] shrink-0" aria-hidden />
+                            )}
+                            <span>
+                              {flexible
+                                ? narrativeReady
+                                  ? "Enough detail for the clinic to review your request."
+                                  : `Add ${Math.max(20 - notes.trim().length, 0)} more character${
+                                      20 - notes.trim().length === 1 ? "" : "s"
+                                    } so the clinic can propose a time.`
+                                : "This is shared with the clinic, not a diagnosis."}
+                            </span>
                           </span>
-                          <span>{notes.length}/1000</span>
-                        </span>
+                          <span className="shrink-0 text-[#9AA9B8] dark:text-foreground-muted">
+                            {notes.length}/1000
+                          </span>
+                        </div>
                       </label>
                     </div>
                   </div>
@@ -649,7 +708,7 @@ export function BookingView({
                     <SecondaryButton onClick={() => goToStep(1)}>
                       <ArrowLeft size={13} /> Back to Doctor &amp; Time
                     </SecondaryButton>
-                    <PrimaryButton onClick={() => goToStep(3)}>
+                    <PrimaryButton disabled={!canContinue} onClick={() => goToStep(3)}>
                       Continue to Review
                       <ArrowRight size={14} />
                     </PrimaryButton>
@@ -741,7 +800,7 @@ export function BookingView({
                     <SecondaryButton onClick={() => goToStep(2)}>
                       <ArrowLeft size={13} /> Back to Details
                     </SecondaryButton>
-                    <PrimaryButton onClick={handleConfirm}>
+                    <PrimaryButton disabled={flexible && !narrativeReady} onClick={handleConfirm}>
                       <CheckCircle2 size={14} />
                       Confirm Appointment
                     </PrimaryButton>
@@ -863,10 +922,12 @@ export function BookingView({
 
 function StepIndicator({
   step,
+  canLeaveStep1,
   canContinue,
   onSelect,
 }: {
   step: Step;
+  canLeaveStep1: boolean;
   canContinue: boolean;
   onSelect: (step: Step) => void;
 }) {
@@ -876,7 +937,8 @@ function StepIndicator({
         {STEP_ITEMS.map((item, index) => {
           const done = step > item.number;
           const active = step === item.number;
-          const reachable = item.number === 1 || canContinue;
+          const reachable =
+            item.number === 1 || (item.number === 2 ? canLeaveStep1 : canContinue);
           return (
             <li key={item.number} className="flex flex-1 items-center last:flex-none">
               <button

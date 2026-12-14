@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { ApiError, CANCELLATION_REASONS, staffApi, type ApiSlot } from "@/lib/api/staff";
 import { useAppointment, usePatient, useSlots } from "@/lib/receptionist/hooks";
 import {
+  appointmentDateLabel,
   formatDate,
   formatRelative,
   formatTime,
@@ -23,6 +24,13 @@ const canReschedule = (a: ReceptionistAppointment) =>
 const canNoShow = (a: ReceptionistAppointment) => ["confirmed", "checked_in", "waiting"].includes(a.rawStatus);
 const canCancel = (a: ReceptionistAppointment) =>
   ["requested", "pending_confirmation", "confirmed"].includes(a.rawStatus);
+
+function appointmentTimeLabel(appointment: ReceptionistAppointment): string {
+  const start = formatTime(appointment.start);
+  const end = formatTime(appointment.end);
+  if (!start) return "No time selected";
+  return end ? `${start} – ${end}` : start;
+}
 
 export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () => void }) {
   const detail = useAppointment(id);
@@ -207,8 +215,8 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
             {[
               [Stethoscope, "Doctor", appointment.doctorName],
               [CalendarDays, "Visit type", appointment.visitType],
-              [CalendarDays, "Date", formatDate(appointment.date)],
-              [Clock, "Time", `${formatTime(appointment.start)} – ${formatTime(appointment.end)}`],
+              [CalendarDays, "Date", appointmentDateLabel(appointment)],
+              [Clock, "Time", appointmentTimeLabel(appointment)],
               [User, "Room", appointment.room ?? "—"],
               [User, "Status", appointment.status],
             ].map(([Icon, key, value]) => {
@@ -432,8 +440,8 @@ function Summary({ appointment, patientName }: { appointment: ReceptionistAppoin
       {[
         ["Patient", patientName],
         ["Reference", appointment.reference],
-        ["Date", formatDate(appointment.date)],
-        ["Time", `${formatTime(appointment.start)} – ${formatTime(appointment.end)}`],
+        ["Date", appointmentDateLabel(appointment)],
+        ["Time", appointmentTimeLabel(appointment)],
         ["Visit type", appointment.visitType],
       ].map(([key, value]) => (
         <div key={key} className="flex justify-between gap-4 py-2 text-[11.5px]">
@@ -479,7 +487,9 @@ function RescheduleDialog({
       <div className="mb-3 rounded-xl border border-[#EDF4F2] px-3 py-2 text-[11.5px] dark:border-border">
         <p className="font-medium text-[#0F2D4A] dark:text-foreground">{patientName}</p>
         <p className="text-[#5B6B7C] dark:text-foreground-secondary">
-          Currently {formatDate(appointment.date)} at {formatTime(appointment.start)}
+          {appointment.start
+            ? `Currently ${appointmentDateLabel(appointment)} at ${formatTime(appointment.start)}`
+            : appointmentDateLabel(appointment)}
         </p>
       </div>
 

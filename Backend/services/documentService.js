@@ -21,6 +21,7 @@ const pool = require("../config/db");
 const { httpError } = require("../utils/httpError");
 const { assertUuid, withTransaction, pagination, page } = require("../utils/dbHelpers");
 const { serializeDocument } = require("../utils/documentSerializers");
+const { GEMINI_CONSENT_SCOPE, GEMINI_CONSENT_VERSION, hasRecordedGeminiConsent } = require("../utils/documentOcrConsent");
 const storageService = require("./storageService");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
@@ -30,36 +31,29 @@ const documentJobRunner = require("./documentJobRunner");
 
 const ALLOWED_TYPES = new Set(["lab_result", "prescription", "radiology", "medical_report"]);
 
-/** The only external-processing acknowledgement the application accepts. */
-const CONSENT_SCOPE = "gemini_transfer";
-/** Bump when the disclosure wording changes; stored with every consent. */
-const CONSENT_VERSION = "2026-12-13";
-
 /**
  * True when the configured patient-document engine sends bytes to a provider
  * outside this deployment. Tesseract and digital-PDF extraction stay local.
  */
-function externalTransferRequired() {
-  return ocrConfig.patientEngine === "gemini";
+function externalTransferRequired(patientUserId) {
+  return ocrConfig.patientEngineFor(patientUserId) === "gemini";
 }
 
 function parseConsent(raw) {
   if (raw === undefined || raw === null || String(raw).trim() === "") return null;
   const value = String(raw).trim().toLowerCase();
-  if (value !== CONSENT_SCOPE) {
-    throw httpError(400, "validation_error", `consent must be "${CONSENT_SCOPE}" when supplied.`);
+  if (value !== GEMINI_CONSENT_SCOPE) {
+    throw httpError(400, "validation_error", `consent must be "${GEMINI_CONSENT_SCOPE}" when supplied.`);
   }
-  return CONSENT_SCOPE;
+  return GEMINI_CONSENT_SCOPE;
 }
 
 /**
  * Fail closed BEFORE the file is stored or queued: an external transfer
  * without a recorded acknowledgement is refused, and no retry can add one.
  */
-function assertConsent({ consent, grantedScope }) {
-  if (!externalTransferRequired()) return;
-  const scope = consent || grantedScope;
-  if (scope !== CONSENT_SCOPE) {
+function assertConsent(patientUserId, granted) {
+  if (externalTransferRequired(patientUserId) && !granted) {
     throw httpError(
       400,
       "consent_required",
@@ -94,7 +88,7 @@ const DOCTOR_DETAIL_SELECT = documentSelect({ includeText: true });
 function serialize(row, { includeText = false } = {}) {
   return serializeDocument(row, {
     ragConfigured: ragConfig.isConfigured(),
-    externalOcrRequired: externalTransferRequired(),
+    externalOcrRequired: externalTransferRequired(row.patient_user_id),
     includeText,
   });
 }
@@ -172,7 +166,7 @@ async function createDocument(ctx, patientUserId) {
   const title = parseTitle(ctx.body.title);
   const consent = parseConsent(ctx.body.consent);
   // Refuse before a row or a stored object exists.
-  assertConsent({ consent });
+  assertConsent(patientUserId, consent === GEMINI_CONSENT_SCOPE);
 
   // Fail before any row exists. storageService re-checks on write.
   const { mimeType, sizeBytes } = storageService.validateUpload({
@@ -196,7 +190,7 @@ async function createDocument(ctx, patientUserId) {
                CASE WHEN $7::text IS NULL THEN NULL ELSE now() END, $8, $7, $9)`,
       [
         documentId, patientUserId, ctx.actorId, userSelectedType, userSelectedDate, title,
-        consent, consent ? CONSENT_VERSION : null, consent ? ctx.actorId : null,
+        consent, consent ? GEMINI_CONSENT_VERSION : null, consent ? ctx.actorId : null,
       ]
     );
 
@@ -229,9 +223,9 @@ async function createDocument(ctx, patientUserId) {
         mime_type: mimeType,
         size_bytes: sizeBytes,
         version: versionNumber,
-        external_ocr_required: externalTransferRequired(),
+        external_ocr_required: externalTransferRequired(patientUserId),
         ocr_consent_scope: consent,
-        ocr_consent_version: consent ? CONSENT_VERSION : null,
+        ocr_consent_version: consent ? GEMINI_CONSENT_VERSION : null,
       },
       context: ctx.context || {},
     });
@@ -454,7 +448,8 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
   const id = assertUuid(ctx.params.id, "Document");
 
   const { rows } = await pool.query(
-    `SELECT id, patient_user_id, current_version_id, status, ocr_consent_scope
+    `SELECT id, patient_user_id, current_version_id, status, uploaded_by_user_id,
+            ocr_consent_scope, ocr_consent_version, ocr_consent_at, ocr_consent_actor_user_id
        FROM patient_documents
       WHERE id = $1 AND deleted_at IS NULL ${patientUserId ? "AND patient_user_id = $2" : ""}`,
     patientUserId ? [id, patientUserId] : [id]
@@ -463,11 +458,6 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
     throw httpError(404, "not_found", "Document not found.");
   }
   const document = rows[0];
-
-  // A retry must not become a back door around the consent gate: the recorded
-  // scope is checked again, and a document uploaded without consent cannot be
-  // re-queued for external processing.
-  assertConsent({ grantedScope: document.ocr_consent_scope });
 
   if (!patientUserId) {
     await accessService.assertCareAccess(pool, ctx, document.patient_user_id);
@@ -488,6 +478,7 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
   }
 
   if (document.status === "ocr_failed") {
+    assertConsent(document.patient_user_id, hasRecordedGeminiConsent(document));
     await pool.query(
       `UPDATE patient_documents
           SET status = 'ocr_pending', ocr_attempts = 0, rag_attempts = 0,

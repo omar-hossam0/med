@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { formatMonthTitle, fromISO, monthGrid, todayISO } from "@/lib/mock/doctorSchedule";
+import { formatMonthTitle, fromISO, monthGrid } from "@/lib/mock/doctorSchedule";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -15,12 +15,13 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
  */
 export function ScheduleCalendar({
   value,
+  today,
   onChange,
 }: {
   value: string;
+  today: string;
   onChange: (iso: string) => void;
 }) {
-  const today = todayISO();
   const [month, setMonth] = useState(() => `${value.slice(0, 7)}-01`);
 
   useEffect(() => {

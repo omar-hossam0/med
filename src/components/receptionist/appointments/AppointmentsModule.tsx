@@ -14,6 +14,7 @@ import {
   usePatient,
 } from "@/lib/receptionist/hooks";
 import {
+  appointmentDateLabel,
   formatDate,
   formatTime,
   iso,
@@ -312,8 +313,12 @@ export function AppointmentsModule({
                       {appointments.map((appointment) => (
                         <tr key={appointment.id} className="border-b border-[#F1F6F5] text-[11.5px] last:border-0 hover:bg-[#FAFEFD] dark:border-border dark:hover:bg-surface-hover">
                           <td className="whitespace-nowrap px-4 py-3 font-medium text-[#0F2D4A] dark:text-foreground">
-                            {formatTime(appointment.start)}
-                            <span className="ml-1 text-[9.5px] text-[#8A99A8] dark:text-foreground-muted">{formatDate(appointment.date)}</span>
+                            {appointment.start ? (
+                              <>
+                                {formatTime(appointment.start)}
+                                <span className="ml-1 text-[9.5px] text-[#8A99A8] dark:text-foreground-muted">{appointmentDateLabel(appointment)}</span>
+                              </>
+                            ) : appointmentDateLabel(appointment)}
                           </td>
                           <td className="px-4 py-3">
                             <span className="flex items-center gap-1.5">
@@ -348,14 +353,14 @@ export function AppointmentsModule({
                           <div className="min-w-0">
                             <p className="truncate text-[12px] font-medium text-[#0F2D4A] dark:text-foreground">{appointment.patientName}</p>
                             <p className="truncate text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-                              {formatTime(appointment.start)} · {appointment.doctorName}
+                              {appointment.start ? `${formatTime(appointment.start)} · ` : ""}{appointment.doctorName}
                             </p>
                           </div>
                         </div>
                         <StatusPill status={appointment.status} />
                       </div>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-[10.5px] text-[#8A99A8] dark:text-foreground-muted">{appointment.visitType} · {formatDate(appointment.date)}</span>
+                        <span className="text-[10.5px] text-foreground-secondary">{appointment.visitType} · {appointmentDateLabel(appointment)}</span>
                         <button type="button" onClick={() => onOpen(appointment.id)} className="text-[11px] font-medium text-[#0A9189] dark:text-[#C9E8B8]">
                           View details
                         </button>

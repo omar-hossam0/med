@@ -133,6 +133,7 @@ export function AiSchedulingPanel({
   const [generating, setGenerating] = useState(false);
   const [run, setRun] = useState<ApiAiSchedulingRunSummary | null>(null);
   const [rows, setRows] = useState<ApiAiSchedulingRunRow[]>([]);
+  const [refreshingRun, setRefreshingRun] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -180,8 +181,29 @@ export function AiSchedulingPanel({
     void checkEligibility();
   }, [open, doctorId, consultationType, from, to, checkEligibility]);
 
+  const reloadRun = async (runId: string) => {
+    const refreshed = await staffApi.aiSchedulingGetRun(runId);
+    setRun(refreshed.run);
+    setRows(refreshed.results);
+  };
+
+  const refresh = async () => {
+    if (!run) {
+      await checkEligibility();
+      return;
+    }
+    setRefreshingRun(true);
+    try {
+      await Promise.all([checkEligibility(), reloadRun(run.id)]);
+    } catch (caught) {
+      setError(describe(caught));
+    } finally {
+      setRefreshingRun(false);
+    }
+  };
+
   const generate = async () => {
-    if (!doctorId || generating) return;
+    if (!doctorId || generating || refreshingRun || confirmingId) return;
     setGenerating(true);
     setError(null);
     setNotice(null);
@@ -206,7 +228,7 @@ export function AiSchedulingPanel({
   };
 
   const confirm = async (row: ApiAiSchedulingRunRow) => {
-    if (confirmingId) return;
+    if (confirmingId || refreshingRun || generating) return;
     setConfirmingId(row.id);
     setError(null);
     setNotice(null);
@@ -215,11 +237,7 @@ export function AiSchedulingPanel({
       const version = await resolveVersion(row.appointmentId);
       await staffApi.aiSchedulingConfirm(row.id, version);
       setNotice(`Appointment confirmed for ${row.patientName ?? "the patient"}.`);
-      if (run) {
-        const refreshed = await staffApi.aiSchedulingGetRun(run.id);
-        setRun(refreshed.run);
-        setRows(refreshed.results);
-      }
+      if (run) await reloadRun(run.id);
       onBooked?.();
     } catch (caught) {
       setError(describe(caught));
@@ -245,7 +263,7 @@ export function AiSchedulingPanel({
           </p>
           <div className="flex items-center gap-2">
             <GhostBtn onClick={onClose}>Close</GhostBtn>
-            <PrimaryBtn onClick={() => void generate()} disabled={!doctorId || generating || eligibleCount === 0}>
+            <PrimaryBtn onClick={() => void generate()} disabled={!doctorId || generating || refreshingRun || Boolean(confirmingId) || eligibleCount === 0}>
               {generating ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} aria-hidden />}
               {generating ? "Generating…" : "Generate Schedule"}
             </PrimaryBtn>
@@ -337,9 +355,9 @@ export function AiSchedulingPanel({
           ) : null}
           <button
             type="button"
-            onClick={() => void checkEligibility()}
-            disabled={!doctorId || checking}
-            className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-[#087F78] disabled:opacity-50 dark:text-primary-dark"
+            onClick={() => void refresh()}
+            disabled={!doctorId || checking || refreshingRun || generating || Boolean(confirmingId)}
+            className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-[#087F78] disabled:opacity-50 dark:text-foreground-secondary"
           >
             <RefreshCw size={11} aria-hidden /> Refresh
           </button>
@@ -401,7 +419,7 @@ export function AiSchedulingPanel({
                           <button
                             type="button"
                             onClick={() => void confirm(row)}
-                            disabled={confirmingId === row.id}
+                            disabled={Boolean(confirmingId) || refreshingRun || generating}
                             className="inline-flex h-7 items-center gap-1 rounded-full bg-[#0A9189] px-2.5 text-[11px] font-semibold text-white disabled:opacity-60 dark:bg-primary dark:text-primary-foreground"
                           >
                             {confirmingId === row.id ? (

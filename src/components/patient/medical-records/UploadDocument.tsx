@@ -114,6 +114,7 @@ export function UploadDocument({
       return;
     }
     setFile(next);
+    setConsent(false);
     setTitle((current) => current || next.name.replace(/\.[^.]+$/, ""));
     setErrors((current) => ({ ...current, file: undefined, form: undefined }));
     setStatus("idle");
@@ -121,6 +122,7 @@ export function UploadDocument({
 
   const clearFile = () => {
     setFile(null);
+    setConsent(false);
     setErrors((current) => ({ ...current, file: undefined }));
     if (inputRef.current) inputRef.current.value = "";
   };
@@ -165,12 +167,7 @@ export function UploadDocument({
           </span>
           <h2 className="mt-3 text-[17px] font-bold text-[#0F2D4A] dark:text-foreground">Document uploaded</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-            {accepted.title || accepted.typeLabel} was stored securely and queued for reading. This usually takes a
-            few moments — the document is <strong>not</strong> a clinical record until it has been processed.
-          </p>
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F4] px-2.5 py-1 text-[11px] font-semibold text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">
-            <Loader2 size={11} className="animate-spin" aria-hidden />
-            Processing document
+            Open Medical Records to check the current status of {accepted.title || accepted.typeLabel} and view the original file.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
@@ -186,6 +183,7 @@ export function UploadDocument({
                 setStatus("idle");
                 setAccepted(null);
                 setFile(null);
+                setConsent(false);
                 setTitle("");
                 setDate("");
                 setType("");
@@ -430,6 +428,7 @@ export function UploadDocument({
           <input
             type="checkbox"
             checked={consent}
+            disabled={!file}
             onChange={(event) => {
               setConsent(event.target.checked);
               setErrors((current) => ({ ...current, consent: undefined }));

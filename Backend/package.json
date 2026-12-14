@@ -25,7 +25,7 @@
     "test:unit": "node --test tests/unit.test.js",
     "test:medical-rag": "node --test tests/medicalRag.test.js",
     "test:report-release": "node config/testDb.js && node --test tests/reportReleaseDb.test.js",
-    "test:ocr": "node --test tests/ocrClient.test.js",
+    "test:ocr": "node --test tests/ocrClient.test.js tests/documentOcrConsent.test.js",
     "test:storage": "node --test tests/storageService.test.js",
     "test:documents": "node config/testDb.js && node --test tests/documents.test.js",
     "test:rbac": "node --test tests/rbac.test.js",
