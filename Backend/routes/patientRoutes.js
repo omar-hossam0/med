@@ -3,6 +3,7 @@ const patientController = require("../controllers/patientController");
 const { requireAuth, requireRole, requirePermission } = require("../middleware/auth");
 const { verifyCsrf } = require("../middleware/csrf");
 const { clinicalReadLimiter, clinicalMutationLimiter } = require("../middleware/rateLimiter");
+const privateNoStore = require("../middleware/privateNoStore");
 
 const router = express.Router();
 
@@ -21,7 +22,7 @@ router.patch("/profile", mutate, patientController.updateProfile);
 router.get("/doctors", patientController.listDoctors);
 router.get("/doctors/:id", clinicalReadLimiter, patientController.getDoctor);
 router.get("/departments", patientController.listDepartments);
-router.get("/dashboard", patientController.getDashboard);
+router.get("/dashboard", privateNoStore, patientController.getDashboard);
 
 /* --------------------------- scheduling --------------------------------- */
 
@@ -35,16 +36,16 @@ router.post("/appointments/:id/cancel", requirePermission("appointments.view_own
 
 /* ------------------------ clinical portal ------------------------------- */
 
-router.get("/medical-records", readClinical, patientController.getMedicalRecordFeed);
-router.get("/medical-records/:type/:id", readClinical, patientController.getRecordDetail);
+router.get("/medical-records", privateNoStore, readClinical, patientController.getMedicalRecordFeed);
+router.get("/medical-records/:type/:id", privateNoStore, readClinical, patientController.getRecordDetail);
 router.get("/lab-results", readClinical, patientController.listLabResults);
-router.get("/lab-results/:id", readClinical, patientController.getLabResult);
+router.get("/lab-results/:id", privateNoStore, readClinical, patientController.getLabResult);
 router.get("/prescriptions", readClinical, patientController.listPrescriptions);
 router.get("/prescriptions/:id", readClinical, patientController.getPrescription);
 router.get("/medications", readClinical, patientController.getMedications);
 
-router.get("/reports", requirePermission("reports.view_own"), readClinical, patientController.listReports);
-router.get("/reports/:id", requirePermission("reports.view_own"), readClinical, patientController.getReport);
+router.get("/reports", privateNoStore, requirePermission("reports.view_own"), readClinical, patientController.listReports);
+router.get("/reports/:id", privateNoStore, requirePermission("reports.view_own"), readClinical, patientController.getReport);
 router.get("/transcripts/:id", readClinical, patientController.getTranscript);
 
 /* ------------------------- follow-ups ----------------------------------- */

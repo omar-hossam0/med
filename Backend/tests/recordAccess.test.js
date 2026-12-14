@@ -88,6 +88,7 @@ async function query(sql, args = [], inTransaction = false) {
     return rows(review);
   }
   if (statement.includes("FROM care_relationships")) {
+    if (statement.includes("FOR SHARE")) return activeGrant ? rows({ id: versionId }) : rows();
     return rows({ granted: activeGrant || (care && statement.includes("FROM appointments")) });
   }
   if (statement.includes("AS patients_at_month_start")) {

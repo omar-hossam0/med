@@ -10,7 +10,7 @@ const { config, runOnce } = require("../scripts/report-worker");
 const labels = { REPORT_PROVIDER: "synthetic", REPORT_MODEL: "fixture", REPORT_MODEL_VERSION: "1",
   REPORT_PROMPT_VERSION: "v1", REPORT_PROVIDER_TOKEN: randomUUID(), AGENT_SERVICE_TOKEN: randomUUID() };
 const reports = { report_1_patient_summary: { text: "synthetic summary" },
-  report_2_structured_profile: { text: "synthetic profile" } };
+  report_2_structured_profile: { treatment_plan: "Review the synthetic log." } };
 
 test("agent authentication rejects absent, placeholder and incorrect secrets", t => {
   const old = process.env.AGENT_SERVICE_TOKEN;
@@ -57,6 +57,8 @@ test("rejects missing, unapproved types and attempted review metadata in the dra
   assert.equal(validDrafts(reports), true);
   for (const invalid of [null, {}, { ...reports, report_3_medical_report: {} },
     { ...reports, report_2_structured_profile: {} },
+    { ...reports, report_2_structured_profile: { generated: false, sections: [] } },
+    { ...reports, report_2_structured_profile: { chief_complaint: null, full_report_text: "Placeholder" } },
     { ...reports, report_1_patient_summary: { review_decision: "approved" } }]) {
     assert.equal(validDrafts(invalid), false);
   }

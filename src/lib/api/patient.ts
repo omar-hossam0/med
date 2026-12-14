@@ -369,7 +369,10 @@ export type PublishedReport = {
   status?: string;
   publishedAt?: string | null;
   content?: unknown;
-  sections?: { heading: string; body: string }[];
+  sections?: import("@/lib/reportContent").ReportSection[];
+  contentState?: import("@/lib/reportContent").ReportContentState;
+  contentSchemaVersion?: string;
+  renderedText?: string | null;
   [key: string]: unknown;
 };
 

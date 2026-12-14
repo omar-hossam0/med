@@ -20,6 +20,7 @@ const {
   serializeMedication,
   serializeReport,
 } = require("../utils/clinicalSerializers");
+const { loadPublishedReports } = require("./publishedReportService");
 
 const RECORD_TYPES = ["visit", "prescription", "lab", "imaging", "document", "report"];
 
@@ -119,24 +120,10 @@ async function loadVisits(executor, patientId) {
   return rows;
 }
 
-async function loadPublishedReports(executor, patientId) {
-  const { rows } = await executor.query(
-    `SELECT mr.*, rv.content, rv.rendered_text, rv.version_number, rv.review_decision,
-            s.name AS specialty, cl.name AS location_name
-       FROM medical_reports mr
-       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
-       LEFT JOIN consultations c  ON c.id = mr.consultation_id
-       LEFT JOIN appointments a  ON a.id = c.appointment_id
-       LEFT JOIN specialties s   ON s.id = a.specialty_id
-       LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
-      WHERE mr.patient_user_id = $1
-        AND mr.report_type = 'report_1_patient_summary'
-        AND mr.publication_state = 'published'
-        AND rv.review_decision = 'approved'
-      ORDER BY mr.published_at DESC NULLS LAST`,
-    [patientId]
-  );
-  return rows;
+async function relatedReportId(patientId, user, consultationId) {
+  if (!consultationId || !user?.permissions?.includes("reports.view_own")) return null;
+  const [report] = await loadPublishedReports(pool, patientId, { consultationId });
+  return report?.id ?? null;
 }
 
 async function loadDocumentCount(executor, patientId) {
@@ -258,7 +245,9 @@ async function getRecordDetail({ actorId, params, user }) {
     const visits = await loadVisits(pool, actorId);
     const visit = visits.find((row) => row.id === id);
     if (!visit) throw httpError(404, "not_found", "Record not found.");
-    return { record: serializeVisit({ ...visit, title: visit.specialty ? `${visit.specialty} consultation` : "Consultation" }, {}) };
+    const reportId = await relatedReportId(actorId, user, visit.id);
+    return { record: serializeVisit(
+      { ...visit, title: visit.specialty ? `${visit.specialty} consultation` : "Consultation" }, { reportId }) };
   }
 
   if (type === "prescription") {
@@ -273,14 +262,14 @@ async function getRecordDetail({ actorId, params, user }) {
     const match = groups.find((entry) => entry.order.id === id);
     if (!match) throw httpError(404, "not_found", "Record not found.");
     const trends = await buildTrends(pool, actorId, match.results);
-    return { record: serializeLabResult(match.order, match.results, trends) };
+    const reportId = await relatedReportId(actorId, user, match.order.consultation_id);
+    return { record: { ...serializeLabResult(match.order, match.results, trends), reportId: reportId || undefined } };
   }
 
   if (!user?.permissions?.includes("reports.view_own")) {
     throw httpError(403, "forbidden", "Access denied: insufficient permission privileges.");
   }
-  const reports = await loadPublishedReports(pool, actorId);
-  const report = reports.find((row) => row.id === id);
+  const [report] = await loadPublishedReports(pool, actorId, { reportId: id, includeContent: true });
   if (!report) throw httpError(404, "not_found", "Record not found.");
   return { record: serializeReport({ ...report, title: "Patient summary report" }, { includeContent: true }) };
 }
@@ -330,30 +319,18 @@ async function listLabResults({ actorId, query }) {
   };
 }
 
-async function getLabResult({ actorId, params }) {
+async function getLabResult({ actorId, params, user }) {
   const id = assertUuid(params.id, "Lab result");
   const groups = await loadLabGroups(pool, actorId);
   const match = groups.find((entry) => entry.order.id === id);
   if (!match) throw httpError(404, "not_found", "Lab result not found.");
   const trends = await buildTrends(pool, actorId, match.results);
   const lab = serializeLabResult(match.order, match.results, trends);
-  // Only link a published report that belongs to the SAME consultation. The
-  // previous implementation attached the patient's newest report, which
-  // presented two unrelated records as if they were related.
-  const reportId = match.order.consultation_id
-    ? (await pool.query(
-        `SELECT id FROM medical_reports
-          WHERE patient_user_id = $1 AND consultation_id = $2
-            AND report_type = 'report_1_patient_summary'
-            AND publication_state = 'published'
-          LIMIT 1`,
-        [actorId, match.order.consultation_id]
-      )).rows[0]?.id
-    : undefined;
+  const reportId = await relatedReportId(actorId, user, match.order.consultation_id);
   return {
     labResult: {
       ...lab,
-      reportId,
+      reportId: reportId || undefined,
       observations: match.results.map(serializeLabObservation),
     },
   };

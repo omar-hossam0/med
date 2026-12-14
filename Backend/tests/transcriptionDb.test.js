@@ -1,12 +1,16 @@
 /** Synthetic fixture only. Database access requires both disposable target guards. */
-const { describe, it, before, after } = require("node:test");
+const { describe, it, before, beforeEach, after } = require("node:test");
 const assert = require("node:assert/strict");
-const { randomUUID } = require("node:crypto");
+const { once } = require("node:events");
+const { createHash, randomUUID } = require("node:crypto");
 const audio = require("../services/syntheticAudio");
 const speech = require("../services/transcriptionService");
+const colab = require("../services/colabDemo");
+const notebook = require("./helpers/colabFixture");
 const wav = require("node:fs").readFileSync(require.resolve("./fixtures/synthetic-speech.wav"));
 const pool = require("../config/db");
 const fixtures = require("./helpers/fixtures");
+const { clinicalMutationLimiter } = require("../middleware/rateLimiter");
 
 describe("Consent and draft transcription", { skip: !fixtures.DB_ENABLED }, () => {
   let server, baseUrl, refs, patient, doctor, session, otherSession, day = 0;
@@ -51,6 +55,11 @@ describe("Consent and draft transcription", { skip: !fixtures.DB_ENABLED }, () =
     session = await fixtures.mintSession(doctor.id, sessions);
     otherSession = await fixtures.mintSession(other.id, sessions);
     ({ server, baseUrl } = await fixtures.startServer());
+  });
+
+  beforeEach(() => {
+    // Independent scenarios share the disposable app's loopback address.
+    clinicalMutationLimiter.resetKey("127.0.0.1");
   });
 
   after(async () => {
@@ -115,6 +124,28 @@ describe("Consent and draft transcription", { skip: !fixtures.DB_ENABLED }, () =
     const ctx = { params: { id, recordingId: rid }, actorId: doctor.id,
       user: { id: doctor.id, roles: ["doctor"], permissions: ["consultations.view_authorized","transcripts.review"] } };
     return { id, rid, ctx, captureId: consent.body.consent.id, consentId: transcription?.body.consent.id };
+  }
+
+  function useColab(t, handle, live = false) {
+    const url = live ? process.env.REMOTE_STT_URL : "https://fixture.trycloudflare.com";
+    const settings = { NODE_ENV: "test", MEDORA_COLAB_DEMO: "1", REMOTE_STT_URL: url };
+    colab.client(settings);
+    for (const [key, value] of Object.entries(settings)) {
+      const old = process.env[key];
+      t.after(() => { if (old === undefined) delete process.env[key]; else process.env[key] = old; });
+      process.env[key] = value;
+    }
+    const realFetch = global.fetch;
+    return t.mock.method(global, "fetch", async (target, options) => {
+      if (target.startsWith(baseUrl + "/")) return realFetch(target, options);
+      assert.equal(target, url.replace(/\/$/, "") + "/transcribe");
+      assert.equal(options.headers, undefined);
+      assert.equal(options.redirect, "error");
+      assert.deepEqual([...options.body.keys()], ["file", "language"]);
+      assert.equal(options.body.get("language"), "en");
+      assert.ok(Buffer.from(await options.body.get("file").arrayBuffer()).equals(wav));
+      return live ? realFetch(target, options) : handle(options);
+    });
   }
 
   it("requires current audio consent, denies supplied keys and never processes legacy metadata", async () => {
@@ -199,6 +230,166 @@ describe("Consent and draft transcription", { skip: !fixtures.DB_ENABLED }, () =
     assert.equal(state.transcript.versions[0].reviewDecision, null);
     assert.equal(state.consultation.recordings[0].transcription.status, "succeeded");
     assert.equal(state.consultation.recordings[0].transferStatus, "deleted");
+    assert.equal(state.reportGeneration.status, "idle");
+  });
+
+  it("Colab only claims an approved fixture and saves two linked, unapproved drafts", async t => {
+    const worker = require("../scripts/report-worker");
+    const settings = { NODE_ENV: "test", MEDORA_COLAB_DEMO: "1", AGENT_DISPATCH_ENABLED: "true",
+      REMOTE_STT_URL: "https://fixture.trycloudflare.com", AGENT_API_URL: baseUrl + "/api/internal/agents/reports" };
+    for (const [key, value] of Object.entries(settings)) {
+      const old = process.env[key];
+      t.after(() => { if (old === undefined) delete process.env[key]; else process.env[key] = old; });
+      process.env[key] = value;
+    }
+    const realFetch = global.fetch;
+    const external = [];
+    t.mock.method(global, "fetch", async (url, options) => {
+      if (url.startsWith(baseUrl + "/")) return realFetch(url, options);
+      assert.equal(new URL(url).origin, settings.REMOTE_STT_URL);
+      external.push(new URL(url).pathname);
+      if (url.endsWith("/transcribe")) return Response.json(notebook.speech());
+      assert.equal(url, settings.REMOTE_STT_URL + "/generate-reports");
+      assert.deepEqual(JSON.parse(options.body), { transcript: colab.DEMO_TEXTS[1] });
+      assert.deepEqual(options.headers, { "content-type": "application/json" });
+      return Response.json(notebook.reports(colab.DEMO_TEXTS[1]));
+    });
+    const run = () => worker.runOnce(worker.config(process.env));
+    const manual = await visit();
+    assert.equal((await grant(manual, "ai_assisted_documentation")).status, 201);
+    const draft = await send("transcripts", { consultation_id: manual, content: colab.DEMO_TEXTS[1] });
+    assert.equal((await review(draft.body.version.id, "approved")).status, 200);
+    const { id, rid } = await prepare({ transcribe: false });
+    assert.equal((await start(id, rid)).status, 403);
+    assert.deepEqual(external, []);
+    assert.equal((await grant(id, "transcription")).status, 201);
+    const result = await start(id, rid);
+    assert.equal(result.status, 201);
+    assert.equal((await jobs(rid))[0].engine, "colab_fixture");
+    assert.equal((await workflow(id)).consultation.recordings[0].transcription.status, "succeeded");
+    assert.equal((await grant(id, "ai_assisted_documentation")).status, 201);
+    const edit = await send("transcripts/" + result.body.transcriptId + "/versions", { content: colab.DEMO_TEXTS[1] });
+    assert.equal(await run(), "idle");
+    assert.deepEqual(external, ["/transcribe"]);
+    const version = edit.body.version.id;
+    assert.equal((await review(version, "approved")).status, 200);
+    assert.equal(await run(), "succeeded");
+    assert.equal(await run(), "idle");
+    assert.deepEqual(external, ["/transcribe", "/generate-reports"]);
+    assert.equal((await workflow(manual)).reportGeneration.status, "queued");
+    const { rows } = await pool.query(
+      "SELECT * FROM report_versions WHERE source_transcript_version_id=$1", [version]);
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every(r => !r.review_decision && r.generated_by_execution_id));
+    assert.doesNotMatch(JSON.stringify(rows.map(r => r.content)), /untrusted|rag_ingest|approved_at/);
+  });
+
+  for (const scope of ["captureId", "consentId"]) {
+    it("revoking " + scope + " aborts the in-flight Whisper request", { timeout: 10000 }, async t => {
+      let outboundSignal;
+      let wireCalls = 0;
+      let entered;
+      const started = new Promise(resolve => { entered = resolve; });
+      useColab(t, async ({ signal }) => {
+        wireCalls++;
+        outboundSignal = signal;
+        const cancellation = once(signal, "abort", { signal: AbortSignal.timeout(5000) });
+        entered();
+        await cancellation;
+        throw signal.reason;
+      });
+      const item = await prepare();
+      const active = start(item.id, item.rid);
+      const launch = await Promise.race([started.then(() => "started"), active.then(result => result.status)]);
+      assert.equal(launch, "started");
+      assert.equal((await send(base(item.id) + "/consents/" + item[scope] + "/revoke", {})).status, 200);
+      assert.equal((await active).status, 409);
+      assert.equal(outboundSignal.aborted, true);
+      assert.equal(wireCalls, 1);
+      const state = await workflow(item.id);
+      assert.equal(state.transcript, null);
+      assert.equal(state.consultation.recordings[0].transcription.errorCode, "consent_revoked");
+      assert.equal(state.consultation.recordings[0].transferStatus, "deleted");
+      assert.equal(audio.get(await saved(item.rid)), null);
+      assert.equal(state.gates.canAuthorTranscript, true);
+    });
+  }
+
+  it("Whisper failures expose sanitized codes and preserve the bounded retry path", async t => {
+    let wireCalls = 0;
+    useColab(t, async () => {
+      wireCalls++;
+      if (wireCalls === 1) throw new DOMException("private-provider-marker", "TimeoutError");
+      if (wireCalls === 2) return Response.json({ error: "private-provider-marker" }, { status: 503 });
+      return Response.json({ ...notebook.speech(), segments: [] });
+    });
+    const { id, rid } = await prepare();
+    for (const [attempt, code] of ["provider_timeout", "provider_unavailable", "invalid_output"].entries()) {
+      assert.equal((await start(id, rid)).status, 422);
+      const state = await workflow(id);
+      assert.equal(state.transcript, null);
+      assert.equal(state.consultation.recordings[0].transcription.errorCode, code);
+      assert.equal(state.gates.canTranscribe, attempt < 2);
+      assert.equal(state.gates.canAuthorTranscript, true);
+      assert.doesNotMatch(JSON.stringify(state), /private-provider-marker|fixture\.trycloudflare\.com/);
+    }
+    assert.equal((await start(id, rid)).body.code, "attempt_limit");
+    assert.equal(wireCalls, 3);
+    const attempts = await jobs(rid);
+    assert.deepEqual(attempts.slice(1).map(row => row.retry_of_execution_id), attempts.slice(0, 2).map(row => row.id));
+    audio.discard(rid);
+  });
+
+  it("the callback cannot impersonate a Colab completion", async t => {
+    useColab(t, () => assert.fail("The callback must not call Colab."));
+    const { ctx } = await prepare();
+    const { receipt } = await speech.claim(ctx);
+    assert.equal((await internal({ ...receipt, ...audio.EXPECTED })).status, 409);
+    assert.equal((await workflow(ctx.params.id)).transcript, null);
+    audio.discard(ctx.params.recordingId);
+  });
+
+  it("live Whisper creates one authorized synthetic draft", {
+    skip: process.env.MEDORA_RUN_COLAB_LIVE_TEST !== "1", timeout: 55000,
+  }, async t => {
+    const transport = useColab(t, null, true);
+    const countRemote = () => transport.mock.calls.filter(call => !call.arguments[0].startsWith(baseUrl + "/")).length;
+    const { id, rid } = await prepare({ transcribe: false, transfer: false });
+    assert.equal((await upload(id, rid, wav.subarray(0, 140))).status, 422);
+    assert.equal((await upload(id, rid, wav, otherSession)).status, 403);
+    assert.equal((await upload(id, rid)).status, 200);
+    const uploaded = await saved(rid);
+    const retainedBytes = audio.get(uploaded);
+    assert.equal(uploaded.checksum_sha256, audio.DIGEST);
+    assert.equal((await start(id, rid)).status, 403);
+    assert.equal(countRemote(), 0);
+    assert.equal((await grant(id, "transcription")).status, 201);
+    const result = await start(id, rid);
+    assert.equal(result.status, 201);
+    assert.equal((await start(id, rid)).status, 410);
+    assert.equal(countRemote(), 1);
+
+    const [job] = await jobs(rid);
+    assert.equal(job.engine, "colab_fixture");
+    assert.equal(job.engine_version, colab.STT_MODEL);
+    assert.equal(job.id, result.body.execution.id);
+    assert.equal(job.status, "succeeded");
+    assert.equal(job.metadata.claim_hash, undefined);
+    const { rows: [stored] } = await pool.query(
+      "SELECT * FROM transcript_versions WHERE id = $1", [result.body.versionId]);
+    assert.equal(stored.content, audio.EXPECTED.content);
+    assert.equal(stored.review_decision, null);
+    assert.equal(stored.generated_by_execution_id, job.id);
+    assert.equal(stored.content_hash, createHash("sha256").update(stored.content).digest("hex"));
+    assert.equal(job.output_hash, stored.content_hash);
+    assert.equal(audio.get(uploaded), null);
+    assert.ok(retainedBytes.every(byte => byte === 0));
+    const state = await workflow(id);
+    assert.equal(state.transcript.recordingId, rid);
+    assert.equal(state.transcript.language, audio.EXPECTED.language);
+    assert.equal(state.transcript.versions.length, 1);
+    assert.equal(state.consultation.recordings[0].transferStatus, "deleted");
+    assert.equal(state.consultation.recordings[0].transcription.status, "succeeded");
     assert.equal(state.reportGeneration.status, "idle");
   });
 

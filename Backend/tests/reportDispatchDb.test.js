@@ -1,5 +1,5 @@
 /** Integration tests. Only run with the disposable-target guard enabled. */
-const { describe, it, before, after } = require("node:test");
+const { describe, it, before, beforeEach, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const http = require("node:http");
@@ -9,6 +9,9 @@ const pool = require("../config/db");
 const fixtures = require("./helpers/fixtures");
 const dispatch = require("../services/reportDispatch");
 const worker = require("../scripts/report-worker");
+const colab = require("../services/colabDemo");
+const notebook = require("./helpers/colabFixture");
+const { agentRunLimiter, clinicalMutationLimiter } = require("../middleware/rateLimiter");
 
 describe("Durable report dispatch", { skip: !fixtures.DB_ENABLED }, () => {
   let server, baseUrl, refs, patient, doctor, session, provider, env, seq = 0;
@@ -18,7 +21,7 @@ describe("Durable report dispatch", { skip: !fixtures.DB_ENABLED }, () => {
   const path = "/api/internal/agents/reports";
   const marker = "private-fixture-" + randomUUID();
   const reports = { report_1_patient_summary: { text: "synthetic summary" },
-    report_2_structured_profile: { text: "synthetic profile" } };
+    report_2_structured_profile: { treatment_plan: "Review the synthetic log." } };
   const send = (url, body) => fixtures.api(baseUrl, "/api/doctor/" + url,
     { method: body ? "POST" : "GET", session, body });
   const internal = (suffix, body) => fixtures.api(baseUrl, path + suffix,
@@ -39,7 +42,7 @@ describe("Durable report dispatch", { skip: !fixtures.DB_ENABLED }, () => {
     assert.equal(result.status, 200);
     return result.body.reportGeneration;
   }
-  async function visit({ consent = true, decision = "approved" } = {}) {
+  async function visit({ consent = true, decision = "approved", content = marker } = {}) {
     const at = new Date(Date.now() + (++seq * 86400000));
     const { rows: [a] } = await pool.query(
       `INSERT INTO appointments
@@ -58,12 +61,14 @@ describe("Durable report dispatch", { skip: !fixtures.DB_ENABLED }, () => {
       assert.equal(grant.status, 201);
       consentId = grant.body.consent.id;
     }
-    const tx = await send("transcripts", { consultation_id: id, content: marker });
+    const tx = await send("transcripts", { consultation_id: id, content });
     assert.equal(tx.status, 201);
     const version = tx.body.version.id;
-    const result = await send("transcript-versions/" + version + "/review", { decision });
-    assert.equal(result.status, 200);
-    return { id, version, consentId };
+    if (decision) {
+      const result = await send("transcript-versions/" + version + "/review", { decision });
+      assert.equal(result.status, 200);
+    }
+    return { id, version, consentId, transcriptId: tx.body.transcript.id };
   }
 
   before(async () => {
@@ -93,6 +98,37 @@ describe("Durable report dispatch", { skip: !fixtures.DB_ENABLED }, () => {
       REPORT_PROVIDER_URL: "http://127.0.0.1:" + provider.address().port, REPORT_PROVIDER_TOKEN: providerToken,
       REPORT_PROVIDER: "synthetic", REPORT_MODEL: "fixture", REPORT_MODEL_VERSION: "1", REPORT_PROMPT_VERSION: "1" };
   });
+
+  beforeEach(() => {
+    agentRunLimiter.resetKey("127.0.0.1");
+    clinicalMutationLimiter.resetKey("127.0.0.1");
+  });
+
+  function colabWorker(t, { live = false, wireResult } = {}) {
+    const url = live ? process.env.REMOTE_STT_URL : "https://fixture.trycloudflare.com";
+    const flags = { NODE_ENV: "test", MEDORA_COLAB_DEMO: "1", REMOTE_STT_URL: url,
+      AGENT_API_URL: baseUrl + path };
+    for (const [key, value] of Object.entries(flags)) {
+      const original = process.env[key];
+      t.after(() => { if (original === undefined) delete process.env[key]; else process.env[key] = original; });
+      process.env[key] = value;
+    }
+    const settings = worker.config(process.env);
+    const realFetch = global.fetch;
+    const calls = { external: 0, receipt: null };
+    t.mock.method(global, "fetch", async (target, options) => {
+      if (target.startsWith(baseUrl + "/")) {
+        if (target === baseUrl + path && options.method === "POST") calls.receipt = JSON.parse(options.body);
+        return realFetch(target, options);
+      }
+      calls.external++;
+      assert.equal(target, url.replace(/\/$/, "") + "/generate-reports");
+      assert.deepEqual(JSON.parse(options.body), { transcript: colab.MANUAL_DEMO_TEXT });
+      assert.deepEqual(options.headers, { "content-type": "application/json" });
+      return live ? realFetch(target, options) : Response.json(wireResult());
+    });
+    return { calls, run: () => worker.runOnce(settings) };
+  }
 
   after(async () => {
     if (server) await new Promise(resolve => server.close(resolve));
@@ -248,5 +284,97 @@ describe("Durable report dispatch", { skip: !fixtures.DB_ENABLED }, () => {
     assert.equal((await versions(id)).length, 0);
     const source = await pool.query("SELECT review_decision FROM transcript_versions WHERE id=$1", [version]);
     assert.equal(source.rows[0].review_decision, "approved");
+  });
+
+  const regenerate = version => send("transcript-versions/" + version + "/regenerate", { generation_id: randomUUID() });
+  async function reviewPublish(id, versionId) {
+    const { rows: [row] } = await pool.query(
+      "SELECT id FROM medical_reports WHERE consultation_id=$1 AND report_type='report_1_patient_summary'", [id]);
+    assert.equal((await send("report-versions/" + versionId + "/review", { decision: "approved" })).status, 200);
+    assert.equal((await send("reports/" + row.id + "/publish", { version_id: versionId })).status, 200);
+    return row.id;
+  }
+
+  it("uses the most recent approval even when it is for an older transcript version", async () => {
+    const original = await visit({ decision: null });
+    const revision = await send("transcripts/" + original.transcriptId + "/versions", { content: marker + "-edited" });
+    assert.equal(revision.status, 201);
+    const newer = revision.body.version.id;
+    const review = version => send("transcript-versions/" + version + "/review", { decision: "approved" });
+    assert.equal((await review(newer)).status, 200);
+    assert.equal((await review(original.version)).status, 200);
+    assert.equal((await workflow(original.id)).approvedSourceVersionId, original.version);
+    assert.equal(await claim(), null);
+    const current = await claim();
+    assert.equal(current.source_transcript_version_id, original.version);
+    assert.equal((await internal("", receipt(current))).body.execution.status, "succeeded");
+    assert.equal((await workflow(original.id)).state, "ready");
+  });
+
+  it("a missing or invalid Colab draft saves neither version and keeps prior publication", async t => {
+    let response = notebook.reports(colab.MANUAL_DEMO_TEXT);
+    const { run, calls } = colabWorker(t, { wireResult: () => response });
+    const unrelated = await visit({ content: colab.MANUAL_DEMO_TEXT + " Extra words." });
+    const draft = await visit({ content: colab.MANUAL_DEMO_TEXT, decision: null });
+    assert.equal((await regenerate(draft.version)).body.code, "transcript_not_approved");
+    assert.equal((await regenerate(unrelated.version)).body.code, "demo_source_ineligible");
+    assert.equal(await run(), "idle");
+    assert.equal(calls.external, 0);
+    assert.equal((await send("transcript-versions/" + draft.version + "/review", { decision: "approved" })).status, 200);
+    assert.equal((await workflow(draft.id)).state, "waiting");
+    assert.equal((await regenerate(draft.version)).body.code, "generation_in_progress");
+    assert.equal(await run(), "succeeded");
+    const ready = await workflow(draft.id);
+    assert.equal(ready.state, "ready");
+    const publishedVersion = ready.outputs.report_1_patient_summary.versionId;
+    const reportId = await reviewPublish(draft.id, publishedVersion);
+    const originals = await versions(draft.id);
+
+    for (const state of ["missing", "invalid"]) {
+      response = notebook.reports(colab.MANUAL_DEMO_TEXT);
+      if (state === "missing") delete response.report_2;
+      else response.report_2 = { treatment_plan: [] };
+      assert.equal((await regenerate(draft.version)).status, 202);
+      assert.equal(await run(), "failed");
+      const output = await workflow(draft.id);
+      assert.equal(output.state, "incomplete");
+      assert.equal(output.errorCode, "incomplete_output");
+      assert.deepEqual(output.outputs.report_1_patient_summary, { state: "not_saved", versionId: null });
+      assert.deepEqual(output.outputs.report_2_structured_profile, { state, versionId: null });
+      assert.equal(output.retryable, false);
+      assert.deepEqual(await versions(draft.id), originals);
+      assert.equal((await send("reports/" + reportId)).body.report.publishedVersionId, publishedVersion);
+    }
+    assert.equal((await attempts(unrelated.id))[0].status, "queued");
+  });
+
+  it("live Colab generates both linked drafts from an approved manual fixture", {
+    skip: process.env.MEDORA_RUN_COLAB_LIVE_TEST !== "1", timeout: 115000,
+  }, async t => {
+    const { run, calls } = colabWorker(t, { live: true });
+    const unconsented = await visit({ content: colab.MANUAL_DEMO_TEXT, consent: false });
+    const item = await visit({ content: colab.MANUAL_DEMO_TEXT });
+    assert.equal((await regenerate(unconsented.version)).body.code, "source_ineligible");
+    assert.equal(await run(), "succeeded");
+    assert.equal(calls.external, 1);
+    const replay = await internal("", calls.receipt);
+    assert.equal(replay.status, 409);
+    const first = await versions(item.id);
+    assert.equal(first.length, 2);
+    assert.ok(first.every(v => v.source_transcript_version_id === item.version && !v.review_decision &&
+      v.generated_by_execution_id && /^[a-f0-9]{64}$/.test(v.content_hash)));
+    const result = await workflow(item.id);
+    assert.equal(result.state, "ready");
+    assert.equal(result.report3, "reserved");
+    const report1 = result.outputs.report_1_patient_summary.versionId;
+    const reportId = await reviewPublish(item.id, report1);
+    assert.equal((await regenerate(item.version)).status, 202);
+    assert.equal(await run(), "succeeded");
+    assert.equal(calls.external, 2);
+    const second = await versions(item.id);
+    assert.deepEqual(second.map(v => v.version_number), [1, 1, 2, 2]);
+    assert.ok(second.filter(v => v.version_number === 2).every(v => !v.review_decision));
+    assert.equal((await send("reports/" + reportId)).body.report.publishedVersionId, report1);
+    assert.equal((await attempts(unconsented.id)).length, 0);
   });
 });

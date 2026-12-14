@@ -167,7 +167,7 @@ STT_PROVIDER=local
 
 ```bash
 cd stt_pipeline
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn main:app --env-file ../.env --host 127.0.0.1 --port 8000 --reload
 ```
 
 | URL | What |

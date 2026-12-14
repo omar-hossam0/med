@@ -1,0 +1,70 @@
+{
+  "sections": [
+    { "heading": "Summary", "body": "Synthetic visit." },
+    { "heading": "المتابعة", "body": "مراجعة بعد أسبوعين. Follow up in two weeks." }
+  ],
+  "samples": [
+    {
+      "name": "canonical",
+      "version": "v2",
+      "content": {
+        "sections": [
+          { "heading": "Summary", "body": "Synthetic visit." },
+          { "heading": "المتابعة", "body": "مراجعة بعد أسبوعين. Follow up in two weeks." }
+        ]
+      }
+    },
+    {
+      "name": "legacy doctor",
+      "version": "v1",
+      "content": {
+        "sections": [
+          { "title": " Summary ", "content": " Synthetic visit. " },
+          { "title": "المتابعة", "content": "مراجعة بعد أسبوعين. Follow up in two weeks." }
+        ],
+        "reasoning": "synthetic-private-marker",
+        "report_2": { "chief_complaint": "synthetic-private-marker" }
+      }
+    },
+    {
+      "name": "legacy patient",
+      "version": "v1",
+      "content": {
+        "sections": [
+          { "heading": "Summary", "body": "Synthetic visit." },
+          { "heading": "المتابعة", "body": "مراجعة بعد أسبوعين. Follow up in two weeks." }
+        ],
+        "generated": true
+      }
+    },
+    {
+      "name": "rendered only",
+      "version": "v1",
+      "content": {},
+      "renderedText": " Synthetic visit. ",
+      "sections": [{ "heading": "Report", "body": "Synthetic visit." }]
+    },
+    {
+      "name": "Colab named fields",
+      "version": "v1",
+      "content": {
+        "report_type": "patient_friendly",
+        "consultation_summary": " Synthetic visit. ",
+        "symptoms_and_diagnosis_simple": null,
+        "medications_and_treatment": [],
+        "required_tests": [],
+        "follow_up": { "instructions": "Review synthetic log.", "suggested_date": "2026-12-27" },
+        "approved_at": "synthetic-private-marker"
+      },
+      "sections": [
+        { "heading": "Consultation summary", "body": "Synthetic visit." },
+        { "heading": "Follow-up instructions", "body": "Review synthetic log." },
+        { "heading": "Suggested follow-up date", "body": "2026-12-27" }
+      ]
+    },
+    { "name": "scaffold", "version": "v1", "content": { "generated": false, "sections": [] }, "state": "invalid" },
+    { "name": "malformed body", "version": "v2", "content": { "sections": [{ "heading": "Summary", "body": {} }] }, "state": "invalid" },
+    { "name": "conflicting rendered text", "version": "v2", "content": { "sections": [{ "heading": "Summary", "body": "Synthetic visit." }] }, "renderedText": "Different text", "state": "conflict" },
+    { "name": "future version", "version": "v9", "content": { "sections": [{ "heading": "Summary", "body": "Synthetic visit." }] }, "state": "unsupported" }
+  ]
+}

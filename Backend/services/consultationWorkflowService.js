@@ -13,10 +13,12 @@
 const pool = require("../config/db");
 const speech = require("./transcriptionService");
 const audio = require("./syntheticAudio");
+const colab = require("./colabDemo");
 const reportDispatch = require("./reportDispatch");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
 const { assertUuid, iso, dateOnly } = require("../utils/dbHelpers");
+const { REPORT_1, reportPresentation } = require("../utils/reportContent");
 const {
   serializeProposal,
   serializeFollowUp,
@@ -102,6 +104,7 @@ function transcriptVersionView(row) {
     isDoctorEdited: Boolean(row.is_doctor_edited),
     content: row.content,
     reviewDecision: row.review_decision || null,
+    reviewedByUserId: row.reviewed_by_user_id || null,
     reviewedAt: iso(row.reviewed_at),
     reviewNote: row.review_note || null,
     createdAt: iso(row.created_at),
@@ -109,13 +112,14 @@ function transcriptVersionView(row) {
 }
 
 function reportVersionView(row) {
+  const presentation = reportPresentation(row);
   return {
     id: row.id,
     versionNumber: row.version_number,
     contentSchemaVersion: row.content_schema_version,
     sourceTranscriptVersionId: row.source_transcript_version_id || null,
-    renderedText: row.rendered_text || null,
-    content: row.content,
+    ...presentation,
+    content: row.report_type === REPORT_1 ? { sections: presentation.sections } : row.content,
     reviewDecision: row.review_decision || null,
     reviewedAt: iso(row.reviewed_at),
     reviewNote: row.review_note || null,
@@ -159,7 +163,10 @@ async function loadTranscript(client, consultationId) {
   const transcript = rows[0];
   const versions = await client.query(
     `SELECT id, version_number, content_format, is_doctor_edited, content,
-            review_decision, reviewed_at, review_note, created_at
+            review_decision, reviewed_by_user_id, reviewed_at, review_note, created_at,
+            FIRST_VALUE(id) OVER (
+              ORDER BY (review_decision = 'approved') DESC NULLS LAST, reviewed_at DESC NULLS LAST, id DESC
+            ) AS current_approved_id
        FROM transcript_versions
       WHERE transcript_id = $1
       ORDER BY version_number`,
@@ -167,7 +174,8 @@ async function loadTranscript(client, consultationId) {
   );
 
   const serialized = versions.rows.map(transcriptVersionView);
-  const approved = [...serialized].reverse().find((version) => version.reviewDecision === "approved");
+  const approved = serialized.find((version) =>
+    version.id === versions.rows[0]?.current_approved_id && version.reviewDecision === "approved");
 
   return {
     id: transcript.id,
@@ -193,8 +201,8 @@ async function loadReports(client, consultation) {
   if (rows.length === 0) return [];
 
   const versions = await client.query(
-    `SELECT rv.*
-       FROM report_versions rv
+    `SELECT rv.*, mr.report_type
+       FROM report_versions rv JOIN medical_reports mr ON mr.id = rv.report_id
       WHERE rv.report_id = ANY($1::uuid[])
       ORDER BY rv.version_number`,
     [rows.map((row) => row.id)]
@@ -253,18 +261,14 @@ async function loadFollowUps(client, consultation) {
   }));
 }
 
-/**
- * What the UI may offer next. These mirror the server-side gates exactly:
- * `canGenerateReports` is false because no model provider is configured, so
- * the Reports step must say so instead of animating a progress bar.
- */
-function deriveGates({ consents, recordings, transcript, reports, proposals, followUps, owner, visitStatus }) {
+function deriveGates({ consents, recordings, transcript, reports, proposals, followUps, owner, visitStatus, canGenerateReports }) {
   const granted = type => consents.some(consent => consent.consentType === type && consent.status === "granted" &&
     consent.grantedAt && Date.parse(consent.grantedAt) <= Date.now() && !consent.revokedAt);
   const audioConsent = granted("audio_recording") && visitStatus !== "cancelled";
   const canTransfer = audio.enabled() && owner && audioConsent && ["in_progress", "completed"].includes(visitStatus);
   const latestVersion = transcript?.versions?.[transcript.versions.length - 1] || null;
-  const report1 = reports.find((report) => report.reportType === "report_1_patient_summary");
+  const report1 = reports.find((report) => report.reportType === REPORT_1);
+  const approvedSummary = report1?.versions.findLast(version => version.reviewDecision === "approved");
 
   return {
     canRecordAudio: audioConsent,
@@ -275,14 +279,14 @@ function deriveGates({ consents, recordings, transcript, reports, proposals, fol
     // Manual authoring is independent of consent to capture or process audio.
     canAuthorTranscript: true,
     canReviewTranscript: Boolean(latestVersion && !latestVersion.reviewDecision),
-    canGenerateReports: false,
+    canGenerateReports,
     canReviewReports: reports.some((report) =>
       report.versions.some((version) => !version.reviewDecision)
     ),
     canPublishReport1: Boolean(
       report1 &&
         report1.publicationState !== "published" &&
-        report1.versions.some((version) => version.reviewDecision === "approved")
+        approvedSummary?.contentState === "available"
     ),
     canReviewProposals: proposals.some((proposal) => proposal.status === "proposed"),
     canApplyProposals: proposals.some((proposal) => proposal.status === "approved"),
@@ -320,7 +324,7 @@ async function getWorkflow(ctx) {
            FROM consultation_recordings r
            LEFT JOIN LATERAL (
              SELECT status, error_code, attempt_number, started_at FROM agent_executions
-              WHERE agent_code = 'speech_to_text' AND engine = 'synthetic_fixture'
+              WHERE agent_code = 'speech_to_text' AND engine IN ('synthetic_fixture','colab_fixture')
                 AND consultation_id = r.consultation_id AND idempotency_key = 'synthetic-stt-v1:' || r.id::text
               ORDER BY attempt_number DESC LIMIT 1
            ) job ON true WHERE r.consultation_id = $1 ORDER BY r.created_at`,
@@ -335,6 +339,16 @@ async function getWorkflow(ctx) {
 
   const consentViews = consents.rows.map(consentView);
   const recordingViews = recordings.rows.map(recordingView);
+  const approvedSource = transcript?.versions.find(version => version.id === transcript.approvedVersionId);
+  const aiConsent = consents.rows.some(row => row.consent_type === "ai_assisted_documentation" &&
+    row.status === "granted" && row.granted_at && Date.parse(row.granted_at) <= Date.now() && !row.revoked_at);
+  const activeGeneration = reportGeneration.sourceVersionId === approvedSource?.id &&
+    ["queued", "running"].includes(reportGeneration.status);
+  const eligibleReviewer = consultation.status !== "cancelled" && aiConsent &&
+    approvedSource?.reviewedByUserId === ctx.actorId && ctx.user.permissions.includes("transcripts.approve");
+  const demoEligible = eligibleReviewer && colab.configured()
+    ? await reportDispatch.canSendDemoSource(pool, approvedSource.id) : null;
+  const canGenerateReports = Boolean(!reportGeneration.disabled && eligibleReviewer && demoEligible !== false && !activeGeneration);
 
   // One snapshot of a chart is a clinical read and is audited once, not once
   // per section.
@@ -367,7 +381,11 @@ async function getWorkflow(ctx) {
     reports,
     proposals,
     followUps,
-    reportGeneration,
+    reportGeneration: {
+      ...reportGeneration,
+      approvedSourceVersionId: approvedSource?.id ?? null,
+      eligibilityErrorCode: demoEligible === false ? "demo_source_ineligible" : null,
+    },
     gates: deriveGates({
       owner: consultation.doctor_user_id === ctx.actorId,
       visitStatus: consultation.status,
@@ -377,6 +395,7 @@ async function getWorkflow(ctx) {
       reports,
       proposals,
       followUps,
+      canGenerateReports,
     }),
   };
 }

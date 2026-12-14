@@ -1,6 +1,6 @@
 /**
- * Synthetic fixture transport only. No microphone files, caller paths, durable
- * audio store or provider connection. The pin applies at upload and use.
+ * Private process memory for the pinned synthetic fixture. The pin applies
+ * at upload and use, including when the Colab demo is enabled.
  */
 const crypto = require("node:crypto");
 const { configuredSecret } = require("../middleware/serviceAuth");
@@ -40,6 +40,7 @@ function discard(id) {
   clearTimeout(entry.timer);
   entry.bytes.fill(0);
   objects.delete(id);
+  entry.controller.abort();
 }
 
 function put(row, bytes, onExpire) {
@@ -55,17 +56,22 @@ function put(row, bytes, onExpire) {
     onExpire?.();
   }, ttl);
   timer.unref();
-  objects.set(row.id, { bytes: Buffer.from(bytes), key: row.storage_key, timer, until: Date.now() + ttl });
+  objects.set(row.id, { bytes: Buffer.from(bytes), key: row.storage_key, timer, until: Date.now() + ttl,
+    controller: new AbortController() });
 }
 
-function get(row) {
+function forRecognition(row) {
   const entry = objects.get(row.id);
   if (!entry || entry.until <= Date.now() || entry.key !== row.storage_key ||
       row.storage_provider !== PROVIDER || row.checksum_sha256 !== DIGEST ||
       Number(row.size_bytes) !== SIZE || row.mime_type !== "audio/wav" ||
       row.status === "deleted" || !(new Date(row.retention_expires_at).getTime() > Date.now())) return null;
   validate(entry.bytes);
-  return entry.bytes;
+  return { bytes: entry.bytes, signal: entry.controller.signal };
+}
+
+function get(row) {
+  return forRecognition(row)?.bytes ?? null;
 }
 
 const EXPECTED = Object.freeze({ language: "en", content: "Synthetic recording for testing." });
@@ -76,4 +82,4 @@ function recognize(bytes) {
 }
 
 module.exports = { EXPECTED, PROVIDER, SIZE, SECONDS, TTL_MS, MAX_BYTES, DIGEST, enabled, requireEnabled,
-  validate, put, get, discard, recognize };
+  validate, put, get, forRecognition, discard, recognize };

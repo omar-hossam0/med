@@ -1,8 +1,32 @@
 # Backend Completion Guide
 
-**Purpose:** everything still required on the backend, database and Python services to finish Medora against the decisions taken on 2026-12-12.  
+This guide tracks backend, PostgreSQL and Python service delivery against the project decisions and the latest verification.
+
 **Companion files:** `FRONTEND_COMPLETION_GUIDE.md` (items `F*`), `PROJECT_COMPLETION_STATUS_2026-12-11.md` (§5.1 live run), `WORKFLOW_CURRENT_AND_TARGET.md` (as-is / to-be).  
 **Baseline:** 224 backend tests, 16 document tests, 132 schema tests, 33 scheduling tests, 24 OCR tests — all passing. A live run on 2026-12-12 (101 assertions) confirmed the behaviours marked **[live]** below.
+
+## Backend verification · 2026-12-14
+
+The current synthetic clinical path passed from registration to report withdrawal through Express and disposable PostgreSQL. Twenty-seven migrations applied with matching checksums. The canonical DBML validator matched all 56 PostgreSQL tables and their column names. The demonstration ran once with a deterministic fixture and once using live Colab Whisper and Agent 1. The focused tests also passed for direct Whisper transcription and the approved manual transcript fallback against the live tunnel. Authentication used the local verification preview. The runtime configuration pointed the test process to the temporary tunnel and isolated database.
+
+| Boundary | Verified behavior |
+| --- | --- |
+| Booking and encounter | Patient availability, request, duplicate rejection, reception confirmation, check-in and waiting, assigned-doctor start and consultation completion. The appointment and encounter finished together. |
+| Capture and transcription | Independent current recording and transcription consents, a private upload limited to the pinned WAV, draft transcript and byte disposal. An unassigned doctor and missing-scope operations were refused. |
+| Dispatch | Current AI documentation consent plus an exact doctor-approved transcript version. The dedicated report worker claims through the loopback internal API and sends only the fictional transcript across the tunnel. |
+| Report storage | The pair commits together as Report 1 `v2` and Report 2 `v1`. Both carry provenance and hashes and require human review. The dispatch suite covers incomplete output, retry and stale claims. Report 3 is reserved. |
+| Publication and withdrawal | `POST /api/doctor/reports/:id/publish` pins the approved `version_id`. `POST /api/doctor/reports/:id/withdraw` removes patient projections and the release alert while retaining version and audit history. Dedicated tests cover visit and lab links, access grants and cache handling. |
+
+### Reproduce the clinical path
+
+1. Use a fresh disposable PostgreSQL instance and a database named `medora_test_workflow`. Point `DB_HOST`, `DB_PORT`, `DB_USER` and `DB_PASSWORD` at that instance. Set `DB_NAME=medora_test_workflow` in the migration process for `npm --prefix Backend run db:migrate`. In the test process set `MEDORA_RUN_DB_TESTS=1` and `MEDORA_TEST_DB_NAME=medora_test_workflow`, then restore `DB_NAME` to its application value or leave it unset. The two database names must differ. See [the test-target guard](Backend/config/testTarget.js).
+2. Run `node --test Backend/tests/workflowDemoDb.test.js` from the repository root. The default fixture checks that the backend sends exactly the allowed WAV and transcript. The test binds Express to loopback and creates synthetic fixtures in the selected database.
+3. To repeat with live Colab, start the [demo notebook](STT_and_Agent1/colab/careos_colab_server.ipynb), verify readiness with `npm --prefix Backend run colab:check` using `MEDORA_COLAB_DEMO=1` and the current `REMOTE_STT_URL`, then set `MEDORA_RUN_COLAB_LIVE_TEST=1` for the same test. The report worker supplies its own transient internal service token for the test.
+4. Stop and remove only the disposable instance. Keep the temporary tunnel and local credential values out of repository documentation and logs.
+
+One existing lab-order issue remains. Migration 011's shared provenance trigger references `NEW.source_type` for a table that lacks that field. The release suite temporarily bypasses that trigger only to seed a synthetic lab fixture and restores it before checking routes. Lab-order creation requires a separate fix and verification. Live patient-document OCR, RAG ingest/deletion, deployment of the scheduler and automated Agent 2/3 handoffs are outside the evidence for the proven report journey.
+
+The dated baseline and B0–B11 below are retained as historical work items. Current routes and tests, including patient-safe OCR projections and authenticated file endpoints, take precedence over the baseline's missing-capability statements.
 
 ---
 
@@ -37,7 +61,9 @@
 
 ---
 
-## B0 — Build the agent service *(top priority, blocks five capabilities)*
+## B0 — Agent service plan from 2026-12-12
+
+The report portion now has a verified synthetic implementation. Its active contract produces two drafts and keeps Report 3 reserved. The historical three-output plan below does not describe the current adapter. Agent 2 and Agent 3 require separate integration evidence.
 
 **Why:** the live run proved this is the only thing standing between a working consultation and a working product. With an approved transcript in place, `medical_reports` is empty because `createReportScaffolding()` in `clinicalReviewService.js` is the sole writer, and it is only reachable through `/api/internal/agents/*`, which answers **503** — there is no service and no `AGENT_SERVICE_TOKEN`.
 

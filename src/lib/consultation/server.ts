@@ -13,6 +13,7 @@ import type {
   ApiReport,
   ApiReportType,
 } from "@/lib/api/doctor";
+import { summarySections } from "../reportContent";
 import {
   STEPS,
   type AppointmentSlot,
@@ -65,10 +66,12 @@ function describeChanges(changes: Record<string, unknown>): string {
     .join(" · ");
 }
 
-/** Report content is JSON. Prefer the rendered text a worker supplied. */
 function reportBody(report: ApiReport): string {
   const latest = report.versions[report.versions.length - 1];
   if (!latest) return "";
+  if (report.reportType === "report_1_patient_summary") {
+    return summarySections(latest).map(({ heading, body }) => `${heading}\n${body}`).join("\n\n");
+  }
   if (latest.renderedText) return latest.renderedText;
 
   const content = latest.content as { sections?: { title?: string; content?: string }[]; note?: string } | null;

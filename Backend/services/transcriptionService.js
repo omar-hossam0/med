@@ -3,12 +3,14 @@ const crypto = require("node:crypto");
 const access = require("./accessService");
 const audit = require("./auditService");
 const audio = require("./syntheticAudio");
+const colab = require("./colabDemo");
 const { safeEqual } = require("../middleware/serviceAuth");
 const { assertUuid, sha256, withTransaction } = require("../utils/dbHelpers");
 const { httpError } = require("../utils/httpError");
 
 const MAX_ATTEMPTS = 3;
 const LEASE_MS = 60000;
+const RECOGNITION_ERRORS = new Set(["recognizer_failed", "provider_timeout", "provider_unavailable", "invalid_output"]);
 const conflict = () => httpError(409, "claim_conflict", "This transcription claim is no longer valid.");
 const notFound = () => httpError(404, "not_found", "Recording not found.");
 const expired = row => new Date(row.retention_expires_at).getTime() <= Date.now();
@@ -180,20 +182,22 @@ async function claim(ctx) {
     const secret = crypto.randomBytes(32).toString("hex");
     const attempt = (previous?.attempt_number || 0) + 1;
     const hash = inputHash(visit, row);
+    const remote = colab.configured();
     const { rows: [job] } = await client.query(
       `INSERT INTO agent_executions (agent_code,status,consultation_id,patient_user_id,requested_by_user_id,
          idempotency_key,attempt_number,retry_of_execution_id,input_hash,engine,engine_version,started_at,metadata)
-       VALUES ('speech_to_text','running',$1,$2,$3,$4,$5,$6,$7,'synthetic_fixture','1',clock_timestamp(),$8::jsonb)
+       VALUES ('speech_to_text','running',$1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp(),$10::jsonb)
        RETURNING id`, [visit.id, visit.patient_user_id, ctx.actorId, key(row.id), attempt, previous?.id || null,
-        hash, JSON.stringify({ recording_id: row.id, claim_hash: sha256(secret) })]);
+        hash, remote ? "colab_fixture" : "synthetic_fixture", remote ? colab.STT_MODEL : "1",
+        JSON.stringify({ recording_id: row.id, claim_hash: sha256(secret) })]);
     await client.query("UPDATE consultation_recordings SET status='processing' WHERE id=$1", [row.id]);
     await event(client, visit, row, "processing", ctx.actorId, job.id);
-    return { row, receipt: { consultation_id: visit.id, recording_id: row.id, execution_id: job.id,
+    return { row, remote, receipt: { consultation_id: visit.id, recording_id: row.id, execution_id: job.id,
       attempt_number: attempt, idempotency_key: key(row.id), input_hash: hash, claim_token: secret } };
   });
 }
 
-async function complete({ body }) {
+async function complete({ body }, remote = false) {
   audio.requireEnabled();
   if (typeof body.claim_token !== "string" || !body.execution_id || body.storage_key !== undefined) throw conflict();
   const result = await withTransaction(async client => {
@@ -203,9 +207,10 @@ async function complete({ body }) {
     const row = await recording(client, visit, assertUuid(body.recording_id, "Recording"));
     const { rows: [job] } = await client.query(
       `SELECT * FROM agent_executions WHERE id=$1 AND agent_code='speech_to_text' AND status='running'
-         AND consultation_id=$2 AND idempotency_key=$3 AND engine='synthetic_fixture' FOR UPDATE`,
+         AND consultation_id=$2 AND idempotency_key=$3 AND engine IN ('synthetic_fixture','colab_fixture') FOR UPDATE`,
       [assertUuid(body.execution_id, "Execution"), visit.id, key(row.id)]);
-    if (!job || row.status !== "processing" || job.patient_user_id !== visit.patient_user_id ||
+    if (!job || (job.engine === "colab_fixture") !== remote ||
+        row.status !== "processing" || job.patient_user_id !== visit.patient_user_id ||
         job.requested_by_user_id !== visit.doctor_user_id || job.metadata.recording_id !== row.id ||
         job.attempt_number !== body.attempt_number || job.idempotency_key !== body.idempotency_key ||
         job.input_hash !== body.input_hash || job.input_hash !== inputHash(visit, row) ||
@@ -229,7 +234,7 @@ async function complete({ body }) {
     }
     const expected = audio.EXPECTED;
     if (body.error_code !== undefined || body.content !== expected.content || body.language !== expected.language) {
-      const code = body.error_code === "recognizer_failed" ? "recognizer_failed" : "invalid_output";
+      const code = RECOGNITION_ERRORS.has(body.error_code) ? body.error_code : "invalid_output";
       await finish(client, visit, row, job, code);
       return { failure: true };
     }
@@ -262,11 +267,20 @@ async function transcribe(ctx) {
   let output;
   try {
     // The committed receipt never crosses the doctor-facing HTTP boundary.
-    output = await audio.recognize(audio.get(work.row));
-  } catch {
-    output = { error_code: "recognizer_failed" };
+    const source = audio.forRecognition(work.row);
+    output = work.remote
+      ? await colab.client().recognize(source?.bytes, source?.signal)
+      : await audio.recognize(source?.bytes);
+  } catch (error) {
+    let code = "recognizer_failed";
+    if (work.remote) {
+      if (error.name === "TimeoutError") code = "provider_timeout";
+      else if (error instanceof SyntaxError) code = "invalid_output";
+      else code = "provider_unavailable";
+    }
+    output = { error_code: code };
   }
-  return complete({ body: { ...work.receipt, ...output } });
+  return complete({ body: { ...work.receipt, ...output } }, work.remote);
 }
 
 module.exports = { assertOwner, beforeUpload, upload, claim, complete, transcribe, cancelForConsent,

@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const crypto = require("crypto");
 const pool = require("../config/db");
 const fixtures = require("./helpers/fixtures");
+const reportFixtures = require("./fixtures/report-contracts.json");
 
 const { DB_ENABLED } = fixtures;
 const SERVICE_TOKEN = crypto.randomUUID();
@@ -228,8 +229,8 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
     const { input, ...receipt } = claim.body.job;
     assert.equal(input.content, "Fixture transcript v2 (doctor edited)");
     const payload = { ...receipt, reports: {
-      report_1_patient_summary: { sections: [{ heading: "Fixture", body: "Synthetic summary" }] },
-      report_2_structured_profile: { sections: [{ heading: "Fixture", body: "Synthetic profile" }] },
+      report_1_patient_summary: reportFixtures.samples.find(sample => sample.name === "legacy doctor").content,
+      report_2_structured_profile: { treatment_plan: "Review the synthetic log." },
     } };
     const response = await serviceApi("/api/internal/agents/reports", payload);
     assert.equal(response.status, 200);
@@ -248,6 +249,11 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(reports.body.reports.find(r => r.reportType === "report_3_medical_report").versions.length, 0);
     assert.equal(report1.versions.length, 1);
     const version1 = report1.versions[0].id;
+    const read = await fixtures.api(baseUrl, `/api/doctor/reports/${report1.id}/versions/${version1}`, { session: doctorSession });
+    assert.equal(read.status, 200);
+    assert.equal(read.body.version.contentSchemaVersion, "v2");
+    assert.deepEqual(read.body.version.sections, reportFixtures.sections);
+    assert.deepEqual(read.body.version.content, { sections: reportFixtures.sections });
 
     const blocked = await fixtures.api(baseUrl, `/api/doctor/reports/${report1.id}/publish`, {
       method: "POST", session: doctorSession, body: { version_id: version1 },
@@ -282,11 +288,77 @@ describe("Clinical approval chain (DB)", { skip: !DB_ENABLED }, () => {
     const detail = await fixtures.api(baseUrl, `/api/patient/reports/${reportId}`, { session: patientSession });
     assert.equal(detail.status, 200);
     assert.equal(detail.body.report.publicationState, "published");
-    assert.ok("content" in detail.body.report);
+    assert.deepEqual(detail.body.report.content, { sections: reportFixtures.sections });
+    const record = await fixtures.api(baseUrl, `/api/patient/medical-records/report/${reportId}`, { session: patientSession });
+    assert.equal(record.status, 200);
+    const snapshot = await fixtures.api(baseUrl, `/api/doctor/consultations/${consultationId}/workflow`, { session: doctorSession });
+    assert.equal(snapshot.status, 200);
+    const displayed = snapshot.body.reports.find(report => report.id === reportId).versions[0];
+    assert.deepEqual(displayed.sections, detail.body.report.sections);
+    assert.deepEqual(record.body.record.sections, detail.body.report.sections);
+    assert.equal(record.body.record.renderedText, displayed.renderedText);
 
     const all = await pool.query(`SELECT id FROM medical_reports WHERE consultation_id = $1`, [consultationId]);
     const unpublished = all.rows.find((row) => row.id !== reportId);
     const hidden = await fixtures.api(baseUrl, `/api/patient/reports/${unpublished.id}`, { session: patientSession });
     assert.equal(hidden.status, 404, "a 404 must not distinguish unpublished from missing");
+  });
+
+  it("rejects malformed or conflicting drafts and preserves the storage hash of a published legacy version", async () => {
+    const { rows: [report] } = await pool.query(
+      "SELECT id FROM medical_reports WHERE consultation_id = $1 AND report_type = 'report_1_patient_summary'", [consultationId]);
+    const path = `/api/doctor/reports/${report.id}`;
+    const post = (url, body) => fixtures.api(baseUrl, url, { method: "POST", session: doctorSession, body });
+    assert.equal((await post(path + "/withdraw", {})).status, 200);
+    const get = name => reportFixtures.samples.find(sample => sample.name === name);
+    for (const [sample, code] of [
+      [get("scaffold"), "report_content_invalid"],
+      [get("malformed body"), "report_content_invalid"],
+      [get("conflicting rendered text"), "report_content_conflict"],
+      [get("future version"), "report_schema_unsupported"],
+    ]) {
+      const result = await post(path + "/versions", {
+        content: sample.content, content_schema_version: sample.version,
+        rendered_text: sample.renderedText, source_transcript_version_id: approvedTranscriptVersionId,
+      });
+      assert.equal(result.status, 422);
+      assert.equal(result.body.code, code);
+    }
+
+    async function storedFixture(sample, reviewed) {
+      const json = JSON.stringify(sample.content);
+      const hash = crypto.createHash("sha256").update(json).digest("hex");
+      const { rows: [version] } = await pool.query(
+        `INSERT INTO report_versions (report_id, version_number, content, content_schema_version,
+            source_transcript_version_id, edited_by_user_id, rendered_text, content_hash,
+            review_decision, reviewed_by_user_id, reviewed_at)
+         SELECT $1, MAX(version_number) + 1, $2, $3, $4, $5, $6, $7,
+            CASE WHEN $8 THEN 'approved' END, CASE WHEN $8 THEN $5::uuid END, CASE WHEN $8 THEN now() END
+         FROM report_versions WHERE report_id = $1 RETURNING id, content_hash`,
+        [report.id, json, sample.version, approvedTranscriptVersionId, doctor.id, sample.renderedText ?? null, hash, reviewed]);
+      return version;
+    }
+    const valid = await storedFixture(get("legacy doctor"), false);
+    const blank = await storedFixture(get("scaffold"), false);
+    const blockedApproval = await post(`/api/doctor/report-versions/${blank.id}/review`, { decision: "approved" });
+    assert.equal(blockedApproval.status, 409);
+    assert.equal(blockedApproval.body.code, "report_content_invalid");
+    const conflicting = await storedFixture(get("conflicting rendered text"), true);
+    const blockedPublish = await post(path + "/publish", { version_id: conflicting.id });
+    assert.equal(blockedPublish.status, 409);
+    assert.equal(blockedPublish.body.code, "report_content_conflict");
+
+    const approval = await post(`/api/doctor/report-versions/${valid.id}/review`, { decision: "approved" });
+    assert.equal(approval.status, 200);
+    assert.equal((await post(path + "/publish", { version_id: valid.id })).status, 200);
+    const detail = await fixtures.api(baseUrl, `/api/patient/reports/${report.id}`, { session: patientSession });
+    assert.equal(detail.status, 200);
+    assert.deepEqual(detail.body.report.content, { sections: reportFixtures.sections });
+    assert.doesNotMatch(JSON.stringify(detail.body), /synthetic-private-marker/);
+    const untouched = await pool.query(
+      "SELECT content_schema_version, content_hash, content FROM report_versions WHERE id = $1", [valid.id]);
+    assert.deepEqual(untouched.rows[0], {
+      content_schema_version: "v1", content_hash: valid.content_hash, content: get("legacy doctor").content,
+    });
   });
 });

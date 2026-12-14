@@ -145,12 +145,11 @@ export function ReportReviewPanel({
               </Chip>
               {reportKey === "report1" && approved && !published ? (
                 <PrimaryButton
-                  disabled={busy === "publish-report"}
-                  onClick={() =>
-                    act(() =>
-                      workflow.publishReport1(state.consultationId, report.id),
-                    )
-                  }
+                  disabled={!report.latestVersionId || busy === "publish-report"}
+                  onClick={() => {
+                    const versionId = report.latestVersionId;
+                    if (versionId) void act(() => workflow.publishReport1(state.consultationId, report.id, versionId));
+                  }}
                 >
                   <UploadCloud size={13} aria-hidden />
                   {busy === "publish-report"

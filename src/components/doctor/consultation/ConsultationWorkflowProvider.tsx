@@ -85,7 +85,7 @@ type Context = {
     versionId: string,
     decision: "approved" | "rejected",
   ) => Promise<boolean>;
-  publishReport1: (consultationId: string, reportId: string) => Promise<boolean>;
+  publishReport1: (consultationId: string, reportId: string, versionId: string) => Promise<boolean>;
   reviewProposal: (
     consultationId: string,
     proposalId: string,
@@ -343,11 +343,11 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
   );
 
   const publishReport1 = useCallback(
-    (consultationId: string, reportId: string) =>
+    (consultationId: string, reportId: string, versionId: string) =>
       run(
         "publish-report",
         consultationId,
-        () => doctorApi.publishReport(reportId),
+        () => doctorApi.publishReport(reportId, versionId),
         "Report 1 could not be published.",
       ),
     [run],

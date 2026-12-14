@@ -487,6 +487,8 @@ export type ApiReportVersion = {
   contentSchemaVersion: string;
   sourceTranscriptVersionId: string | null;
   renderedText: string | null;
+  sections?: import("@/lib/reportContent").ReportSection[];
+  contentState?: import("@/lib/reportContent").ReportContentState;
   content: unknown;
   reviewDecision: "approved" | "rejected" | null;
   reviewedAt: string | null;
@@ -806,7 +808,7 @@ export const doctorApi = {
       body: JSON.stringify({ decision: body.decision, note: body.note }),
     }),
 
-  publishReport: (reportId: string, versionId?: string) =>
+  publishReport: (reportId: string, versionId: string) =>
     request<{ report: ApiReport }>(`/api/doctor/reports/${reportId}/publish`, {
       method: "POST",
       body: JSON.stringify({ version_id: versionId }),

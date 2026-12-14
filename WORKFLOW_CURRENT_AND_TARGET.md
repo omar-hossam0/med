@@ -1,14 +1,30 @@
 # Medora — Workflows: Current and Intended
 
-**Date:** 2026-12-12
-**Part 1** describes the system **as it runs today**, verified by live testing against `medora_db`.
-**Part 2** describes the system **as designed to run** once the completion guides (`BACKEND_COMPLETION_GUIDE.md`, `FRONTEND_COMPLETION_GUIDE.md`) are executed.
+**Updated 2026-12-14.** The demonstration below is the current evidence for the clinical release path. Part 1 preserves the 2026-12-12 observations against `medora_db`. Part 2 preserves the target design and should be read with the current delivery scope in this update.
 
-Legend: ✅ works today · ⚠️ works with a caveat · ❌ absent or unreachable
+## Demonstrated workflow · 2026-12-14
+
+Each run followed one fictional patient and appointment through real Express HTTP routes and a fresh PostgreSQL 18 database with all 27 repository migrations. The scenario passed with both a deterministic Colab fixture and the live temporary Colab service. Staff, assigned doctor and comparison users were synthetic fixtures. Patient signup, email verification, sign-in and logout went through the real API using the local verification preview.
+
+| Step | What was exercised | Verified outcome |
+| --- | --- | --- |
+| 1. Patient registration | Submit public registration with an attempted doctor role, verify the local link, sign in, complete demographics | Login before verification returned 403, token reuse returned 400, and the verified account could complete the patient profile. Doctor access returned 403. |
+| 2. Booking and reception | Doctor creates an availability window. The patient selects an available slot. Reception confirms the request, checks the patient in and moves the visit to waiting. | The first request returned 201. The duplicate returned 409 and a fresh slot read showed it unavailable. The assigned doctor started the same appointment and consultation. |
+| 3. Recording and speech | Request recording metadata, add recording consent, upload the pinned WAV, request transcription, add separate transcription consent | The requests without the corresponding grants returned 403 and made no provider call. The unassigned doctor also received 403 on the workflow. Live Whisper `large-v3-turbo` created one draft transcript, and the backend reported that the uploaded bytes were deleted. |
+| 4. Agent 1 | Record AI documentation consent, save the fixed fictional correction, approve its exact transcript version, then run the report worker | The worker was idle before approval. It then made one report request, saved Report 1 (`v2`) and Report 2 (`v1`) together as unapproved drafts, and was idle again. Both drafts had hashes and shared the same execution and exact transcript source. |
+| 5. Doctor release and visit completion | Attempt publish before review, approve Report 1, check patient visibility, explicitly publish its version, try duplicate publish, complete the consultation | The unapproved and duplicate releases returned 409. Approval alone left patient detail at 404. Completion settled both consultation and appointment as `completed`. |
+| 6. Patient delivery | Read the report, its listing, the visit link and notifications with the patient session | The patient received the exact released version with `private, no-store` and one generic alert. Another patient and the intended patient attempting to read Report 2 received 404. |
+| 7. Withdrawal | Withdraw the release, check patient visibility and audit history, then sign out | Detail returned 404, the listing was empty, and the visit link and alert disappeared. The reviewed version and release/withdrawal audit entries remained. The signed-out session received 401. |
+
+The browser verification separately opened the actual doctor report review panel with fixture API responses across seven widths in both themes. Publish submitted the selected version and the released state survived reload. The browser microphone upload workflow and a single browser session spanning the backend journey still need verification. Withdrawal was exercised through the doctor API.
+
+The live path transfers only the pinned synthetic WAV and the fixed fictional transcript selected by the doctor. The tunnel is temporary. Report 2 remains a private draft, its Agent 2 evidence and conflict contract awaits owner review, and Report 3 remains reserved. Automated Agent 2 chart organization, Agent 3 follow-up confirmation, live mail, patient-document Gemini OCR and patient-document RAG ingestion require separate checks. The adjacent workflow test results are in [the status report](PROJECT_COMPLETION_STATUS_2026-12-11.md).
+
+Historical legend for Part 1: ✅ worked in the baseline · ⚠️ worked with a caveat · ❌ absent or unreachable in that run
 
 ---
 
-# Part 1 — Current system (as-is)
+# Part 1 — Baseline observed on 2026-12-12
 
 ## 1.1 Runtime topology
 
@@ -130,11 +146,11 @@ Login → dashboard (KPIs, trends) → users → departments → AI monitoring
 | Transcript | `draft → approved` |
 | Document | `uploaded → ocr_pending → ocr_succeeded` · `ocr_failed` on error · **never** `rag_*` |
 
-## 1.10 Where the current system stops
+## 1.10 Where the 2026-12-12 baseline stopped
 
 | # | Break point | Effect |
 |---|---|---|
-| 1 | Agent service absent | No reports → no doctor review → no patient report |
+| 1 | Agent service absent in that run | Superseded for the synthetic demo by the report worker, Colab adapter and verified Report 1 release above. |
 | 2 | Scheduler disabled | No AI triage, no urgency ranking |
 | 3 | RAG not configured | Document text never becomes searchable evidence |
 | 4 | Documents UI is a demo | A patient cannot actually upload through the product |

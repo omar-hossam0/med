@@ -29,6 +29,7 @@ const { RagServiceError } = ragClient;
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const { assertUuid, iso, withTransaction } = require("../utils/dbHelpers");
+const { REPORT_1, REPORT_2, PROFILE_SECTIONS, reportPresentation } = require("../utils/reportContent");
 const {
   DOCUMENT_ID_MAX,
   isUuid,
@@ -810,11 +811,11 @@ async function buildSessionReportFromApprovedReport(client, reportId, patientId)
     `SELECT mr.id, mr.patient_user_id, mr.consultation_id, mr.report_type,
             mr.status, mr.publication_state,
             c.started_at AS consultation_started_at,
-            rv.id AS version_id, rv.content, rv.rendered_text, rv.reviewed_at
+            rv.id AS version_id, rv.content, rv.content_schema_version, rv.rendered_text, rv.reviewed_at
        FROM medical_reports mr
        JOIN consultations c ON c.id = mr.consultation_id
        LEFT JOIN LATERAL (
-         SELECT v.id, v.content, v.rendered_text, v.reviewed_at
+         SELECT v.id, v.content, v.content_schema_version, v.rendered_text, v.reviewed_at
            FROM report_versions v
           WHERE v.report_id = mr.id AND v.review_decision = 'approved'
           ORDER BY v.version_number DESC
@@ -837,24 +838,28 @@ async function buildSessionReportFromApprovedReport(client, reportId, patientId)
   }
 
   const content = report.content && typeof report.content === "object" ? report.content : {};
-  const sectionKeys = [
-    "chief_complaint",
-    "history_of_present_illness",
-    "assessment_and_diagnosis",
-    "treatment_plan",
-  ];
+  const sectionKeys = PROFILE_SECTIONS.map(([key]) => key);
 
   // The RAG caps the joined document text at 100 000 characters and answers
   // 413 above that. The per-field caps below keep the worst case under it, so
   // an oversized report is trimmed at a field boundary instead of failing the
   // whole ingestion after the HTTP call was already sent.
   const data = {};
-  for (const key of sectionKeys) {
-    const value = clip(content[key], 8_000);
-    if (value) data[key] = value;
+  if (report.report_type === REPORT_1) {
+    const summary = reportPresentation(report);
+    if (summary.contentState === "available") data.full_report_text = clip(summary.renderedText, 50_000);
+  } else {
+    for (const key of sectionKeys) {
+      const value = clip(content[key], 8_000);
+      if (value) data[key] = value;
+    }
+    // The RAG chunker builds its parent text and labels from the named fields
+    // when no separate full_report_text is supplied.
+    if (report.report_type !== REPORT_2 || !sectionKeys.some((key) => data[key])) {
+      const fullText = clip(report.rendered_text, 50_000);
+      if (fullText) data.full_report_text = fullText;
+    }
   }
-  const fullText = clip(report.rendered_text, 50_000);
-  if (fullText) data.full_report_text = fullText;
   if (!data.full_report_text && !sectionKeys.some((key) => data[key])) {
     throw httpError(409, "report_not_indexable", "The approved report has no indexable clinical text.");
   }

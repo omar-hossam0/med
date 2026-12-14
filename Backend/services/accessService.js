@@ -206,8 +206,11 @@ async function assertTranscriptAccess(executor, ctx, transcriptId, { forUpdate =
 async function assertVersionDoctor(executor, ctx, row, entityType, forReview) {
   if (row.doctor_user_id === ctx.actorId) return;
   const allowed = forReview
-    ? (await executor.query(`SELECT ${activeGrantSql("$1", "$2")} AS granted`,
-        [row.patient_user_id, ctx.actorId])).rows[0].granted
+    ? (await executor.query(
+        `SELECT id FROM care_relationships
+          WHERE patient_user_id = $1 AND doctor_user_id = $2 AND status = 'active'
+            AND (expires_at IS NULL OR expires_at > clock_timestamp()) FOR SHARE`,
+        [row.patient_user_id, ctx.actorId])).rowCount > 0
     : await hasCareAccess(executor, ctx.actorId, row.patient_user_id);
   if (!allowed) {
     await denyAndAudit(ctx, {
@@ -269,7 +272,7 @@ async function assertProposalAccess(executor, ctx, proposalId, { forUpdate = fal
   return proposal;
 }
 
-async function assertReportAccess(executor, ctx, reportId, { forUpdate = false } = {}) {
+async function assertReportAccess(executor, ctx, reportId, { forUpdate = false, forRelease = false } = {}) {
   assertUuid(reportId, "Report");
   const { rows } = await executor.query(
     `SELECT * FROM medical_reports WHERE id = $1${forUpdate ? " FOR UPDATE" : ""}`,
@@ -279,17 +282,8 @@ async function assertReportAccess(executor, ctx, reportId, { forUpdate = false }
     await denyAndAudit(ctx, { entityType: "report", entityId: reportId, reason: "not_found" });
   }
   const report = rows[0];
-  if (report.doctor_user_id !== ctx.actorId) {
-    const granted = await hasCareAccess(executor, ctx.actorId, report.patient_user_id);
-    if (!granted) {
-      await denyAndAudit(ctx, {
-        patientUserId: report.patient_user_id,
-        entityType: "report",
-        entityId: reportId,
-        reason: "not_authorized",
-      });
-    }
-  }
+  // Report rows use id for their audit identity. Version rows already supply id.
+  await assertVersionDoctor(executor, ctx, report, "report", forRelease);
   return report;
 }
 

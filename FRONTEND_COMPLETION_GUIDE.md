@@ -1,8 +1,20 @@
 # Frontend Completion Guide
 
-**Purpose:** everything still required in the Next.js app to finish Medora against the decisions taken on 2026-12-12.  
+This guide tracks Next.js integration against the project decisions and the latest verification.
+
 **Companion files:** `BACKEND_COMPLETION_GUIDE.md` (items `B*`), `PROJECT_COMPLETION_STATUS_2026-12-11.md` (§5.1 live run), `WORKFLOW_CURRENT_AND_TARGET.md` (as-is / to-be).  
 **Baseline:** `tsc --noEmit` clean; 44 pages; 32 components already call a real API client. A live API run on 2026-12-12 confirmed the backend behaviours marked **[live]** below.
+
+## Frontend verification · 2026-12-14
+
+| Surface | Current evidence | Remaining check |
+| --- | --- | --- |
+| Doctor review and publish | The actual Next.js report review panel ran in a headless browser with fixture API responses at 1920, 1440, 1280, 1024, 768, 390 and 360 px in both themes. Publish submitted the selected `version_id` and the released state survived reload. Minimum enabled-button contrast was 4.75:1. | Exercise doctor review and publish through the browser with a live Medora API session. |
+| Patient summary content | Ten adapter tests passed for canonical and legacy report formats, scaffold and malformed responses, and compatibility with older server projections. The live API journey received the exact released version and lost the report, visit link and alert after withdrawal. | Walk the actual patient Reports, visit and notification views with live sessions. Withdrawal is currently an API workflow. |
+| Recording and AI progress | The backend demonstrated pinned WAV upload, Whisper draft, doctor correction and two Agent 1 drafts. | The existing browser capture and progress screens still require an end-to-end connection and verification against actual upload, transcription and report job states. |
+| Booking, reception and documents | The API workflow demonstrated booking and queue handoff. Current code has a real patient document list and upload, document file endpoints, a persistent booking emergency notice and a Level 1 response panel. | Verify these components against the live API in both themes and at the required widths. Exercise external document providers separately. |
+
+The 2026-12-12 observations and F1–F13 are retained as the baseline and checklist. Recheck each item against its current component or API before scheduling implementation.
 
 ---
 
@@ -37,9 +49,9 @@ The app is far more integrated than the folder name `src/lib/mock` suggests — 
 **What the live run changed about this picture:**
 
 - The **backend document path already works**: upload returns `202`, the worker reaches `ocr_succeeded`, and type and date are detected correctly. The demo UI is hiding a working feature, not waiting on one.
-- The patient detail response **currently includes `ocrText`** — a D1 violation fixed by B1. Until B1 lands, F8 must not assume the field is absent; the UI must not render it regardless.
-- `GET /api/patient/documents/:id/file` returns **404**, so F10 cannot be completed before B2.
-- Report generation is blocked upstream by the missing agent service (B0), so the doctor's report screens and the patient's Reports page have nothing to display yet. **No frontend work unblocks this.**
+- At the time of that run, patient detail exposed `ocrText`. The current contract excludes raw OCR from patient projections and preserves authorized clinician access.
+- The file endpoint returned 404 in the baseline. The current patient and doctor document routers contain dedicated file endpoints.
+- Report generation stopped upstream in the baseline. The live synthetic run now reaches patient release and withdrawal. The browser check above covers the existing doctor publish control.
 
 ### 1.1 Where each item sits in the workflow
 

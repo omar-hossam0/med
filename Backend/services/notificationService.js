@@ -4,22 +4,27 @@ const auditService = require("./auditService");
 const { httpError } = require("../utils/httpError");
 const { assertUuid, pagination, withTransaction } = require("../utils/dbHelpers");
 const { serializeNotification } = require("../utils/patientSerializers");
+const { VISIBLE_NOTIFICATION_FILTER } = require("./publishedReportService");
 
-async function listNotifications({ actorId, query }) {
+async function listNotifications({ actorId, query, user }) {
   const { limit, offset } = pagination(query, { defaultLimit: 50 });
+  const canViewReports = Boolean(user?.permissions?.includes("reports.view_own"));
   const { rows } = await pool.query(
-    `SELECT * FROM notifications
-      WHERE recipient_user_id = $1
+    `SELECT n.* FROM notifications n
+      WHERE n.recipient_user_id = $1
         AND ($2::boolean IS FALSE OR status <> 'read')
+        AND ($5::boolean OR n.category <> 'report_ready')
+        AND ${VISIBLE_NOTIFICATION_FILTER}
       ORDER BY created_at DESC
       LIMIT $3 OFFSET $4`,
-    [actorId, query.unread === "true", limit, offset]
+    [actorId, query.unread === "true", limit, offset, canViewReports]
   );
   const { rows: counts } = await pool.query(
     `SELECT count(*)::int AS total,
             count(*) FILTER (WHERE status <> 'read')::int AS unread
-       FROM notifications WHERE recipient_user_id = $1`,
-    [actorId]
+       FROM notifications n WHERE n.recipient_user_id = $1
+        AND ($2::boolean OR n.category <> 'report_ready') AND ${VISIBLE_NOTIFICATION_FILTER}`,
+    [actorId, canViewReports]
   );
   return {
     notifications: rows.map(serializeNotification),
@@ -34,11 +39,12 @@ async function listNotifications({ actorId, query }) {
   };
 }
 
-async function getUnreadCount({ actorId }) {
+async function getUnreadCount({ actorId, user }) {
   const { rows } = await pool.query(
     `SELECT count(*)::int AS unread FROM notifications
-      WHERE recipient_user_id = $1 AND status <> 'read'`,
-    [actorId]
+      n WHERE n.recipient_user_id = $1 AND n.status <> 'read'
+        AND ($2::boolean OR n.category <> 'report_ready') AND ${VISIBLE_NOTIFICATION_FILTER}`,
+    [actorId, Boolean(user?.permissions?.includes("reports.view_own"))]
   );
   return { unreadCount: rows[0].unread };
 }
@@ -47,8 +53,9 @@ async function markRead(ctx) {
   const id = assertUuid(ctx.params.id, "Notification");
   return withTransaction(async (client) => {
     const current = await client.query(
-      `SELECT id FROM notifications WHERE id = $1 AND recipient_user_id = $2 FOR UPDATE`,
-      [id, ctx.actorId]
+      `SELECT n.id FROM notifications n WHERE n.id = $1 AND n.recipient_user_id = $2
+        AND ($3::boolean OR n.category <> 'report_ready') AND ${VISIBLE_NOTIFICATION_FILTER} FOR UPDATE OF n`,
+      [id, ctx.actorId, Boolean(ctx.user?.permissions?.includes("reports.view_own"))]
     );
     if (current.rowCount === 0) throw httpError(404, "not_found", "Notification not found.");
 

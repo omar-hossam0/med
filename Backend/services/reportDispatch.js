@@ -3,22 +3,46 @@
  * made inside a database transaction. Only a digest of the lease secret is kept.
  */
 const crypto = require("node:crypto");
-const { assertUuid, isPlainObject, iso, sha256, withTransaction } = require("../utils/dbHelpers");
+const { assertUuid, iso, sha256, withTransaction } = require("../utils/dbHelpers");
 const { httpError } = require("../utils/httpError");
 const { configuredSecret, safeEqual } = require("../middleware/serviceAuth");
 const audit = require("./auditService");
 const access = require("./accessService");
+const colab = require("./colabDemo");
+const { DRAFT_TYPES, inspectDrafts, validIncomplete } = require("../utils/reportDrafts");
 
 const AGENT = "agent_1_report_generation";
 const SCHEMA = "report-dispatch-v1";
 const MAX_ATTEMPTS = 3;
 const LEASE_SECONDS = 60;
-const DRAFT_TYPES = ["report_1_patient_summary", "report_2_structured_profile"];
-const FAILURES = ["provider_timeout", "provider_unavailable", "invalid_output"];
+const FAILURES = ["provider_timeout", "provider_unavailable", "invalid_output", "incomplete_output"];
 const conflict = () => httpError(409, "claim_conflict", "This report claim is no longer valid.");
 
 function enabled() {
-  return process.env.AGENT_DISPATCH_ENABLED === "true" && configuredSecret(process.env.AGENT_SERVICE_TOKEN);
+  return process.env.AGENT_DISPATCH_ENABLED === "true" && configuredSecret(process.env.AGENT_SERVICE_TOKEN) &&
+    (!colab.configured() || ["development", "test"].includes(process.env.NODE_ENV));
+}
+
+function demoSource(versionId, speechParam, manualParam) {
+  return `EXISTS (
+    SELECT 1 FROM transcript_versions v
+    JOIN transcripts t ON t.id = v.transcript_id
+    WHERE v.id = ${versionId} AND v.content_format = 'plain_text' AND t.language = 'en'
+      AND ((t.source = 'manual' AND t.recording_id IS NULL AND v.content = ${manualParam})
+        OR (v.content = ANY(${speechParam}::text[]) AND EXISTS (
+          SELECT 1 FROM transcript_versions first_v JOIN agent_executions stt ON stt.id = first_v.generated_by_execution_id
+           WHERE first_v.transcript_id = t.id AND first_v.version_number = 1
+             AND stt.consultation_id = t.consultation_id AND stt.engine = 'colab_fixture'
+             AND stt.agent_code = 'speech_to_text' AND stt.status = 'succeeded'
+        )))
+  )`;
+}
+
+async function canSendDemoSource(client, versionId) {
+  const { rows: [row] } = await client.query(
+    `SELECT ${demoSource("$1", "$2", "$3")} AS allowed`,
+    [versionId, colab.DEMO_TEXTS, colab.MANUAL_DEMO_TEXT]);
+  return row.allowed;
 }
 
 function jobIdentity(source, intent) {
@@ -106,11 +130,28 @@ async function regenerate(ctx) {
   const intent = assertUuid(ctx.body.generation_id, "Generation").toLowerCase();
   return withTransaction(async client => {
     const version = await access.assertTranscriptVersionAccess(client, ctx, id, { forReview: true });
+    if (version.review_decision !== "approved") {
+      throw httpError(409, "transcript_not_approved", "A doctor-approved transcript version is required.");
+    }
     if (version.reviewed_by_user_id !== ctx.actorId) {
       throw httpError(403, "reviewer_required", "Only the approving doctor can request generation.");
     }
     const source = await eligibleSource(client, id);
     if (!source) throw httpError(409, "source_ineligible", "A current approval and AI consent are required.");
+    if (colab.configured() && !await canSendDemoSource(client, id)) {
+      throw httpError(409, "demo_source_ineligible", "The Colab demo accepts only the approved synthetic transcripts.");
+    }
+    const { key } = jobIdentity(source, intent);
+    const { rows: [work] } = await client.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM agent_executions WHERE agent_code = $1 AND idempotency_key = $2
+       ) AS duplicate, EXISTS (
+         SELECT 1 FROM agent_executions
+          WHERE agent_code = $1 AND source_transcript_version_id = $3 AND metadata->>'dispatch' = $4
+            AND status IN ('queued', 'running')
+       ) AS pending`, [AGENT, key, id, SCHEMA]);
+    if (work.duplicate) return { queued: false, duplicate: true };
+    if (work.pending) throw httpError(409, "generation_in_progress", "This transcript already has an active generation request.");
     const queued = await queue(client, source, intent);
     return { queued, duplicate: !queued };
   });
@@ -124,12 +165,15 @@ async function verifySource(client, row) {
   return key === row.idempotency_key && hash === row.input_hash ? source : null;
 }
 
-async function terminate(client, row, source, code) {
+async function terminate(client, row, source, code, incomplete = {}) {
   const status = source ? "failed" : "cancelled";
-  const retry = Boolean(source && row.attempt_number < MAX_ATTEMPTS && code !== "invalid_output");
+  const retry = Boolean(source && row.attempt_number < MAX_ATTEMPTS &&
+    !["invalid_output", "incomplete_output"].includes(code));
   await client.query(
     `UPDATE agent_executions SET status = $2, error_code = $3, completed_at = clock_timestamp(),
-       metadata = metadata - 'claim_hash' WHERE id = $1`, [row.id, status, code]);
+       metadata = (metadata - 'claim_hash') || $4::jsonb WHERE id = $1`, [
+      row.id, status, code, JSON.stringify(code === "incomplete_output" ? { incomplete } : {}),
+    ]);
   await record(client, row, status, code);
   if (retry) await queue(client, source, row.metadata.intent, row);
   return { execution: { id: row.id, status }, retryQueued: retry };
@@ -147,13 +191,24 @@ function provenance(body) {
 async function claim({ body }) {
   if (!enabled()) return { disabled: true, job: null };
   const labels = provenance(body);
+  const demo = colab.configured();
+  if (demo !== (body.model_provider === colab.LABELS.model_provider) ||
+      (demo && (!["development", "test"].includes(process.env.NODE_ENV) ||
+        Object.entries(colab.LABELS).some(([key, value]) => body[key] !== value)))) {
+    return { disabled: true, job: null };
+  }
   return withTransaction(async client => {
+    // The demo leaves unrelated queued jobs available to their normal worker.
+    const fixtureOnly = demo ? `AND ${demoSource("work.source_transcript_version_id", "$4", "$5")}` : "";
+    const params = [AGENT, SCHEMA, LEASE_SECONDS];
+    if (demo) params.push(colab.DEMO_TEXTS, colab.MANUAL_DEMO_TEXT);
     const { rows: [row] } = await client.query(
-      `SELECT * FROM agent_executions
+      `SELECT * FROM agent_executions work
         WHERE agent_code = $1 AND metadata->>'dispatch' = $2
+          ${fixtureOnly}
           AND (status = 'queued' OR (status = 'running'
             AND started_at <= clock_timestamp() - $3 * interval '1 second'))
-        ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`, [AGENT, SCHEMA, LEASE_SECONDS]);
+        ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`, params);
     if (!row) return { job: null };
     const source = await verifySource(client, row);
     if (!source || row.status === "running") {
@@ -177,15 +232,8 @@ async function claim({ body }) {
   });
 }
 
-// This is a transport envelope, not a schema for clinical report contents.
-// Only draft content crosses this boundary. Review and publication are separate.
 function validDrafts(reports) {
-  return isPlainObject(reports) && Object.keys(reports).length === DRAFT_TYPES.length &&
-    DRAFT_TYPES.every(type => {
-      const value = reports[type];
-      return isPlainObject(value) && Object.keys(value).length > 0 &&
-        !Object.keys(value).some(key => /^(?:status|approved|review|publish|publication|generated_by|source_|__proto__|constructor)/i.test(key));
-    }) && Buffer.byteLength(JSON.stringify(reports)) <= 80000;
+  return Boolean(inspectDrafts(reports)?.drafts);
 }
 
 async function complete({ body }, saveDrafts) {
@@ -208,14 +256,21 @@ async function complete({ body }, saveDrafts) {
       await terminate(client, row, source, source ? "lease_expired" : "source_ineligible");
       return null;
     }
-    if (body.error_code !== undefined || !validDrafts(body.reports)) {
-      const code = FAILURES.includes(body.error_code) && !body.reports ? body.error_code : "invalid_output";
-      return terminate(client, row, source, code);
+    if (body.error_code !== undefined) {
+      const code = FAILURES.includes(body.error_code) && body.reports === undefined ? body.error_code : "invalid_output";
+      if (code === "incomplete_output" && !validIncomplete(body.incomplete)) {
+        return terminate(client, row, source, "invalid_output");
+      }
+      return terminate(client, row, source, code, body.incomplete);
     }
+    const checked = inspectDrafts(body.reports);
+    if (!checked) return terminate(client, row, source, "invalid_output");
+    if (checked.incomplete) return terminate(client, row, source, "incomplete_output", checked.incomplete);
     const reports = await saveDrafts(client, {
       consultation: { id: source.consultation_id, patient_user_id: source.patient_user_id,
         doctor_user_id: source.doctor_user_id },
-      transcriptVersionId: source.id, executionId: row.id, contentByType: body.reports,
+      transcriptVersionId: source.id, executionId: row.id,
+      contentByType: checked.drafts,
     });
     await client.query(
       `UPDATE agent_executions SET status = 'succeeded', completed_at = clock_timestamp(),
@@ -231,16 +286,35 @@ async function complete({ body }, saveDrafts) {
 
 async function snapshot(client, consultation) {
   const { rows: [row] } = await client.query(
-    `SELECT status, attempt_number, source_transcript_version_id,
+    `SELECT id, status, attempt_number, source_transcript_version_id, metadata->'incomplete' AS incomplete,
             COALESCE(error_code, (SELECT prior.error_code FROM agent_executions prior
               WHERE prior.id = current_job.retry_of_execution_id AND current_job.status = 'queued')) AS error_code,
-            created_at, started_at, completed_at
+            created_at, started_at, completed_at,
+            (SELECT jsonb_object_agg(r.report_type, v.id)
+               FROM report_versions v JOIN medical_reports r ON r.id = v.report_id
+              WHERE v.generated_by_execution_id = current_job.id
+                AND v.source_transcript_version_id = current_job.source_transcript_version_id
+                AND r.consultation_id = current_job.consultation_id) AS versions
        FROM agent_executions current_job WHERE consultation_id = $1 AND patient_user_id = $2
          AND agent_code = $3 AND metadata->>'dispatch' = $4
        ORDER BY created_at DESC, attempt_number DESC, id DESC LIMIT 1`,
     [consultation.id, consultation.patient_user_id, AGENT, SCHEMA]);
+  const status = row?.status ?? "idle";
+  const incomplete = validIncomplete(row?.incomplete) ? row.incomplete : {};
+  const allReady = DRAFT_TYPES.every(type => row?.versions?.[type]);
+  let state = status;
+  if (status === "queued") state = "waiting";
+  if (status === "succeeded") state = allReady ? "ready" : "incomplete";
+  if (status === "failed" && row.error_code === "incomplete_output") state = "incomplete";
+  const outputs = Object.fromEntries(DRAFT_TYPES.map(type => {
+    const versionId = row?.versions?.[type] ?? null;
+    const terminal = ["failed", "cancelled", "incomplete"].includes(state);
+    const outputState = versionId ? "ready" : incomplete[type] ?? (terminal ? "not_saved" : "pending");
+    return [type, { state: outputState, versionId }];
+  }));
   return {
-    disabled: !enabled(), status: row?.status || "idle", attempt: row?.attempt_number || 0,
+    disabled: !enabled(), status, state, attempt: row?.attempt_number ?? 0,
+    executionId: row?.id ?? null, outputs, report3: "reserved",
     sourceVersionId: row?.source_transcript_version_id || null,
     retryable: row?.status === "queued" && row.attempt_number > 1,
     errorCode: [...FAILURES, "source_ineligible", "lease_expired"].includes(row?.error_code) ? row.error_code : null, queuedAt: iso(row?.created_at),
@@ -248,4 +322,4 @@ async function snapshot(client, consultation) {
   };
 }
 
-module.exports = { enqueueApproval, regenerate, claim, complete, snapshot, jobIdentity, validDrafts };
+module.exports = { enqueueApproval, regenerate, claim, complete, snapshot, jobIdentity, validDrafts, canSendDemoSource };

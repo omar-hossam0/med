@@ -12,8 +12,10 @@ const auditService = require("./auditService");
 const accessService = require("./accessService");
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
-const { assertUuid, sha256, iso, withTransaction, isPlainObject } = require("../utils/dbHelpers");
+const { assertUuid, sha256, iso, withTransaction } = require("../utils/dbHelpers");
 const { serializeReport } = require("../utils/clinicalSerializers");
+const { loadPublishedReports } = require("./publishedReportService");
+const { REPORT_1, SUMMARY_VERSION, summaryContent, reportPresentation } = require("../utils/reportContent");
 
 const REPORT_TYPES = [
   "report_1_patient_summary",
@@ -51,6 +53,16 @@ function transcriptVersionRow(row, { includeContent = false } = {}) {
   return version;
 }
 
+function requireSummary(summary, status) {
+  if (summary.contentState === "available") return;
+  const errors = {
+    conflict: ["report_content_conflict", "Structured sections and rendered text do not match."],
+    unsupported: ["report_schema_unsupported", "This report content schema is unsupported."],
+    invalid: ["report_content_invalid", "A report requires complete sections with non-empty text."],
+  };
+  throw httpError(status, ...errors[summary.contentState]);
+}
+
 function reportRow(row) {
   return {
     id: row.id,
@@ -66,14 +78,14 @@ function reportRow(row) {
   };
 }
 
-function reportVersionRow(row, { includeContent = false } = {}) {
+function reportVersionRow(row, { includeContent = false, reportType = row.report_type } = {}) {
   const version = {
     id: row.id,
     reportId: row.report_id,
     versionNumber: row.version_number,
     contentSchemaVersion: row.content_schema_version,
     sourceTranscriptVersionId: row.source_transcript_version_id,
-    renderedText: row.rendered_text || null,
+    ...reportPresentation(row, reportType),
     generatedByExecutionId: row.generated_by_execution_id || null,
     editedByUserId: row.edited_by_user_id || null,
     contentHash: row.content_hash,
@@ -83,7 +95,7 @@ function reportVersionRow(row, { includeContent = false } = {}) {
     reviewNote: row.review_note || null,
     createdAt: iso(row.created_at),
   };
-  if (includeContent) version.content = row.content;
+  if (includeContent) version.content = reportType === REPORT_1 ? { sections: version.sections } : row.content;
   return version;
 }
 
@@ -282,9 +294,9 @@ async function saveAgentDrafts(client, { consultation, transcriptVersionId, exec
     const { rows: [version] } = await client.query(
       `INSERT INTO report_versions (report_id, version_number, content, content_schema_version,
           source_transcript_version_id, generated_by_execution_id, content_hash)
-       SELECT $1, COALESCE(MAX(version_number), 0) + 1, $2::jsonb, 'v1', $3, $4, $5
+       SELECT $1, COALESCE(MAX(version_number), 0) + 1, $2::jsonb, $6, $3, $4, $5
          FROM report_versions WHERE report_id = $1 RETURNING id`,
-      [report.id, json, transcriptVersionId, executionId, sha256(json)]);
+      [report.id, json, transcriptVersionId, executionId, sha256(json), type === REPORT_1 ? SUMMARY_VERSION : "v1"]);
     reports.push({ id: report.id, reportType: type, versionId: version.id });
   }
   return reports;
@@ -328,7 +340,7 @@ async function getReport(ctx) {
   });
   return {
     report: reportRow(report),
-    versions: rows.map((row) => reportVersionRow(row, { includeContent: true })),
+    versions: rows.map((row) => reportVersionRow(row, { includeContent: true, reportType: report.report_type })),
   };
 }
 
@@ -378,15 +390,26 @@ async function createReportVersion(ctx) {
       `SELECT COALESCE(MAX(version_number), 0) + 1 AS next FROM report_versions WHERE report_id = $1`,
       [reportId]
     );
-    const canonical = JSON.stringify(content);
+    let storedContent = content;
+    let storedSchema = schemaVersion;
+    let storedText = renderedText;
+    if (report.report_type === REPORT_1) {
+      const summary = summaryContent(content, renderedText, schemaVersion);
+      requireSummary(summary, 422);
+      storedContent = { sections: summary.sections };
+      storedSchema = SUMMARY_VERSION;
+      // Rendering is derived from the one stored representation.
+      storedText = null;
+    }
+    const canonical = JSON.stringify(storedContent);
     const { rows } = await client.query(
       `INSERT INTO report_versions
          (report_id, version_number, content, content_schema_version,
           source_transcript_version_id, edited_by_user_id, rendered_text, content_hash)
        VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, $8) RETURNING *`,
       [
-        reportId, Number(max.rows[0].next), canonical, schemaVersion || "v1",
-        transcriptVersionId, ctx.actorId, renderedText, sha256(canonical),
+        reportId, Number(max.rows[0].next), canonical, storedSchema || "v1",
+        transcriptVersionId, ctx.actorId, storedText, sha256(canonical),
       ]
     );
     await auditService.recordMutation(client, {
@@ -400,7 +423,7 @@ async function createReportVersion(ctx) {
       metadata: { source_transcript_version_id: transcriptVersionId },
       context: ctx.context,
     });
-    return { version: reportVersionRow(rows[0], { includeContent: true }) };
+    return { version: reportVersionRow(rows[0], { includeContent: true, reportType: report.report_type }) };
   });
 }
 
@@ -415,6 +438,9 @@ async function reviewReportVersion(ctx) {
     const current = await accessService.assertReportVersionAccess(client, ctx, versionId, { forReview: true });
     if (current.review_decision) {
       throw httpError(409, "version_conflict", "This version has already been reviewed. Create a new version instead.");
+    }
+    if (decision === "approved" && current.report_type === REPORT_1) {
+      requireSummary(reportPresentation(current), 409);
     }
     const { rows } = await client.query(
       `UPDATE report_versions
@@ -434,7 +460,7 @@ async function reviewReportVersion(ctx) {
       metadata: { report_id: current.report_id, version_number: current.version_number },
       context: ctx.context,
     });
-    return { version: reportVersionRow(rows[0]) };
+    return { version: reportVersionRow(rows[0], { reportType: current.report_type }) };
   });
 }
 
@@ -445,7 +471,7 @@ async function publishReport(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const report = await accessService.assertReportAccess(client, ctx, reportId, { forUpdate: true });
+    const report = await accessService.assertReportAccess(client, ctx, reportId, { forUpdate: true, forRelease: true });
     if (report.report_type !== "report_1_patient_summary") {
       throw httpError(409, "publication_not_allowed", "Only Report 1 (patient summary) can be published to the patient portal.");
     }
@@ -453,38 +479,29 @@ async function publishReport(ctx) {
       throw httpError(409, "status_unchanged", "This report is already published.");
     }
 
-    let versionId = requestedVersionId;
-    if (!versionId) {
-      const latest = await client.query(
-        `SELECT id FROM report_versions
-          WHERE report_id = $1 AND review_decision = 'approved'
-          ORDER BY version_number DESC LIMIT 1`,
-        [reportId]
-      );
-      versionId = latest.rows[0]?.id || null;
-      if (!versionId) {
-        throw httpError(409, "report_not_approved", "Publishing requires a doctor-approved version of this report.");
-      }
-    } else {
-      // An explicit version must belong to this report and be approved. The
-      // database trigger repeats this check, but a deliberate 409 is clearer
-      // than a constraint error and closes the unapproved-publish path.
-      const requested = await client.query(
-        `SELECT id, review_decision FROM report_versions WHERE id = $1 AND report_id = $2`,
-        [versionId, reportId]
-      );
-      if (requested.rowCount === 0) {
-        throw httpError(404, "not_found", "Report version not found for this report.");
-      }
-      if (requested.rows[0].review_decision !== "approved") {
-        throw httpError(409, "report_not_approved", "Publishing requires a doctor-approved version of this report.");
-      }
+    const { rows: [version] } = requestedVersionId
+      ? await client.query("SELECT * FROM report_versions WHERE id = $1 AND report_id = $2", [requestedVersionId, reportId])
+      : await client.query(
+        `SELECT *, COUNT(*) FILTER (WHERE review_decision = 'approved') OVER ()::int AS approved_count
+           FROM report_versions WHERE report_id = $1
+          ORDER BY version_number DESC LIMIT 1`, [reportId]);
+    if (requestedVersionId && !version) {
+      throw httpError(404, "not_found", "Report version not found for this report.");
     }
+    if (!requestedVersionId && version?.approved_count > 0 &&
+        (version.approved_count !== 1 || version.review_decision !== "approved")) {
+      throw httpError(409, "report_version_required", "Select the exact doctor-approved report version to publish.");
+    }
+    if (version?.review_decision !== "approved") {
+      throw httpError(409, "report_not_approved", "Publishing requires a doctor-approved version of this report.");
+    }
+    requireSummary(reportPresentation(version, REPORT_1), 409);
+    const versionId = version.id;
 
     const { rows } = await client.query(
       `UPDATE medical_reports
           SET publication_state = 'published', published_version_id = $1,
-              published_at = now(), published_by_user_id = $2
+              published_at = clock_timestamp(), published_by_user_id = $2
         WHERE id = $3 RETURNING *`,
       [versionId, ctx.actorId, reportId]
     );
@@ -503,8 +520,9 @@ async function publishReport(ctx) {
     await client.query(
       `INSERT INTO notifications
          (recipient_user_id, category, channel, title, body,
-          related_entity_type, related_entity_id, status)
-       VALUES ($1, 'report_ready', 'in_app', $2, $3, 'medical_report', $4, 'sent')`,
+          related_entity_type, related_entity_id, status, created_at)
+       SELECT $1, 'report_ready', 'in_app', $2, $3, 'medical_report', id, 'sent', published_at
+         FROM medical_reports WHERE id = $4`,
       [
         report.patient_user_id,
         "A new report is available",
@@ -523,7 +541,7 @@ async function withdrawReport(ctx) {
   v.done();
 
   return withTransaction(async (client) => {
-    const report = await accessService.assertReportAccess(client, ctx, reportId, { forUpdate: true });
+    const report = await accessService.assertReportAccess(client, ctx, reportId, { forUpdate: true, forRelease: true });
     if (report.publication_state !== "published") {
       throw httpError(409, "invalid_status_transition", "Only a published report can be withdrawn.");
     }
@@ -540,63 +558,24 @@ async function withdrawReport(ctx) {
       patientUserId: report.patient_user_id,
       before: { publication_state: "published" },
       after: { publication_state: "withdrawn" },
-      metadata: { reason: reason || null, recipient_user_id: report.patient_user_id },
+      metadata: { reason: reason || null, recipient_user_id: report.patient_user_id,
+        published_version_id: report.published_version_id },
       context: ctx.context,
     });
     return { report: reportRow(rows[0]) };
   });
 }
 
-async function listPatientReports({ actorId, query }) {
-  // Publication alone is not enough: the version the report points at must
-  // still be doctor-approved. Without this join a report whose published
-  // version was never approved (or was superseded) could appear in the list
-  // while its detail endpoint correctly refuses it.
-  const { rows } = await pool.query(
-    `SELECT mr.*, s.name AS specialty, cl.name AS location_name
-       FROM medical_reports mr
-       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
-       LEFT JOIN consultations c  ON c.id = mr.consultation_id
-       LEFT JOIN appointments a  ON a.id = c.appointment_id
-       LEFT JOIN specialties s   ON s.id = a.specialty_id
-       LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
-      WHERE mr.patient_user_id = $1
-        AND mr.report_type = 'report_1_patient_summary'
-        AND mr.publication_state = 'published'
-        AND rv.review_decision = 'approved'
-      ORDER BY mr.published_at DESC NULLS LAST`,
-    [actorId]
-  );
+async function listPatientReports({ actorId }) {
+  const rows = await loadPublishedReports(pool, actorId);
   return { reports: rows.map((row) => serializeReport({ ...row, title: "Patient summary report" })) };
 }
 
 async function getPatientReport({ actorId, params }) {
   const id = assertUuid(params.id, "Report");
-  const { rows } = await pool.query(
-    `SELECT mr.*, rv.content, rv.rendered_text, rv.version_number, rv.review_decision,
-            s.name AS specialty, cl.name AS location_name
-       FROM medical_reports mr
-       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
-       LEFT JOIN consultations c  ON c.id = mr.consultation_id
-       LEFT JOIN appointments a  ON a.id = c.appointment_id
-       LEFT JOIN specialties s   ON s.id = a.specialty_id
-       LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
-      WHERE mr.id = $1
-        AND mr.patient_user_id = $2
-        AND mr.report_type = 'report_1_patient_summary'
-        AND mr.publication_state = 'published'
-        AND rv.review_decision = 'approved'`,
-    [id, actorId]
-  );
-  if (rows.length === 0) throw httpError(404, "not_found", "Report not found.");
-  const row = rows[0];
-  const report = serializeReport({ ...row, title: "Patient summary report" }, { includeContent: true });
-  if (Array.isArray(row.content?.sections)) {
-    report.sections = row.content.sections
-      .filter((section) => isPlainObject(section))
-      .map((section) => ({ heading: String(section.heading || ""), body: String(section.body || "") }));
-  }
-  return { report };
+  const [row] = await loadPublishedReports(pool, actorId, { reportId: id, includeContent: true });
+  if (!row) throw httpError(404, "not_found", "Report not found.");
+  return { report: serializeReport({ ...row, title: "Patient summary report" }, { includeContent: true }) };
 }
 
 module.exports = {

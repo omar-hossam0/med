@@ -1,6 +1,8 @@
 /** Run separately from Express. No database credentials or browser session required. */
 const { setTimeout: sleep } = require("node:timers/promises");
 const { configuredSecret } = require("../middleware/serviceAuth");
+const colab = require("../services/colabDemo");
+const { IncompleteDraftsError } = require("../utils/reportDrafts");
 
 function endpoint(value) {
   const url = new URL(value);
@@ -13,6 +15,14 @@ function endpoint(value) {
 }
 
 function config(env) {
+  if (colab.configured(env)) {
+    const api = endpoint(env.AGENT_API_URL);
+    if (!configuredSecret(env.AGENT_SERVICE_TOKEN) ||
+        !/^http:\/\/127\.0\.0\.1:\d+\/api\/internal\/agents\/reports$/.test(api)) {
+      throw new Error("The demo requires a local Medora API.");
+    }
+    return { api, serviceToken: env.AGENT_SERVICE_TOKEN, labels: colab.LABELS, demo: colab.client(env) };
+  }
   if (!configuredSecret(env.AGENT_SERVICE_TOKEN) || !configuredSecret(env.REPORT_PROVIDER_TOKEN) ||
       env.AGENT_SERVICE_TOKEN === env.REPORT_PROVIDER_TOKEN) throw new Error("Separate worker credentials required.");
   const labels = {
@@ -54,14 +64,20 @@ async function runOnce(settings) {
   let output;
   try {
     // Never send the service credential, claim or database identifiers to the provider.
-    const result = await post(settings.provider, {
-      authorization: "Bearer " + settings.providerToken,
-      "idempotency-key": job.input_hash,
-    }, { ...input, ...settings.labels }, settings.timeoutMs, 82000);
-    output = { reports: result?.reports };
+    if (settings.demo) {
+      output = { reports: await settings.demo.generate(input) };
+    } else {
+      const result = await post(settings.provider, {
+        authorization: "Bearer " + settings.providerToken,
+        "idempotency-key": job.input_hash,
+      }, { ...input, ...settings.labels }, settings.timeoutMs, 82000);
+      output = { reports: result?.reports ?? {} };
+    }
   } catch (err) {
-    output = { error_code: ["AbortError", "TimeoutError"].includes(err.name) ? "provider_timeout"
-      : err instanceof SyntaxError ? "invalid_output" : "provider_unavailable" };
+    output = err instanceof IncompleteDraftsError
+      ? { error_code: "incomplete_output", incomplete: err.details }
+      : { error_code: ["AbortError", "TimeoutError"].includes(err.name) ? "provider_timeout"
+        : err instanceof SyntaxError ? "invalid_output" : "provider_unavailable" };
   }
   const result = await post(settings.api, headers, { ...receipt, ...output }, 5000, 10000);
   return result.execution.status;

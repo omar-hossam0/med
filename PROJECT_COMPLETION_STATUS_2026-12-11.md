@@ -1,13 +1,37 @@
 # Medora — Completion Status Report
 
-**Date:** 2026-12-11  
-**Revised:** 2026-12-12 — §3.3 expanded with a verified comparison against `Dates-Agent-Overview-and-Integration.md`, including a coverage assessment (~70%). All six open questions in §8 were **decided on 2026-12-12**; §7 now reflects those decisions. §5.1 adds the **live end-to-end run** against the real stack, and §4 now names the missing agent service as the top blocker. See `WORKFLOW_CURRENT_AND_TARGET.md` for the same findings expressed as as-is / to-be workflows.  
+**Baseline date:** 2026-12-11
+
+**Revisions:** 2026-12-12 recorded the original stack run and scheduling assessment. 2026-12-14 adds the synthetic release demonstration and current evidence below. Sections 1–8 preserve the earlier assessment.
+
 **Scope:** whole repository (frontend, backend, database, three Python AI services)  
-**Method:** read the actual code and applied migrations; ran the full test suites and the schema validator. Where a claim could not be executed, it is marked **not re-verified**.
+**Method:** follow one synthetic visit through real API calls, run adjacent suites in isolated databases, and verify the doctor publish interaction in the browser.
 
 ---
 
-## 1. Executive summary
+## 0. Demonstration results · 2026-12-14
+
+**The synthetic clinical workflow reached patient release and withdrawal with live Colab.** A verified patient registered, completed their profile and booked an available slot. Reception confirmed the booking and checked the patient into the queue. The assigned doctor started the visit, recorded consent, uploaded the pinned synthetic WAV, obtained a Whisper draft and approved a corrected transcript. The live Agent 1 worker produced two linked drafts. The doctor approved and explicitly released Report 1. The patient read the exact released version, and withdrawal removed the patient-facing report, visit link and generic alert. The immutable reviewed version and its audit trail remained. The full trace is in [the workflow guide](WORKFLOW_CURRENT_AND_TARGET.md).
+
+| Verification | Result | Scope |
+| --- | --- | --- |
+| Single-case clinical API demonstration | 2 passing runs | One run with deterministic Colab responses and one with live Whisper and Agent 1. Both used real Express, PostgreSQL, the internal report worker and the report release endpoints. |
+| PostgreSQL-backed endpoint suites | 175 distinct passing cases | Booking/queue 10, scheduling 8, reception 35, clinical 11, patient 9, doctor workspace 16, report dispatch 10, transcription 17, report release 1, document lifecycle 16, Admin 23, Admin extensions 10 and reference OCR/RAG 9. Focused live checks passed for the pinned Whisper fixture and Agent 1 generation from the separately approved manual fixture. |
+| Offline backend and focused checks | 238 backend offline, 8 auth, 33 scheduler gateway and 7 RAG document client cases passed | Scheduler and patient-document RAG client checks use fixture upstream responses. Document lifecycle checks use a loopback OCR service fixture. Reference coverage includes quality approval, indexing, citations and an insufficient-evidence response. |
+| Frontend | TypeScript passed, 10 report adapter cases passed, 14 browser theme/width combinations checked | The actual doctor review panel used fixture API responses in the browser. The publish action sent the selected version, published state survived reload, and minimum enabled-button contrast was 4.75:1. |
+| Database migrations and canonical DBML | 27 migration checksums matched. The DBML validator passed with 56 matching tables, 147 references and 9 table groups. | The demonstration wrote only to disposable clusters. |
+| Legacy schema suite | 24 assertions passed, then 5 failures stopped the suite before workflow fixtures | The suite expects the previous 55-table inventory and older migration list. It reports the extra `user_avatars` table and a migration inventory mismatch. This suite is unresolved. |
+
+### Current limits and owners' decisions
+
+- The demonstration's provider inputs were the repository's pinned fictional WAV and fixed fictional transcript. The notebook and tunnel are temporary. The registration path used a local email verification preview. External email delivery and real patient data transfer were outside the run.
+- Report 1 is releasable after doctor approval. Report 2 is private and its Agent 2 evidence and conflict contract awaits owner review. Report 3 remains reserved. Automated Agent 2 organization and Agent 3 follow-up confirmation were not exercised in the same visit.
+- The browser used fixture responses for publish verification. A full browser journey against real APIs, including browser microphone upload and API-driven progress, still needs a separate run. The appointment, consultation and patient withdrawal checks in this report used real HTTP APIs.
+- The document and scheduler checks used local fixtures. Live Gemini OCR, patient-document RAG ingestion/deletion and a live scheduler remain unverified here. The known migration 011 lab-order provenance defect limits the release suite to disclosure of a pre-seeded laboratory fixture.
+
+---
+
+## 1. Historical executive summary · 2026-12-11 and 2026-12-12
 
 | Area            | State                                                                                                          |
 | --------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +48,7 @@ The second is **triage input quality**: the Dates Agent is implemented and teste
 
 On 2026-12-12 the six open product questions were settled (§8). Two of them change the plan materially: **Gemini is now permitted for patient documents**, which resolves the Arabic quality ceiling documented in §2.4; and **AI scheduling is in scope**, so the scheduler must be enabled and verified rather than left dormant.
 
-A **live run against the real stack** (§5.1) then confirmed the shape of the gap: booking, reception, consultation and transcript approval all work end to end, and the chain stops at report generation because **no agent service exists** — one missing service blocking five downstream capabilities.
+The 2026-12-12 run (§5.1) reached transcript approval and stopped at report generation. The 2026-12-14 run in §0 supersedes that finding for the synthetic clinical release path.
 
 ---
 

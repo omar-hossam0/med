@@ -38,14 +38,17 @@ test("a recording reference cannot resolve a different, expired or deleted objec
   assert.throws(() => audio.put({ ...r, retention_expires_at: new Date(0) }, fixture), { code: "recording_expired" });
 });
 
-test("the timer removes expired audio from memory", async () => {
+test("the timer removes expired audio from memory and aborts transport", async () => {
   const r = row();
   r.retention_expires_at = new Date(Date.now() + 60);
   let removed = false;
   audio.put(r, fixture, () => { removed = true; });
+  const { signal } = audio.forRecognition(r);
+  assert.equal(signal.aborted, false);
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(removed, true);
   assert.equal(audio.get(r), null);
+  assert.equal(signal.aborted, true);
 });
 
 test("synthetic mode needs an explicit switch and service credential and cannot run in production", t => {

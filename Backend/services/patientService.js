@@ -8,6 +8,7 @@
 const pool = require("../config/db");
 const avatarService = require("./avatarService");
 const auditService = require("./auditService");
+const { PUBLISHED_REPORT_JOIN, PUBLISHED_REPORT_FILTER, VISIBLE_NOTIFICATION_FILTER } = require("./publishedReportService");
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
 const {
@@ -191,11 +192,9 @@ const DASHBOARD_COUNTS_SQL = `
     (SELECT count(*) FROM consultations
       WHERE patient_user_id = $1 AND status = 'completed')::int AS completed_visits,
     (SELECT count(*) FROM medical_reports mr
-       JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
+       ${PUBLISHED_REPORT_JOIN}
       WHERE mr.patient_user_id = $1 AND $3::boolean
-        AND mr.report_type = 'report_1_patient_summary'
-        AND mr.publication_state = 'published'
-        AND rv.review_decision = 'approved')::int AS published_reports,
+        AND ${PUBLISHED_REPORT_FILTER})::int AS published_reports,
     (SELECT count(*) FROM patient_medications
       WHERE patient_user_id = $1
         AND superseded_by_id IS NULL AND status = 'active')::int AS active_medications,
@@ -206,8 +205,9 @@ const DASHBOARD_COUNTS_SQL = `
            WHERE tr.test_order_id = tor.id
              AND tr.result_status <> 'preliminary'
              AND tr.superseded_by_id IS NULL))::int AS resulted_labs,
-    (SELECT count(*) FROM notifications
-      WHERE recipient_user_id = $1 AND status <> 'read')::int AS unread_notifications,
+    (SELECT count(*) FROM notifications n
+      WHERE n.recipient_user_id = $1 AND n.status <> 'read'
+        AND ($3::boolean OR n.category <> 'report_ready') AND ${VISIBLE_NOTIFICATION_FILTER})::int AS unread_notifications,
     (SELECT count(*) FROM follow_ups
       WHERE patient_user_id = $1
         AND status IN ('recommended', 'accepted', 'scheduling'))::int AS open_follow_ups,
@@ -283,11 +283,9 @@ async function getDashboard({ actorId, user }) {
       pool.query(
         `SELECT mr.id, mr.consultation_id, mr.report_type, mr.created_at, mr.published_at
            FROM medical_reports mr
-           JOIN report_versions rv ON rv.id = mr.published_version_id AND rv.report_id = mr.id
+           ${PUBLISHED_REPORT_JOIN}
           WHERE mr.patient_user_id = $1 AND $2::boolean
-            AND mr.report_type = 'report_1_patient_summary'
-            AND mr.publication_state = 'published'
-            AND rv.review_decision = 'approved'
+            AND ${PUBLISHED_REPORT_FILTER}
           ORDER BY mr.published_at DESC NULLS LAST
           LIMIT 10`,
         [userId, canViewReports]
@@ -312,11 +310,12 @@ async function getDashboard({ actorId, user }) {
       pool.query(DASHBOARD_COUNTS_SQL, [userId, canViewAppointments, canViewReports]),
       pool.query(
         `SELECT id, category, title, body, status, created_at, related_entity_type, related_entity_id
-           FROM notifications
-          WHERE recipient_user_id = $1
+           FROM notifications n
+          WHERE n.recipient_user_id = $1
+            AND ($2::boolean OR n.category <> 'report_ready') AND ${VISIBLE_NOTIFICATION_FILTER}
           ORDER BY created_at DESC
           LIMIT 5`,
-        [userId]
+        [userId, canViewReports]
       ),
       pool.query(
         `SELECT f.id, f.status, f.recommendation, f.due_on, f.recommended_interval_days,

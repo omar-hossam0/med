@@ -6,6 +6,7 @@
  * string / array / null.
  */
 const { iso, dateOnly, timeLabel } = require("./dbHelpers");
+const { REPORT_1, reportPresentation } = require("./reportContent");
 
 const ABNORMAL_FLAGS = new Set(["low", "high", "critical_low", "critical_high"]);
 
@@ -199,8 +200,11 @@ function serializeReport(row, { includeContent = false } = {}) {
     sections: [],
   };
   if (includeContent) {
-    report.content = row.content ?? {};
-    report.renderedText = row.rendered_text || null;
+    if (row.report_type === REPORT_1) {
+      Object.assign(report, reportPresentation(row));
+      report.content = { sections: report.sections };
+      report.contentSchemaVersion = row.content_schema_version ?? "v1";
+    }
     report.versionNumber = row.version_number ?? null;
     report.reviewDecision = row.review_decision || null;
   }
