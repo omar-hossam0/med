@@ -1,0 +1,15 @@
+.venv
+.venv-*
+__pycache__
+*.pyc
+.pytest_cache
+tests
+.env
+.env.*
+*.db
+*.md
+*.ipynb
+colab
+web_demo
+demo_tester
+stt_tester.html

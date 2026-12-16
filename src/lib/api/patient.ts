@@ -814,8 +814,10 @@ export const patientApi = {
 
   getDocument(
     id: string,
+    options: { includeText?: boolean } = {},
   ): Promise<{ success: boolean; document: ApiMedicalDocument }> {
-    return request(`/api/patient/documents/${encodeURIComponent(id)}`);
+    const qs = options.includeText ? "?include=text" : "";
+    return request(`/api/patient/documents/${encodeURIComponent(id)}${qs}`);
   },
 
   retryDocument(
@@ -948,6 +950,9 @@ export type DocumentStatus =
   | "deleted";
 
 export type ApiMedicalDocument = {
+  /** Present only when the detail was requested with `include=text`. */
+  ocrText?: string | null;
+  ocrLines?: string[];
   id: string;
   patientUserId: string;
   uploadedByUserId: string;

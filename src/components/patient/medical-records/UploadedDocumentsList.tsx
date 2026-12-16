@@ -22,11 +22,13 @@ import {
   Pill,
   RefreshCw,
   ScanLine,
+  ScanText,
   Trash2,
   Upload,
 } from "lucide-react";
 import { ApiError, patientApi, type ApiMedicalDocument, type DocumentStatus } from "@/lib/api/patient";
 import { EmptyState } from "./ui";
+import { OcrTextViewDialog } from "./OcrTextViewDialog";
 import { cn } from "@/lib/cn";
 
 const PENDING: DocumentStatus[] = ["uploaded", "ocr_pending", "ocr_running", "rag_pending"];
@@ -89,6 +91,7 @@ export function UploadedDocumentsList({
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [viewingText, setViewingText] = useState<ApiMedicalDocument | null>(null);
   const mounted = useRef(true);
 
   const load = useCallback(async () => {
@@ -134,6 +137,20 @@ export function UploadedDocumentsList({
       await load();
     } catch {
       setError("This document could not be retried.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** The list omits the extracted text, so the detail is fetched on demand. */
+  const viewText = async (document: ApiMedicalDocument) => {
+    if (busyId) return;
+    setBusyId(document.id);
+    try {
+      const result = await patientApi.getDocument(document.id, { includeText: true });
+      setViewingText(result.document);
+    } catch {
+      setError("The extracted text could not be loaded.");
     } finally {
       setBusyId(null);
     }
@@ -268,6 +285,17 @@ export function UploadedDocumentsList({
                 </span>
 
                 <div className="flex shrink-0 items-center gap-1">
+                  {document.ocr.hasText && document.status !== "deleted" ? (
+                    <button
+                      type="button"
+                      onClick={() => void viewText(document)}
+                      disabled={busyId === document.id}
+                      aria-label={`View text read from ${document.title || document.typeLabel}`}
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#33475B] transition hover:bg-[#F1FBF9] disabled:opacity-50 dark:border-border dark:text-foreground-secondary dark:hover:bg-surface-hover"
+                    >
+                      <ScanText size={10} aria-hidden /> Text
+                    </button>
+                  ) : null}
                   {document.version && document.status !== "deleted" ? (
                     <a
                       href={`/api/patient/documents/${document.id}/file`}
@@ -309,6 +337,10 @@ export function UploadedDocumentsList({
         A processed document is searchable by your care team. It is not the same as an approved prescription or a
         confirmed lab result, which only your doctor can create.
       </p>
+
+      {viewingText ? (
+        <OcrTextViewDialog document={viewingText} onClose={() => setViewingText(null)} />
+      ) : null}
     </div>
   );
 }

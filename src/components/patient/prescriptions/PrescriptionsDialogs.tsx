@@ -82,7 +82,7 @@ function Modal({
         aria-modal="true"
         aria-labelledby="rx-dialog-title"
         className={cn(
-          "relative flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-surface shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)] sm:rounded-2xl",
+          "modal-zoom relative flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-surface shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)] sm:rounded-2xl",
           width,
         )}
       >

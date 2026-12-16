@@ -47,9 +47,9 @@ export function BookingSuccessModal({
         <div className="relative">
           {/* Decorative teal waves */}
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[136px]">
-            <div className="absolute inset-0 bg-gradient-to-b from-[#E7FBF8] to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#E7FBF8] to-transparent dark:from-[#25483E]/70" />
             <svg
-              className="absolute inset-x-0 top-0 h-full w-full text-[#BFEDE6]"
+              className="absolute inset-x-0 top-0 h-full w-full text-[#BFEDE6] dark:text-[#2F6B55]"
               viewBox="0 0 460 136"
               fill="none"
               preserveAspectRatio="none"

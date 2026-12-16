@@ -115,7 +115,7 @@ export function AvatarUploader({
               type="button"
               onClick={() => void remove()}
               disabled={busy}
-              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#E1EBEA] px-3 text-[11.5px] font-semibold text-[#5B6B7C] transition hover:bg-[#FDECEF] hover:text-[#9B2C3A] disabled:opacity-60 dark:border-border dark:text-foreground-secondary"
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#E1EBEA] px-3 text-[11.5px] font-semibold text-[#5B6B7C] transition hover:bg-[#FDECEF] dark:hover:bg-[#E5484D]/15 hover:text-[#9B2C3A] disabled:opacity-60 dark:border-border dark:text-foreground-secondary"
             >
               <Trash2 size={11} aria-hidden /> Remove
             </button>

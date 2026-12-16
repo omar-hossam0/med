@@ -312,7 +312,7 @@ export function AddUserForm() {
                   </span>
                 </button>
                 {i < STEPS.length - 1 && (
-                  <span className={cn("mx-2 h-px flex-1 lg:w-6 lg:flex-none", completed ? "bg-[#0A9189] dark:bg-primary/45" : "bg-[#E4ECEF]")} />
+                  <span className={cn("mx-2 h-px flex-1 lg:w-6 lg:flex-none", completed ? "bg-[#0A9189] dark:bg-primary/45" : "bg-[#E4ECEF] dark:bg-border")} />
                 )}
               </li>
             );

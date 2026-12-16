@@ -664,6 +664,44 @@ body {
   [data-theme="dark"] .dot-pattern {
     background-image: radial-gradient(rgba(50, 213, 196, 0.16) 1px, transparent 1px);
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Dialog scrim + zoom-in                                              */
+  /* ------------------------------------------------------------------ */
+  /* `.modal-scrim` was already referenced by 13 dialog components but was */
+  /* never defined anywhere, so those overlays rendered fully transparent. */
+  /* It now dims AND blurs whatever is behind the box.                    */
+  .modal-scrim {
+    background-color: rgb(6 24 21 / 0.5);
+    -webkit-backdrop-filter: blur(6px) saturate(120%);
+    backdrop-filter: blur(6px) saturate(120%);
+  }
+
+  [data-theme="dark"] .modal-scrim {
+    background-color: rgb(3 14 12 / 0.62);
+  }
+
+  /* For dialogs that render a plain element instead of a motion.div. */
+  .modal-zoom {
+    animation: medora-modal-zoom 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .modal-zoom {
+      animation: none;
+    }
+  }
+}
+
+@keyframes medora-modal-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 /* ------------------------------------------------------------------ */

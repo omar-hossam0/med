@@ -1445,6 +1445,7 @@ Table patient_documents {
   rag_delete_requested_at timestamptz
   rag_delete_attempts integer [not null, default: 0]
   rag_delete_error_code varchar(60)
+  rag_delete_last_attempt_at timestamptz
   rag_deleted_at timestamptz
   ocr_consent_at timestamptz [note: 'Migration 028. When external OCR processing was acknowledged. NULL = never granted.']
   ocr_consent_version varchar(40) [note: 'Migration 028. Disclosure text version shown to the patient.']

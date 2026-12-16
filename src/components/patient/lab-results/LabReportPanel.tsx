@@ -154,7 +154,7 @@ function ReportPreview({
         role="dialog"
         aria-modal="true"
         aria-labelledby="lab-report-title"
-        className="relative flex max-h-[85vh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-surface shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)] sm:rounded-2xl"
+        className="modal-zoom relative flex max-h-[85vh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-surface shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)] sm:rounded-2xl"
       >
         <header className="flex items-start justify-between gap-3 border-b border-[#EDF3F3] dark:border-border px-4 py-3">
           <div className="min-w-0">

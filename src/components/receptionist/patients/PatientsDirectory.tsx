@@ -122,7 +122,7 @@ export function PatientsDirectory({ onRegister, initialQuery = "" }: { onRegiste
           <button
             type="button"
             onClick={() => void reload()}
-            className="h-8 rounded-lg border border-[#E5A7B0] px-3 text-[12px] font-semibold text-[#9B2C3A] transition hover:bg-white/60 dark:border-[#E5484D]/50 dark:text-[#FFC9D1]"
+            className="h-8 rounded-lg border border-[#E5A7B0] px-3 text-[12px] font-semibold text-[#9B2C3A] transition hover:bg-white/60 dark:hover:bg-white/10 dark:border-[#E5484D]/50 dark:text-[#FFC9D1]"
           >
             Retry
           </button>

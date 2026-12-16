@@ -957,7 +957,7 @@ function StepIndicator({
                     active
                       ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_4px_10px_-4px_rgba(10,145,137,0.8)]"
                       : done
-                        ? "bg-[#D7F4EF] text-[#0A9189] dark:text-[#F4F8F5]"
+                        ? "bg-[#D7F4EF] dark:bg-primary/25 text-[#0A9189] dark:text-[#F4F8F5]"
                         : "bg-[#EDF3F3] dark:bg-surface-muted text-[#9AA9B8] dark:text-foreground-muted",
                   )}
                 >
@@ -981,7 +981,7 @@ function StepIndicator({
                   aria-hidden
                   className={cn(
                     "mx-2 h-[2px] flex-1 rounded-full transition-colors sm:mx-3",
-                    step > item.number ? "bg-[#9EE0D7]" : "bg-[#E6EFEE] dark:bg-border",
+                    step > item.number ? "bg-[#9EE0D7] dark:bg-primary/60" : "bg-[#E6EFEE] dark:bg-border",
                   )}
                 />
               )}
@@ -1072,7 +1072,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0A9189] to-[#14B8A6] px-4 text-[12.5px] font-semibold text-white shadow-[0_14px_26px_-16px_rgba(10,145,137,0.85)] transition hover:from-[#087F78] hover:to-[#0FA79A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189] disabled:cursor-not-allowed disabled:from-[#DCEBE9] disabled:to-[#DCEBE9] disabled:text-[#8FAFAB] disabled:shadow-none sm:w-auto"
+      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0A9189] to-[#14B8A6] px-4 text-[12.5px] font-semibold text-white shadow-[0_14px_26px_-16px_rgba(10,145,137,0.85)] transition hover:from-[#087F78] hover:to-[#0FA79A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189] disabled:cursor-not-allowed disabled:from-[#DCEBE9] disabled:to-[#DCEBE9] disabled:text-[#8FAFAB] dark:disabled:from-surface-muted dark:disabled:to-surface-muted dark:disabled:text-foreground-muted disabled:shadow-none sm:w-auto"
     >
       {children}
     </button>

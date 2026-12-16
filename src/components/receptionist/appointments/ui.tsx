@@ -97,14 +97,14 @@ export function Modal({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-navy/40 backdrop-blur-[2px] dark:bg-[rgba(4,20,18,0.72)]" onClick={onClose} aria-hidden />
+      <div className="modal-scrim absolute inset-0" onClick={onClose} aria-hidden />
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-[#E6EFEE] bg-surface shadow-pop outline-none dark:border-border sm:rounded-2xl"
+        className="modal-zoom relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-[#E6EFEE] bg-surface shadow-pop outline-none dark:border-border sm:rounded-2xl"
         style={{ maxWidth: width }}
       >
         <header className="flex items-start justify-between gap-3 border-b border-[#EDF3F3] px-5 py-3.5 dark:border-border">

@@ -15,6 +15,7 @@ const doctorDocumentsRoutes = require("./routes/doctorDocumentsRoutes");
 const { requireAuth, requireRole } = require("./middleware/auth");
 const errorHandler = require("./middleware/errorHandler");
 const authService = require("./services/authService");
+const pool = require("./config/db");
 const documentJobRunner = require("./services/documentJobRunner");
 const avatarRoutes = require("./routes/avatarRoutes");
 
@@ -72,6 +73,29 @@ app.use(express.urlencoded({ extended: true }));
 // Health check endpoint
 app.get("/", (req, res) => {
   res.json({ message: "Medora Backend is running" });
+});
+
+// Liveness: the process is up and answering HTTP. No dependencies touched, so
+// a database or AI-service outage never makes the container look dead.
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", service: "medora-backend" });
+});
+
+// Readiness: PostgreSQL is reachable AND the schema has been migrated. Only
+// boolean state is returned — never the connection string or driver error text.
+app.get("/ready", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    const { rows } = await pool.query(
+      `SELECT to_regclass('public.schema_migrations') IS NOT NULL AS migrated`
+    );
+    if (!rows[0] || !rows[0].migrated) {
+      return res.status(503).json({ status: "not_ready", database: "up", schema: "pending" });
+    }
+    return res.json({ status: "ready", database: "up", schema: "ok" });
+  } catch {
+    return res.status(503).json({ status: "not_ready", database: "down", schema: "unknown" });
+  }
 });
 
 // Authentication routes

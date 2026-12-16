@@ -588,15 +588,23 @@ async function reconcilePendingIngestions() {
  * would leave an older one searchable.
  */
 async function synchronizeRevocations() {
+  // A revocation is never abandoned: while it is outstanding the patient's
+  // Medical AI is blocked (409 rag_revocation_pending), so giving up after N
+  // attempts would wedge the account permanently. Retries back off
+  // exponentially (5s, 10s, 20s ... capped at 5 min) until the RAG confirms;
+  // rag_delete_attempts now only drives the backoff.
   const { rows } = await pool.query(
     `SELECT id, patient_user_id
        FROM patient_documents
       WHERE rag_delete_requested_at IS NOT NULL
         AND rag_deleted_at IS NULL
-        AND rag_delete_attempts < $1
+        AND (
+          rag_delete_last_attempt_at IS NULL
+          OR rag_delete_last_attempt_at <= now() - make_interval(secs =>
+               LEAST(300, 5 * power(2, LEAST(rag_delete_attempts, 6))))
+        )
       ORDER BY rag_delete_requested_at ASC
-      LIMIT 5`,
-    [MAX_RAG_ATTEMPTS]
+      LIMIT 5`
   );
 
   let revoked = 0;
@@ -624,7 +632,9 @@ async function synchronizeRevocations() {
       }
       await pool.query(
         `UPDATE patient_documents
-            SET rag_deleted_at = now(), rag_delete_error_code = NULL
+            SET rag_deleted_at = now(),
+                rag_delete_last_attempt_at = now(),
+                rag_delete_error_code = NULL
           WHERE id = $1`,
         [row.id]
       );
@@ -634,6 +644,7 @@ async function synchronizeRevocations() {
       await pool.query(
         `UPDATE patient_documents
             SET rag_delete_attempts = rag_delete_attempts + 1,
+                rag_delete_last_attempt_at = now(),
                 rag_delete_error_code = $2
           WHERE id = $1`,
         [row.id, String(err.code || "rag_delete_failed").slice(0, 80)]

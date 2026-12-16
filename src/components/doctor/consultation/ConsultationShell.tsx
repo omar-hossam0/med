@@ -86,7 +86,7 @@ export function ConsultationStepper({
           return (
             <li key={step.key} className="flex items-center">
               {index > 0 ? (
-                <span aria-hidden className="mx-1 h-4 w-px bg-[#EDF3F3]" />
+                <span aria-hidden className="mx-1 h-4 w-px bg-[#EDF3F3] dark:bg-border" />
               ) : null}
               <button
                 type="button"
@@ -110,7 +110,7 @@ export function ConsultationStepper({
           );
         })}
         <li className="flex items-center">
-          <span aria-hidden className="mx-1 h-4 w-px bg-[#EDF3F3]" />
+          <span aria-hidden className="mx-1 h-4 w-px bg-[#EDF3F3] dark:bg-border" />
           <button
             type="button"
             onClick={() => onNavigate("completed")}
@@ -152,7 +152,7 @@ function StepGlyph({
       </span>
     );
   if (active) return <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white dark:bg-surface-muted" />;
-  return <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#C3CFDA]" />;
+  return <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#C3CFDA] dark:bg-border-strong" />;
 }
 
 /** Compact breadcrumb used on the completion screen. */

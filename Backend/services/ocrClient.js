@@ -186,6 +186,15 @@ function mapUpstreamFailure(status, upstreamCode, retryAfterMs) {
       { ...base, retryable: true },
     );
   }
+  if (status === 503 && upstreamCode === "engine_unavailable") {
+    // The file is fine; the service cannot read it (missing Tesseract / Gemini
+    // key). Retryable so it completes on its own once the engine is installed.
+    return new OcrError(
+      "ocr_engine_unavailable",
+      userMessageFor("ocr_engine_unavailable"),
+      { ...base, retryable: true },
+    );
+  }
   if (status >= 500) {
     return new OcrError(
       "ocr_upstream_error",

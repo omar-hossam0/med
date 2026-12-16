@@ -220,7 +220,7 @@ export function AppointmentDetailsView({
         </div>
 
         {isOnline ? (
-          <div className="grid h-[104px] place-items-center rounded-xl bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1]">
+          <div className="grid h-[104px] place-items-center rounded-xl bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1] dark:from-[#2B2F4A] dark:via-[#24403E] dark:to-[#2E5B4D]">
             <div className="text-center">
               <span className="mx-auto grid h-9 w-9 place-items-center rounded-full bg-white dark:bg-surface text-[#3B6EF6] dark:text-[#BFDBFE]">
                 <Video size={17} />
@@ -410,7 +410,7 @@ export function AppointmentDetailsView({
                   />
                 </div>
               ) : (
-                <div className="grid h-[130px] place-items-center rounded-xl bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1]">
+                <div className="grid h-[130px] place-items-center rounded-xl bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1] dark:from-[#2B2F4A] dark:via-[#24403E] dark:to-[#2E5B4D]">
                   <span className="grid h-10 w-10 place-items-center rounded-full bg-white dark:bg-surface text-[#3B6EF6] dark:text-[#BFDBFE]">
                     <Video size={18} />
                   </span>

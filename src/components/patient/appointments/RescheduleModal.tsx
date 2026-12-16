@@ -243,7 +243,7 @@ export function RescheduleModal({
 
               <div className="flex items-center gap-2.5 rounded-xl border border-[#E6EFEE] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted p-2">
                 {appointment.consultationType === "Online" ? (
-                  <span className="grid h-[58px] w-[74px] shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1] text-[#3B6EF6] dark:text-[#BFDBFE]">
+                  <span className="grid h-[58px] w-[74px] shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#EFE9FF] via-[#E9F8F9] to-[#DDF7F1] dark:from-[#2B2F4A] dark:via-[#24403E] dark:to-[#2E5B4D] text-[#3B6EF6] dark:text-[#BFDBFE]">
                     <Video size={18} />
                   </span>
                 ) : (
@@ -309,7 +309,7 @@ export function RescheduleModal({
                   if (!dateKey || !time) return;
                   chosenSlot && onConfirm(dateKey, time, chosenSlot);
                 }}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-[#DCEBE9] disabled:text-[#8FAFAB] sm:flex-none"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-[#DCEBE9] disabled:text-[#8FAFAB] dark:disabled:bg-surface-muted dark:disabled:text-foreground-muted sm:flex-none"
               >
                 <RefreshCw size={13} />
                 Confirm Reschedule

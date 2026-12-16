@@ -333,7 +333,24 @@ async function readMetadata(id, patientUserId) {
 
 async function getOwnDocument(ctx) {
   const id = assertUuid(ctx.params.id, "Document");
-  return { document: await readMetadata(id, ctx.actorId) };
+
+  // The list omits the extracted text (it can be long and the list shows many
+  // rows). The patient's own detail can include it on demand, so they can see
+  // what the reader actually produced for their upload.
+  const includeText = String(ctx.query.include || "").toLowerCase() === "text";
+  if (!includeText) {
+    return { document: await readMetadata(id, ctx.actorId) };
+  }
+
+  const { rows } = await pool.query(
+    `${documentSelect({ includeText: true })}
+      WHERE d.id = $1 AND d.patient_user_id = $2 AND d.deleted_at IS NULL`,
+    [id, ctx.actorId]
+  );
+  if (rows.length === 0) {
+    throw httpError(404, "not_found", "Document not found.");
+  }
+  return { document: serialize(rows[0], { includeText: true }) };
 }
 
 async function getDocumentForDoctor(ctx) {

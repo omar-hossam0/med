@@ -320,8 +320,12 @@ async def ocr_extract(
         # Engine-level failures (missing Tesseract, Gemini misconfiguration).
         # The message is safe to return: it names the missing dependency, not a
         # path or an upstream body.
+        #
+        # 503, not 400: the uploaded file is fine, the SERVICE cannot read it.
+        # A 400/invalid_request made the Backend tell the patient their document
+        # was damaged or unsupported, which is both false and non-retryable.
         log_event("ocr.engine_error", engine=engine or settings.ocr_engine, error_type=type(exc).__name__)
-        return _error(400, "invalid_request", str(exc))
+        return _error(503, "engine_unavailable", str(exc))
 
     log_event(
         "ocr.extracted",

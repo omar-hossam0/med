@@ -113,7 +113,8 @@ function serializeDocument(row, { ragConfigured = false, includeText = false, ex
   };
 
   if (includeText) {
-    // Only doctor detail after the service has checked care access.
+    // Doctor detail after the service checked care access, or the patient's own
+    // detail when they asked for the extracted text (?include=text).
     document.ocrText = row.ocr_raw_text || null;
     document.ocrLines = Array.isArray(row.ocr_lines) ? row.ocr_lines : [];
   }

@@ -112,7 +112,7 @@ export function DoctorOverlay({
         aria-label="Close"
         onClick={onClose}
         className={cn(
-          "absolute inset-0 cursor-default bg-[#0F172A]/35 transition-opacity duration-200",
+          "modal-scrim absolute inset-0 cursor-default transition-opacity duration-200",
           visible ? "opacity-100" : "opacity-0",
         )}
       />
@@ -136,7 +136,7 @@ export function DoctorOverlay({
               : "-translate-y-1/2 opacity-100"
             : variant === "sheet"
               ? "translate-x-full opacity-100"
-              : "-translate-y-1/2 scale-[0.98] opacity-0",
+              : "-translate-y-1/2 scale-[0.92] opacity-0",
         )}
       >
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-3.5">

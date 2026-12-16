@@ -322,7 +322,7 @@ export function EditDepartmentModal({
                   }
                   className={cn(
                     "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0A9189]/20",
-                    status === "active" ? "bg-[#0A9189] dark:bg-primary" : "bg-[#CBD5E1]",
+                    status === "active" ? "bg-[#0A9189] dark:bg-primary" : "bg-[#CBD5E1] dark:bg-surface-hover",
                   )}
                 >
                   <span

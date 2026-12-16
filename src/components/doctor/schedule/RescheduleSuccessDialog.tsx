@@ -52,11 +52,11 @@ export function RescheduleSuccessDialog({
           role="dialog"
           aria-modal="true"
           aria-labelledby="reschedule-success-title"
-          className="w-full max-w-[520px] rounded-2xl bg-white dark:bg-surface p-6 text-center shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)]"
+          className="modal-zoom w-full max-w-[520px] rounded-2xl bg-white dark:bg-surface p-6 text-center shadow-[0_30px_80px_-40px_rgba(15,45,74,0.6)]"
         >
           <div className="relative mx-auto grid h-16 w-16 place-items-center">
             <span className="absolute inset-0 rounded-full bg-[#D9F7EA] dark:bg-success/20" aria-hidden />
-            <span className="absolute inset-2 rounded-full bg-[#BCEFD9]" aria-hidden />
+            <span className="absolute inset-2 rounded-full bg-[#BCEFD9] dark:bg-success/35" aria-hidden />
             <Check size={26} className="relative text-[#16A34A] dark:text-[#9FE3B8]" aria-hidden />
           </div>
 

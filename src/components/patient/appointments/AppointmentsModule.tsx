@@ -435,9 +435,9 @@ export function AppointmentsModule() {
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="emergency-title"
-          className="fixed inset-0 z-[140] grid place-items-center bg-[#0F2D4A]/55 p-4 backdrop-blur-[2px] dark:bg-[#041412]/80"
+          className="modal-scrim fixed inset-0 z-[140] grid place-items-center p-4"
         >
-          <div className="w-full max-w-[460px] rounded-2xl border-2 border-[#C0353B] bg-white p-5 shadow-pop dark:border-[#E5484D] dark:bg-surface">
+          <div className="modal-zoom w-full max-w-[460px] rounded-2xl border-2 border-[#C0353B] bg-white p-5 shadow-pop dark:border-[#E5484D] dark:bg-surface">
             <div className="flex items-start gap-2.5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FDECEF] text-[#C0353B] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]">
                 <AlertTriangle size={18} aria-hidden />

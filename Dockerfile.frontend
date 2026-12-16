@@ -1,0 +1,65 @@
+# syntax=docker/dockerfile:1
+# =============================================================================
+# Medora — Frontend (Next.js 14 App Router)
+# Build context: repository root.  dockerfile: Dockerfile.frontend
+# =============================================================================
+
+# --- dependencies ------------------------------------------------------------
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+# --- build -------------------------------------------------------------------
+FROM node:22-alpine AS builder
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_OUTPUT=standalone
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+
+# The browser calls same-origin /api/*; the Next server proxies to Express.
+# Inside Compose, "localhost" is this container, so the destination is the
+# service name. Rewrites are evaluated at build time, hence an ARG.
+ARG BACKEND_INTERNAL_URL=http://backend:5000
+ENV BACKEND_INTERNAL_URL=$BACKEND_INTERNAL_URL
+
+# Public Firebase web config (not secrets — shipped to every browser anyway).
+ARG NEXT_PUBLIC_FIREBASE_API_KEY=
+ARG NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+ARG NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
+ARG NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+ARG NEXT_PUBLIC_FIREBASE_APP_ID=
+ENV NEXT_PUBLIC_FIREBASE_API_KEY=$NEXT_PUBLIC_FIREBASE_API_KEY \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET \
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID \
+    NEXT_PUBLIC_FIREBASE_APP_ID=$NEXT_PUBLIC_FIREBASE_APP_ID
+
+RUN npm run build
+
+# --- runtime -----------------------------------------------------------------
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
+
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
+EXPOSE 3000
+
+# /login is a public page that needs no session.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/login || exit 1
+
+CMD ["node", "server.js"]

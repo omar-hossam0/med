@@ -463,8 +463,8 @@ function WindowEditor({
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={mode === "edit" ? "Edit availability window" : "Add availability window"}>
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-[#0F172A]/45 backdrop-blur-[1px] dark:bg-black/60" />
-      <div className="relative max-h-[90vh] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-pop dark:border-border dark:bg-surface sm:p-5">
+      <button type="button" aria-label="Close" onClick={onClose} className="modal-scrim absolute inset-0" />
+      <div className="modal-zoom relative max-h-[90vh] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-pop dark:border-border dark:bg-surface sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-[16px] font-bold text-[#0F2D4A] dark:text-[#F4F8F5]">

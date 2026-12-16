@@ -1,0 +1,324 @@
+name: medora
+
+# =============================================================================
+# Medora — full local stack
+#
+#   cp .env.docker.example .env.docker   (fill in credentials)
+#   docker compose --env-file .env.docker up -d --build
+#
+# Services: postgres, migrate (one-shot), backend, frontend, ocr, rag,
+#           scheduler, agent-one, and report-worker (profile "workers").
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL 18 — same major version as the existing local database (18.6).
+  # Not published to the host by default; uncomment the port mapping only if a
+  # desktop client must connect (127.0.0.1 only).
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:18-alpine
+    container_name: medora-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.docker}
+      POSTGRES_DB: ${POSTGRES_DB:-medora}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    # ports:
+    #   - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # One-shot migration runner. Reuses the backend image; exits 0 when done.
+  # ---------------------------------------------------------------------------
+  migrate:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    image: medora-backend:local
+    container_name: medora-migrate
+    restart: "no"
+    command: ["npm", "run", "db:migrate"]
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${APP_DB_NAME:-${POSTGRES_DB:-medora}}
+      DB_USER: ${POSTGRES_USER:-medora}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.docker}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # Express API + document worker (documentJobRunner runs in-process).
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    image: medora-backend:local
+    container_name: medora-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${APP_DB_NAME:-${POSTGRES_DB:-medora}}
+      DB_USER: ${POSTGRES_USER:-medora}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.docker}
+
+      # Internal AI services (Docker DNS — never localhost)
+      OCR_SERVICE_URL: http://ocr:8001
+      OCR_SERVICE_API_KEY: ${OCR_SERVICE_API_KEY}
+      OCR_PATIENT_ENGINE: ${OCR_PATIENT_ENGINE:-tesseract}
+      OCR_TIMEOUT_MS: ${OCR_TIMEOUT_MS:-120000}
+      OCR_MAX_RETRIES: ${OCR_MAX_RETRIES:-2}
+      OCR_MAX_BYTES: ${OCR_MAX_BYTES:-20971520}
+      RAG_BASE_URL: http://rag:8000
+      RAG_API_KEY: ${RAG_API_KEY}
+      RAG_REQUEST_TIMEOUT_MS: ${RAG_REQUEST_TIMEOUT_MS:-60000}
+      RAG_ALLOW_SYNTHETIC_REPORTS: ${RAG_ALLOW_SYNTHETIC_REPORTS:-0}
+      SCHEDULER_BASE_URL: http://scheduler:8002
+      SCHEDULER_API_KEY: ${SCHEDULER_API_KEY}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      SCHEDULER_ALLOW_REAL_PATIENTS: ${SCHEDULER_ALLOW_REAL_PATIENTS:-false}
+      SCHEDULER_REQUEST_TIMEOUT_MS: ${SCHEDULER_REQUEST_TIMEOUT_MS:-60000}
+
+      # Browser-facing origin (cookies / CORS)
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      FRONTEND_ORIGIN: ${APP_URL:-http://localhost:3000}
+
+      # Internal agent workflow (report dispatch is disabled unless configured)
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
+      AGENT_DISPATCH_ENABLED: ${AGENT_DISPATCH_ENABLED:-false}
+
+      # Storage (original documents + avatars in DB)
+      STORAGE_PROVIDER: local
+      STORAGE_LOCAL_ROOT: /app/Backend/storage
+      STORAGE_MAX_BYTES: ${STORAGE_MAX_BYTES:-20971520}
+
+      # Email / OAuth (optional)
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_SERVICE_ACCOUNT_PATH: ${FIREBASE_SERVICE_ACCOUNT_PATH:-}
+    volumes:
+      - document_storage:/app/Backend/storage
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-5000}:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      ocr:
+        condition: service_started
+      rag:
+        condition: service_started
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # Next.js frontend. The browser calls same-origin /api/*; the Next server
+  # proxies to http://backend:5000 (baked at build time via build arg).
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        BACKEND_INTERNAL_URL: http://backend:5000
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-}
+        NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:-}
+        NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:-}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
+    image: medora-frontend:local
+    container_name: medora-frontend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # Medical OCR service (FastAPI + Tesseract ara/eng)
+  # ---------------------------------------------------------------------------
+  ocr:
+    build:
+      context: ./Medora-ocr-service
+      dockerfile: Dockerfile
+      # Build with the host network: faster, and on Docker Desktop avoids the
+      # VM's proxied DNS that can stall large pip wheel downloads.
+      network: host
+      args:
+        # Optional faster Debian mirror for the apt layer (see Dockerfile).
+        APT_MIRROR: ${APT_MIRROR:-}
+    image: medora-ocr:local
+    container_name: medora-ocr
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${OCR_APP_ENV:-development}
+      OCR_ENGINE: ${OCR_ENGINE:-tesseract}
+      TESSERACT_LANGS: ${TESSERACT_LANGS:-ara+eng}
+      CAREOS_API_KEY: ${OCR_SERVICE_API_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      MAX_UPLOAD_MB: ${OCR_MAX_UPLOAD_MB:-20}
+      MAX_PDF_PAGES: ${OCR_MAX_PDF_PAGES:-50}
+      RATE_LIMIT_PER_MINUTE: ${OCR_RATE_LIMIT_PER_MINUTE:-120}
+      CORS_ALLOW_ORIGINS: ""
+      RAG_INGEST_URL: ""
+    ports:
+      - "127.0.0.1:${OCR_HOST_PORT:-8001}:8001"
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # Medical RAG (FastAPI + FastEmbed + Qdrant Cloud)
+  # ---------------------------------------------------------------------------
+  rag:
+    build:
+      context: ./midecalRag
+      dockerfile: Dockerfile
+    image: medora-rag:local
+    container_name: medora-rag
+    restart: unless-stopped
+    environment:
+      RAG_API_KEY: ${RAG_API_KEY}
+      QDRANT_URL: ${QDRANT_URL}
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      COLLECTION_NAME: ${COLLECTION_NAME:-careos_medical_records}
+      DENSE_MODEL: ${DENSE_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      SPARSE_MODEL: ${SPARSE_MODEL:-Qdrant/bm25}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openrouter}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemma-4-31b-it:free}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-gemini-2.5-flash}
+      DB_URL: sqlite:////app/data/rag_manifest.db
+    volumes:
+      - rag_manifest_data:/app/data
+      - rag_model_cache:/home/medora/.cache
+    ports:
+      - "127.0.0.1:${RAG_HOST_PORT:-8000}:8000"
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # AI Scheduler (FastAPI + LangGraph + Groq).
+  # Requires GROQ_API_KEY; without it the process exits at import with a clear
+  # message (see MEDORA_DOCKERIZATION_REPORT.md — Blockers).
+  # ---------------------------------------------------------------------------
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler
+    image: medora-scheduler:local
+    container_name: medora-scheduler
+    restart: "no"
+    environment:
+      SCHEDULER_API_KEY: ${SCHEDULER_API_KEY}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      SCHEDULER_PROVIDER_TIMEOUT_SECONDS: ${SCHEDULER_PROVIDER_TIMEOUT_SECONDS:-45}
+      SCHEDULER_MAX_BATCH: ${SCHEDULER_MAX_BATCH:-25}
+      SCHEDULER_MAX_SLOTS: ${SCHEDULER_MAX_SLOTS:-200}
+      SCHEDULER_CORS_ORIGINS: ""
+      SCHEDULER_LOG_LEVEL: ${SCHEDULER_LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:${SCHEDULER_HOST_PORT:-8002}:8002"
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # Agent 1 / transcription pipeline (FastAPI).
+  # Default provider remote_gpu needs REMOTE_STT_URL to transcribe; the process
+  # still starts and serves /health without it.
+  # ---------------------------------------------------------------------------
+  agent-one:
+    build:
+      context: ./STT_and_Agent1
+      dockerfile: Dockerfile
+    image: medora-agent-one:local
+    container_name: medora-agent-one
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${AGENT_ONE_APP_ENV:-development}
+      DEBUG: ${AGENT_ONE_DEBUG:-false}
+      HOST: 0.0.0.0
+      PORT: 8003
+      STT_PROVIDER: ${STT_PROVIDER:-remote_gpu}
+      REMOTE_STT_URL: ${REMOTE_STT_URL:-}
+      LLM_API_KEY: ${GROQ_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_MODEL: ${LLM_MODEL:-llama-3.3-70b-versatile}
+      DATABASE_URL: sqlite:////app/data/careos_agent1.db
+    volumes:
+      - agent_one_data:/app/data
+    ports:
+      - "127.0.0.1:${AGENT_ONE_HOST_PORT:-8003}:8003"
+    networks:
+      - medora_network
+
+  # ---------------------------------------------------------------------------
+  # Report worker (background). Disabled by default: it needs
+  # AGENT_DISPATCH_ENABLED=true + REPORT_PROVIDER_* credentials, none of which
+  # exist in this repository. Enable with: docker compose --profile workers up -d
+  # ---------------------------------------------------------------------------
+  report-worker:
+    image: medora-backend:local
+    container_name: medora-report-worker
+    restart: unless-stopped
+    profiles: ["workers"]
+    command: ["npm", "run", "worker:reports"]
+    environment:
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${APP_DB_NAME:-${POSTGRES_DB:-medora}}
+      DB_USER: ${POSTGRES_USER:-medora}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.docker}
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
+      AGENT_DISPATCH_ENABLED: "true"
+      AGENT_API_URL: http://backend:5000/api/internal/agents/reports
+      REPORT_PROVIDER_URL: ${REPORT_PROVIDER_URL:-}
+      REPORT_PROVIDER_TOKEN: ${REPORT_PROVIDER_TOKEN:-}
+      REPORT_PROVIDER: ${REPORT_PROVIDER:-}
+      REPORT_MODEL: ${REPORT_MODEL:-}
+      REPORT_MODEL_VERSION: ${REPORT_MODEL_VERSION:-}
+      REPORT_PROMPT_VERSION: ${REPORT_PROMPT_VERSION:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - medora_network
+
+networks:
+  medora_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  document_storage:
+  rag_manifest_data:
+  rag_model_cache:
+  agent_one_data:

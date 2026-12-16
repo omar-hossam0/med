@@ -8,6 +8,7 @@ build/
 .env
 .env.*
 !.env.example
+!.env.docker.example
 !/.env.scheduler.example
 /.venv-scheduler/
 __pycache__/
@@ -18,6 +19,7 @@ next-env.d.ts
 
 # Local database dumps (pre-maintenance backups)
 Backend/backups/
+backups/
 .test-artifacts/
 
 # Firebase service account keys

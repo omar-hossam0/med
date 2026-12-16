@@ -1,0 +1,53 @@
+# Root build context (frontend, backend, scheduler).
+.git
+.gitignore
+
+# Node / Next
+node_modules
+**/node_modules
+.next
+.next-*
+.next-dev
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Python virtualenvs & caches
+.venv
+.venv-*
+**/.venv
+**/.venv-*
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+
+# Secrets — never baked into an image
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+
+# Private clinical data / runtime state
+Backend/storage
+Backend/logs
+midecalRag/*.db
+midecalRag/data
+STT_and_Agent1/**/*.db
+database/*.dump
+database/*.sql.gz
+database/backups
+
+# Local dev artefacts, docs, tests
+docs
+*.md
+*.patch
+*.log
+*.mb
+*.ipynb
+wiring.json
+scheduler_tests
+**/tests
+**/test-db.js
+tmp
+.tmp-*
+coverage

@@ -42,13 +42,13 @@ export function ProfilePictureDialog({
         type="button"
         aria-label="Close"
         onClick={onClose}
-        className="absolute inset-0 bg-[#0B1F2A]/45 backdrop-blur-[2px]"
+        className="modal-scrim absolute inset-0"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-picture-title"
-        className="relative w-full max-w-[420px] rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-[0_28px_60px_-30px_rgba(15,45,74,0.55)] dark:border-border dark:bg-surface"
+        className="modal-zoom relative w-full max-w-[420px] rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-[0_28px_60px_-30px_rgba(15,45,74,0.55)] dark:border-border dark:bg-surface"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
