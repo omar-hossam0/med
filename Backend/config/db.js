@@ -35,6 +35,16 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD,
 });
 
+// Idle clients can be reset by the server or the network (ECONNRESET, server
+// restart, terminated backend). pg-pool re-emits that on the pool; without a
+// listener Node treats it as an unhandled 'error' event and the whole backend
+// process crashes. Log it and let the pool replace the client instead.
+if (typeof pool.on === "function") {
+  pool.on("error", (error) => {
+    console.error(`[db] idle client error: ${error.code || error.message}`);
+  });
+}
+
 // Both opt-in and target are fixed when the pool is constructed. Changing
 // process.env after import must never arm a previously created application pool.
 Object.defineProperty(pool, "isTestDatabase", { value: Boolean(testDatabase) });

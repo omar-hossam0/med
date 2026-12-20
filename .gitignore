@@ -25,3 +25,8 @@ backups/
 # Firebase service account keys
 *firebase-adminsdk*.json
 firebase-admin*.json
+
+# Playwright: saved browser session (cookies) and transient run artefacts
+docs/ux-evidence/phase2/.auth/
+docs/ux-evidence/phase2/run-*/
+docs/ux-evidence/phase2/artifacts/

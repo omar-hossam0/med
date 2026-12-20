@@ -146,6 +146,7 @@ export function toUiAppointment(appointment: PatientAppointment): UiAppointment 
     id: appointment.id,
     reference: appointment.reference,
     doctorId: appointment.doctorId,
+    doctorName: appointment.doctorName ?? null,
     startsAt,
     durationMinutes: appointment.durationMinutes,
     consultationType: appointment.consultationType,

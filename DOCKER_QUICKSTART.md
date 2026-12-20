@@ -48,13 +48,22 @@ nano .env.docker
 Everything else can stay at its default. If a teammate already has a working `.env.docker`,
 ask them for the shared provider keys instead of creating new ones.
 
-### Step 2 — build and start
+### Step 2 — start in development mode
 
 ```powershell
-docker compose --env-file .env.docker up -d --build
+docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d --build
 ```
 
-The first build takes several minutes (downloads). Later builds are cached.
+This keeps dependencies inside containers while syncing source files from the
+worktree. Frontend Fast Refresh and backend/Python file watchers reload ordinary
+source changes without rebuilding. The initial build takes several minutes;
+later builds are cached.
+
+To run the production configuration instead (no source bind mounts):
+
+```powershell
+docker compose --env-file .env.docker -f compose.yaml up -d --build
+```
 
 ### Step 3 — check it is healthy
 
@@ -104,12 +113,11 @@ docker compose --env-file .env.docker logs -f backend
 docker compose --env-file .env.docker logs -f frontend
 docker compose --env-file .env.docker logs -f ocr
 
-# start again after a reboot (no rebuild)
-docker compose --env-file .env.docker up -d
+# start development stack again after a reboot (no rebuild)
+docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d
 
-# after pulling new code — rebuild only what changed
-docker compose --env-file .env.docker up -d --build backend
-docker compose --env-file .env.docker up -d --build frontend
+# start production stack again after a reboot
+docker compose --env-file .env.docker -f compose.yaml up -d
 
 # restart one service
 docker compose --env-file .env.docker restart backend
@@ -118,19 +126,72 @@ docker compose --env-file .env.docker restart backend
 docker compose --env-file .env.docker stop
 docker compose --env-file .env.docker down
 
-# optional background worker (needs REPORT_PROVIDER_* configured)
-docker compose --env-file .env.docker --profile workers up -d report-worker
+# optional development background worker (needs REPORT_PROVIDER_* configured)
+docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml --profile workers up -d report-worker
 ```
 
-| You changed | Rebuild |
-|---|---|
-| `Backend/` | `up -d --build backend` |
-| `src/`, `public/`, `next.config.mjs` | `up -d --build frontend` |
-| `Medora-ocr-service/` | `up -d --build ocr` |
-| `midecalRag/` | `up -d --build rag` |
-| `scheduler_api.py` | `up -d --build scheduler` |
-| `STT_and_Agent1/` | `up -d --build agent-one` |
-| `database/migrations/` | `up -d --build backend` then `docker compose --env-file .env.docker run --rm migrate` |
+### Dependency and configuration changes
+
+Ordinary code changes in the mounted source paths need no rebuild. Bind mounts
+do not install new dependencies, rebuild operating-system packages, or apply
+database schema migrations.
+
+- After changing `package.json` or `package-lock.json`, rebuild/recreate the
+  service and refresh its container-only named dependency volume:
+
+  ```powershell
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml stop frontend
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml build frontend
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml run --rm --no-deps --entrypoint npm frontend ci
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d frontend
+
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml stop backend
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml build backend
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml run --rm --no-deps --entrypoint npm backend ci
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d backend
+  ```
+
+- After changing a Python requirements file, rebuild only its service, for
+  example:
+
+  ```powershell
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d --build ocr rag scheduler agent-one
+  ```
+
+- Rebuild the affected service after changing its Dockerfile.
+
+- Environment changes require recreating the affected service; public Firebase
+  config is read by the development Next.js process from `.env.docker`:
+
+  ```powershell
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d --force-recreate frontend
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d --force-recreate backend
+  ```
+
+  In production, public Firebase configuration is baked into the frontend
+  image, so rebuild it after changing those values:
+
+  ```powershell
+  docker compose --env-file .env.docker -f compose.yaml up -d --build frontend
+  ```
+
+- Database migrations remain the responsibility of the existing one-shot
+  `migrate` service. Review migration files and `APP_DB_NAME` before starting
+  against an existing database; source syncing itself does not apply migrations.
+  For an approved migration change, rebuild and run the existing migration
+  service explicitly:
+
+  ```powershell
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml build migrate
+  docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml run --rm migrate
+  ```
+
+- In production mode, source changes still require rebuilding the affected
+  production image, for example:
+
+  ```powershell
+  docker compose --env-file .env.docker -f compose.yaml up -d --build frontend backend
+  ```
 
 ---
 
@@ -154,7 +215,7 @@ docker compose --env-file .env.docker --profile workers up -d report-worker
 | `port is already allocated` | A local dev server is using 3000/5000/8000/8001 — stop it, or change `*_HOST_PORT` in `.env.docker`. |
 | `POSTGRES_PASSWORD must be set` | You forgot `--env-file .env.docker`, or `.env.docker` does not exist (step 1). |
 | `medora-migrate` exited non-zero | `docker compose --env-file .env.docker logs migrate` — read the first error. |
-| frontend loads but `/api/*` returns 502 / HTML | Rebuild it: `docker compose --env-file .env.docker up -d --build frontend` (the proxy target is baked at build time). |
+| frontend loads but `/api/*` returns 502 / HTML | In development, confirm `BACKEND_INTERNAL_URL=http://backend:5000` and recreate frontend; in production, rebuild frontend because the proxy target is baked into the image. |
 | `scheduler` exits (1) | `GROQ_API_KEY` is empty in `.env.docker` — add it, then `up -d scheduler`. |
 | `scheduler` returns 502 `provider_error` | The Groq key was rejected (401 invalid_api_key) — use a valid key and `up -d --force-recreate scheduler`. |
 | RAG unhealthy for ~1 minute after start | It is downloading/loading the embedding models; wait for the healthcheck. |

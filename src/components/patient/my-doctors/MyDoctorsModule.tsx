@@ -12,6 +12,7 @@ import {
   type DirectoryFilters,
 } from "./DoctorDirectory";
 import { DoctorProfileView } from "./DoctorProfileView";
+import { MyCareTeam } from "./MyCareTeam";
 
 /**
  * Client orchestrator for /patient/my-doctors.
@@ -34,6 +35,9 @@ export function MyDoctorsModule() {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<DirectoryFilters>(EMPTY_DIRECTORY_FILTERS);
   const [panelOpen, setPanelOpen] = useState(false);
+  // "Find a Doctor" is the directory; "My Doctors" is the care team (confirmed
+  // care relationships). Kept as tabs so both live on the existing route.
+  const [tab, setTab] = useState<"find" | "mine">("find");
 
   const directory = useResource(
     async () => {
@@ -49,7 +53,16 @@ export function MyDoctorsModule() {
     [],
   );
 
+  const careTeam = useResource(
+    async () => {
+      const result = await patientApi.getDashboard();
+      return result.dashboard.careTeam ?? [];
+    },
+    [],
+  );
+
   const doctors = useMemo(() => directory.data?.doctors ?? [], [directory.data]);
+  const doctorIds = useMemo(() => new Set(doctors.map((doctor) => doctor.id)), [doctors]);
   const departments = useMemo(
     () => directory.data?.departments ?? [],
     [directory.data],
@@ -63,6 +76,17 @@ export function MyDoctorsModule() {
   const applyFromUrl = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
     setDoctorId(params.get("doctor"));
+    setTab(params.get("tab") === "mine" ? "mine" : "find");
+  }, []);
+
+  const changeTab = useCallback((next: "find" | "mine") => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === "mine") url.searchParams.set("tab", "mine");
+    else url.searchParams.delete("tab");
+    url.searchParams.delete("doctor");
+    window.history.pushState({}, "", `${url.pathname}${url.search}`);
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, []);
 
   useEffect(() => {
@@ -147,6 +171,57 @@ export function MyDoctorsModule() {
   }
 
   return (
+    <>
+      <div
+        role="tablist"
+        aria-label="Doctors views"
+        className="mb-4 inline-flex rounded-full border border-[#E6EFEE] bg-[#F7FBFA] p-1 dark:border-border dark:bg-surface-muted"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "find"}
+          onClick={() => changeTab("find")}
+          className={
+            tab === "find"
+              ? "inline-flex h-8 items-center rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white dark:bg-primary dark:text-primary-foreground"
+              : "inline-flex h-8 items-center rounded-full px-4 text-[12px] font-semibold text-[#5B6B7C] transition hover:text-[#0F2D4A] dark:text-foreground-secondary dark:hover:text-foreground"
+          }
+        >
+          Find a Doctor
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "mine"}
+          onClick={() => changeTab("mine")}
+          className={
+            tab === "mine"
+              ? "inline-flex h-8 items-center rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white dark:bg-primary dark:text-primary-foreground"
+              : "inline-flex h-8 items-center rounded-full px-4 text-[12px] font-semibold text-[#5B6B7C] transition hover:text-[#0F2D4A] dark:text-foreground-secondary dark:hover:text-foreground"
+          }
+        >
+          My Doctors
+          {careTeam.data && careTeam.data.length > 0 ? (
+            <span className="ml-1.5 rounded-full bg-black/10 px-1.5 text-[10px] leading-4 dark:bg-white/15">
+              {careTeam.data.length}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
+      {tab === "mine" ? (
+        <MyCareTeam
+          members={careTeam.data ?? []}
+          loading={careTeam.loading}
+          error={careTeam.error?.message ?? null}
+          onRetry={careTeam.reload}
+          onViewDoctor={openDoctor}
+          onBook={bookDoctor}
+          onFindDoctor={() => changeTab("find")}
+          knownDoctorIds={doctorIds}
+        />
+      ) : (
     <DoctorDirectory
       doctors={doctors}
       departments={departments}
@@ -167,6 +242,8 @@ export function MyDoctorsModule() {
       onToggleFavorite={toggleFavorite}
       onViewDoctor={openDoctor}
     />
+      )}
+    </>
   );
 }
 

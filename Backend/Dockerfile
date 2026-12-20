@@ -11,6 +11,27 @@ WORKDIR /app/Backend
 COPY Backend/package.json Backend/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
+# --- development -------------------------------------------------------------
+FROM node:22-bookworm-slim AS dev-deps
+WORKDIR /app/Backend
+COPY Backend/package.json Backend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM node:22-bookworm-slim AS dev
+WORKDIR /app/Backend
+ENV NODE_ENV=development \
+    PORT=5000
+
+RUN groupadd --gid 1001 medora && useradd --uid 1001 --gid 1001 --create-home medora
+COPY --from=dev-deps --chown=medora:medora /app/Backend/node_modules ./node_modules
+COPY --chown=medora:medora Backend/package.json Backend/package-lock.json ./
+COPY --chown=medora:medora Backend/server.js ./server.js
+RUN mkdir -p storage && chown -R medora:medora /app/Backend
+
+USER medora
+EXPOSE 5000
+CMD ["npx", "nodemon", "--legacy-watch", "--watch", "server.js", "--watch", "config", "--watch", "controllers", "--watch", "integrations", "--watch", "middleware", "--watch", "routes", "--watch", "scripts", "--watch", "services", "--watch", "utils", "--ext", "js,json", "--ignore", "storage/**", "--ignore", "logs/**", "--ignore", "**/*.log", "--exec", "node server.js"]
+
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app/Backend
 ENV NODE_ENV=production \

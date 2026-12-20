@@ -9,8 +9,6 @@ import {
   Pill,
   FlaskConical,
   Users,
-  MessageSquare,
-  CreditCard,
   User,
   Settings,
   Headset,
@@ -37,14 +35,9 @@ const PRIMARY_NAV: NavItem[] = [
   // Prescriptions and Lab Results are sections INSIDE Medical Records, not
   // separate destinations. Their legacy routes redirect into the matching tab.
   { label: "Medical Records", icon: FileText, href: "/patient/medical-records", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
-  // Messaging has no backend table yet, so it carries no badge and opens an
-  // honest "not available" notice instead of a fabricated conversation list.
-  {
-    label: "Messages",
-    icon: MessageSquare,
-    iconClass: "text-[#5B6B7C] dark:text-foreground-muted",
-  },
-  { label: "Billing & Payments", icon: CreditCard, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
+  // Messages and Billing & Payments have no backend yet and no destination, so
+  // they are not shown in the primary navigation. (NavRow still handles
+  // href-less items honestly if a future entry needs the coming-soon notice.)
 ];
 
 const ACCOUNT_NAV: NavItem[] = [

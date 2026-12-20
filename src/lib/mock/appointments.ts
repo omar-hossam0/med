@@ -30,6 +30,9 @@ export type Appointment = {
   id: string;
   reference: string;
   doctorId: string;
+  /** Authoritative doctor name from the appointment record (survives a doctor
+   *  leaving the bookable directory). */
+  doctorName?: string | null;
   startsAt: Date;
   durationMinutes: number;
   consultationType: ConsultationType;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpDown,
@@ -34,6 +34,7 @@ import {
   type ConsultationType,
   type SortOption,
 } from "@/lib/mock/appointments";
+import type { Doctor } from "@/lib/mock/doctors";
 import { DoctorPortrait } from "../DoctorPortrait";
 import { StatusBadge } from "../ui";
 import { TAB_TRANSITION } from "@/components/transitions/tabs";
@@ -68,6 +69,7 @@ const RANGE_LABELS: Record<RangeFilter, string> = {
 export function AppointmentsList({
   appointments,
   today,
+  doctors,
   onBook,
   onView,
   onReschedule,
@@ -76,12 +78,22 @@ export function AppointmentsList({
 }: {
   appointments: Appointment[];
   today: Date;
+  /** Live directory records. Real doctors are not in the static fixture list,
+   *  so without this every real appointment rendered as "Unknown doctor". */
+  doctors?: Doctor[];
   onBook: () => void;
   onView: (id: string) => void;
   onReschedule: (id: string) => void;
   onCancel: (id: string) => void;
   onBookAgain: (doctorId: string) => void;
 }) {
+  // Only the live directory is authoritative. The static fixture lookup was
+  // removed: it could surface invented doctor/clinic data for a historical
+  // appointment whose doctor is no longer in the directory.
+  const resolveDoctor = useCallback(
+    (id: string | null | undefined) => doctors?.find((item) => item.id === id) ?? null,
+    [doctors],
+  );
   const reduce = useReducedMotion();
   const [tab, setTab] = useState<AppointmentTab>("All");
   const [search, setSearch] = useState("");
@@ -114,7 +126,7 @@ export function AppointmentsList({
     const rows = appointments.filter((appointment) => {
       if (tab !== "All" && appointment.status !== tab) return false;
 
-      const doctor = getDoctor(appointment.doctorId);
+      const doctor = resolveDoctor(appointment.doctorId);
       if (filters.specialty !== "all" && doctor?.specialty !== filters.specialty) {
         return false;
       }
@@ -165,7 +177,7 @@ export function AppointmentsList({
         ? a.startsAt.getTime() - b.startsAt.getTime()
         : b.startsAt.getTime() - a.startsAt.getTime();
     });
-  }, [appointments, tab, search, filters, sort, today]);
+  }, [appointments, tab, search, filters, sort, today, resolveDoctor]);
 
   const pageSize = 4;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -475,7 +487,7 @@ export function AppointmentsList({
           </div>
         ) : (
           visible.map((appointment) => {
-            const doctor = getDoctor(appointment.doctorId);
+            const doctor = resolveDoctor(appointment.doctorId);
             const parts = dateParts(appointment.startsAt);
             const isUpcoming = appointment.status === "Upcoming";
             const menuOpen = menuId === appointment.id;
@@ -506,7 +518,7 @@ export function AppointmentsList({
                       />
                       <div className="min-w-0">
                         <p className="truncate text-[13.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                          {doctor?.name ?? "Unknown doctor"}
+                          {doctor?.name ?? appointment.doctorName ?? "Doctor no longer listed"}
                         </p>
                         <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
                           <Star size={10} className="fill-[#0A9189] text-[#0A9189] dark:text-[#F4F8F5]" />

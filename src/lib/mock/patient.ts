@@ -13,7 +13,7 @@ export type AppointmentStatus = "Upcoming" | "Completed" | "Cancelled";
 export type LabStatus = "Normal" | "Slightly High";
 
 export type StatIcon = "calendar" | "file" | "pill" | "flask";
-export type QuickIcon = "calendar-plus" | "pill" | "flask" | "folder";
+export type QuickIcon = "calendar-plus" | "stethoscope" | "upload" | "pill" | "flask" | "folder";
 export type RecordIcon = "stethoscope" | "flask" | "xray" | "derm";
 export type LabIcon = "flask" | "droplet" | "liver" | "heart";
 
@@ -134,9 +134,9 @@ export const vitals: {
 
 export const quickActions: { key: string; label: string; icon: QuickIcon }[] = [
   { key: "book", label: "Book Appointment", icon: "calendar-plus" },
-  { key: "prescriptions", label: "View Prescriptions", icon: "pill" },
-  { key: "labs", label: "View Lab Results", icon: "flask" },
-  { key: "records", label: "Access Medical Records", icon: "folder" },
+  { key: "find_doctor", label: "Find a Doctor", icon: "stethoscope" },
+  { key: "upload", label: "Upload Medical Document", icon: "upload" },
+  { key: "records", label: "View Medical Records", icon: "folder" },
 ];
 
 export const medicalRecords: {

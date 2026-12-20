@@ -92,7 +92,10 @@ export function AppointmentsModule() {
         setView("book");
       } else if (nextView === "details" || params.get("appointment")) {
         const id = params.get("appointment") ?? params.get("id");
-        if (id && appointmentsRef.current.some((item) => item.id === id)) {
+        if (id) {
+          // Enter the details view immediately: the appointment list may still
+          // be loading on a cold deep link, and previously that race silently
+          // dropped the patient on the list instead of the requested record.
           setSelectedId(id);
           setView("details");
         } else {
@@ -351,6 +354,7 @@ export function AppointmentsModule() {
             <AppointmentsList
               appointments={appointments}
               today={today}
+              doctors={doctors}
               onBook={() => navigate("book")}
               onView={(id) => navigate("details", { id })}
               onReschedule={openReschedule}
@@ -385,6 +389,14 @@ export function AppointmentsModule() {
                 onBookAgain={(doctorId) => navigate("book", { doctorId })}
                 onNotify={showToast}
               />
+            ) : !ready ? (
+              <div
+                role="status"
+                aria-busy="true"
+                className="mt-4 grid place-items-center rounded-2xl border border-dashed border-[#E1EBEA] px-4 py-14 text-[12px] text-[#5B6B7C] dark:border-border dark:text-foreground-muted"
+              >
+                Loading appointment…
+              </div>
             ) : (
               <MissingAppointment onBack={backToList} />
             ))}

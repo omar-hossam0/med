@@ -802,7 +802,7 @@ export function BookingView({
                     </SecondaryButton>
                     <PrimaryButton disabled={flexible && !narrativeReady} onClick={handleConfirm}>
                       <CheckCircle2 size={14} />
-                      Confirm Appointment
+                      Submit Request
                     </PrimaryButton>
                   </div>
                 </motion.div>

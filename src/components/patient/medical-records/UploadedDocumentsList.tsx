@@ -94,6 +94,54 @@ export function UploadedDocumentsList({
   const [viewingText, setViewingText] = useState<ApiMedicalDocument | null>(null);
   const mounted = useRef(true);
 
+  /* Deep link: /patient/medical-records?tab=documents&document=<id>.
+     The id is resolved through the authorised API (ownership is enforced on the
+     server); a deleted or foreign document simply resolves to "missing". */
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [focusDoc, setFocusDoc] = useState<ApiMedicalDocument | null>(null);
+  const [focusState, setFocusState] = useState<"idle" | "loading" | "missing" | "error">("idle");
+
+  useEffect(() => {
+    const apply = () => {
+      setFocusedId(new URLSearchParams(window.location.search).get("document"));
+    };
+    apply();
+    window.addEventListener("popstate", apply);
+    return () => window.removeEventListener("popstate", apply);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!focusedId) {
+      setFocusDoc(null);
+      setFocusState("idle");
+      return;
+    }
+    setFocusState("loading");
+    patientApi
+      .getDocument(focusedId)
+      .then((result) => {
+        if (cancelled) return;
+        setFocusDoc(result.document);
+        setFocusState("idle");
+      })
+      .catch((caught) => {
+        if (cancelled) return;
+        setFocusDoc(null);
+        setFocusState(caught instanceof ApiError && caught.status === 404 ? "missing" : "error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [focusedId]);
+
+  const clearFocus = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("document");
+    window.history.pushState({}, "", `${url.pathname}${url.search}`);
+    setFocusedId(null);
+  };
+
   const load = useCallback(async () => {
     try {
       const result = await patientApi.listDocuments({ limit: 50 });
@@ -120,6 +168,13 @@ export function UploadedDocumentsList({
       mounted.current = false;
     };
   }, [load]);
+
+  // Bring a deep-linked row into view once the list has rendered.
+  useEffect(() => {
+    if (!focusedId || status !== "ready") return;
+    const row = window.document.getElementById(`doc-${focusedId}`);
+    if (row) row.scrollIntoView({ block: "center" });
+  }, [focusedId, status, documents]);
 
   // Bounded polling: only while something is genuinely in flight.
   const hasPending = documents.some((document) => PENDING.includes(document.status));
@@ -169,6 +224,29 @@ export function UploadedDocumentsList({
     }
   };
 
+  // Rendered in every branch (including the "no documents yet" empty state) so a
+  // deep link to a deleted/foreign document always explains itself.
+  const focusNotice =
+    focusState === "missing" || focusState === "error" ? (
+      <div
+        role="status"
+        className="rounded-xl border border-[#F3C9CF] bg-[#FDECEF] px-3 py-2.5 text-[11.5px] text-[#9B2C3A] dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15 dark:text-[#FFC9D1]"
+      >
+        <p>
+          {focusState === "missing"
+            ? "That document isn't available. It may have been removed, or it belongs to another account."
+            : "The linked document could not be loaded."}
+        </p>
+        <button
+          type="button"
+          onClick={clearFocus}
+          className="mt-1.5 inline-flex h-7 items-center rounded-full border border-[#E5A7B0] px-2.5 text-[10.5px] font-semibold dark:border-[#E5484D]/50"
+        >
+          Show all documents
+        </button>
+      </div>
+    ) : null;
+
   if (status === "loading") {
     return (
       <div className="grid place-items-center rounded-2xl border border-dashed border-[#E1EBEA] px-4 py-14 text-[12px] text-[#5B6B7C] dark:border-border dark:text-foreground-muted">
@@ -195,7 +273,9 @@ export function UploadedDocumentsList({
 
   if (documents.length === 0) {
     return (
-      <EmptyState
+      <div className="space-y-2">
+        {focusNotice}
+        <EmptyState
         icon={FileText}
         title="No documents yet"
         description="Upload a lab result, prescription, radiology report or medical report. It is stored privately and processed before it appears in your record."
@@ -208,7 +288,8 @@ export function UploadedDocumentsList({
             <Upload size={13} aria-hidden /> Upload Medical Document
           </button>
         }
-      />
+        />
+      </div>
     );
   }
 
@@ -220,6 +301,54 @@ export function UploadedDocumentsList({
         </p>
       ) : null}
 
+      {focusNotice}
+      {focusDoc && !documents.some((document) => document.id === focusDoc.id) ? (
+        <div className="rounded-2xl border border-[#0A9189] bg-[#F4FCFB] px-3 py-2.5 dark:border-primary dark:bg-surface-muted">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#087F78] dark:text-primary-dark">
+            Opened from a link
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+              {focusDoc.title || focusDoc.typeLabel}
+            </p>
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                STATUS_TONE[focusDoc.status],
+              )}
+            >
+              {STATUS_LABEL[focusDoc.status]}
+            </span>
+            {focusDoc.ocr.hasText ? (
+              <button
+                type="button"
+                onClick={() => void viewText(focusDoc)}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#33475B] dark:border-border dark:text-foreground-secondary"
+              >
+                <ScanText size={10} aria-hidden /> Text
+              </button>
+            ) : null}
+            {focusDoc.version ? (
+              <a
+                href={`/api/patient/documents/${focusDoc.id}/file`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#33475B] dark:border-border dark:text-foreground-secondary"
+              >
+                <ExternalLink size={10} aria-hidden /> Open
+              </a>
+            ) : null}
+            <button
+              type="button"
+              onClick={clearFocus}
+              className="inline-flex h-7 items-center rounded-full px-2 text-[10.5px] font-semibold text-[#5B6B7C] hover:underline dark:text-foreground-secondary"
+            >
+              Show all
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <ul className="space-y-2">
         {documents.map((document) => {
           const Icon = TYPE_ICON[document.type] ?? FileText;
@@ -227,7 +356,13 @@ export function UploadedDocumentsList({
           return (
             <li
               key={document.id}
-              className="rounded-2xl border border-[#E6EFEE] bg-white px-3 py-2.5 dark:border-border dark:bg-surface"
+              id={`doc-${document.id}`}
+              className={cn(
+                "rounded-2xl border bg-white px-3 py-2.5 dark:bg-surface",
+                document.id === focusedId
+                  ? "border-[#0A9189] ring-2 ring-[#0A9189]/25 dark:border-primary dark:ring-primary/30"
+                  : "border-[#E6EFEE] dark:border-border",
+              )}
             >
               <div className="flex flex-wrap items-start gap-2.5">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">

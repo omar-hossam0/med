@@ -207,10 +207,10 @@ export function DoctorDirectory({
           id="my-doctors-heading"
           className="text-[23px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground sm:text-[25px]"
         >
-          My Doctors
+          Find a Doctor
         </h1>
         <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary sm:text-[12px]">
-          Find and connect with trusted doctors across all specialties.
+          Browse active Medora doctors across all specialties and request an appointment.
         </p>
       </div>
 

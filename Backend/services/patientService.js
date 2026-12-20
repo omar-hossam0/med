@@ -169,11 +169,14 @@ async function listDepartments() {
   return { departments: rows.map(serializeDoctorDepartment) };
 }
 
+// The four actions a patient actually reaches for. Prescriptions and Lab
+// Results live inside Medical Records (they are tabs there, not destinations),
+// so they are not repeated as top-level shortcuts.
 const QUICK_ACTIONS = [
   { key: "book", label: "Book Appointment", icon: "calendar-plus" },
-  { key: "prescriptions", label: "View Prescriptions", icon: "pill" },
-  { key: "labs", label: "View Lab Results", icon: "flask" },
-  { key: "records", label: "Access Medical Records", icon: "folder" },
+  { key: "find_doctor", label: "Find a Doctor", icon: "stethoscope" },
+  { key: "upload", label: "Upload Medical Document", icon: "upload" },
+  { key: "records", label: "View Medical Records", icon: "folder" },
 ];
 
 /**

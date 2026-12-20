@@ -111,7 +111,7 @@ export function CancelModal({
             <label className="block">
               <span className="mb-1 block text-[12px] font-semibold text-[#33475B] dark:text-foreground">
                 Reason for Cancellation{" "}
-                <span className="font-normal text-[#9AA9B8] dark:text-foreground-muted">(optional)</span>
+                <span className="text-[#E5484D] dark:text-[#FFC9D1]">*</span>
               </span>
               <select
                 value={reason}
@@ -125,6 +125,11 @@ export function CancelModal({
                   </option>
                 ))}
               </select>
+              {!reason ? (
+                <span className="mt-1 block text-[10.5px] text-[#8A99A8] dark:text-foreground-muted">
+                  Choose a reason so the clinic knows why the visit was cancelled.
+                </span>
+              ) : null}
             </label>
 
             <label className="block">
@@ -153,7 +158,9 @@ export function CancelModal({
             <button
               type="button"
               onClick={() => onConfirm(reason, notes)}
-              className="h-9 flex-1 rounded-xl bg-[#E5484D] text-[12px] font-semibold text-white shadow-[0_10px_20px_-14px_rgba(229,72,77,0.9)] transition hover:bg-[#CF3B40]"
+              disabled={!reason}
+              title={!reason ? "Select a reason for cancellation first" : undefined}
+              className="h-9 flex-1 rounded-xl bg-[#E5484D] text-[12px] font-semibold text-white shadow-[0_10px_20px_-14px_rgba(229,72,77,0.9)] transition hover:bg-[#D33A40] disabled:cursor-not-allowed disabled:opacity-50:bg-[#CF3B40]"
             >
               Confirm Cancellation
             </button>

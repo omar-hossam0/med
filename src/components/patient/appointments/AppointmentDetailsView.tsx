@@ -196,7 +196,7 @@ export function AppointmentDetailsView({
             />
             <div className="min-w-0">
               <p className="truncate text-[14px] font-semibold text-[#0F2D4A] dark:text-foreground">
-                {doctor?.name ?? "Unknown doctor"}
+                {doctor?.name ?? appointment.doctorName ?? "Doctor no longer listed"}
               </p>
               <p className="truncate text-[12.5px] text-[#8A99A8] dark:text-foreground-muted">{doctor?.specialty}</p>
               <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">

@@ -12,6 +12,8 @@ import {
   CalendarCheck,
   ArrowRight,
   type LucideIcon,
+  Stethoscope,
+  Upload,
 } from "lucide-react";
 import { usePatientData } from "@/lib/patient/PatientDataProvider";
 import { useResource } from "@/lib/patient/useResource";
@@ -258,6 +260,8 @@ export function FollowUpsCard() {
 /* ---------------- Quick Actions ---------------- */
 const QUICK_ICONS: Record<string, LucideIcon> = {
   "calendar-plus": CalendarPlus,
+  stethoscope: Stethoscope,
+  upload: Upload,
   pill: Pill,
   flask: FlaskConical,
   folder: FolderOpen,
@@ -265,9 +269,11 @@ const QUICK_ICONS: Record<string, LucideIcon> = {
 
 const QUICK_HREFS: Record<string, string> = {
   book: "/patient/appointments?view=book",
-  prescriptions: "/patient/prescriptions",
-  labs: "/patient/lab-results",
+  find_doctor: "/patient/my-doctors",
+  upload: "/patient/medical-records?tab=upload",
   records: "/patient/medical-records",
+  prescriptions: "/patient/medical-records?tab=prescriptions",
+  labs: "/patient/medical-records?tab=lab-results",
 };
 
 export function QuickActionsCard() {

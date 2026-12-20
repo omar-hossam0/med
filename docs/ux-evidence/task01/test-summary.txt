@@ -1,0 +1,14 @@
+2026-12-20  Task 01 final verification (continuation pass)
+
+npx tsc --noEmit                                 exit 0
+npx next lint --dir src                          exit 0  (No ESLint warnings or errors)
+NEXT_DIST_DIR=.next-t01-final2 npx next build    exit 0
+cd Backend && npm run test:offline               238 tests / 238 pass / 0 fail
+medora_test_db fresh: db:migrate + bootstrap     Applied 28, skipped 0
+npm run test:db (medora_test_db)                 131 tests / 129 pass / 2 skipped / 0 fail
+npx playwright test                              23 passed / 0 failed (2.5 min)
+  setup 1 · phase2-ux 5 · task01-patient 8 · task01-completion 9
+
+Original 69 Patient scenarios: 38 PASS · 30 NOT EXECUTED · 1 BLOCKED · 0 FAIL
+skipped (opt-in live providers): live Colab, live Whisper
+not run: Docker checks (daemon unavailable), live OCR/RAG, scheduler

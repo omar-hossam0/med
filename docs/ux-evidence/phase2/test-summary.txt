@@ -1,0 +1,16 @@
+2026-12-20  Phase 2 verification (local dev stack, DB medora_test_ux)
+
+npx tsc --noEmit                               exit 0
+npx next lint --dir src                        exit 0  (No ESLint warnings or errors)
+NEXT_DIST_DIR=.next-p2-build npx next build    exit 0
+cd Backend && npm run test:offline             238 tests / 238 pass / 0 fail
+medora_test_ux recreated, db:migrate            28 applied / 0 skipped, checksums matched
+bootstrap-admin (synthetic)                     exit 0
+npm run test:db (fresh test DB)                 131 tests / 129 pass / 2 skipped / 0 fail
+npx playwright test                             6 passed / 0 failed (19.4s)
+
+skipped (live provider, opt-in):
+ - live Colab generates both linked drafts from an approved manual fixture
+ - live Whisper creates one authorized synthetic draft
+
+not run: Python service suites; Docker checks (daemon unavailable)

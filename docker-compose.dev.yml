@@ -1,0 +1,233 @@
+services:
+  backend:
+    build:
+      target: dev
+    image: medora-backend:dev
+    environment:
+      NODE_ENV: development
+    volumes:
+      - type: bind
+        source: ./Backend/server.js
+        target: /app/Backend/server.js
+        read_only: true
+      - type: bind
+        source: ./Backend/config
+        target: /app/Backend/config
+        read_only: true
+      - type: bind
+        source: ./Backend/controllers
+        target: /app/Backend/controllers
+        read_only: true
+      - type: bind
+        source: ./Backend/integrations
+        target: /app/Backend/integrations
+        read_only: true
+      - type: bind
+        source: ./Backend/middleware
+        target: /app/Backend/middleware
+        read_only: true
+      - type: bind
+        source: ./Backend/routes
+        target: /app/Backend/routes
+        read_only: true
+      - type: bind
+        source: ./Backend/scripts
+        target: /app/Backend/scripts
+        read_only: true
+      - type: bind
+        source: ./Backend/services
+        target: /app/Backend/services
+        read_only: true
+      - type: bind
+        source: ./Backend/utils
+        target: /app/Backend/utils
+        read_only: true
+      - type: volume
+        source: backend_dev_node_modules
+        target: /app/Backend/node_modules
+      - document_storage:/app/Backend/storage
+
+  frontend:
+    build:
+      target: dev
+    image: medora-frontend:dev
+    environment:
+      NODE_ENV: development
+      HOSTNAME: 0.0.0.0
+      BACKEND_INTERNAL_URL: http://backend:5000
+      WATCHPACK_POLLING: "true"
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-}
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:-}
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:-}
+      NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
+    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    volumes:
+      - type: bind
+        source: ./src
+        target: /app/src
+        read_only: true
+      - type: bind
+        source: ./public/images
+        target: /app/public/images
+        read_only: true
+      - type: bind
+        source: ./next.config.mjs
+        target: /app/next.config.mjs
+        read_only: true
+      - type: bind
+        source: ./tailwind.config.ts
+        target: /app/tailwind.config.ts
+        read_only: true
+      - type: bind
+        source: ./postcss.config.mjs
+        target: /app/postcss.config.mjs
+        read_only: true
+      - type: bind
+        source: ./tsconfig.json
+        target: /app/tsconfig.json
+      - type: bind
+        source: ./.eslintrc.json
+        target: /app/.eslintrc.json
+        read_only: true
+      - type: volume
+        source: frontend_dev_node_modules
+        target: /app/node_modules
+      - type: volume
+        source: frontend_dev_next_cache
+        target: /app/.next
+
+  ocr:
+    build:
+      target: dev
+    image: medora-ocr:dev
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - type: bind
+        source: ./Medora-ocr-service/app
+        target: /app/app
+        read_only: true
+      - type: bind
+        source: ./Medora-ocr-service/static
+        target: /app/static
+        read_only: true
+
+  rag:
+    build:
+      target: dev
+    image: medora-rag:dev
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - type: bind
+        source: ./midecalRag/app
+        target: /app/app
+        read_only: true
+      - type: bind
+        source: ./midecalRag/static
+        target: /app/static
+        read_only: true
+
+  scheduler:
+    build:
+      target: dev
+    image: medora-scheduler:dev
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - type: bind
+        source: ./scheduler_api.py
+        target: /app/scheduler_api.py
+        read_only: true
+
+  agent-one:
+    build:
+      target: dev
+    image: medora-agent-one:dev
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - type: bind
+        source: ./STT_and_Agent1/stt_pipeline/main.py
+        target: /app/stt_pipeline/main.py
+        read_only: true
+      - type: bind
+        source: ./STT_and_Agent1/stt_pipeline/app
+        target: /app/stt_pipeline/app
+        read_only: true
+      - type: bind
+        source: ./STT_and_Agent1/agent_1
+        target: /app/agent_1
+        read_only: true
+
+  report-worker:
+    build:
+      target: dev
+    image: medora-backend:dev
+    volumes:
+      - type: bind
+        source: ./Backend/config
+        target: /app/Backend/config
+        read_only: true
+      - type: bind
+        source: ./Backend/controllers
+        target: /app/Backend/controllers
+        read_only: true
+      - type: bind
+        source: ./Backend/integrations
+        target: /app/Backend/integrations
+        read_only: true
+      - type: bind
+        source: ./Backend/middleware
+        target: /app/Backend/middleware
+        read_only: true
+      - type: bind
+        source: ./Backend/scripts
+        target: /app/Backend/scripts
+        read_only: true
+      - type: bind
+        source: ./Backend/services
+        target: /app/Backend/services
+        read_only: true
+      - type: bind
+        source: ./Backend/utils
+        target: /app/Backend/utils
+        read_only: true
+      - type: volume
+        source: backend_dev_node_modules
+        target: /app/Backend/node_modules
+    command:
+      - npx
+      - nodemon
+      - --legacy-watch
+      - --watch
+      - config
+      - --watch
+      - controllers
+      - --watch
+      - integrations
+      - --watch
+      - middleware
+      - --watch
+      - scripts
+      - --watch
+      - services
+      - --watch
+      - utils
+      - --ext
+      - js,json
+      - --ignore
+      - storage/**
+      - --ignore
+      - logs/**
+      - --ignore
+      - "**/*.log"
+      - --exec
+      - node scripts/report-worker.js
+
+volumes:
+  backend_dev_node_modules:
+  frontend_dev_node_modules:
+  frontend_dev_next_cache:
