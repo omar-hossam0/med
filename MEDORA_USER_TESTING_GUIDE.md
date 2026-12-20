@@ -280,25 +280,33 @@ Open these paths relative to `http://localhost:3000`. Values in brackets are sel
 
 ## 5. Doctor consultation, Agent 1 and patient report
 
-### 5.1 Confirm production prerequisites
+### 5.1 Prepare the visit and confirm Agent 1 is available
 
-Confirm the approved production report provider and worker are configured for the records in scope. If report generation is unavailable, mark that step **Blocked** and use an already stored authorized draft or published report to test the appropriate views if one exists.
+1. Use a designated visit and the assigned doctor and patient accounts. For a fresh test, have reception book the appointment, select **Check In**, then **Move to Waiting**. As the doctor, open **Consultation Workspace**, confirm the patient and appointment, and select **Start Consultation**. [Reception handoff](#33-receptionist-confirmation-and-queue)
+2. Check that the backend is running and the Agent 1 worker is connected to the approved provider. The local academic walkthrough used the Colab adapter with the repository's synthetic fixtures. For a deployed application, confirm the approved provider and worker for that environment. If generation is unavailable, mark that step **Blocked** and use an existing authorized report to check patient access. [Worker setup](#07-start-the-agent-1-worker-only-after-the-main-provider-is-configured) · [Colab setup](docs/backend-tasks/colab-demo.md)
+3. Keep the doctor and patient sessions in separate browser profiles or private windows. Reuse the sessions during the test. Repeated sign-ins triggered the 15-minute login limit in the live walkthrough.
 
-### 5.2 Review the transcript and generate drafts when authorized
+### 5.2 Choose the transcript path and generate drafts
 
-1. In **Consultation Workspace**, open the designated visit as its assigned doctor. Confirm the patient, appointment and current consent before opening **Transcript** or **Reports**.
-2. Record only consent that was actually given. If the positive-consent button requires the audio checkbox and the patient consented only to AI documentation, leave audio consent clear and record the limitation. The browser's demonstrated recording flow includes simulated transcription.
-3. Review the actual transcript version. Use **Save Version** and **Approve Transcript** only as part of the authorized clinical review. Approval can queue Agent 1 when the configured worker and applicable consent permit it.
-4. Open **Reports** and check for drafts linked to the approved transcript. Wait for an existing run before selecting **Generate reports**. With the current two-report contract, expect a patient-facing **Report 1** and a private structured **Report 2**. **Report 3** remains reserved.
-5. Compare any new claims with the transcript. Follow the doctor review workflow for incomplete or unsupported content.
+1. Record the patient's actual decisions separately for **audio recording**, **transcription**, and **AI documentation**. If the browser requires the audio checkbox for a positive consent and the patient only agreed to AI documentation, record that decision through the authenticated consultation API. [Consent and recording API](docs/backend-tasks/colab-demo.md#doctor-api-demonstration)
+2. For **live Whisper** in the Colab demo, have the assigned doctor or authorized operator register, upload and transcribe the pinned synthetic WAV through the backend. The browser microphone screen can simulate transcription. In **Transcript**, check that Whisper's version starts as a draft. Use the documented fictional correction as a new version for the report test. [Live Whisper steps and exact correction](docs/backend-tasks/colab-demo.md#doctor-api-demonstration)
+3. For a **manual transcript**, skip recording and use the **Transcript** editor. In Colab mode, use the exact fictional manual transcript fixture. Confirm that manual drafting and approval work with audio declined, and that Agent 1 requires separate AI documentation consent. [Manual transcript fixture](Backend/fixtures/agent1-manual-demo.txt)
+4. Review the intended version, select **Save Version** if you edited it, then select **Approve Transcript**. Open **Reports** and watch the existing run move through **Waiting**, **Running**, and **Ready**. Use **Generate reports** only when there is an approved transcript, current AI documentation consent, and no run already active. If the run fails or reports incomplete output, record the displayed state and check the worker and provider before retrying.
+5. Expect two private drafts linked to the approved transcript version. **Report 1** is the patient-friendly summary, **Report 2** is the structured clinical profile, and **Report 3** is reserved. Agent 1 generation leaves the drafts awaiting doctor review.
 
-### 5.3 Review, publish and read Report 1
+### 5.3 Review and publish the exact Report 1 version
 
-1. If a new release is in scope, inspect `/patient/medical-records?tab=reports` with the intended recipient account before publication. Note the existing state. If the report is already released, use the read-only check in step 4.
-2. As the doctor, compare the designated Report 1 version with the transcript and select **Approve Report** only after the authorized review. A newly approved version remains private until explicitly released.
-3. Select **Publish to Patient** only for the agreed version and recipient. This discloses the report to the patient and can create an in-app notification.
-4. As the patient, open **Medical Records → Reports → View Report**. Verify the expected version, linked visit and notification where applicable. Report 2 should remain private.
-5. Complete the visit or apply record updates only if agreed as part of the care workflow. Report withdrawal is available through the backend. The inspected browser workflow has no doctor-facing withdrawal control, so send an authorized withdrawal request to the operator.
+1. As the patient, open **Medical Records → Reports** before the release and check that the new summary is absent. Keep this session available for the post-release check.
+2. As the doctor, open **Reports → Report 1 → Review**. Compare the draft with the approved transcript. Verify names, claims, medications, dates and follow-up wording. In the live Cairo test, Report 1 supplied a calendar date for a follow-up described only as “in two weeks,” and Report 2 showed December 16 for a December 17 consultation. Use the clinic-local visit date when verifying the draft. Keep relative follow-up wording when the transcript gives only an interval.
+3. If a draft contains unsupported information, record a rejection. The browser has no structured report editor. Have the authorized reviewer create a corrected Report 1 version through `POST /api/doctor/reports/:id/versions`, using structured sections and the approved transcript version as its source. Reopen **Review** and compare the corrected version with the transcript. [Report revision format](docs/backend-tasks/09-report-contracts.md)
+4. Select **Approve Report** for the reviewed version, then verify that it is still absent from the patient account. Reopen the approved Report 1 and select **Publish to Patient**. Confirm the version and recipient before selecting the final publish button. Expect one in-app report notification for the successful release. A repeated publication request should be rejected. [Report release rules](docs/backend-tasks/11-report-release.md)
+
+### 5.4 Verify patient delivery, completion and withdrawal
+
+1. As the patient, open **Medical Records → Reports → View Report**. Verify the released sections and use **Download** to compare the text export. If another release is outside the test scope, use this read-only check on an existing authorized summary.
+2. Open the report notification from the patient **Dashboard**. In the live test it opened the correct report and marked the notification read. From **Medical Records**, the notification changed the URL while leaving the list on screen. Use **View Report** there. The **Related Visit** button was missing for the live report even though the API returned its consultation ID. Open the visit separately from **Medical Records → Visits** once it is available there.
+3. Check that **Report 2** is absent from the patient's list and that its direct link shows the unavailable-record message. As the doctor, use **Complete Consultation** when appropriate and verify the linked appointment reaches **Completed**. Reopen the patient report after completion to confirm continued access.
+4. Exercise withdrawal on a separate authorized test report. The browser has no withdrawal control. Have the assigned doctor or authorized operator use `POST /api/doctor/reports/:id/withdraw`. Confirm that the report disappears from the patient list and the direct endpoint returns HTTP 404. To test consent revocation, revoke AI documentation consent and verify that a subsequent generation request is refused. [Withdrawal and audit behavior](docs/backend-tasks/11-report-release.md#patient-delivery-and-withdrawal)
 
 ## 6. Additional role walkthroughs
 
