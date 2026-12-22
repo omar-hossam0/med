@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +8,7 @@ import {
   Database,
   FileCheck2,
   FileText,
+  RefreshCw,
   UploadCloud,
 } from "lucide-react";
 import type { ConsultationState, ReportKey } from "@/lib/consultation/model";
@@ -36,8 +38,8 @@ const META: Record<
   }
 > = {
   report1: {
-    title: "Report 1",
-    subtitle: "Patient-friendly Summary",
+    title: "Patient Visit Summary",
+    subtitle: "Patient-facing summary",
     description:
       "Plain-language explanation for the patient. Only this report can be published to them.",
     tone: "teal",
@@ -45,8 +47,8 @@ const META: Record<
     accent: "#0A9189",
   },
   report2: {
-    title: "Report 2",
-    subtitle: "Structured Medical Profile",
+    title: "Structured Clinical Profile",
+    subtitle: "Source for record updates",
     description:
       "Structured clinical data used by Agent 2 to propose medical-record updates.",
     tone: "blue",
@@ -54,8 +56,8 @@ const META: Record<
     accent: "#3B6EF6",
   },
   report3: {
-    title: "Report 3",
-    subtitle: "Medical Report",
+    title: "Medical Report",
+    subtitle: "Doctor-facing clinical report",
     description:
       "Doctor-facing clinical report. Its purpose and destination are not specified yet.",
     tone: "purple",
@@ -74,11 +76,11 @@ const STATUS_LABEL: Record<string, { label: string; tone: Tone }> = {
 };
 
 /**
- * Screen 06 — Reports.
+ * Phase 3 — Reports and medical record updates.
  *
- * Report generation is deliberately absent: no model provider is configured, so
- * the screen states that instead of animating progress. When a worker has
- * created drafts, review and publication work against the real endpoints.
+ * Generation is requested from the report service (202 = queued, not done).
+ * Nothing here simulates progress: a draft appears only when the worker has
+ * actually created one, and the doctor can re-check the server snapshot.
  * Report 3 stays unavailable by product decision.
  */
 export function ReportsStep({
@@ -89,6 +91,7 @@ export function ReportsStep({
   onOpenReview,
   onCloseReview,
   onGenerate,
+  onRefresh,
   onContinue,
   onBack,
 }: {
@@ -100,10 +103,23 @@ export function ReportsStep({
   onCloseReview: () => void;
   /** Queue Agent 1 for the approved transcript. */
   onGenerate: () => void;
+  /** Re-read the consultation snapshot after a generation request. */
+  onRefresh?: () => void;
   onContinue: () => void;
   onBack: () => void;
 }) {
   const reports = ORDER.map((key) => state.reports[key]).filter(Boolean);
+  const [requested, setRequested] = useState(false);
+
+  useEffect(() => {
+    if (reports.length > 0) setRequested(false);
+  }, [reports.length]);
+
+  // A failed request must not leave the button stuck on "Requested" — the
+  // doctor needs to be able to retry.
+  useEffect(() => {
+    if (actionError) setRequested(false);
+  }, [actionError]);
   const approvedCount = reports.filter((report) =>
     ["approved", "published"].includes(report!.status),
   ).length;
@@ -138,6 +154,14 @@ export function ReportsStep({
             </Notice>
           ) : null}
 
+          {requested && !actionError ? (
+            <Notice tone="teal" title="Generation requested">
+              The report service has accepted the request. A request is not a finished report —
+              drafts appear here only when the worker has produced them. You can keep this page
+              open or re-check the consultation.
+            </Notice>
+          ) : null}
+
           <div className="rounded-xl border border-border bg-surface-muted/40 px-3 py-2.5 dark:bg-surface-elevated/30">
             <p className="text-[12px] font-semibold text-foreground">
               What is ready
@@ -168,8 +192,20 @@ export function ReportsStep({
             <ArrowLeft size={13} aria-hidden />
             Back to transcript
           </OutlineButton>
-          <PrimaryButton onClick={onGenerate} disabled={busy === "reports"}>
-            {busy === "reports" ? "Starting…" : "Generate reports"}
+          {onRefresh ? (
+            <OutlineButton onClick={onRefresh}>
+              <RefreshCw size={12} aria-hidden />
+              Check for drafts
+            </OutlineButton>
+          ) : null}
+          <PrimaryButton
+            onClick={() => {
+              setRequested(true);
+              onGenerate();
+            }}
+            disabled={busy === "reports" || requested}
+          >
+            {busy === "reports" ? "Starting…" : requested ? "Requested" : "Generate reports"}
           </PrimaryButton>
           <PrimaryButton onClick={onContinue} disabled={!canContinue} arrow>
             Record Updates
@@ -197,7 +233,7 @@ export function ReportsStep({
           />
         </div>
 
-        <div className="grid gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-3">
           {ORDER.map((key) => {
             const report = state.reports[key];
             const meta = META[key];

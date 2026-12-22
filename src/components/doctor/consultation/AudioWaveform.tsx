@@ -71,7 +71,7 @@ export function AudioWaveform({
 
   return (
     <div
-      className={cn("flex h-[64px] items-center justify-center gap-[3px]", className)}
+      className={cn("flex h-[64px] w-full items-center justify-center gap-[3px] overflow-hidden", className)}
       role="img"
       aria-label={active ? "Live microphone level" : "Microphone level idle"}
     >
@@ -82,7 +82,7 @@ export function AudioWaveform({
             barRefs.current[index] = element;
           }}
           aria-hidden
-          className="w-[3px] shrink-0 rounded-full bg-[#0A9189] dark:bg-primary-dark"
+          className="min-w-0 flex-1 max-w-[3px] rounded-full bg-[#0A9189] dark:bg-primary-dark"
           style={{ height: MIN_HEIGHT, opacity: 0.3 }}
         />
       ))}

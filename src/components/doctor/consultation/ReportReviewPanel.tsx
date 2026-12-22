@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   Database,
@@ -25,19 +25,19 @@ const TITLES: Record<
   }
 > = {
   report1: {
-    title: "Report 1 — Patient-friendly Summary",
+    title: "Patient Visit Summary",
     subtitle: "Intended for the patient once approved and published.",
     icon: FileCheck2,
     tone: "teal",
   },
   report2: {
-    title: "Report 2 — Structured Medical Profile",
+    title: "Structured Clinical Profile",
     subtitle: "Source for Agent 2 record updates. Not patient-facing.",
     icon: Database,
     tone: "blue",
   },
   report3: {
-    title: "Report 3 — Medical Report",
+    title: "Medical Report",
     subtitle: "Doctor-facing clinical report. Not patient-facing.",
     icon: FileText,
     tone: "purple",
@@ -68,6 +68,11 @@ export function ReportReviewPanel({
   const report = reportKey ? state.reports[reportKey] : undefined;
   const meta = reportKey ? TITLES[reportKey] : null;
 
+  // A failure belongs to the report it happened on, not the next one opened.
+  useEffect(() => {
+    setError(null);
+  }, [reportKey]);
+
   if (!reportKey || !report || !meta) {
     return (
       <DoctorOverlay open={false} onClose={onClose} variant="dialog" title="">
@@ -85,7 +90,7 @@ export function ReportReviewPanel({
     setError(null);
     const ok = await fn();
     if (ok) onClose();
-    else setError(workflow.actionError ?? "The action failed.");
+    else setError(workflow.lastActionError() ?? "The action failed.");
   };
 
   return (
@@ -162,7 +167,15 @@ export function ReportReviewPanel({
         </div>
       }
     >
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      {error ? (
+        <div className="mb-3">
+          <Notice tone="red" title="The report action was not saved">
+            {error}
+          </Notice>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">

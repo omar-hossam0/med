@@ -31,10 +31,14 @@ const REPORT_KEYS: Record<ApiReportType, ReportKey> = {
   report_3_medical_report: "report3",
 };
 
+/**
+ * User-facing report names. The backend identifiers
+ * (`report_1_patient_summary`, …) are unchanged — only the presentation label.
+ */
 export const REPORT_TITLES: Record<ReportKey, { title: string; subtitle: string }> = {
-  report1: { title: "Report 1", subtitle: "Patient-friendly Summary" },
-  report2: { title: "Report 2", subtitle: "Structured Medical Profile" },
-  report3: { title: "Report 3", subtitle: "Medical Report" },
+  report1: { title: "Patient Visit Summary", subtitle: "Patient-facing summary" },
+  report2: { title: "Structured Clinical Profile", subtitle: "Source for record updates" },
+  report3: { title: "Medical Report", subtitle: "Doctor-facing clinical report" },
 };
 
 const PROPOSAL_TITLES: Record<string, string> = {
@@ -227,6 +231,8 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
       id: latestRecording?.id ?? null,
       mimeType: latestRecording?.mimeType ?? null,
       createdAt: latestRecording?.createdAt ?? null,
+      transferStatus: latestRecording?.transferStatus ?? null,
+      transcriptionStatus: latestRecording?.transcription?.status ?? null,
     },
     transcript: {
       id: workflow.transcript?.id ?? null,
@@ -235,6 +241,19 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
       text: latestVersion?.content ?? "",
       latestVersionId: workflow.transcript?.latestVersionId ?? null,
       approvedVersionId: workflow.transcript?.approvedVersionId ?? null,
+      versions: (workflow.transcript?.versions ?? []).map((version) => ({
+        id: version.id,
+        versionNumber: version.versionNumber,
+        decision: version.reviewDecision,
+        isDoctorEdited: version.isDoctorEdited,
+        createdAt: version.createdAt,
+      })),
+    },
+    gates: {
+      canTranscribe: Boolean(workflow.gates?.canTranscribe),
+      syntheticTransferEnabled: Boolean(workflow.gates?.syntheticTransferEnabled),
+      canCaptureLiveAudio: Boolean(workflow.gates?.canCaptureLiveAudio),
+      canGenerateReports: Boolean(workflow.gates?.canGenerateReports),
     },
     reports,
     recordUpdates: { proposals, status: proposalStatus },

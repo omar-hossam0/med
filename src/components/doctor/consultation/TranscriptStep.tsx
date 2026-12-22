@@ -10,6 +10,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
+import { useBeforeUnload } from "@/lib/hooks/useBeforeUnload";
+import { useConsultationWorkflow } from "./ConsultationWorkflowProvider";
 import type { ConsultationState } from "@/lib/consultation/model";
 import { cn } from "@/lib/cn";
 import {
@@ -25,12 +27,13 @@ import {
 } from "./ui";
 
 /**
- * Screen 04 — Transcript authoring and approval.
+ * Phase 2 — Transcript review and approval.
  *
- * Speech-to-text is not connected, so the doctor writes or pastes the
- * transcript. It is stored as a version; approval freezes that version and is
- * the only way the Reports step becomes reachable. Editing an approved
- * transcript creates a new version instead of rewriting the approved one.
+ * The doctor writes, pastes or edits the transcript; whether speech-to-text is
+ * available is read from the server snapshot (`gates.canTranscribe`). Every
+ * save creates a version; approval freezes that version and is the only way the
+ * Reports phase becomes reachable. Editing an approved transcript creates a new
+ * version instead of rewriting the approved one.
  */
 export function TranscriptStep({
   state,
@@ -49,24 +52,52 @@ export function TranscriptStep({
   onBack: () => void;
   onContinue: () => void;
 }) {
-  const [draft, setDraft] = useState(state.transcript.text);
+  const workflow = useConsultationWorkflow();
+  const consultationId = state.consultationId;
+  const savedText = state.transcript.text;
+  const [draft, setDraft] = useState(
+    () => workflow.getTranscriptDraft(consultationId) ?? savedText,
+  );
   const [editing, setEditing] = useState(!state.transcript.approvedVersionId);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  // Moving to another consultation must never show the previous patient's draft.
   useEffect(() => {
-    setDraft(state.transcript.text);
+    setDraft(workflow.getTranscriptDraft(consultationId) ?? state.transcript.text);
     setEditing(!state.transcript.approvedVersionId);
-  }, [state.transcript.text, state.transcript.approvedVersionId]);
+    setConfirmOpen(false);
+    // Only re-read when the consultation changes; edits stay in local state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [consultationId]);
+
+  // Approval freezes the version, so the editor closes.
+  useEffect(() => {
+    if (state.transcript.approvedVersionId) setEditing(false);
+  }, [state.transcript.approvedVersionId, consultationId]);
 
   const approved = state.transcript.status === "approved";
-  const dirty = draft.trim() !== state.transcript.text.trim();
+  const dirty = draft.trim() !== savedText.trim();
   const empty = draft.trim().length === 0;
   const canApprove =
     Boolean(state.transcript.latestVersionId) && !dirty && !empty && !approved;
 
+  // The draft survives in-app navigation (kept in memory by the workflow
+  // provider); a refresh or tab close is the one action that discards it.
+  useBeforeUnload(dirty);
+
+  const updateDraft = (value: string) => {
+    setDraft(value);
+    workflow.setTranscriptDraft(consultationId, value);
+  };
+
+  const save = async () => {
+    const ok = await onSave(draft);
+    if (ok) workflow.clearTranscriptDraft(consultationId);
+  };
+
   return (
     <>
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_270px]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_270px]">
         <StepCard className="flex flex-col">
           <div className="px-4 pt-4 sm:px-5">
             <StepHeading
@@ -107,7 +138,7 @@ export function TranscriptStep({
             ) : (
               <textarea
                 value={draft}
-                onChange={(event) => setDraft(event.target.value)}
+                onChange={(event) => updateDraft(event.target.value)}
                 rows={16}
                 aria-label="Consultation transcript"
                 placeholder="Doctor: …&#10;Patient: …"
@@ -115,13 +146,20 @@ export function TranscriptStep({
               />
             )}
 
+            {empty ? (
+              <p className="mt-2 text-[12px] text-foreground-muted">
+                Write or paste the transcript, then save a version before approving.
+              </p>
+            ) : null}
+
             {dirty ? (
               <p className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#C77A0A] dark:text-[#FCD34D]">
                 <span
                   aria-hidden
                   className="h-1.5 w-1.5 rounded-full bg-[#E0A106]"
                 />
-                Unsaved changes — save a version before approving.
+                Unsaved changes — kept while this session stays open; save a
+                version to store them.
               </p>
             ) : null}
 
@@ -135,9 +173,9 @@ export function TranscriptStep({
 
             <div className="mt-3">
               <InfoNote>
-                Speech-to-text is not connected. This text is stored verbatim as
-                a transcript version attributed to you; no model was used to
-                produce it.
+                {state.gates.canTranscribe
+                  ? "Speech-to-text is enabled for this deployment: a consented recording can be transcribed on the server, and the draft still needs your review here."
+                  : "Speech-to-text is not enabled in this deployment. This text is stored verbatim as a transcript version attributed to you; no model was used to produce it."}
               </InfoNote>
             </div>
           </div>
@@ -148,7 +186,7 @@ export function TranscriptStep({
               Back
             </OutlineButton>
             <SecondaryButton
-              onClick={() => void onSave(draft)}
+              onClick={() => void save()}
               disabled={empty || !dirty || busy === "transcript"}
             >
               {busy === "transcript" ? "Saving…" : "Save Version"}
@@ -204,14 +242,40 @@ export function TranscriptStep({
                 <ShieldCheck size={11} aria-hidden className="text-primary" />
                 Version history
               </p>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-muted">
-                {state.transcript.id
-                  ? `v${state.transcript.version} · ${approved ? "approved" : "draft"}`
-                  : "No version yet"}
-                {state.recording.seconds > 0
-                  ? ` · ${Math.max(1, Math.round(state.recording.seconds / 60))} min of audio metadata`
-                  : ""}
-              </p>
+              {state.transcript.versions.length === 0 ? (
+                <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-muted">
+                  No version yet
+                  {state.recording.seconds > 0
+                    ? ` · ${Math.max(1, Math.round(state.recording.seconds / 60))} min of audio metadata`
+                    : ""}
+                </p>
+              ) : (
+                <ul className="mt-1.5 space-y-1">
+                  {[...state.transcript.versions].reverse().map((version) => (
+                    <li key={version.id} className="flex items-center gap-2 text-[11.5px]">
+                      <span className="font-semibold text-foreground">v{version.versionNumber}</span>
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-[1px] text-[10px] font-semibold",
+                          version.decision === "approved"
+                            ? "bg-[#E7FBF8] text-[#0A9189] dark:bg-primary/20 dark:text-[#F4F8F5]"
+                            : version.decision === "rejected"
+                              ? "bg-[#FDECEF] text-[#C0353B] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]"
+                              : "bg-[#FFF6E5] text-[#8A5A06] dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]",
+                        )}
+                      >
+                        {version.decision ?? "draft"}
+                      </span>
+                      {version.isDoctorEdited ? (
+                        <span className="text-foreground-muted">edited</span>
+                      ) : null}
+                      <span className="ml-auto text-foreground-muted">
+                        {version.createdAt ? new Date(version.createdAt).toLocaleDateString() : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </StepCard>
 
@@ -259,7 +323,10 @@ export function TranscriptStep({
                 const versionId = state.transcript.latestVersionId;
                 if (!versionId) return;
                 const ok = await onApprove(versionId);
-                if (ok) setConfirmOpen(false);
+                if (ok) {
+                  workflow.clearTranscriptDraft(consultationId);
+                  setConfirmOpen(false);
+                }
               }}
             >
               <CheckCircle2 size={13} aria-hidden />

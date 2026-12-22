@@ -22,6 +22,8 @@ import {
 } from "@/lib/doctor/navigation";
 import { canStartVisit, formatClock } from "@/lib/doctor/appointments";
 import {
+  consultationReason,
+  consultationStartedAt,
   doctorApi,
   messageFor,
   type ApiConsultationWorkflow,
@@ -62,6 +64,15 @@ const EMPTY_COPY: Record<ConsultationTab, { title: string; detail: string }> = {
 };
 
 type PendingTask = { label: string; step: string };
+
+const STEP_LABEL: Record<string, string> = {
+  consent: "Patient consent",
+  recording: "Consultation recording",
+  transcript: "Transcript review",
+  reports: "Report review",
+  "record-updates": "Medical record updates",
+  "follow-up": "Follow-up decision",
+};
 
 /** The first outstanding clinical decision for one consultation. */
 function pendingTask(workflow: ApiConsultationWorkflow): PendingTask | null {
@@ -130,9 +141,11 @@ export function DoctorConsultationWorkspace() {
     () => consultations.filter((item) => item.status === "completed"),
     [consultations],
   );
+  // Outstanding clinical decisions can exist on any consultation the doctor
+  // owns, including a completed visit with an unpublished summary.
   const pending = useMemo(
     () =>
-      inProgress
+      consultations
         .map((consultation) => {
           const workflow = workflowFor(consultation.id);
           const task = workflow ? pendingTask(workflow) : null;
@@ -146,7 +159,7 @@ export function DoctorConsultationWorkspace() {
             task: PendingTask;
           } => item !== null,
         ),
-    [inProgress, workflowFor],
+    [consultations, workflowFor],
   );
 
   const today = appointments.filter(
@@ -316,21 +329,18 @@ export function DoctorConsultationWorkspace() {
                       key={consultation.id}
                       patientName={consultation.patientName ?? "Patient"}
                       status="In Progress"
-                      detail={consultation.reason ?? "Consultation"}
+                      detail={consultationReason(consultation)}
                       caption={
-                        consultation.startsAt
-                          ? new Date(consultation.startsAt).toLocaleString()
-                          : "Started"
+                        consultationStartedAt(consultation)
+                          ? new Date(consultationStartedAt(consultation)!).toLocaleString()
+                          : "Start time not recorded"
                       }
                       actionLabel="Resume"
                       onAction={() =>
                         consultation.appointmentId &&
-                        router.push(
-                          consultationReviewUrl(
-                            consultation.appointmentId,
-                            "consent",
-                          ),
-                        )
+                        // No step parameter: the runner resumes at the first
+                        // step the server says is open.
+                        router.push(`/doctor/consultation/${consultation.appointmentId}`)
                       }
                     />
                   ))
@@ -349,7 +359,7 @@ export function DoctorConsultationWorkspace() {
                       patientName={consultation.patientName ?? "Patient"}
                       status="In Progress"
                       detail={task.label}
-                      caption={`Review stage: ${task.step.replace("-", " ")}`}
+                      caption={`Next: ${STEP_LABEL[task.step] ?? task.step.replace("-", " ")}`}
                       actionLabel="Continue Review"
                       onAction={() =>
                         consultation.appointmentId &&
@@ -376,13 +386,11 @@ export function DoctorConsultationWorkspace() {
                       key={consultation.id}
                       patientName={consultation.patientName ?? "Patient"}
                       status="Completed"
-                      detail={consultation.reason ?? "Consultation"}
+                      detail={consultationReason(consultation)}
                       caption={
-                        consultation.createdAt
-                          ? new Date(
-                              consultation.createdAt,
-                            ).toLocaleDateString()
-                          : "Completed"
+                        consultationStartedAt(consultation)
+                          ? new Date(consultationStartedAt(consultation)!).toLocaleDateString()
+                          : "Completion date not recorded"
                       }
                       actionLabel="View Summary"
                       onAction={() =>

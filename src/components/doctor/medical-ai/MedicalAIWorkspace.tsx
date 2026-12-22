@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Brain, History, Layers, Loader2, RefreshCw, UserRound } from "lucide-react";
+import { ArrowLeft, Brain, History, Layers, Loader2, RefreshCw, UserRound } from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import {
   ApiError,
@@ -25,7 +26,7 @@ import { MedicalAIHero } from "./MedicalAIHero";
 import { PatientContextBar } from "./PatientContextBar";
 import { PatientSelectionDialog } from "./PatientSelectionDialog";
 import { ConversationSidebar } from "./ConversationSidebar";
-import { MedicalAIChat, type ChatTab } from "./MedicalAIChat";
+import { MedicalAIChat, type ChatTab, type EvidenceReadiness } from "./MedicalAIChat";
 import { EvidencePanel } from "./EvidencePanel";
 import { PatientSummaryView } from "./PatientSummaryView";
 
@@ -169,16 +170,61 @@ export function MedicalAIWorkspace() {
     activePatientRef.current = patientId;
   }, [patientId]);
 
+  const [invalidPatient, setInvalidPatient] = useState(false);
+
   useEffect(() => {
-    if (!patients || patients.length === 0) return;
+    if (!patients) return;
     if (requestedPatientId && patients.some((item) => item.id === requestedPatientId)) {
+      setInvalidPatient(false);
       setPatientId(requestedPatientId);
+    } else if (requestedPatientId && patients.length > 0) {
+      // A hand-edited or stale ?patient= link must say so instead of silently
+      // looking like "no patient selected".
+      setInvalidPatient(true);
     }
     // Only the first successful load resolves the deep link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patients]);
 
   const patient = patientId ? patients?.find((item) => item.id === patientId) ?? null : null;
+
+  /* --------------------- indexed-document readiness -------------------- */
+  const [readiness, setReadiness] = useState<EvidenceReadiness | null>(null);
+  const [readinessLoading, setReadinessLoading] = useState(false);
+
+  useEffect(() => {
+    if (!patientId) {
+      setReadiness(null);
+      return;
+    }
+    let cancelled = false;
+    setReadiness(null);
+    setReadinessLoading(true);
+    doctorApi
+      .listPatientDocuments(patientId, { limit: 100 })
+      .then((result) => {
+        if (cancelled) return;
+        const docs = result.documents.filter((doc) => doc.status !== "deleted");
+        setReadiness({
+          total: docs.length,
+          ready: docs.filter((doc) => doc.status === "rag_indexed").length,
+          processing: docs.filter((doc) =>
+            ["uploaded", "ocr_pending", "ocr_running", "ocr_succeeded", "rag_pending"].includes(doc.status),
+          ).length,
+          failed: docs.filter((doc) => ["ocr_failed", "rag_failed", "upload_failed"].includes(doc.status)).length,
+        });
+      })
+      .catch(() => {
+        // Readiness is informational; the ask endpoint still reports its own state.
+        if (!cancelled) setReadiness(null);
+      })
+      .finally(() => {
+        if (!cancelled) setReadinessLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [patientId]);
 
   /* --------------------------- conversations -------------------------- */
   const [conversationsByPatient, setConversationsByPatient] = useState<Record<string, Conversation[]>>({});
@@ -492,7 +538,27 @@ export function MedicalAIWorkspace() {
 
   return (
     <div className="space-y-3">
+      {requestedPatientId && !invalidPatient ? (
+        <Link
+          href={`/doctor/patients/${requestedPatientId}`}
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#5B6B7C] transition hover:text-[#0A9189] dark:text-foreground-secondary dark:hover:text-primary-light"
+        >
+          <ArrowLeft size={13} aria-hidden />
+          Back to patient record
+        </Link>
+      ) : null}
+
       <MedicalAIHero />
+
+      {invalidPatient ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-[#F7E4BF] bg-[#FFF8EC] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#8A6A1E] dark:border-[#FBBF24]/35 dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]"
+        >
+          The patient in this link is not one of your authorized patients. Choose one of your own
+          patients below — no record was opened.
+        </div>
+      ) : null}
 
       <PatientContextBar
         patient={patient}
@@ -504,6 +570,37 @@ export function MedicalAIWorkspace() {
         onCondition={setCondition}
         onChangePatient={() => setPickerOpen(true)}
       />
+
+      {patient ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[#E6EFEE] bg-white px-3 py-2 text-[11.5px] text-[#5B6B7C] shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)] dark:border-border dark:bg-surface dark:text-foreground-secondary">
+          <span className="font-semibold text-[#0F2D4A] dark:text-foreground">
+            Evidence for {patient.name}
+          </span>
+          {readiness ? (
+            <>
+              <span className="rounded-full bg-[#E7FBF8] px-2 py-[1px] font-semibold text-[#087F78] dark:bg-primary/20 dark:text-primary-dark">
+                {readiness.ready} ready
+              </span>
+              <span>{readiness.processing} processing</span>
+              <span>{readiness.failed} failed</span>
+              <span>{readiness.total} uploaded</span>
+              {readiness.ready === 0 ? (
+                <span className="text-[#8A6A1E] dark:text-[#FCD34D]">
+                  — no indexed document yet; answers will be limited.
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <span>{readinessLoading ? "Checking indexed documents…" : "Readiness unavailable"}</span>
+          )}
+          <Link
+            href={`/doctor/patients/${patient.id}?tab=records&section=documents`}
+            className="ml-auto font-semibold text-[#087F78] hover:underline dark:text-primary-dark"
+          >
+            View documents
+          </Link>
+        </div>
+      ) : null}
 
       {!patient ? (
         <section className="grid place-items-center rounded-2xl border border-dashed border-[#D8E8E5] bg-white px-6 py-16 text-center dark:border-border dark:bg-surface">
@@ -589,6 +686,7 @@ export function MedicalAIWorkspace() {
             <div className="flex min-h-[520px] min-w-0 flex-col">
               {tab === "ask" ? (
                 <MedicalAIChat
+                  key={patient.id}
                   patient={patient}
                   conversation={activeConversation}
                   tab={tab}
@@ -597,6 +695,7 @@ export function MedicalAIWorkspace() {
                   onRetry={retry}
                   loading={loading}
                   error={error}
+                  readiness={readiness}
                   onCitationClick={onCitation}
                   onFeedback={() => undefined}
                 />

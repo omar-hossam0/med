@@ -68,6 +68,12 @@ type Context = {
   busy: string | null;
   actionError: string | null;
   clearActionError: () => void;
+  /**
+   * Synchronous read of the last action failure. React state is still stale
+   * inside the async handler that just awaited the action, so dialogs use this
+   * to show the real reason instead of a generic fallback.
+   */
+  lastActionError: () => string | null;
 
   recordConsents: (
     consultationId: string,
@@ -78,6 +84,14 @@ type Context = {
   registerRecording: (consultationId: string, metadata: RecordingMetadata) => Promise<boolean>;
   saveTranscript: (consultationId: string, text: string) => Promise<boolean>;
   approveTranscript: (consultationId: string, versionId: string) => Promise<boolean>;
+  /**
+   * Unsaved transcript text, kept in memory per consultation so moving between
+   * steps (or opening a patient record and returning) never discards edits.
+   * Nothing is persisted to browser storage; a reload clears it.
+   */
+  getTranscriptDraft: (consultationId: string) => string | null;
+  setTranscriptDraft: (consultationId: string, text: string) => void;
+  clearTranscriptDraft: (consultationId: string) => void;
   /** Queue Agent 1 for an approved transcript version. */
   regenerateReports: (consultationId: string, versionId: string) => Promise<boolean>;
   reviewReport: (
@@ -122,6 +136,9 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
   const [consultationsStatus, setConsultationsStatus] = useState<LoadStatus>("idle");
   const [consultationsError, setConsultationsError] = useState<string | null>(null);
   const inFlight = useRef<Record<string, boolean>>({});
+  const initialLoadStarted = useRef(false);
+  const transcriptDrafts = useRef<Record<string, string>>({});
+  const actionErrorRef = useRef<string | null>(null);
 
   const load = useCallback(async (consultationId: string) => {
     if (!consultationId || inFlight.current[consultationId]) return;
@@ -175,11 +192,18 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       setConsultations(payload.consultations);
       setConsultationsStatus("ready");
 
+      // Only encounters that can actually carry live work are expanded: the
+      // ones in progress, plus the few most recent completed visits (which may
+      // still own an unpublished summary or an unreviewed report). This keeps
+      // one page load to a bounded number of clinical reads.
       const active = payload.consultations
-        .filter((item) => item.status === "in_progress" || item.status === "scheduled")
-        .slice(0, 10);
+        .filter((item) => item.status === "in_progress")
+        .slice(0, 5);
+      const recentCompleted = payload.consultations
+        .filter((item) => item.status === "completed")
+        .slice(0, 3);
       await Promise.all(
-        active.map(async (item) => {
+        [...active, ...recentCompleted].map(async (item) => {
           try {
             const snapshot = await doctorApi.getConsultationWorkflow(item.id);
             setWorkflows((current) => ({ ...current, [item.id]: snapshot }));
@@ -196,6 +220,10 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
   }, []);
 
   useEffect(() => {
+    // React strict mode mounts effects twice in development; the snapshot is
+    // the same either way, so only the first mount may fetch it.
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
     void refreshConsultations();
   }, [refreshConsultations]);
 
@@ -216,6 +244,7 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
     ) => {
       setBusy(key);
       setActionError(null);
+      actionErrorRef.current = null;
       try {
         await action();
         await load(consultationId);
@@ -224,7 +253,9 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
         void refreshList();
         return true;
       } catch (err) {
-        setActionError(messageFor(err, fallback));
+        const message = messageFor(err, fallback);
+        actionErrorRef.current = message;
+        setActionError(message);
         return false;
       } finally {
         setBusy(null);
@@ -314,6 +345,17 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       ),
     [run],
   );
+
+  const getTranscriptDraft = useCallback(
+    (consultationId: string) => transcriptDrafts.current[consultationId] ?? null,
+    [],
+  );
+  const setTranscriptDraft = useCallback((consultationId: string, text: string) => {
+    transcriptDrafts.current[consultationId] = text;
+  }, []);
+  const clearTranscriptDraft = useCallback((consultationId: string) => {
+    delete transcriptDrafts.current[consultationId];
+  }, []);
 
   /**
    * Queue Agent 1. A 202 only means the execution was queued; a 503 means the
@@ -428,11 +470,15 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       busy,
       actionError,
       clearActionError: () => setActionError(null),
+      lastActionError: () => actionErrorRef.current,
       recordConsents,
       revokeConsent,
       registerRecording,
       saveTranscript,
       approveTranscript,
+      getTranscriptDraft,
+      setTranscriptDraft,
+      clearTranscriptDraft,
       regenerateReports,
       reviewReport,
       publishReport1,
@@ -459,6 +505,9 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       registerRecording,
       saveTranscript,
       approveTranscript,
+      getTranscriptDraft,
+      setTranscriptDraft,
+      clearTranscriptDraft,
       regenerateReports,
       reviewReport,
       publishReport1,

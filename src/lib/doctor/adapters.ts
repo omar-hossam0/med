@@ -120,6 +120,8 @@ export function toPortalAppointment(row: ApiTodayAppointment): PortalAppointment
     patientName: row.patientName,
     patientReference: row.patientReference,
     consultationId: row.consultationId,
+    checkedInAt: row.checkedInAt ?? null,
+    waitingAt: row.waitingAt ?? null,
   };
 }
 
@@ -248,7 +250,10 @@ export function chartToRecord(payload: ApiPatientRecord): PatientRecord | null {
     lastVisit: null,
     followUpDue: null,
     visits: [],
-    labs: (record.tests ?? []).map((row, index) => ({
+    // The chart endpoint returns `testResults` (and `testOrders` for requested
+    // tests). Reading only the legacy `tests` key left every real lab result
+    // invisible in the workspace.
+    labs: (record.testResults ?? record.tests ?? []).map((row, index) => ({
       id: str(row, "id") ?? `lab-${index}`,
       date: day(str(row, "resulted_at")),
       name: str(row, "analyte_name") ?? "Result",
@@ -275,11 +280,37 @@ export function chartToRecord(payload: ApiPatientRecord): PatientRecord | null {
       type: "Visit summary",
       date: day(str(row, "created_at")),
     })),
-    notes: (record.history ?? []).map((row, index) => ({
-      id: str(row, "id") ?? `note-${index}`,
-      date: day(str(row, "recorded_at") ?? str(row, "created_at")),
-      author: "Recorded",
-      text: str(row, "summary") ?? str(row, "note") ?? str(row, "description") ?? "",
+    notes: (record.history ?? []).map((row, index) => {
+      const title = str(row, "title");
+      const description = str(row, "description") ?? str(row, "summary") ?? str(row, "note");
+      return {
+        id: str(row, "id") ?? `note-${index}`,
+        date: day(str(row, "occurred_on") ?? str(row, "recorded_at") ?? str(row, "created_at")),
+        author: historySourceLabel(str(row, "source_type")),
+        text: [title, description].filter(Boolean).join(" — "),
+      };
+    }),
+    testOrders: (record.testOrders ?? []).map((row, index) => ({
+      id: str(row, "id") ?? `order-${index}`,
+      name: str(row, "test_name") ?? "Test",
+      status: str(row, "status") ?? "ordered",
+      priority: str(row, "priority"),
+      orderedAt: day(str(row, "ordered_at")),
     })),
   };
+}
+
+function historySourceLabel(source: string | null): string {
+  switch (source) {
+    case "patient_reported":
+      return "Patient reported";
+    case "doctor_entered":
+      return "Doctor entered";
+    case "agent_2_derived":
+      return "Derived from approved report";
+    case "imported":
+      return "Imported record";
+    default:
+      return "Recorded";
+  }
 }

@@ -71,6 +71,10 @@ function serializeTodayAppointment(row, timeZone) {
     status: toDoctorAppointmentStatus(row.status),
     rawStatus: row.status,
     consultationId: row.consultation_id || null,
+    // Additive: real check-in timestamps so the queue can show how long the
+    // patient has actually been waiting instead of guessing from the slot time.
+    checkedInAt: iso(row.checked_in_at),
+    waitingAt: iso(row.waiting_at),
   };
 }
 
@@ -86,6 +90,7 @@ async function getDashboard({ actorId, user }) {
       `SELECT a.id, a.patient_user_id, a.status, a.reason,
               a.scheduled_start_at, a.scheduled_end_at,
               a.requested_start_at, a.requested_end_at,
+              a.checked_in_at, a.waiting_at,
               p.full_name AS patient_full_name,
               pr.date_of_birth, pr.gender,
               cl.name AS location_name,

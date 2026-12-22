@@ -13,6 +13,7 @@ import { resumeStep, unlockedSteps } from "@/lib/consultation/server";
 import type { ReportKey, StepKey } from "@/lib/consultation/model";
 import { ConsultationStepper, PatientContextHeader } from "./ConsultationShell";
 import { useConsultationWorkflow } from "./ConsultationWorkflowProvider";
+import { useUnsavedWorkGuard } from "@/components/doctor/UnsavedWorkGuard";
 import { ConsentStep } from "./ConsentStep";
 import { RecordingStep } from "./RecordingStep";
 import { TranscriptStep } from "./TranscriptStep";
@@ -39,6 +40,7 @@ export function ConsultationRun({
 }) {
   const router = useRouter();
   const workflow = useConsultationWorkflow();
+  const { confirmLeave } = useUnsavedWorkGuard();
   const [consultation, setConsultation] =
     useState<ApiConsultationSummary | null>(null);
   const [lookup, setLookup] = useState<
@@ -82,9 +84,10 @@ export function ConsultationRun({
 
   const go = useCallback(
     (step: StepKey | "completed") => {
+      if (!confirmLeave()) return;
       router.push(`/doctor/consultation/${appointmentId}?step=${step}`);
     },
-    [router, appointmentId],
+    [router, appointmentId, confirmLeave],
   );
 
   const unlocked = useMemo(() => (state ? unlockedSteps(state) : []), [state]);
@@ -196,11 +199,31 @@ export function ConsultationRun({
     );
   }
 
+  // A failed snapshot load must never look like an endless "preparing" state.
+  if (!state && (status === "error" || loadError)) {
+    return (
+      <div className="space-y-3">
+        {backLink}
+        <StepCard className="p-5">
+          <Notice tone="red" title="The consultation could not be loaded">
+            {loadError ?? "The consultation snapshot could not be read from the server."}
+          </Notice>
+          <div className="mt-3">
+            <OutlineButton onClick={() => void workflow.reload(consultationId)}>
+              Retry
+            </OutlineButton>
+          </div>
+        </StepCard>
+      </div>
+    );
+  }
+
   // `stateFor` returns null until the workflow has the consultation loaded, so
   // every read below needs a real guard rather than a non-null assertion.
   if (!state) {
     return (
       <div className="space-y-3">
+        {backLink}
         <section className="rounded-2xl border border-[#E6EFEE] bg-white p-8 text-center dark:border-border dark:bg-surface">
           <p className="text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
             Preparing this consultation…
@@ -239,8 +262,7 @@ export function ConsultationRun({
           Consultation Workspace
         </Link>
         <p className="text-[12px] text-[#9AA9B8] dark:text-foreground-muted">
-          Demo session — consent, transcript and reports stay in this browser
-          tab.
+          Every action here is saved to this consultation on the server.
         </p>
       </div>
 
@@ -256,6 +278,7 @@ export function ConsultationRun({
         reason={state.reason}
         status={state.status}
         statusLabel={state.status.replace(/_/g, " ")}
+        patientId={state.patientId}
         right={
           scheduled ? (
             <PrimaryButton
@@ -331,9 +354,9 @@ export function ConsultationRun({
           }
           onContinue={() => go("transcript")}
           onBack={() => go("consent")}
-          onViewProfile={() =>
-            router.push(`/doctor/patients/${state.patientId}`)
-          }
+          onViewProfile={() => {
+            if (confirmLeave()) router.push(`/doctor/patients/${state.patientId}`);
+          }}
         />
       ) : null}
 
@@ -363,6 +386,7 @@ export function ConsultationRun({
             const versionId = state.transcript.approvedVersionId;
             if (versionId) void workflow.regenerateReports(state.consultationId, versionId);
           }}
+          onRefresh={() => void workflow.reload(consultationId)}
           onContinue={() => go("record-updates")}
           onBack={() => go("transcript")}
         />
@@ -393,7 +417,13 @@ export function ConsultationRun({
           state={state}
           busy={workflow.busy}
           actionError={workflow.actionError}
-          onBackToWorkspace={() => router.push("/doctor/consultation")}
+          onNavigate={(target) => go(target)}
+          onOpenPatient={() => {
+            if (confirmLeave()) router.push(`/doctor/patients/${state.patientId}`);
+          }}
+          onBackToWorkspace={() => {
+            if (confirmLeave()) router.push("/doctor/consultation");
+          }}
           onFinish={async () => {
             try {
               await doctorApi.completeAppointment(appointmentId);

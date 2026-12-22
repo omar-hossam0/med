@@ -24,6 +24,7 @@ import {
   type AvailabilityPayload,
 } from "@/lib/api/doctor";
 import { cn } from "@/lib/cn";
+import { useBeforeUnload } from "@/lib/hooks/useBeforeUnload";
 import { SelectField } from "@/components/ui/SelectField";
 
 const WEEKDAYS = [
@@ -408,6 +409,25 @@ function WindowEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const initial = useMemo(
+    () => (window ? formForWindow(window) : emptyForm()),
+    [window],
+  );
+  const dirty = useMemo(
+    () => (Object.keys(initial) as (keyof WindowForm)[]).some((key) => form[key] !== initial[key]),
+    [form, initial],
+  );
+
+  // Refresh or closing the tab with an unsaved edit must warn as well.
+  useBeforeUnload(dirty);
+
+  // Closing with unsaved edits must be a deliberate choice.
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty && !globalThis.window.confirm("Discard the unsaved changes to this availability window?")) return;
+    onClose();
+  };
+
   const set = <K extends keyof WindowForm>(key: K, value: WindowForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
@@ -463,18 +483,23 @@ function WindowEditor({
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={mode === "edit" ? "Edit availability window" : "Add availability window"}>
-      <button type="button" aria-label="Close" onClick={onClose} className="modal-scrim absolute inset-0" />
+      <button type="button" aria-label="Close" onClick={requestClose} className="modal-scrim absolute inset-0" />
       <div className="modal-zoom relative max-h-[90vh] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-[#E6EFEE] bg-white p-4 shadow-pop dark:border-border dark:bg-surface sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-[16px] font-bold text-[#0F2D4A] dark:text-[#F4F8F5]">
               {mode === "edit" ? "Edit availability" : "Add availability"}
             </h2>
-            <p className="mt-0.5 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+            <p className="mt-0.5 flex items-center gap-2 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
               Slots are generated from this weekly window.
+              {dirty ? (
+                <span className="rounded-full bg-[#FFF6E5] px-2 py-[1px] text-[10.5px] font-semibold text-[#8A5A06] dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]">
+                  Unsaved changes
+                </span>
+              ) : null}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close dialog" className="grid h-8 w-8 place-items-center rounded-full text-[#5B6B7C] hover:bg-surface-hover dark:text-foreground-secondary">
+          <button type="button" onClick={requestClose} aria-label="Close dialog" className="grid h-8 w-8 place-items-center rounded-full text-[#5B6B7C] hover:bg-surface-hover dark:text-foreground-secondary">
             <X size={16} aria-hidden />
           </button>
         </div>
@@ -561,7 +586,7 @@ function WindowEditor({
           ) : null}
 
           <div className="flex items-center justify-end gap-2 pt-1">
-            <button type="button" onClick={onClose} className="h-9 rounded-full px-4 text-[11.5px] font-semibold text-[#5B6B7C] hover:bg-surface-hover dark:text-foreground-secondary">
+            <button type="button" onClick={requestClose} disabled={busy} className="h-9 rounded-full px-4 text-[11.5px] font-semibold text-[#5B6B7C] hover:bg-surface-hover disabled:opacity-50 dark:text-foreground-secondary">
               Cancel
             </button>
             <button type="submit" disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[11.5px] font-semibold text-white transition hover:bg-[#087F78] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover">

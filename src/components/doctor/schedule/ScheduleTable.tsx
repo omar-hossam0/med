@@ -20,7 +20,7 @@ export function ScheduleTable({
   onToggle,
   onToggleAll,
   onOpen,
-  onReschedule,
+  onOpenPatient,
   menuId,
   onMenuChange,
   patientOf,
@@ -31,7 +31,8 @@ export function ScheduleTable({
   onToggle: (id: string) => void;
   onToggleAll: () => void;
   onOpen: (appointment: ScheduleAppointment) => void;
-  onReschedule: (appointment: ScheduleAppointment) => void;
+  /** Opens the patient workspace for this appointment's patient. */
+  onOpenPatient: (patientId: string) => void;
   menuId: string | null;
   onMenuChange: (id: string | null) => void;
   patientOf: (id: string) => PortalPatient | undefined;
@@ -104,14 +105,19 @@ export function ScheduleTable({
                       {patient.name}
                     </span>
                     <span className="block truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
-                      {patient.age} y · MRN: {patient.mrn}
+                      {patient.age !== null ? `${patient.age} y · ` : ""}ID: {patient.mrn}
                     </span>
                   </span>
                 </button>
 
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-                  <Stethoscope size={13} aria-hidden className="shrink-0 text-[#8A9AAA] dark:text-foreground-muted" />
-                  <span className="truncate">{appointment.visitType}</span>
+                <span className="inline-flex min-w-0 items-start gap-1.5 text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">
+                  <Stethoscope size={13} aria-hidden className="mt-[2px] shrink-0 text-[#8A9AAA] dark:text-foreground-muted" />
+                  <span className="min-w-0">
+                    <span className="block truncate">{appointment.visitType}</span>
+                    <span className="block truncate text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+                      {appointment.reason}
+                    </span>
+                  </span>
                 </span>
 
                 <span>
@@ -131,7 +137,7 @@ export function ScheduleTable({
                     onToggle={() => onMenuChange(menuId === appointment.id ? null : appointment.id)}
                     onClose={() => onMenuChange(null)}
                     onView={() => onOpen(appointment)}
-                    onReschedule={() => onReschedule(appointment)}
+                    onOpenPatient={() => onOpenPatient(appointment.patientId)}
                   />
                 </span>
               </li>
@@ -167,7 +173,7 @@ export function ScheduleTable({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">{patient.name}</p>
                   <p className="truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
-                    {patient.age} y · MRN: {patient.mrn}
+                    {patient.age !== null ? `${patient.age} y · ` : ""}ID: {patient.mrn}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 text-[12px] text-[#5B6B7C] dark:text-foreground-secondary">
@@ -177,6 +183,9 @@ export function ScheduleTable({
                     </span>
                     <DoctorStatusBadge status={appointment.status} label={appointment.pendingConfirmation ? "Requested" : undefined} />
                   </div>
+                  <p className="mt-1 truncate text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
+                    {appointment.visitType} · {appointment.reason}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -199,13 +208,13 @@ function RowMenu({
   onToggle,
   onClose,
   onView,
-  onReschedule,
+  onOpenPatient,
 }: {
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
   onView: () => void;
-  onReschedule: () => void;
+  onOpenPatient: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -245,11 +254,11 @@ function RowMenu({
             type="button"
             onClick={() => {
               onClose();
-              onReschedule();
+              onOpenPatient();
             }}
             className="block w-full px-3 py-2 text-left text-[12.5px] font-medium text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F5FAFA] dark:hover:bg-surface-hover dark:bg-surface-muted"
           >
-            Reschedule
+            Open patient record
           </button>
         </div>
       ) : null}

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { DoctorPatients } from "@/components/doctor/patients/DoctorPatients";
 
@@ -11,5 +12,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function DoctorPatientsPage() {
-  return <DoctorPatients />;
+  return (
+    <Suspense fallback={null}>
+      <DoctorPatients />
+    </Suspense>
+  );
 }

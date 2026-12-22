@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+
 import {
   CalendarClock,
   CalendarDays,
-  Check,
   HeartPulse,
+  Info,
   MapPin,
   NotebookPen,
+  Play,
   Stethoscope,
   UserRound,
   Users,
-  X,
 } from "lucide-react";
 import { Avatar } from "@/components/patient/ui";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
@@ -21,40 +21,33 @@ import { formatLongDate, type ScheduleAppointment } from "@/lib/mock/doctorSched
 import { cn } from "@/lib/cn";
 
 /**
- * Appointment Quick View (storyboard screen 3).
+ * Appointment details.
  *
- * Read-only summary plus the appointment actions. Every action is a real branch
- * of the existing doctor workflow — nothing here mutates clinical data.
+ * Read-only clinical summary plus the actions the DOCTOR owns: start or resume
+ * the consultation and open the patient record. Check-in, rescheduling and
+ * cancellation are reception workflows — they are described here, never faked
+ * as local state changes.
  */
 export function AppointmentDetailsDialog({
   appointment,
   patient,
+  specialty,
   canStartConsultation,
   onClose,
   onStartConsultation,
+  onResumeConsultation,
   onViewPatient,
-  onReschedule,
-  onMarkArrived,
-  onCancel,
 }: {
   appointment: ScheduleAppointment | null;
   patient?: PortalPatient;
+  /** The signed-in doctor's specialty, when known. */
+  specialty?: string | null;
   canStartConsultation: boolean;
   onClose: () => void;
   onStartConsultation: () => void;
+  onResumeConsultation: () => void;
   onViewPatient: () => void;
-  onReschedule: () => void;
-  onMarkArrived: () => void;
-  onCancel: () => void;
 }) {
-  const [confirmCancel, setConfirmCancel] = useState(false);
-
-  useEffect(() => {
-    setConfirmCancel(false);
-  }, [appointment?.id]);
-
-  const canMarkArrived = appointment?.status === "Upcoming" && !appointment.pendingConfirmation;
-
   return (
     <DoctorOverlay
       open={Boolean(appointment && patient)}
@@ -76,14 +69,16 @@ export function AppointmentDetailsDialog({
                   </h3>
                   <DoctorStatusBadge status={appointment.status} label={appointment.pendingConfirmation ? "Requested" : undefined} />
                 </div>
-                <p className="mt-1 text-[12px] text-[#7187A6] dark:text-foreground-muted">MRN: {patient.mrn}</p>
+                <p className="mt-1 text-[12px] text-[#7187A6] dark:text-foreground-muted">
+                  Patient ID: {patient.mrn}
+                </p>
               </div>
             </div>
 
             <ul className="mt-3 flex flex-wrap gap-2">
-              <SummaryChip icon={CalendarDays} label={`${patient.age} years`} />
+              {patient.age !== null ? <SummaryChip icon={CalendarDays} label={`${patient.age} years`} /> : null}
               <SummaryChip icon={Users} label={patient.gender} />
-              <SummaryChip icon={HeartPulse} label="Cardiology" />
+              {specialty ? <SummaryChip icon={HeartPulse} label={specialty} /> : null}
             </ul>
 
             <dl className="mt-4 divide-y divide-[#F2F7F7] dark:divide-border">
@@ -92,8 +87,9 @@ export function AppointmentDetailsDialog({
                 label={appointment.pendingConfirmation ? "Requested Time" : "Appointment Time"}
                 value={`${formatLongDate(appointment.date)} · ${formatClock(appointment.time)} (${appointment.durationMinutes} min)`}
               />
-              <DetailRow icon={Stethoscope} label="Visit Type" value={appointment.reason} />
-              <DetailRow icon={MapPin} label="Location" value={appointment.location} />
+              <DetailRow icon={Stethoscope} label="Visit Type" value={appointment.visitType} />
+              <DetailRow icon={NotebookPen} label="Reason" value={appointment.reason} />
+              <DetailRow icon={MapPin} label="Location" value={appointment.location || "Location not set"} />
               {appointment.notes ? (
                 <DetailRow icon={NotebookPen} label="Notes" value={appointment.notes} />
               ) : null}
@@ -105,67 +101,60 @@ export function AppointmentDetailsDialog({
             <h4 className="text-[12px] font-semibold text-[#0F2D4A] dark:text-foreground">Actions</h4>
 
             <div className="mt-2.5 space-y-2">
-              <button
-                type="button"
-                onClick={onStartConsultation}
-                disabled={!canStartConsultation}
-                className={cn(
-                  "inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-3 text-[12.5px] font-semibold transition",
-                  canStartConsultation
-                    ? "bg-[#0A9189] dark:bg-primary text-white dark:text-primary-foreground shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78] dark:hover:bg-primary-hover active:translate-y-px"
-                    : "cursor-not-allowed bg-[#E7F1EF] dark:bg-surface-muted text-[#8FA7A3]",
-                )}
-              >
-                <Stethoscope size={15} aria-hidden />
-                Start Consultation
-              </button>
-
-              <ActionButton icon={UserRound} label="View Patient Record" onClick={onViewPatient} />
-              <ActionButton icon={CalendarDays} label="Reschedule" onClick={onReschedule} />
-              <ActionButton
-                icon={Check}
-                label="Mark Arrived"
-                onClick={onMarkArrived}
-                disabled={!canMarkArrived}
-                hint={canMarkArrived ? undefined : "Only upcoming appointments can be checked in"}
-              />
-
-              {confirmCancel ? (
-                <div className="rounded-xl border border-[#FBD9DD] dark:border-[#FB7185]/35 bg-[#FFF7F8] dark:bg-[#E5484D]/15 p-2.5">
-                  <p className="text-[12.5px] font-medium text-[#8C2F35] dark:text-[#FFC9D1]">
-                    Cancel this appointment?
-                  </p>
-                  <div className="mt-2 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCancel(false)}
-                      className="h-8 flex-1 rounded-lg border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted"
-                    >
-                      Keep
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onCancel}
-                      className="h-8 flex-1 rounded-lg bg-[#E5484D] text-[12.5px] font-semibold text-white transition hover:bg-[#CE3B40]"
-                    >
-                      Yes, cancel
-                    </button>
-                  </div>
-                </div>
+              {appointment.status === "In Progress" ? (
+                <button
+                  type="button"
+                  onClick={onResumeConsultation}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0A9189] px-3 text-[12.5px] font-semibold text-white shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] transition hover:bg-[#087F78] active:translate-y-px dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+                >
+                  <Play size={14} aria-hidden fill="currentColor" />
+                  Resume Consultation
+                </button>
               ) : (
                 <button
                   type="button"
-                  onClick={() => setConfirmCancel(true)}
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface px-3 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground transition hover:border-[#F3C7CC] hover:bg-[#FFF7F8] dark:hover:bg-[#E5484D]/25 hover:text-[#C0353B] dark:text-[#FFC9D1]"
+                  onClick={onStartConsultation}
+                  disabled={!canStartConsultation}
+                  title={
+                    canStartConsultation
+                      ? undefined
+                      : "The patient must be checked in by reception before the consultation can start."
+                  }
+                  className={cn(
+                    "inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-3 text-[12.5px] font-semibold transition",
+                    canStartConsultation
+                      ? "bg-[#0A9189] text-white shadow-[0_12px_26px_-16px_rgba(10,145,137,0.9)] hover:bg-[#087F78] active:translate-y-px dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+                      : "cursor-not-allowed bg-[#E7F1EF] text-[#8FA7A3] dark:bg-surface-muted dark:text-foreground-muted",
+                  )}
                 >
-                  <X size={15} aria-hidden />
-                  Cancel Appointment
+                  <Stethoscope size={15} aria-hidden />
+                  Start Consultation
                 </button>
               )}
+
+              <ActionButton icon={UserRound} label="View Patient Record" onClick={onViewPatient} />
             </div>
 
-            <p className="mt-3 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-              Status changes apply to this demo session only and are not saved to the database.
+            {!canStartConsultation && appointment.status !== "In Progress" && !appointment.pendingConfirmation ? (
+              <p className="mt-2 text-[11.5px] leading-relaxed text-[#8A6A1E] dark:text-[#FCD34D]">
+                {appointment.status === "Completed"
+                  ? "This visit is completed. Open the consultation to review the summary."
+                  : appointment.status === "Cancelled"
+                    ? "This appointment was cancelled. No consultation can be started."
+                    : "Starting the consultation requires the patient to be checked in by reception."}
+              </p>
+            ) : null}
+
+            {appointment.status === "Completed" ? (
+              <div className="mt-2">
+                <ActionButton icon={Stethoscope} label="View Visit Summary" onClick={onResumeConsultation} />
+              </div>
+            ) : null}
+
+            <p className="mt-3 flex items-start gap-1.5 text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
+              <Info size={11} aria-hidden className="mt-[2px] shrink-0" />
+              Check-in, rescheduling and cancellation are handled by the reception desk. They are
+              not available from the doctor portal.
             </p>
           </div>
         </div>

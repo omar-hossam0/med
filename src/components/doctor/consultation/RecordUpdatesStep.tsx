@@ -114,7 +114,7 @@ export function RecordUpdatesStep({
           "approved",
         );
         if (!reviewed) {
-          setError(workflow.actionError ?? "A proposal could not be approved.");
+          setError(workflow.lastActionError() ?? "A proposal could not be approved.");
           return;
         }
       }
@@ -125,7 +125,7 @@ export function RecordUpdatesStep({
         proposal.id,
       );
       if (!appliedOk) {
-        setError(workflow.actionError ?? "A proposal could not be applied.");
+        setError(workflow.lastActionError() ?? "A proposal could not be applied.");
         return;
       }
     }
@@ -140,14 +140,14 @@ export function RecordUpdatesStep({
         "rejected",
       );
       if (!ok) {
-        setError(workflow.actionError ?? "A proposal could not be rejected.");
+        setError(workflow.lastActionError() ?? "A proposal could not be rejected.");
         return;
       }
     }
   };
 
   return (
-    <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_262px]">
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_262px]">
       <StepCard className="flex flex-col">
         <div className="px-4 pt-4 sm:px-5">
           <StepHeading
@@ -187,13 +187,26 @@ export function RecordUpdatesStep({
               <div>
                 <p className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark">
                   {applied.length} update{applied.length === 1 ? "" : "s"}{" "}
-                  applied to the demo record
+                  applied to the patient record
                 </p>
                 <p className="mt-0.5 text-[12px] leading-relaxed text-foreground-secondary">
                   Previous values are preserved as superseded rows; nothing was
                   overwritten in place.
                 </p>
               </div>
+            </div>
+          ) : null}
+
+          {proposals.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-surface-muted/30 px-4 py-8 text-center">
+              <p className="text-[12.5px] font-semibold text-foreground">
+                No record update proposals
+              </p>
+              <p className="mx-auto mt-1 max-w-[420px] text-[12px] leading-relaxed text-foreground-secondary">
+                Agent 2 produces proposals only from an approved structured profile. Nothing is
+                proposed for this consultation, so there is nothing to review or apply. You can
+                continue to the follow-up stage.
+              </p>
             </div>
           ) : null}
 

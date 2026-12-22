@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import type { DoctorAppointmentStatus, PortalAppointment, PortalPatient } from "@/lib/mock/doctorPortal";
-import { doctorApi, messageFor, type ApiDashboard } from "@/lib/api/doctor";
+import { doctorApi, messageFor, type ApiDashboard, type ApiTodayAppointment } from "@/lib/api/doctor";
 import { toPortalAppointment, toPortalPatient } from "@/lib/doctor/adapters";
 
 /**
@@ -22,8 +22,10 @@ import { toPortalAppointment, toPortalPatient } from "@/lib/doctor/adapters";
  * and Consultation Workspace cannot disagree.
  *
  * Loading and failure are explicit: `status` is "loading" until the first
- * payload arrives, and a failed load keeps `error` set instead of falling back
- * to fixtures.
+ * payload arrives, and a failed FIRST load keeps `error` set instead of falling
+ * back to fixtures. A failed REFRESH keeps the last good snapshot on screen and
+ * reports the problem through `refreshError`, so a transient network blip never
+ * blanks a queue the doctor is working from.
  */
 
 type Status = "loading" | "ready" | "error";
@@ -31,7 +33,12 @@ type Status = "loading" | "ready" | "error";
 type DoctorWorkspaceValue = {
   status: Status;
   error: string | null;
-  reload: () => Promise<void>;
+  /** Failure of the most recent background refresh, while usable data is still shown. */
+  refreshError: string | null;
+  /** True while a refresh is in flight (initial load excluded). */
+  refreshing: boolean;
+  /** Refetch the dashboard. Resolves true when the refresh succeeded. */
+  reload: () => Promise<boolean>;
 
   doctor: ApiDashboard["doctor"] | null;
   today: string | null;
@@ -39,6 +46,8 @@ type DoctorWorkspaceValue = {
   statusSplit: ApiDashboard["statusSplit"];
   pendingTasks: ApiDashboard["pendingTasks"];
   recentPatients: ApiDashboard["recentPatients"];
+  /** Server-selected next appointment, or null when the server has none. */
+  nextAppointment: ApiTodayAppointment | null;
 
   appointments: PortalAppointment[];
   patients: Record<string, PortalPatient>;
@@ -70,8 +79,14 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
   const [data, setData] = useState<ApiDashboard | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeAppointmentId, setActiveAppointmentId] = useState<string | null>(null);
   const mounted = useRef(true);
+  const hasData = useRef(false);
+  const loadInFlight = useRef(false);
+  const initialLoadStarted = useRef(false);
+  const actionInFlight = useRef<Record<string, boolean>>({});
 
   useEffect(() => {
     mounted.current = true;
@@ -80,21 +95,41 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
     };
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
+    // Never overlap dashboard requests: a slow response must not race a newer one.
+    if (loadInFlight.current) return false;
+    loadInFlight.current = true;
+    if (hasData.current) setRefreshing(true);
     try {
       const payload = await doctorApi.getDashboard();
-      if (!mounted.current) return;
+      if (!mounted.current) return false;
+      hasData.current = true;
       setData(payload);
       setError(null);
+      setRefreshError(null);
       setStatus("ready");
+      return true;
     } catch (err) {
-      if (!mounted.current) return;
-      setError(messageFor(err, "Your workspace could not be loaded."));
-      setStatus("error");
+      if (!mounted.current) return false;
+      const message = messageFor(err, "Your workspace could not be loaded.");
+      if (hasData.current) {
+        // Keep the last good snapshot; only flag that the refresh failed.
+        setRefreshError(message);
+      } else {
+        setError(message);
+        setStatus("error");
+      }
+      return false;
+    } finally {
+      loadInFlight.current = false;
+      if (mounted.current) setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
+    // Strict mode re-runs mount effects in development; fetch the snapshot once.
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
     void load();
   }, [load]);
 
@@ -132,6 +167,9 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
 
   const startConsultation = useCallback(
     async (appointmentId: string) => {
+      // A double click must not send two start transitions.
+      if (actionInFlight.current[appointmentId]) return false;
+      actionInFlight.current[appointmentId] = true;
       try {
         await doctorApi.startAppointment(appointmentId);
         // Starting the appointment is not the same as starting the clinical
@@ -153,6 +191,8 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
       } catch (err) {
         setError(messageFor(err, "The consultation could not be started."));
         return false;
+      } finally {
+        actionInFlight.current[appointmentId] = false;
       }
     },
     [load],
@@ -160,6 +200,8 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
 
   const completeConsultation = useCallback(
     async (appointmentId: string) => {
+      if (actionInFlight.current[appointmentId]) return false;
+      actionInFlight.current[appointmentId] = true;
       try {
         await doctorApi.completeAppointment(appointmentId);
         setActiveAppointmentId((current) => (current === appointmentId ? null : current));
@@ -168,6 +210,8 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
       } catch (err) {
         setError(messageFor(err, "The consultation could not be completed."));
         return false;
+      } finally {
+        actionInFlight.current[appointmentId] = false;
       }
     },
     [load],
@@ -177,6 +221,8 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
     () => ({
       status,
       error,
+      refreshError,
+      refreshing,
       reload: load,
       doctor: data?.doctor ?? null,
       today: data?.today ?? null,
@@ -184,6 +230,7 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
       statusSplit: data?.statusSplit ?? [],
       pendingTasks: data?.pendingTasks ?? [],
       recentPatients: data?.recentPatients ?? [],
+      nextAppointment: data?.nextAppointment ?? null,
       appointments,
       patients,
       statusFor,
@@ -195,6 +242,8 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
     [
       status,
       error,
+      refreshError,
+      refreshing,
       load,
       data,
       appointments,

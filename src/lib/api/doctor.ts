@@ -121,6 +121,9 @@ export type ApiTodayAppointment = {
   status: string;
   rawStatus: string;
   consultationId: string | null;
+  /** Real check-in timestamps (additive fields on the dashboard payload). */
+  checkedInAt?: string | null;
+  waitingAt?: string | null;
 };
 
 export type ApiDashboard = {
@@ -191,10 +194,26 @@ export type ApiConsultationSummary = {
   patientUserId: string;
   patientName?: string;
   status: string;
+  /** Field names returned by GET /api/doctor/consultations. */
+  startedAt?: string | null;
+  endedAt?: string | null;
+  appointmentReason?: string | null;
+  scheduledStartAt?: string | null;
+  /** Legacy aliases kept so older payloads still render. */
   reason?: string | null;
   startsAt?: string | null;
   createdAt?: string | null;
 };
+
+/** Visit reason for a consultation summary, whichever field the payload carries. */
+export function consultationReason(item: ApiConsultationSummary): string {
+  return item.appointmentReason ?? item.reason ?? "Consultation";
+}
+
+/** Start time for a consultation summary, with safe fallbacks. */
+export function consultationStartedAt(item: ApiConsultationSummary): string | null {
+  return item.startedAt ?? item.startsAt ?? item.scheduledStartAt ?? item.createdAt ?? null;
+}
 
 export type ApiPatientRecord = {
   record: {
@@ -210,7 +229,10 @@ export type ApiPatientRecord = {
     medications: Record<string, unknown>[];
     allergies: Record<string, unknown>[];
     history: Record<string, unknown>[];
-    tests: Record<string, unknown>[];
+    /** The chart endpoint returns testResults/testOrders; `tests` is legacy. */
+    tests?: Record<string, unknown>[];
+    testResults?: Record<string, unknown>[];
+    testOrders?: Record<string, unknown>[];
     reports: Record<string, unknown>[];
   };
 };
@@ -449,6 +471,9 @@ export type ApiRecording = {
   recordedEndedAt?: string | null;
   createdAt: string | null;
   retentionExpiresAt: string | null;
+  /** Additive fields from the workflow snapshot. */
+  transferStatus?: string;
+  transcription?: { status?: string; attempt?: number; errorCode?: string | null; retryable?: boolean };
 };
 
 export type ApiTranscriptVersion = {
@@ -561,6 +586,10 @@ export type ApiWorkflowGates = {
   canApplyProposals: boolean;
   canAcceptFollowUp: boolean;
   canDeclineFollowUp: boolean;
+  /** Server-reported audio transfer capability (additive, optional for older payloads). */
+  canTranscribe?: boolean;
+  syntheticTransferEnabled?: boolean;
+  canCaptureLiveAudio?: boolean;
 };
 
 export type ApiConsultationWorkflow = {
@@ -889,6 +918,13 @@ export const doctorApi = {
   getPatientDocument: (documentId: string) =>
     request<{ document: ApiPatientDocument & { ocrText?: string | null } }>(
       `/api/doctor/documents/${documentId}`,
+    ),
+
+  /** Re-queue processing for a document whose OCR or indexing failed. */
+  retryPatientDocument: (documentId: string) =>
+    request<{ success: boolean; document: ApiPatientDocument }>(
+      `/api/doctor/documents/${encodeURIComponent(documentId)}/retry`,
+      { method: "POST" },
     ),
 
   /* AI scheduling review — only runs this doctor owns */

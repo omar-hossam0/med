@@ -24,6 +24,7 @@ import { Avatar } from "@/components/patient/ui";
 import { DoctorCard, DoctorStatusBadge } from "@/components/doctor/overview/OverviewSections";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import type { PortalAppointment, PortalPatient } from "@/lib/mock/doctorPortal";
 import { cn } from "@/lib/cn";
 
@@ -50,33 +51,31 @@ function statusRank(status: PortalAppointment["status"]) {
   return 3;
 }
 
-function scheduledAt(time: string): Date | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(time);
-  if (!match) return null;
-  const date = new Date();
-  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function waitMinutes(appointment: PortalAppointment, now: number): number | null {
-  const scheduled = scheduledAt(appointment.time);
-  if (!scheduled) return null;
-  return Math.round((now - scheduled.getTime()) / 60000);
+/**
+ * Minutes actually spent waiting, from the check-in timestamps stored on the
+ * appointment. Returns null when the patient has not checked in yet or the
+ * timestamp is missing — the UI never guesses a duration from the slot time.
+ */
+function waitedMinutes(appointment: PortalAppointment, now: number): number | null {
+  const since = appointment.waitingAt || appointment.checkedInAt;
+  if (!since) return null;
+  const value = new Date(since).getTime();
+  if (Number.isNaN(value)) return null;
+  return Math.max(0, Math.round((now - value) / 60000));
 }
 
 function waitLabel(appointment: PortalAppointment, now: number): string {
-  const minutes = waitMinutes(appointment, now);
-  if (minutes === null) return "—";
   if (appointment.status === "In Progress") return "In room";
-  if (appointment.status === "Completed") return "—";
-  if (minutes < 0) return `Starts in ${Math.abs(minutes)} min`;
-  if (minutes < 1) return "Due now";
+  if (!isWaiting(appointment.status)) return "—";
+  const minutes = waitedMinutes(appointment, now);
+  if (minutes === null) return "Not recorded";
+  if (minutes < 1) return "Just checked in";
   return `${minutes} min`;
 }
 
 function waitTone(appointment: PortalAppointment, now: number): string {
   if (!isWaiting(appointment.status)) return "text-[#5B6B7C] dark:text-foreground-secondary";
-  const minutes = waitMinutes(appointment, now) ?? 0;
+  const minutes = waitedMinutes(appointment, now) ?? 0;
   if (minutes >= 30) return "text-[#C0353B] dark:text-[#FFC9D1]";
   if (minutes >= 15) return "text-[#8A5A06] dark:text-[#FCD34D]";
   return "text-[#087F78] dark:text-primary-dark";
@@ -84,7 +83,8 @@ function waitTone(appointment: PortalAppointment, now: number): string {
 
 export function WaitingQueue() {
   const router = useRouter();
-  const { status, error, reload, appointments, patients, startConsultation } = useDoctorWorkspace();
+  const { status, error, refreshError, reload, appointments, patients, startConsultation } =
+    useDoctorWorkspace();
 
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [search, setSearch] = useState("");
@@ -99,6 +99,13 @@ export function WaitingQueue() {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Receptionist check-ins should appear without a manual refresh: poll while
+  // the tab is visible, never overlapping, and keep the last snapshot on failure.
+  useVisibleInterval(async () => {
+    await reload();
+    setNow(Date.now());
+  }, 30_000, status === "ready");
 
   useEffect(() => {
     if (!toast) return;
@@ -156,9 +163,14 @@ export function WaitingQueue() {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await reload();
+    const ok = await reload();
     setRefreshing(false);
-    setToast("Queue refreshed from today's schedule.");
+    setNow(Date.now());
+    setToast(
+      ok
+        ? "Queue refreshed from today's schedule."
+        : "Refresh failed — showing the last loaded queue.",
+    );
   }, [reload]);
 
   const callPatient = (appointment: PortalAppointment) => {
@@ -208,6 +220,22 @@ export function WaitingQueue() {
   return (
     <div className="space-y-3">
       <QueueHeader onRefresh={refresh} refreshing={refreshing} />
+
+      {refreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F7E4BF] bg-[#FFF8EC] px-3.5 py-2 text-[12px] text-[#8A6A1E] dark:border-[#FBBF24]/35 dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]"
+        >
+          <span>Could not refresh the queue — showing the last loaded data.</span>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="h-7 rounded-lg border border-[#E5C88A] px-2.5 text-[11.5px] font-semibold dark:border-[#FBBF24]/40"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <QueueStat label="Waiting" value={counts.waiting} icon={Hourglass} tone="bg-[#FFF6E5] text-[#C77A0A] dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]" onClick={() => setFilter("waiting")} active={filter === "waiting"} />
@@ -272,7 +300,15 @@ export function WaitingQueue() {
           </div>
 
           {rows.length === 0 ? (
-            <QueueEmpty filter={filter} search={search} />
+            <QueueEmpty
+              filter={filter}
+              search={search}
+              onClearSearch={() => {
+                setSearch("");
+                setFilter("all");
+              }}
+              onOpenSchedule={() => router.push("/doctor/appointments")}
+            />
           ) : (
             <>
               <ul className="divide-y divide-[#F2F7F7] md:hidden dark:divide-border">
@@ -303,6 +339,9 @@ export function WaitingQueue() {
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             <button type="button" onClick={() => setDetailsId(appointment.id)} className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#5B6B7C] dark:border-border dark:text-foreground-secondary">
                               <Eye size={11} aria-hidden /> Details
+                            </button>
+                            <button type="button" onClick={() => router.push(`/doctor/patients/${appointment.patientId}`)} className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#5B6B7C] dark:border-border dark:text-foreground-secondary">
+                              <UserRound size={11} aria-hidden /> Patient
                             </button>
                             {waiting ? (
                               <button type="button" onClick={() => callPatient(appointment)} className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#5B6B7C] dark:border-border dark:text-foreground-secondary">
@@ -378,6 +417,15 @@ export function WaitingQueue() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => router.push(`/doctor/patients/${appointment.patientId}`)}
+                              aria-label={`Open patient record for ${appointment.patientName ?? patient?.name ?? "patient"}`}
+                              title="Open patient record"
+                              className="grid h-7 w-7 place-items-center rounded-full border border-[#E1EBEA] text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:text-[#087F78] dark:border-border dark:text-foreground-secondary dark:hover:border-primary/50 dark:hover:text-primary-dark"
+                            >
+                              <UserRound size={11} aria-hidden />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setDetailsId(appointment.id)}
                               className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E1EBEA] px-2 text-[10.5px] font-semibold text-[#5B6B7C] transition hover:border-[#BFE8E2] hover:text-[#087F78] dark:border-border dark:text-foreground-secondary dark:hover:border-primary/50 dark:hover:text-primary-dark"
                             >
@@ -406,8 +454,9 @@ export function WaitingQueue() {
           )}
 
           <p className="px-3.5 pb-3 pt-2 text-[10.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-muted">
-            Queue order follows the scheduled appointment time. Check-in and no-show status are managed by
-            reception; starting a consultation updates the appointment on the server.
+            Queue order follows the scheduled appointment time; the waiting column is measured from the
+            recorded check-in time. Check-in and no-show status are managed by reception; starting a
+            consultation updates the appointment on the server.
           </p>
         </DoctorCard>
 
@@ -587,20 +636,48 @@ function QueueStat({
   );
 }
 
-function QueueEmpty({ filter, search }: { filter: QueueFilter; search: string }) {
+function QueueEmpty({
+  filter,
+  search,
+  onClearSearch,
+  onOpenSchedule,
+}: {
+  filter: QueueFilter;
+  search: string;
+  onClearSearch: () => void;
+  onOpenSchedule: () => void;
+}) {
   return (
     <div className="grid place-items-center px-4 py-12 text-center">
       <span className="grid h-11 w-11 place-items-center rounded-full bg-[#F1F8F7] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-muted">
         <SearchX size={18} aria-hidden />
       </span>
       <p className="mt-2 text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
-        {search ? "No patients match this search" : filter === "expected" ? "No later appointments today" : "No patients in this queue"}
+        {search ? "No patients match this search" : filter === "expected" ? "No later appointments today" : "No patients are waiting"}
       </p>
       <p className="mt-1 max-w-[320px] text-[11.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
         {search
           ? "Clear the search or switch filters to see the rest of today's queue."
-          : "Checked-in patients appear here as reception updates today's schedule."}
+          : "Checked-in patients appear here automatically as reception updates today's schedule."}
       </p>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        {search || filter !== "all" ? (
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="h-8 rounded-full border border-[#E1EBEA] px-3 text-[11.5px] font-semibold text-[#0F2D4A] dark:border-border dark:text-foreground"
+          >
+            Clear search and filters
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onOpenSchedule}
+          className="h-8 rounded-full bg-[#087F78] px-3 text-[11.5px] font-semibold text-white dark:bg-primary dark:text-primary-foreground"
+        >
+          View today&apos;s appointments
+        </button>
+      </div>
     </div>
   );
 }

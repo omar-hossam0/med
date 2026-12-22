@@ -41,7 +41,9 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], storageState: "docs/ux-evidence/phase2/.auth/patient.json" },
       dependencies: ["setup"],
-      testIgnore: /auth\.setup\.ts/,
+      // Doctor specs have their own config/auth project; running them with the
+      // patient storage state would only produce 401s and burn rate limits.
+      testIgnore: [/auth\.setup\.ts/, /doctor\//],
     },
   ],
 });

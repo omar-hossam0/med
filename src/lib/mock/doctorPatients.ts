@@ -78,6 +78,8 @@ export type PatientRecord = {
   medications: PatientMedication[];
   documents: PatientDocument[];
   notes: PatientNote[];
+  /** Requested tests from the chart endpoint (not yet resulted). */
+  testOrders?: { id: string; name: string; status: string; priority: string | null; orderedAt: string }[];
 };
 
 /* ------------------------------------------------------------------ */

@@ -26,6 +26,54 @@ export const STEPS: { key: StepKey; label: string; short: string }[] = [
   { key: "follow-up", label: "Follow-up", short: "Follow-up" },
 ];
 
+/**
+ * Four user-facing phases. They group the existing six server-gated steps for
+ * presentation only — no phase introduces a new backend rule or a dependency
+ * between optional operations.
+ */
+export type PhaseKey = "consultation" | "transcript" | "reports" | "finish";
+
+export const PHASES: {
+  key: PhaseKey;
+  label: string;
+  short: string;
+  steps: StepKey[];
+  /** Steps shown as sub-navigation for this phase (includes the completion screen). */
+  includes?: (StepKey | "completed")[];
+}[] = [
+  {
+    key: "consultation",
+    label: "Consultation & Recording",
+    short: "Recording",
+    steps: ["consent", "recording"],
+  },
+  {
+    key: "transcript",
+    label: "Transcript Review",
+    short: "Transcript",
+    steps: ["transcript"],
+  },
+  {
+    key: "reports",
+    label: "Reports & Medical Records",
+    short: "Reports",
+    steps: ["reports", "record-updates"],
+  },
+  {
+    key: "finish",
+    label: "Finish Consultation",
+    short: "Finish",
+    steps: ["follow-up"],
+    includes: ["follow-up", "completed"],
+  },
+];
+
+export function phaseForStep(step: StepKey | "completed"): PhaseKey {
+  if (step === "completed") return "finish";
+  const phase = PHASES.find((item) => item.steps.includes(step));
+  return phase?.key ?? "consultation";
+}
+
 export type RecordingStatus = "idle" | "registered";
 export type TranscriptStatus = "draft" | "approved";
 export type ReportStatus = "draft" | "approved" | "rejected" | "published";
@@ -106,6 +154,9 @@ export type ConsultationState = {
     id: string | null;
     mimeType: string | null;
     createdAt: string | null;
+    /** Server transfer state of a managed recording, when one exists. */
+    transferStatus: string | null;
+    transcriptionStatus: string | null;
   };
   transcript: {
     id: string | null;
@@ -114,6 +165,21 @@ export type ConsultationState = {
     text: string;
     latestVersionId: string | null;
     approvedVersionId: string | null;
+    /** Every stored version, newest last — history is never rewritten. */
+    versions: {
+      id: string;
+      versionNumber: number;
+      decision: "approved" | "rejected" | null;
+      isDoctorEdited: boolean;
+      createdAt: string | null;
+    }[];
+  };
+  /** Server-derived capabilities (from the workflow snapshot gates). */
+  gates: {
+    canTranscribe: boolean;
+    syntheticTransferEnabled: boolean;
+    canCaptureLiveAudio: boolean;
+    canGenerateReports: boolean;
   };
   reports: Partial<Record<ReportKey, Report>>;
   recordUpdates: {

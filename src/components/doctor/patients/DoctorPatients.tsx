@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useAuth } from "@/lib/auth-context";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
 import { DoctorCard } from "@/components/doctor/overview/OverviewSections";
 import { PatientQuickProfile } from "@/components/doctor/overview/PatientQuickProfile";
@@ -21,12 +23,49 @@ import { PatientFilterChips, PatientFilterPanel, PatientsToolbar } from "./Patie
 import { PatientsEmptyState, PatientsTable } from "./PatientsTable";
 import { StartConsultationDialog } from "./StartConsultationDialog";
 
+/**
+ * In-memory list context for this doctor session, so opening a patient chart
+ * and returning restores the previous search and filters. It is not written to
+ * URLs or browser storage and is scoped to the signed-in user.
+ */
+type PatientsListMemory = {
+  userId: string;
+  search: string;
+  filters: PatientFilters;
+};
+
+let patientsListMemory: PatientsListMemory | null = null;
+
 export function DoctorPatients() {
   const router = useRouter();
-  const { startConsultation } = useDoctorWorkspace();
+  const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const userId = user?.id ?? "";
+  const { startConsultation, appointments } = useDoctorWorkspace();
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<PatientFilters>(EMPTY_PATIENT_FILTERS);
+  const initialQuery = searchParams.get("q");
+  const remembered =
+    initialQuery === null && patientsListMemory?.userId === userId
+      ? patientsListMemory
+      : null;
+
+  const [search, setSearch] = useState(() =>
+    initialQuery !== null ? initialQuery : remembered?.search ?? "",
+  );
+  const [filters, setFilters] = useState<PatientFilters>(() =>
+    remembered
+      ? { ...remembered.filters, conditions: [...remembered.filters.conditions] }
+      : EMPTY_PATIENT_FILTERS,
+  );
+
+  useEffect(() => {
+    if (!userId) return;
+    patientsListMemory = {
+      userId,
+      search,
+      filters: { ...filters, conditions: [...filters.conditions] },
+    };
+  }, [userId, search, filters]);
   const [panelOpen, setPanelOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -44,18 +83,22 @@ export function DoctorPatients() {
   const [stats, setStats] = useState({ total: 0, seenThisWeek: 0, followUps: 0, newPatients: 0 });
   const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoadStatus("loading");
     (async () => {
       try {
         const payload = await doctorApi.listPatients({ limit: 200 });
         if (cancelled) return;
         setRecords(payload.patients.map(toPatientRecord));
         setStats(payload.stats);
+        setLoadError(null);
         setLoadStatus("ready");
       } catch (err) {
         if (cancelled) return;
+        setRecords([]);
         setLoadError(messageFor(err, "Your patient list could not be loaded."));
         setLoadStatus("error");
       }
@@ -63,7 +106,7 @@ export function DoctorPatients() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
 
   const visible = useMemo(
     () =>
@@ -76,6 +119,10 @@ export function DoctorPatients() {
   const consultRecord = consultId
     ? records.find((record) => record.patient.id === consultId) ?? null
     : null;
+  const consultAppointment =
+    appointments.find(
+      (item) => item.patientId === consultId && (item.status === "Waiting" || item.status === "Arrived"),
+    ) ?? null;
 
   const resetAll = () => {
     setSearch("");
@@ -154,17 +201,63 @@ export function DoctorPatients() {
             ) : null}
           </div>
 
-          {visible.length === 0 ? (
-            <PatientsEmptyState
-              onReset={resetAll}
-              message={
-                loadStatus === "loading"
-                  ? "Loading your patients…"
-                  : records.length === 0
-                    ? "No patients are currently shared with you."
-                    : "No patient matches the current search and filters. Try a different name, MRN, or widen the age range."
-              }
-            />
+          {loadStatus === "error" ? (
+            <div
+              role="alert"
+              className="mx-3.5 mb-3 rounded-xl border border-[#F3C9CF] bg-[#FDECEF] px-4 py-5 text-center dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15"
+            >
+              <p className="text-[12.5px] font-semibold text-[#9B2C3A] dark:text-[#FFC9D1]">
+                Your patient list could not be loaded
+              </p>
+              <p className="mx-auto mt-1 max-w-[360px] text-[12px] leading-relaxed text-[#9B2C3A] dark:text-[#FFC9D1]">
+                {loadError ?? "The server did not return your patients."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setReloadToken((value) => value + 1)}
+                className="mt-3 h-8 rounded-full bg-[#0A9189] px-3.5 text-[12px] font-semibold text-white dark:bg-primary dark:text-primary-foreground"
+              >
+                Retry
+              </button>
+            </div>
+          ) : loadStatus === "loading" ? (
+            <div className="space-y-2 px-3.5 pb-4 pt-1" aria-label="Loading your patients">
+              {[0, 1, 2].map((key) => (
+                <div key={key} className="h-[52px] animate-pulse rounded-xl bg-[#F4FAF9] dark:bg-surface-muted" />
+              ))}
+            </div>
+          ) : visible.length === 0 ? (
+            records.length === 0 ? (
+              <div className="grid place-items-center px-4 py-10 text-center">
+                <p className="text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">
+                  No patients are shared with you yet
+                </p>
+                <p className="mt-1 max-w-[380px] text-[12px] leading-relaxed text-[#7A8CA0] dark:text-foreground-muted">
+                  A patient appears here after an appointment or consultation with you, or when
+                  reception checks them in for your clinic. You only ever see patients you are
+                  authorized to treat.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <Link
+                    href="/doctor/appointments"
+                    className="inline-flex h-8 items-center rounded-full bg-[#0A9189] px-3.5 text-[12px] font-semibold text-white dark:bg-primary dark:text-primary-foreground"
+                  >
+                    View your appointments
+                  </Link>
+                  <Link
+                    href="/doctor/waiting-queue"
+                    className="inline-flex h-8 items-center rounded-full border border-[#E6EFEE] px-3.5 text-[12px] font-semibold text-[#0F2D4A] dark:border-border dark:text-foreground"
+                  >
+                    Open the waiting queue
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <PatientsEmptyState
+                onReset={resetAll}
+                message="No patient matches the current search and filters. Try a different name, patient ID, or widen the age range."
+              />
+            )
           ) : (
             <PatientsTable
               records={visible}
@@ -190,9 +283,8 @@ export function DoctorPatients() {
       </RevealOnScroll>
 
       <p className="text-[11.5px] leading-relaxed text-[#9AA9B8] dark:text-foreground-muted">
-        {loadStatus === "error"
-          ? loadError
-          : "Patients with a non-cancelled appointment or consultation with you. Clinical detail opens from the patient record."}
+        Patients with a non-cancelled appointment or consultation with you. Clinical detail opens
+        from the patient record.
       </p>
 
       <PatientQuickProfile
@@ -211,14 +303,17 @@ export function DoctorPatients() {
       />
 
       <StartConsultationDialog
-        record={consultRecord}
+        open={Boolean(consultRecord)}
+        patientName={consultRecord?.patient.name ?? "Patient"}
+        patientReference={consultRecord?.patient.mrn ?? ""}
+        appointment={consultAppointment}
         onClose={() => setConsultId(null)}
         onOpenSchedule={() => {
           setConsultId(null);
           router.push("/doctor/appointments");
         }}
         onConfirm={(appointmentId) => {
-          startConsultation(appointmentId);
+          void startConsultation(appointmentId);
           setConsultId(null);
           router.push(`/doctor/consultation/${appointmentId}`);
         }}

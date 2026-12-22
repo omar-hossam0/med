@@ -1,7 +1,7 @@
 import { Brain, CheckCircle2, Database, FileSearch, Layers, Sparkles } from "lucide-react";
 
 const CAPABILITIES = [
-  { label: "Powered by RAG Technology", icon: Sparkles },
+  { label: "Source-Linked Answers", icon: Sparkles },
   { label: "Patient Records Only", icon: Database },
   { label: "Evidence-Based", icon: CheckCircle2 },
   { label: "Context-Aware", icon: Layers },

@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, SearchX } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
 import { useConsultationWorkflow } from "@/components/doctor/consultation/ConsultationWorkflowProvider";
 import { DoctorCard } from "@/components/doctor/overview/OverviewSections";
 import { PatientQuickProfile } from "@/components/doctor/overview/PatientQuickProfile";
-import {
-  isConsultationEligible,
-  type PortalPatient,
-} from "@/lib/mock/doctorPortal";
+import type { PortalPatient } from "@/lib/mock/doctorPortal";
+import { canStartVisit } from "@/lib/doctor/appointments";
 import {
   STATUS_OPTIONS,
   VISIT_TYPE_OPTIONS,
@@ -31,8 +30,6 @@ import {
   type ScheduleFilters,
 } from "./ScheduleFilters";
 import { AppointmentDetailsDialog } from "./AppointmentDetailsDialog";
-import { RescheduleDialog } from "./RescheduleDialog";
-import { RescheduleSuccessDialog } from "./RescheduleSuccessDialog";
 import { cn } from "@/lib/cn";
 import { SCHEDULE_TABS, scheduleUrl, resolveTab, type ScheduleTab } from "@/lib/doctor/navigation";
 import { getDoctorFollowUps } from "@/lib/consultation/selectors";
@@ -43,6 +40,7 @@ type TabKey = ScheduleTab;
 const TAB_LABELS: Record<TabKey, string> = {
   day: "Today",
   upcoming: "Upcoming",
+  "in-progress": "In Progress",
   completed: "Completed",
   cancelled: "Cancelled",
   "follow-ups": "Follow-ups",
@@ -50,20 +48,39 @@ const TAB_LABELS: Record<TabKey, string> = {
 
 /** Ids the Consultation Workspace knows about (today's clinic list). */
 
+/**
+ * In-memory schedule context for this doctor session (search, filters, chosen
+ * date). The tab already lives in the URL; this keeps the rest when the doctor
+ * opens a patient and returns. Scoped to the signed-in user, never persisted.
+ */
+type ScheduleMemory = {
+  userId: string;
+  search: string;
+  filters: ScheduleFilters;
+  calendarDate: string | null;
+};
+
+let scheduleMemory: ScheduleMemory | null = null;
+
 export function DoctorSchedule() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const userId = user?.id ?? "";
   const { startConsultation, doctor } = useDoctorWorkspace();
   const { entries } = useConsultationWorkflow();
   const followUps = getDoctorFollowUps(entries());
 
   const timeZone = doctor?.timezone || "Africa/Cairo";
   const today = localDateOf(new Date().toISOString(), timeZone);
+  const remembered = scheduleMemory?.userId === userId ? scheduleMemory : null;
   const [appointments, setAppointments] = useState<ScheduleAppointment[]>([]);
   const [patientsById, setPatientsById] = useState<Record<string, PortalPatient>>({});
   const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [calendarDate, setCalendarDate] = useState<string | null>(null);
+  const [calendarDate, setCalendarDate] = useState<string | null>(
+    remembered?.calendarDate ?? null,
+  );
   const selectedDate = calendarDate ?? today;
   const [tab, setTab] = useState<TabKey>(() =>
     resolveTab(searchParams.get("tab"), SCHEDULE_TABS, "day"),
@@ -76,23 +93,43 @@ export function DoctorSchedule() {
     setCalendarDate(date === today ? null : date);
     changeTab("day");
   };
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<ScheduleFilters>(EMPTY_FILTERS);
+  const [search, setSearch] = useState(() => remembered?.search ?? "");
+  const [filters, setFilters] = useState<ScheduleFilters>(() =>
+    remembered
+      ? {
+          visitTypes: [...remembered.filters.visitTypes],
+          statuses: [...remembered.filters.statuses],
+        }
+      : EMPTY_FILTERS,
+  );
+
+  useEffect(() => {
+    if (!userId) return;
+    scheduleMemory = {
+      userId,
+      search,
+      filters: {
+        visitTypes: [...filters.visitTypes],
+        statuses: [...filters.statuses],
+      },
+      calendarDate,
+    };
+  }, [userId, search, filters, calendarDate]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
-  const [rescheduleId, setRescheduleId] = useState<string | null>(null);
-  const [rescheduleFrom, setRescheduleFrom] = useState<"details" | "row" | null>(null);
   const [patientId, setPatientId] = useState<string | null>(null);
-  const [success, setSuccess] = useState<{ id: string; date: string; time: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  const reload = useCallback(() => setReloadToken((value) => value + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,15 +169,9 @@ export function DoctorSchedule() {
     return () => {
       cancelled = true;
     };
-  }, [timeZone]);
+  }, [timeZone, reloadToken]);
 
   const patientOf = useCallback((id: string) => patientsById[id] ?? null, [patientsById]);
-
-  /** Ids that belong to today's clinic list, so the workspace can open them. */
-  const consultationIds = useMemo(
-    () => new Set(appointments.filter((item) => item.date === today).map((item) => item.id)),
-    [appointments, today],
-  );
 
   /* ---------------------------------------------------------------- */
   /* Derived data                                                      */
@@ -173,9 +204,13 @@ export function DoctorSchedule() {
         appointment.status !== "Completed" &&
         appointment.status !== "Cancelled",
     ).length;
+    const inProgress = filtered.filter((appointment) => appointment.status === "In Progress").length;
     const completed = filtered.filter((appointment) => appointment.status === "Completed").length;
     const cancelled = filtered.filter((appointment) => appointment.status === "Cancelled").length;
-    return { day, upcoming, completed, cancelled, "follow-ups": followUps.length } as Record<TabKey, number>;
+    return { day, upcoming, "in-progress": inProgress, completed, cancelled, "follow-ups": followUps.length } as Record<
+      TabKey,
+      number
+    >;
   }, [filtered, selectedDate, today, followUps.length]);
 
   const visible = useMemo(() => {
@@ -189,6 +224,7 @@ export function DoctorSchedule() {
           appointment.status !== "Cancelled"
         );
       }
+      if (tab === "in-progress") return appointment.status === "In Progress";
       if (tab === "completed") return appointment.status === "Completed";
       return appointment.status === "Cancelled";
     });
@@ -199,10 +235,6 @@ export function DoctorSchedule() {
   }, [filtered, tab, selectedDate, today]);
 
   const details = appointments.find((appointment) => appointment.id === detailsId) ?? null;
-  const rescheduling = appointments.find((appointment) => appointment.id === rescheduleId) ?? null;
-  const successAppointment = success
-    ? appointments.find((appointment) => appointment.id === success.id)
-    : undefined;
 
   const hasActiveFilters = filters.visitTypes.length > 0 || filters.statuses.length > 0 || Boolean(search);
 
@@ -216,42 +248,20 @@ export function DoctorSchedule() {
     setCalendarDate(null);
   };
 
-  const updateStatus = (id: string, status: ScheduleAppointment["status"], message: string) => {
-    setAppointments((current) =>
-      current.map((appointment) => (appointment.id === id ? { ...appointment, status } : appointment)),
-    );
-    setDetailsId(null);
-    setToast(message);
-  };
-
-  const handleRescheduled = ({ date, time }: { date: string; time: string; reason: string }) => {
-    if (!rescheduling) return;
-    const id = rescheduling.id;
-    setAppointments((current) =>
-      current.map((appointment) =>
-        appointment.id === id ? { ...appointment, date, time, status: "Upcoming" } : appointment,
-      ),
-    );
-    setRescheduleId(null);
-    setRescheduleFrom(null);
-    setDetailsId(null);
-    setSuccess({ id, date, time });
-  };
-
   return (
     <div className="space-y-3">
       {/* Page header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2D4A] dark:text-foreground sm:text-[25px]">
-            My Schedule
+            Appointments
           </h1>
           <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
             {loadStatus === "loading"
               ? "Loading appointments from the database…"
               : loadStatus === "error"
-                ? loadError
-                : "View and manage your appointments, check patient details, and take action."}
+                ? "Your schedule could not be loaded."
+                : "Your clinic schedule, patient context and the clinical action for each visit."}
           </p>
         </div>
 
@@ -381,7 +391,23 @@ export function DoctorSchedule() {
           )}
 
           <div className="mt-3">
-            {tab === "follow-ups" ? (
+            {loadStatus === "error" ? (
+              <div role="alert" className="rounded-xl border border-[#F3C9CF] bg-[#FDECEF] px-4 py-6 text-center dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15">
+                <p className="text-[12.5px] font-semibold text-[#9B2C3A] dark:text-[#FFC9D1]">
+                  Your schedule could not be loaded
+                </p>
+                <p className="mx-auto mt-1 max-w-[360px] text-[12px] leading-relaxed text-[#9B2C3A] dark:text-[#FFC9D1]">
+                  {loadError ?? "The server did not return your appointments."}
+                </p>
+                <button
+                  type="button"
+                  onClick={reload}
+                  className="mt-3 h-8 rounded-full bg-[#0A9189] px-3.5 text-[12px] font-semibold text-white dark:bg-primary dark:text-primary-foreground"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : tab === "follow-ups" ? (
               <FollowUpsTab followUps={followUps} />
             ) : visible.length === 0 ? (
               <div className="grid place-items-center rounded-xl border border-dashed border-[#E0ECEA] dark:border-border bg-[#FBFDFD] dark:bg-surface-muted px-4 py-10 text-center">
@@ -430,10 +456,7 @@ export function DoctorSchedule() {
                   )
                 }
                 onOpen={(appointment) => setDetailsId(appointment.id)}
-                onReschedule={(appointment) => {
-                  setRescheduleFrom("row");
-                  setRescheduleId(appointment.id);
-                }}
+                onOpenPatient={(id) => router.push(`/doctor/patients/${id}`)}
                 menuId={menuId}
                 onMenuChange={setMenuId}
                 patientOf={patientOf}
@@ -443,8 +466,9 @@ export function DoctorSchedule() {
           </div>
 
           <p className="mt-3 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
-            Appointments are read from the database. Starting or completing a consultation saves
-            the new status to the server; rescheduling remains staff-owned.
+            Appointments are read from the database. Starting or completing a consultation saves the
+            new status to the server. Check-in, rescheduling and cancellation are handled by the
+            reception desk.
           </p>
         </DoctorCard>
       </div>
@@ -453,62 +477,22 @@ export function DoctorSchedule() {
       <AppointmentDetailsDialog
         appointment={details}
         patient={details ? patientOf(details.patientId) : undefined}
-        canStartConsultation={Boolean(
-          details &&
-            !details.pendingConfirmation &&
-            details.date === today &&
-            consultationIds.has(details.id) &&
-            isConsultationEligible(details),
-        )}
+        specialty={doctor?.specialty ?? null}
+        canStartConsultation={Boolean(details && canStartVisit(details))}
         onClose={() => setDetailsId(null)}
         onStartConsultation={() => {
           if (!details) return;
-          startConsultation(details.id);
+          void startConsultation(details.id);
+          router.push(`/doctor/consultation/${details.id}`);
+        }}
+        onResumeConsultation={() => {
+          if (!details) return;
           router.push(`/doctor/consultation/${details.id}`);
         }}
         onViewPatient={() => {
           if (!details) return;
           setPatientId(details.patientId);
           setDetailsId(null);
-        }}
-        onReschedule={() => {
-          if (!details) return;
-          setRescheduleFrom("details");
-          setDetailsId(null);
-          setRescheduleId(details.id);
-        }}
-        onMarkArrived={() => {
-          if (!details) return;
-          updateStatus(details.id, "Arrived", `${patientOf(details.patientId)?.name} marked as arrived (demo).`);
-        }}
-        onCancel={() => {
-          if (!details) return;
-          updateStatus(details.id, "Cancelled", "Appointment cancelled in this demo session.");
-        }}
-      />
-
-      <RescheduleDialog
-        appointment={rescheduling}
-        patient={rescheduling ? patientOf(rescheduling.patientId) : undefined}
-        onClose={() => {
-          const id = rescheduleId;
-          setRescheduleId(null);
-          if (rescheduleFrom === "details" && id) setDetailsId(id);
-          setRescheduleFrom(null);
-        }}
-        onConfirm={handleRescheduled}
-      />
-
-      <RescheduleSuccessDialog
-        open={Boolean(success)}
-        patientName={successAppointment ? patientOf(successAppointment.patientId)?.name ?? "" : ""}
-        date={success?.date ?? today}
-        time={success?.time ?? "09:00"}
-        onBack={() => {
-          if (success) {
-            showDay(success.date);
-          }
-          setSuccess(null);
         }}
       />
 
@@ -517,12 +501,7 @@ export function DoctorSchedule() {
         onClose={() => setPatientId(null)}
         onStartConsultation={(id) => {
           const appointment = appointments.find(
-            (item) =>
-              item.patientId === id &&
-              !item.pendingConfirmation &&
-              item.date === today &&
-              consultationIds.has(item.id) &&
-              isConsultationEligible(item),
+            (item) => item.patientId === id && item.date === today && canStartVisit(item),
           );
           if (!appointment) {
             setPatientId(null);

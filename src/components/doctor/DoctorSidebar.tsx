@@ -10,45 +10,99 @@ import {
   ListOrdered,
   Stethoscope,
   Brain,
-  User,
-  Settings,
-  Headset,
-  ChevronRight,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { MedoraLogo } from "@/components/ui/MedoraLogo";
-import { useComingSoon } from "@/components/patient/ComingSoon";
 import { cn } from "@/lib/cn";
 
 type NavItem = {
   label: string;
   icon: LucideIcon;
-  href?: string;
-  badge?: number;
+  href: string;
+  /** Extra path prefixes that belong to this destination (nested routes). */
+  match?: string[];
   iconClass: string;
 };
 
+type NavGroup = {
+  label: string;
+  items: NavItem[];
+};
+
 /**
- * Doctor Portal navigation.
+ * Doctor Portal navigation — grouped by the clinical job the doctor is doing:
+ * the daily workspace, the clinical work itself, and schedule management.
  *
- * Implemented destinations link to their routes. Future modules remain
- * focusable items that explain their availability.
+ * Every entry is a real, working destination. Placeholder entries that only
+ * opened a "coming soon" notice were removed so nothing in the sidebar is
+ * decorative.
  */
-const PRIMARY_NAV: NavItem[] = [
-  { label: "Overview", icon: LayoutDashboard, href: "/doctor/dashboard", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
-  { label: "My Schedule", icon: CalendarDays, href: "/doctor/appointments", iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
-  { label: "Availability", icon: Clock, href: "/doctor/availability", iconClass: "text-[#0A9189] dark:text-[#C9E8B8]" },
-  { label: "Patients", icon: Users, href: "/doctor/patients", iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]" },
-  { label: "Waiting Queue", icon: ListOrdered, href: "/doctor/waiting-queue", iconClass: "text-[#D98A0B] dark:text-[#FCD34D]" },
-  { label: "Consultation Workspace", icon: Stethoscope, href: "/doctor/consultation", iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]" },
-  { label: "Medical AI Assistant", icon: Brain, href: "/doctor/medical-ai", iconClass: "text-[#0A9189] dark:text-[#F4F8F5]" },
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Workspace",
+    items: [
+      {
+        label: "Overview",
+        icon: LayoutDashboard,
+        href: "/doctor/dashboard",
+        iconClass: "text-[#0A9189] dark:text-[#F4F8F5]",
+      },
+      {
+        label: "Appointments",
+        icon: CalendarDays,
+        href: "/doctor/appointments",
+        iconClass: "text-[#5B6B7C] dark:text-foreground-muted",
+      },
+      {
+        label: "Waiting Queue",
+        icon: ListOrdered,
+        href: "/doctor/waiting-queue",
+        iconClass: "text-[#D98A0B] dark:text-[#FCD34D]",
+      },
+    ],
+  },
+  {
+    label: "Clinical",
+    items: [
+      {
+        label: "My Patients",
+        icon: Users,
+        href: "/doctor/patients",
+        iconClass: "text-[#3B6EF6] dark:text-[#BFDBFE]",
+      },
+      {
+        label: "Consultations",
+        icon: Stethoscope,
+        href: "/doctor/consultation",
+        match: ["/doctor/consultation"],
+        iconClass: "text-[#8B5CF6] dark:text-[#DDD6FE]",
+      },
+      {
+        label: "Medical AI",
+        icon: Brain,
+        href: "/doctor/medical-ai",
+        iconClass: "text-[#0A9189] dark:text-[#F4F8F5]",
+      },
+    ],
+  },
+  {
+    label: "Management",
+    items: [
+      {
+        label: "My Availability",
+        icon: Clock,
+        href: "/doctor/availability",
+        iconClass: "text-[#0A9189] dark:text-[#C9E8B8]",
+      },
+    ],
+  },
 ];
 
-const ACCOUNT_NAV: NavItem[] = [
-  { label: "Profile", icon: User, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
-  { label: "Settings", icon: Settings, iconClass: "text-[#5B6B7C] dark:text-foreground-muted" },
-];
+function isActive(pathname: string, item: NavItem): boolean {
+  const prefixes = item.match ?? [item.href];
+  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
 
 export function DoctorSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -97,26 +151,11 @@ export function DoctorSidebar({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
-  const comingSoon = useComingSoon();
-  const pathname = usePathname();
-
-  const isActive = (item: NavItem) =>
-    Boolean(item.href) && (pathname === item.href || pathname.startsWith(`${item.href}/`));
-
-  const renderItems = (items: NavItem[]) =>
-    items.map((item) => (
-      <NavRow
-        key={item.label}
-        item={item}
-        active={isActive(item)}
-        onNavigate={onNavigate}
-        onComingSoon={comingSoon}
-      />
-    ));
+  const pathname = usePathname() ?? "";
 
   return (
     <>
-      <div className="px-4 pb-4 pt-5">
+      <div className="px-4 pb-3 pt-5">
         <Link
           href="/doctor/dashboard"
           aria-label="Medora Doctor Portal"
@@ -128,32 +167,27 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav aria-label="Doctor navigation" className="flex-1 overflow-y-auto px-2.5 pb-3">
-        <ul className="space-y-0.5">{renderItems(PRIMARY_NAV)}</ul>
-
-        <div className="mt-2 border-t border-[#EDF3F3] dark:border-border pt-2 dark:border-border">
-          <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9AA9B8] dark:text-foreground-muted">
-            Account
-          </p>
-          <ul className="space-y-0.5">{renderItems(ACCOUNT_NAV)}</ul>
-        </div>
+        {NAV_GROUPS.map((group, index) => (
+          <div
+            key={group.label}
+            className={cn(index > 0 && "mt-3 border-t border-[#EDF3F3] pt-3 dark:border-border")}
+          >
+            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9AA9B8] dark:text-foreground-muted">
+              {group.label}
+            </p>
+            <ul className="space-y-0.5">
+              {group.items.map((item) => (
+                <NavRow
+                  key={item.label}
+                  item={item}
+                  active={isActive(pathname, item)}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
-
-      <div className="px-2.5 pb-3">
-        <button
-          type="button"
-          onClick={() => comingSoon("Contact Support")}
-          className="flex w-full items-center gap-2.5 rounded-xl bg-[#EAFBF8] dark:bg-primary/20 p-2.5 text-left transition hover:bg-[#DDF7F2] dark:hover:bg-primary/30 dark:bg-primary-50 dark:hover:bg-primary-100"
-        >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-[#0A9189] dark:text-[#F4F8F5]">
-            <Headset size={17} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[12.5px] font-semibold text-[#0F2D4A] dark:text-foreground">Need Help?</span>
-            <span className="block whitespace-nowrap text-[12.5px] text-[#5B6B7C] dark:text-foreground-secondary">Contact Support</span>
-          </span>
-          <ChevronRight size={15} className="shrink-0 text-[#5B6B7C] dark:text-foreground-muted" />
-        </button>
-      </div>
     </>
   );
 }
@@ -162,63 +196,38 @@ function NavRow({
   item,
   active,
   onNavigate,
-  onComingSoon,
 }: {
   item: NavItem;
   active: boolean;
   onNavigate?: () => void;
-  onComingSoon: (label: string) => void;
 }) {
   const Icon = item.icon;
-  const cls = cn(
-    "group relative flex h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] transition-colors duration-150",
-    active
-      ? "bg-[#E7FBF8] dark:bg-primary/20 font-semibold text-[#087F78] dark:text-white"
-      : "text-[#5B6B7C] dark:text-foreground-secondary hover:bg-[#F5FAFA] hover:text-[#0F2D4A] dark:hover:bg-surface-hover dark:hover:text-foreground",
-  );
-
-  const inner = (
-    <>
-      {active && (
-        <span className="absolute -left-2.5 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#0A9189] dark:bg-primary" />
-      )}
-      <Icon
-        size={17}
-        className={cn(
-          "shrink-0",
-          active ? "text-[#087F78] dark:text-primary-dark" : item.iconClass,
-        )}
-      />
-      <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
-      {item.badge ? (
-        <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#D92B33] px-1 text-[12.5px] font-semibold text-white">
-          {item.badge}
-        </span>
-      ) : null}
-    </>
-  );
-
   return (
     <li>
-      {item.href ? (
-        <Link
-          href={item.href}
-          aria-current={active ? "page" : undefined}
-          onClick={onNavigate}
-          className={cls}
-        >
-          {inner}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          onClick={() => onComingSoon(item.label)}
-          title={`${item.label} — future phase`}
-          className={cls}
-        >
-          {inner}
-        </button>
-      )}
+      <Link
+        href={item.href}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+          active
+            ? "bg-[#EAFBF8] text-[#0F2D4A] dark:bg-primary/20 dark:text-foreground"
+            : "text-[#5B6B7C] hover:bg-[#F5FAFA] dark:text-foreground-secondary dark:hover:bg-surface-hover",
+        )}
+      >
+        <Icon
+          size={16}
+          aria-hidden
+          className={cn("shrink-0", item.iconClass, active && "opacity-100")}
+        />
+        <span className="truncate">{item.label}</span>
+        {active ? (
+          <span
+            aria-hidden
+            className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[#0A9189] dark:bg-primary"
+          />
+        ) : null}
+      </Link>
     </li>
   );
 }

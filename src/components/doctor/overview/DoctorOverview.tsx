@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Stethoscope } from "lucide-react";
+import { ClipboardList, Clock, FileText, ListChecks, Send, Stethoscope, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { formatPersonName } from "@/lib/format";
 import { Avatar } from "@/components/patient/ui";
@@ -10,21 +10,29 @@ import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import {
   type PortalAppointment,
   type PortalPatient,
-  type PendingTask,
 } from "@/lib/mock/doctorPortal";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
+import { useConsultationWorkflow } from "@/components/doctor/consultation/ConsultationWorkflowProvider";
 import { consultationUrl, scheduleUrl } from "@/lib/doctor/navigation";
+import { consultationReason, consultationStartedAt } from "@/lib/api/doctor";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import {
   AppointmentStatusCard,
   DoctorGreeting,
   DoctorHero,
   DoctorStats,
-  PendingTasksCard,
   QuickActionsCard,
   RecentPatientsCard,
   TodaySchedule,
   type QuickActionKey,
 } from "./OverviewSections";
+import {
+  ActiveConsultationPanel,
+  NextPatientPanel,
+  RequiresAttentionCard,
+  type ActiveConsultationItem,
+  type AttentionItem,
+} from "./PriorityPanels";
 import { AppointmentQuickView } from "./AppointmentQuickView";
 import { PatientQuickProfile } from "./PatientQuickProfile";
 import { DoctorOverlay } from "./DoctorOverlay";
@@ -44,10 +52,13 @@ function formatClock(time: string): string {
   return `${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
-const CONSULTATION_ELIGIBLE = ["Waiting", "Arrived", "Upcoming", "In Progress"];
+/** Only a checked-in patient can be started; the server enforces the same rule. */
+function canStart(appointment: PortalAppointment) {
+  return appointment.status === "Waiting" || appointment.status === "Arrived";
+}
 
-function isConsultationEligible(appointment: PortalAppointment) {
-  return CONSULTATION_ELIGIBLE.includes(appointment.status);
+function byTime(a: PortalAppointment, b: PortalAppointment) {
+  return a.time.localeCompare(b.time);
 }
 
 export function DoctorOverview() {
@@ -57,23 +68,26 @@ export function DoctorOverview() {
     appointments,
     patients,
     counts,
-    pendingTasks,
     recentPatients,
+    doctor,
     status,
     error,
+    refreshError,
     reload,
     startConsultation,
   } = useDoctorWorkspace();
+  const { consultations, consultationsStatus, stateFor } = useConsultationWorkflow();
 
   const [greeting, setGreeting] = useState("Good morning");
   const [dateLabel, setDateLabel] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [startingId, setStartingId] = useState<string | null>(null);
 
   const [appointmentId, setAppointmentId] = useState<string | null>(null);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const displayName = formatPersonName(user?.full_name) || "Dr. Sarah Ahmed";
+  const displayName = formatPersonName(user?.full_name) || "Doctor";
 
   // Client-only clock keeps the greeting and date current without a
   // server/client hydration mismatch.
@@ -96,20 +110,109 @@ export function DoctorOverview() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const notify = (message: string) => setToast(message);
-  const comingSoon = (label: string) => notify(`${label} is coming in a later phase.`);
+  // A receptionist check-in should reach the dashboard without a manual reload.
+  useVisibleInterval(() => reload(), 45_000, status === "ready");
 
-  const tasks: PendingTask[] = useMemo(
-    () =>
-      pendingTasks.map((task) => ({
-        id: `task-${task.key}`,
-        label: task.label,
-        count: task.count,
-        tone: task.tone as PendingTask["tone"],
-      })),
-    [pendingTasks],
-  );
+  const notify = (message: string) => setToast(message);
+
   const schedule = useMemo(() => appointments.slice(0, 4), [appointments]);
+
+  const activeConsultations = useMemo<ActiveConsultationItem[]>(
+    () =>
+      consultations
+        .filter((item) => item.status === "in_progress")
+        .map((item) => ({
+          consultationId: item.id,
+          appointmentId: item.appointmentId,
+          patientName: item.patientName ?? "Patient",
+          reason: consultationReason(item),
+          startedAt: consultationStartedAt(item),
+          state: stateFor(item.id),
+        })),
+    [consultations, stateFor],
+  );
+
+  const nextPatient = useMemo<PortalAppointment | null>(() => {
+    const waiting = appointments.filter(canStart).sort(byTime);
+    if (waiting[0]) return waiting[0];
+    const upcoming = appointments.filter((item) => item.status === "Upcoming").sort(byTime);
+    return upcoming[0] ?? null;
+  }, [appointments]);
+
+  const attentionItems = useMemo<AttentionItem[]>(() => {
+    const activeStates = activeConsultations
+      .map((item) => item.state)
+      .filter((state): state is NonNullable<typeof state> => Boolean(state));
+
+    const transcripts = activeStates.filter(
+      (state) => state.transcript.id && !state.transcript.approvedVersionId,
+    ).length;
+    const summariesToPublish = activeStates.filter((state) => {
+      const report1 = state.reports.report1;
+      return Boolean(report1 && report1.status === "approved");
+    }).length;
+    const recordUpdates = activeStates.filter((state) => state.recordUpdates.status === "pending").length;
+    const followUpDecisions = activeStates.filter((state) => state.followUp.status === "recommended").length;
+
+    return [
+      {
+        key: "waiting",
+        label: "Patients waiting to be seen",
+        count: counts.waitingPatients,
+        href: "/doctor/waiting-queue",
+        tone: "blue",
+        icon: Users,
+      },
+      {
+        key: "reports",
+        label: "Reports awaiting approval",
+        count: counts.pendingReports,
+        href: consultationUrl("pending-review"),
+        tone: "amber",
+        icon: ClipboardList,
+      },
+      {
+        key: "transcripts",
+        label: "Transcripts awaiting approval",
+        count: transcripts,
+        href: consultationUrl("pending-review"),
+        tone: "amber",
+        icon: FileText,
+      },
+      {
+        key: "publish",
+        label: "Patient summaries awaiting publication",
+        count: summariesToPublish,
+        href: consultationUrl("pending-review"),
+        tone: "blue",
+        icon: Send,
+      },
+      {
+        key: "record-updates",
+        label: "Record updates awaiting review",
+        count: recordUpdates,
+        href: consultationUrl("pending-review"),
+        tone: "amber",
+        icon: ListChecks,
+      },
+      {
+        key: "followup-decisions",
+        label: "Follow-ups awaiting your decision",
+        count: followUpDecisions,
+        href: consultationUrl("pending-review"),
+        tone: "blue",
+        icon: ListChecks,
+      },
+      {
+        key: "follow-ups",
+        label: "Follow-ups due this week",
+        count: counts.followUps,
+        href: scheduleUrl("follow-ups"),
+        tone: "mint",
+        icon: Clock,
+      },
+    ];
+  }, [activeConsultations, counts]);
 
   const selectedAppointment = appointmentId
     ? appointments.find((appointment) => appointment.id === appointmentId) ?? null
@@ -119,21 +222,27 @@ export function DoctorOverview() {
   /* Consultation entry points                                       */
   /* -------------------------------------------------------------- */
 
-  const launchConsultation = async (appointment: PortalAppointment) => {
-    const started = await startConsultation(appointment.id);
-    if (!started) return;
-    setAppointmentId(null);
-    setPatientId(null);
-    router.push(`/doctor/consultation/${appointment.id}`);
-  };
+  const launchConsultation = useCallback(
+    async (appointment: PortalAppointment) => {
+      if (startingId) return;
+      setStartingId(appointment.id);
+      const started = await startConsultation(appointment.id);
+      setStartingId(null);
+      if (!started) return;
+      setAppointmentId(null);
+      setPatientId(null);
+      router.push(`/doctor/consultation/${appointment.id}`);
+    },
+    [router, startConsultation, startingId],
+  );
 
   const startForPatient = async (id: string) => {
     const eligible = appointments.find(
-      (appointment) => appointment.patientId === id && isConsultationEligible(appointment),
+      (appointment) => appointment.patientId === id && canStart(appointment),
     );
 
     if (!eligible) {
-      notify("This patient has no eligible appointment today. Start a consultation from today's schedule.");
+      notify("This patient has no checked-in appointment today. Start a consultation from today's schedule.");
       return;
     }
 
@@ -159,9 +268,13 @@ export function DoctorOverview() {
   const handleQuickAction = (key: QuickActionKey) => {
     switch (key) {
       case "start":
-        // No patient/appointment context yet — ask for one instead of starting
-        // an unassociated consultation.
-        setPickerOpen(true);
+        // If a patient is already checked in, start them directly; otherwise
+        // ask which eligible appointment this consultation belongs to.
+        if (nextPatient && canStart(nextPatient)) {
+          void launchConsultation(nextPatient);
+        } else {
+          setPickerOpen(true);
+        }
         break;
       case "record":
         router.push("/doctor/patients");
@@ -178,17 +291,7 @@ export function DoctorOverview() {
     }
   };
 
-  const handleTask = (task: PendingTask) => {
-    if (task.id === "task-reports") {
-      router.push(consultationUrl("pending-review"));
-      return;
-    }
-    if (task.id === "task-followups") {
-      router.push(scheduleUrl("follow-ups"));
-      return;
-    }
-    router.push("/doctor/patients");
-  };
+  const nextPatientInfo = nextPatient ? patients[nextPatient.patientId] : undefined;
 
   return (
     <div className="space-y-3">
@@ -212,16 +315,59 @@ export function DoctorOverview() {
         </div>
       ) : null}
 
+      {refreshError && status === "ready" ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F7E4BF] bg-[#FFF8EC] px-3.5 py-2 text-[12px] text-[#8A6A1E] dark:border-[#FBBF24]/35 dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]"
+        >
+          <span>Could not refresh today&apos;s schedule — showing the last loaded data.</span>
+          <button
+            type="button"
+            onClick={() => void reload()}
+            className="h-7 rounded-lg border border-[#E5C88A] px-2.5 text-[11.5px] font-semibold dark:border-[#FBBF24]/40"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+
+      {/* Clinical priorities first: what is running, who is next. */}
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <ActiveConsultationPanel
+          items={activeConsultations}
+          loading={consultationsStatus === "loading" || consultationsStatus === "idle"}
+        />
+        <NextPatientPanel
+          appointment={nextPatient}
+          patientName={nextPatientInfo?.name ?? nextPatient?.patientName ?? "Patient"}
+          patientReference={nextPatientInfo?.mrn ?? nextPatient?.patientReference ?? ""}
+          age={nextPatientInfo?.age ?? null}
+          starting={Boolean(nextPatient && startingId === nextPatient.id)}
+          onStart={(appointment) => void launchConsultation(appointment)}
+        />
+      </div>
+
       <RevealOnScroll y={14}>
         <DoctorHero onStartConsultation={() => handleQuickAction("start")} />
       </RevealOnScroll>
 
-      <DoctorStats counts={counts} onSelect={handleStat} />
+      {status === "loading" ? (
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-label="Loading today's summary">
+          {[0, 1, 2, 3].map((key) => (
+            <div
+              key={key}
+              className="h-[78px] animate-pulse rounded-2xl border border-[#E6EFEE] bg-white dark:border-border dark:bg-surface"
+            />
+          ))}
+        </div>
+      ) : (
+        <DoctorStats counts={counts} onSelect={handleStat} />
+      )}
 
       <RevealOnScroll
         stagger={55}
         y={16}
-        className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]"
+        className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]"
       >
         <TodaySchedule
           appointments={schedule}
@@ -241,29 +387,32 @@ export function DoctorOverview() {
 
         <div className="min-w-0 space-y-3">
           <QuickActionsCard onAction={handleQuickAction} />
-          <PendingTasksCard tasks={tasks} onSelect={handleTask} />
+          <RequiresAttentionCard items={attentionItems} />
         </div>
       </RevealOnScroll>
 
       <p className="text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
         {status === "loading"
           ? "Loading today's schedule from the database…"
-          : "Today's schedule and counters are read from the database. Status changes are saved to the server."}
+          : "Today's schedule, counters and consultation stages are read from the database."}
       </p>
 
       <AppointmentQuickView
         appointment={selectedAppointment}
+        patient={selectedAppointment ? patients[selectedAppointment.patientId] : undefined}
         dateLabel={dateLabel}
+        specialty={doctor?.specialty ?? null}
+        starting={Boolean(selectedAppointment && startingId === selectedAppointment.id)}
         onClose={() => setAppointmentId(null)}
         onViewPatient={(id) => {
           setAppointmentId(null);
-          setPatientId(id);
+          router.push(`/doctor/patients/${id}`);
         }}
-        onStartConsultation={launchConsultation}
-        onReschedule={() => comingSoon("Rescheduling")}
-        onMarkArrived={() =>
-          notify("Patient check-in is handled by the reception desk.")
-        }
+        onStartConsultation={(appointment) => void launchConsultation(appointment)}
+        onResumeConsultation={(appointment) => {
+          setAppointmentId(null);
+          router.push(`/doctor/consultation/${appointment.id}`);
+        }}
       />
 
       <PatientQuickProfile
@@ -319,7 +468,9 @@ function ConsultationPicker({
   onClose: () => void;
   onPick: (appointment: PortalAppointment) => void;
 }) {
-  const eligible = appointments.filter(isConsultationEligible);
+  const eligible = appointments
+    .filter((appointment) => appointment.status === "Waiting" || appointment.status === "Arrived")
+    .sort(byTime);
 
   return (
     <DoctorOverlay
@@ -327,11 +478,11 @@ function ConsultationPicker({
       onClose={onClose}
       variant="dialog"
       title="Select a patient to consult"
-      description="A consultation must be linked to a specific appointment. Choose who you are seeing now."
+      description="A consultation must be linked to a specific appointment. Only patients checked in by reception can be started."
     >
       {eligible.length === 0 ? (
         <p className="py-6 text-center text-[12.5px] text-[#7187A6] dark:text-foreground-muted">
-          No eligible appointments are waiting right now.
+          No checked-in patients are waiting right now.
         </p>
       ) : (
         <ul className="divide-y divide-[#F2F7F7] dark:divide-border overflow-hidden rounded-xl border border-[#EDF3F3] dark:border-border">

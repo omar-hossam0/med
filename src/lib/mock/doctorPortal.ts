@@ -50,6 +50,9 @@ export type PortalAppointment = {
   patientName?: string;
   patientReference?: string;
   consultationId?: string | null;
+  /** ISO timestamps from the dashboard payload, when the patient has checked in. */
+  checkedInAt?: string | null;
+  waitingAt?: string | null;
 };
 
 export type PendingTask = {

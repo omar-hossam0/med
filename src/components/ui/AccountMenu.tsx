@@ -38,8 +38,9 @@ export type AccountMenuProps = {
   subtitle?: string;
   /** Shown in the menu header only. */
   email?: string;
-  onProfile: () => void;
-  onSettings: () => void;
+  /** Omit to hide the entry — a menu must never offer a dead destination. */
+  onProfile?: () => void;
+  onSettings?: () => void;
   onSignOut: () => void;
   avatarSize?: number;
   /** Hide the name/role block on narrow screens (topbar space). */
@@ -100,8 +101,8 @@ export function AccountMenu({
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const items: MenuItem[] = [
-    { key: "profile", label: "Profile", icon: User, onSelect: onProfile },
-    { key: "settings", label: "Settings", icon: Settings, onSelect: onSettings },
+    ...(onProfile ? [{ key: "profile", label: "Profile", icon: User, onSelect: onProfile }] : []),
+    ...(onSettings ? [{ key: "settings", label: "Settings", icon: Settings, onSelect: onSettings }] : []),
   ];
 
   // Focus the first item when the menu opens; return focus to the trigger

@@ -147,7 +147,7 @@ export function FollowUpStep({
           />
         </div>
 
-        <div className="grid gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-2">
           <div className="flex flex-col items-center justify-center rounded-2xl border border-border/50 dark:border-border/30 px-4 py-5 text-center">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
               <CalendarDays size={20} aria-hidden />

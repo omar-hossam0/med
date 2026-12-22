@@ -35,7 +35,11 @@ export function PatientContextBar({
             {patient ? patient.name : "No patient selected"}
           </p>
           <p className="mt-0.5 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
-            {patient ? `${patient.gender} · ${patient.age} years` : "Select a patient to begin"}
+            {patient
+              ? `${patient.gender} · ${
+                  patient.age === null ? "Age not recorded" : `${patient.age} years`
+                }`
+              : "Select a patient to begin"}
           </p>
         </div>
       </div>

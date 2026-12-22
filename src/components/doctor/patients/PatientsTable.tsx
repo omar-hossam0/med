@@ -68,13 +68,13 @@ export function PatientsTable({
                     {record.patient.name}
                   </span>
                   <span className="block truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
-                    MRN: {record.patient.mrn}
+                    Patient ID: {record.patient.mrn}
                   </span>
                 </span>
               </button>
 
               <span className="text-[12.5px] text-[#4A5C6E] dark:text-foreground-secondary">
-                {record.patient.age} y · {record.patient.gender}
+                {record.patient.age !== null ? `${record.patient.age} y` : "Age not recorded"} · {record.patient.gender}
               </span>
 
               <span className="truncate text-[12.5px] text-[#4A5C6E] dark:text-foreground-secondary">
@@ -129,7 +129,8 @@ export function PatientsTable({
                   {record.patient.name}
                 </span>
                 <span className="block truncate text-[12px] text-[#8A9AAA] dark:text-foreground-muted">
-                  MRN: {record.patient.mrn} · {record.patient.age} y · {record.patient.gender}
+                  ID: {record.patient.mrn}
+                  {record.patient.age !== null ? ` · ${record.patient.age} y` : ""} · {record.patient.gender}
                 </span>
                 <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#4A5C6E] dark:text-foreground-secondary">
                   <span>{record.primaryCondition ?? "Condition not recorded"}</span>

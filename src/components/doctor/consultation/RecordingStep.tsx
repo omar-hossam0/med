@@ -15,9 +15,9 @@ import {
   Square,
 } from "lucide-react";
 import { useAudioRecorder } from "@/lib/audio/useAudioRecorder";
+import { useUnsavedWork } from "@/components/doctor/UnsavedWorkGuard";
 import type { ConsultationState } from "@/lib/consultation/model";
 import { AudioWaveform } from "./AudioWaveform";
-import { DemoNote } from "./ui";
 import {
   ActionBar,
   Chip,
@@ -54,12 +54,15 @@ function ageFrom(dateOfBirth: string | null): number | null {
 }
 
 /**
- * Screen 03 — Audio Recording.
+ * Phase 1 — Consultation Recording.
  *
  * The microphone is real: `useAudioRecorder` opens it, the waveform is driven
- * by measured RMS, and stopping produces an in-memory blob. The backend stores
- * metadata only — there is no upload endpoint and no storage provider — so the
- * screen says exactly that and never implies the audio was saved.
+ * by measured RMS, and stopping produces an in-memory blob. This client flow
+ * registers recording METADATA against the consultation (provider, MIME type,
+ * size, duration); the captured audio stays in this browser tab. Whether the
+ * deployment can accept a recording for transcription is read from the server
+ * snapshot (`gates.canTranscribe` / `recording.transferStatus`) and stated
+ * exactly — never simulated.
  */
 export function RecordingStep({
   state,
@@ -104,6 +107,14 @@ export function RecordingStep({
     if (active && !startedAt) setStartedAt(new Date().toISOString());
   }, [active, startedAt]);
 
+  // Unsaved audio is real clinical work: warn before leaving the page, closing
+  // the tab, or navigating anywhere inside the doctor portal.
+  const hasUnsavedAudio = (active || paused || stopped) && !saved && !registered;
+  useUnsavedWork(
+    hasUnsavedAudio,
+    "You have a recording that has not been saved. Leaving this page will discard the audio captured in this tab.",
+  );
+
   const save = async () => {
     const ok = await onRegister({
       storageProvider: "browser_memory",
@@ -119,33 +130,26 @@ export function RecordingStep({
 
   if (!state.consent.audio) {
     return (
-      <StepCard className="p-6 sm:p-10">
-        <div className="mx-auto flex max-w-[420px] flex-col items-center text-center">
-          <span className="relative grid h-[76px] w-[76px] place-items-center rounded-full bg-[#EAFBF7] dark:bg-primary/20 dark:bg-primary dark:bg-primary/10 text-[#0A9189] dark:text-primary-dark">
-            <span className="absolute inset-0 animate-pulseRing rounded-full border border-[#0A9189] dark:border-primary/30" />
-            <Loader2 size={30} aria-hidden className="animate-spin" />
+      <StepCard className="p-6 sm:p-8">
+        <div className="mx-auto flex max-w-[520px] flex-col items-center text-center">
+          <span className="grid h-[64px] w-[64px] place-items-center rounded-full bg-[#F1F6F6] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary">
+            <Mic size={26} aria-hidden />
           </span>
-          <h2 className="mt-4 text-[16px] font-bold text-foreground">
-            Transcribing audio…
+          <h2 className="mt-3 text-[16px] font-bold text-foreground">
+            Audio recording was not consented
           </h2>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-foreground-secondary">
-            The recording is being converted into a draft transcript. This
-            usually takes a few seconds — the result still needs your review and
-            approval.
+          <p className="mt-1.5 text-[12.5px] leading-relaxed text-foreground-secondary">
+            No recording can be captured for this consultation. You can still author the transcript
+            manually — the transcript is reviewed and approved by you before reports are generated.
           </p>
-          <div className="mt-4 flex items-center gap-1.5">
-            {[0, 1, 2].map((index) => (
-              <span
-                key={index}
-                className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary"
-                style={{ animationDelay: `${index * 180}ms` }}
-              />
-            ))}
+          <div className="mt-3 w-full rounded-xl border border-border bg-surface-muted/40 px-3 py-2.5 text-left text-[12px] leading-relaxed text-foreground-secondary">
+            <p className="font-semibold text-foreground">Transcription status</p>
+            <p className="mt-0.5">
+              {state.gates.canTranscribe
+                ? "Speech-to-text is enabled for this deployment, but no recording was consented for this visit."
+                : "Speech-to-text is not enabled in this deployment. The transcript is written or pasted by you."}
+            </p>
           </div>
-          <DemoNote>
-            Demo: transcription is simulated from fixture data. No
-            speech-to-text engine is called.
-          </DemoNote>
         </div>
         <ActionBar className="mt-4">
           <OutlineButton onClick={onBack} className="mr-auto">
@@ -153,7 +157,7 @@ export function RecordingStep({
             Back to consent
           </OutlineButton>
           <PrimaryButton onClick={onContinue} arrow>
-            Author transcript
+            Write the transcript
           </PrimaryButton>
         </ActionBar>
       </StepCard>
@@ -161,12 +165,12 @@ export function RecordingStep({
   }
 
   return (
-    <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_290px]">
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_290px]">
       <StepCard className="flex flex-col">
         <div className="px-4 pt-4 sm:px-5">
           <StepHeading
             title="Consultation Recording"
-            description="Audio is captured in this browser tab. Only metadata is saved to the consultation; the audio itself is not uploaded."
+            description="Audio is captured in this browser tab. Saving stores the recording metadata on the consultation; the captured audio stays in this tab."
             badge={
               active ? (
                 <Chip tone="red" dot>
@@ -249,7 +253,17 @@ export function RecordingStep({
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 {recorder.status === "idle" || stopped ? (
                   <PrimaryButton
-                    onClick={() => void recorder.start()}
+                    onClick={() => {
+                      if (
+                        hasUnsavedAudio &&
+                        !window.confirm(
+                          "Discard the unsaved recording and start a new one?",
+                        )
+                      ) {
+                        return;
+                      }
+                      void recorder.start();
+                    }}
                     size="lg"
                     disabled={requesting}
                   >
@@ -309,16 +323,22 @@ export function RecordingStep({
               {actionError ? (
                 <div className="mt-3">
                   <Notice tone="red" title="Metadata was not saved">
-                    {actionError}
+                    {actionError} The captured audio is still in this tab, so
+                    you can retry saving it.
                   </Notice>
                 </div>
               ) : null}
 
-              <div className="mt-3">
+              <div className="mt-3 space-y-2">
                 <InfoNote>
                   Audio never leaves this tab. Saving registers provider, MIME
                   type, size and duration so the consultation records that a
-                  recording exists; the file is discarded on reload.
+                  recording exists; an unsaved recording is discarded on reload.
+                </InfoNote>
+                <InfoNote>
+                  {state.gates.canTranscribe
+                    ? "Speech-to-text is enabled for this deployment: the server accepts a recording transfer after consent and uploads it for transcription."
+                    : "Speech-to-text is not enabled in this deployment, so the transcript is written or pasted by you in the next phase."}
                 </InfoNote>
               </div>
             </>

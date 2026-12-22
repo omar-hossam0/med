@@ -360,6 +360,38 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(denied.body.code, "clinical_access_denied");
   });
 
+  it("serves the original file only to a doctor with care access, and never after deletion", async () => {
+    const created = await uploadLab();
+    const documentId = created.body.document.id;
+    await drainJobs();
+
+    const fetchFile = (pathname, session) =>
+      fetch(`${baseUrl}${pathname}`, { headers: { Cookie: session.cookie } }).then(async (response) => ({
+        status: response.status,
+        type: response.headers.get("content-type"),
+        bytes: Buffer.from(await response.arrayBuffer()),
+      }));
+
+    const allowed = await fetchFile(`/api/doctor/documents/${documentId}/file`, doctorSession);
+    assert.equal(allowed.status, 200);
+    assert.match(allowed.type || "", /pdf/);
+    assert.ok(allowed.bytes.length > 0, "the original bytes are returned");
+
+    const outsider = await fetchFile(`/api/doctor/documents/${documentId}/file`, outsiderDoctorSession);
+    assert.equal(outsider.status, 403);
+
+    const otherPatientFile = await fetchFile(`/api/patient/documents/${documentId}/file`, otherPatientSession);
+    assert.equal(otherPatientFile.status, 404, "another patient cannot read the file");
+
+    const deleted = await fixtures.api(baseUrl, `/api/patient/documents/${documentId}`, {
+      method: "DELETE",
+      session: patientSession,
+    });
+    assert.equal(deleted.status, 200);
+    const afterDelete = await fetchFile(`/api/doctor/documents/${documentId}/file`, doctorSession);
+    assert.equal(afterDelete.status, 404, "a removed document cannot be opened");
+  });
+
   it("lets a doctor upload on behalf of a patient under care", async () => {
     const response = await upload(`/api/doctor/patients/${patient.id}/documents`, {
       session: doctorSession,

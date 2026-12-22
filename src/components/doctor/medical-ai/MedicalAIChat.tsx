@@ -17,6 +17,13 @@ import { cn } from "@/lib/cn";
 
 export type ChatTab = "ask" | "summary";
 
+export type EvidenceReadiness = {
+  total: number;
+  ready: number;
+  processing: number;
+  failed: number;
+};
+
 export function MedicalAIChat({
   patient,
   conversation,
@@ -26,6 +33,7 @@ export function MedicalAIChat({
   onRetry,
   loading,
   error,
+  readiness,
   onCitationClick,
   onFeedback,
 }: {
@@ -37,10 +45,15 @@ export function MedicalAIChat({
   onRetry: () => void;
   loading: boolean;
   error: string | null;
+  /** Indexed-document readiness for the selected patient, when known. */
+  readiness?: EvidenceReadiness | null;
   onCitationClick: (messageId: string, index: number) => void;
   onFeedback: (messageId: string, value: "up" | "down") => void;
 }) {
   const messages = conversation?.messages ?? [];
+  // The composer is controlled here so a suggested question can fill the input
+  // for the doctor to review instead of firing a query immediately.
+  const [draft, setDraft] = useState("");
 
   return (
     <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E6EFEE] bg-white shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)] dark:border-border dark:bg-surface">
@@ -52,7 +65,12 @@ export function MedicalAIChat({
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {tab === "ask" ? (
           messages.length === 0 ? (
-            <ChatEmptyState patient={patient} onAsk={onSend} disabled={!patient} />
+            <ChatEmptyState
+              patient={patient}
+              onPick={setDraft}
+              disabled={!patient}
+              readiness={readiness ?? null}
+            />
           ) : (
             <div className="space-y-2.5">
               {messages.map((message) =>
@@ -84,8 +102,13 @@ export function MedicalAIChat({
       <Composer
         disabled={!patient || tab !== "ask"}
         loading={loading}
-        onSend={onSend}
+        onSend={(question) => {
+          setDraft("");
+          onSend(question);
+        }}
         patientName={patient?.name}
+        value={draft}
+        onChange={setDraft}
       />
     </section>
   );
@@ -124,19 +147,22 @@ function TabButton({
 
 function ChatEmptyState({
   patient,
-  onAsk,
+  onPick,
   disabled,
+  readiness,
 }: {
   patient: MedicalAIPatient | null;
-  onAsk: (question: string) => void;
+  onPick: (question: string) => void;
   disabled: boolean;
+  readiness: EvidenceReadiness | null;
 }) {
   const suggestions = [
-    "What medications are recorded for this patient?",
-    "What is the latest lab result?",
-    "Summarize the patient's recent visits.",
-    "How have the recorded lab results changed?",
+    "What medications are recorded in this patient's documents?",
+    "What do the available laboratory results show?",
+    "Summarize the patient's available medical history.",
+    "What information is in the previous medical reports?",
   ];
+  const noEvidence = readiness !== null && readiness.ready === 0;
 
   return (
     <div className="grid h-full place-items-center py-8 text-center">
@@ -152,21 +178,40 @@ function ChatEmptyState({
             ? "Ask questions about medications, laboratory results, medical reports, and previous visits."
             : "The assistant only answers from the selected patient's records."}
         </p>
+        {patient && noEvidence ? (
+          <div className="mt-3 rounded-xl border border-[#F7E4BF] bg-[#FFF8EC] px-3 py-2.5 text-left text-[12px] leading-relaxed text-[#8A6A1E] dark:border-[#FBBF24]/35 dark:bg-[#D98A0B]/20 dark:text-[#FCD34D]">
+            <p className="font-semibold">No documents are ready for Medical AI yet</p>
+            <p className="mt-0.5">
+              {readiness && readiness.total > 0
+                ? `${readiness.total} document${readiness.total === 1 ? " is" : "s are"} uploaded but not yet indexed${
+                    readiness.processing > 0 ? ` (${readiness.processing} still processing)` : ""
+                  }${readiness.failed > 0 ? ` (${readiness.failed} failed)` : ""}.`
+                : "This patient has no uploaded documents."}{" "}
+              Answers will be limited until a document is indexed — an empty answer is not a
+              clinical finding.
+            </p>
+          </div>
+        ) : null}
         {patient ? (
-          <ul className="mt-3 space-y-1.5 text-left">
-            {suggestions.map((question) => (
-              <li key={question}>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onAsk(question)}
-                  className="w-full rounded-xl border border-[#E8F0EF] bg-[#FBFEFD] px-3 py-2 text-left text-[12px] text-[#33475B] transition hover:border-[#BFE8E2] hover:bg-[#F2FBF9] disabled:opacity-60 dark:border-border dark:bg-surface-muted dark:text-foreground-secondary dark:hover:border-primary/50 dark:hover:bg-surface-hover"
-                >
-                  {question}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p className="mt-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6B7C] dark:text-foreground-muted">
+              Suggested questions — click to edit before sending
+            </p>
+            <ul className="mt-1.5 space-y-1.5 text-left">
+              {suggestions.map((question) => (
+                <li key={question}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onPick(question)}
+                    className="w-full rounded-xl border border-[#E8F0EF] bg-[#FBFEFD] px-3 py-2 text-left text-[12px] text-[#33475B] transition hover:border-[#BFE8E2] hover:bg-[#F2FBF9] disabled:opacity-60 dark:border-border dark:bg-surface-muted dark:text-foreground-secondary dark:hover:border-primary/50 dark:hover:bg-surface-hover"
+                  >
+                    {question}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : null}
       </div>
     </div>
@@ -311,13 +356,16 @@ function Composer({
   loading,
   onSend,
   patientName,
+  value,
+  onChange,
 }: {
   disabled: boolean;
   loading: boolean;
   onSend: (value: string) => void;
   patientName?: string;
+  value: string;
+  onChange: (value: string) => void;
 }) {
-  const [value, setValue] = useState("");
   const [composing, setComposing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -326,6 +374,14 @@ function Composer({
     if (!ref.current) return;
     ref.current.style.height = "auto";
     ref.current.style.height = `${Math.min(ref.current.scrollHeight, 120)}px`;
+  }, [value]);
+
+  // A suggested question fills the box; put the cursor at the end so it can be edited.
+  useEffect(() => {
+    if (value && ref.current && document.activeElement !== ref.current) {
+      ref.current.focus();
+      ref.current.setSelectionRange(value.length, value.length);
+    }
   }, [value]);
 
   const submit = () => {
@@ -337,7 +393,6 @@ function Composer({
     }
     setError(null);
     onSend(trimmed);
-    setValue("");
   };
 
   return (
@@ -348,7 +403,7 @@ function Composer({
           rows={1}
           value={value}
           disabled={disabled}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => onChange(event.target.value)}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
           onKeyDown={(event) => {

@@ -1,6 +1,6 @@
 /** Tab keys and URL helpers shared by the consolidated Doctor Dashboard modules. */
 
-export const SCHEDULE_TABS = ["day", "upcoming", "completed", "cancelled", "follow-ups"] as const;
+export const SCHEDULE_TABS = ["day", "upcoming", "in-progress", "completed", "cancelled", "follow-ups"] as const;
 export type ScheduleTab = (typeof SCHEDULE_TABS)[number];
 
 export const CONSULTATION_TABS = ["today", "in-progress", "pending-review", "completed"] as const;
