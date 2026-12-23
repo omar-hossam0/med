@@ -8,7 +8,7 @@
 > six tables were consolidated into existing ones. The current sources of truth are:
 > - **ERD:** [`database/medora.dbml`](./medora.dbml) — verified against PostgreSQL
 > - **Beginner explanation of the real design:** [`database/DATABASE_ARCHITECTURE_V2.md`](./DATABASE_ARCHITECTURE_V2.md)
-> - **Verified starting state:** [`database/PREFLIGHT_REPORT_V2.md`](./PREFLIGHT_REPORT_V2.md)
+> - **Verified starting state:** [`Data dump files/database/PREFLIGHT_REPORT_V2.md`](../Data%20dump%20files/database/PREFLIGHT_REPORT_V2.md)
 >
 > Do not treat any table list, column list or "PROPOSED" status below as current.
 

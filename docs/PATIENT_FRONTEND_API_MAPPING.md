@@ -1,6 +1,6 @@
 # Patient frontend → API mapping
 
-Companion to `PATIENT_FRONTEND_INTEGRATION_REPORT.md`. For each integrated page:
+Companion to `Data dump files/PATIENT_FRONTEND_INTEGRATION_REPORT.md`. For each integrated page:
 component paths, API functions, query parameters, mutation payloads, response
 mapping, refresh behaviour, empty state and error handling.
 

@@ -51,3 +51,6 @@ scheduler_tests
 tmp
 .tmp-*
 coverage
+
+# Archived historical documentation and local evidence
+Data dump files/

@@ -1,7 +1,7 @@
 # MEDORA — Full-System Testing Guide (Deferred Phase)
 
 **Status:** not executed. This document defines the later comprehensive testing campaign.
-**Prerequisite:** the implementation described in `MEDORA_FULL_STACK_COMPLETION_REPORT.md` is deployed to an isolated test environment.
+**Prerequisite:** the implementation described in `Data dump files/MEDORA_FULL_STACK_COMPLETION_REPORT.md` is deployed to an isolated test environment.
 
 > Do not run this guide against the shared development database or a shared Qdrant collection. Use disposable accounts, synthetic patients and synthetic documents only.
 

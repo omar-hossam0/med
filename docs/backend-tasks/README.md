@@ -150,5 +150,5 @@ The task register maps every B0–B11 and F1–F13 item to backend ownership or 
 - `BACKEND_COMPLETION_GUIDE.md` defines the B items and the December decisions.
 - `FRONTEND_COMPLETION_GUIDE.md` defines the F items and cross-team dependencies.
 - `PROJECT_COMPLETION_STATUS_2026-12-11.md` records earlier test and live-run observations.
-- `SCHEDULER_AGENT_GUIDE.md` describes the earlier scheduler. Use `scheduler_api.py` and `MEDORA_SCHEDULER_INTEGRATION_REPORT.md` for the later implementation.
-- `WAITING_QUEUE_IMPLEMENTATION_REPORT.md` describes the queue screen and the limits of its original verification.
+- `SCHEDULER_AGENT_GUIDE.md` describes the earlier scheduler. Use `scheduler_api.py` and `Data dump files/MEDORA_SCHEDULER_INTEGRATION_REPORT.md` for the later implementation.
+- `Data dump files/WAITING_QUEUE_IMPLEMENTATION_REPORT.md` describes the queue screen and the limits of its original verification.

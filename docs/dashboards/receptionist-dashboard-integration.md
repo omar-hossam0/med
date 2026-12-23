@@ -71,7 +71,7 @@ Do not add a second request wrapper.
 
 ## Backend routes used
 
-All `/api/staff/*` routes require an authenticated receptionist/staff session and the relevant permission; mutations also require CSRF. See `Backend/routes/staffRoutes.js` and Appendix A of `HANDOFF_FOR_OMAR.md`.
+All `/api/staff/*` routes require an authenticated receptionist/staff session and the relevant permission; mutations also require CSRF. See `Backend/routes/staffRoutes.js` and Appendix A of `Data dump files/HANDOFF_FOR_OMAR.md`.
 
 ## Verification
 

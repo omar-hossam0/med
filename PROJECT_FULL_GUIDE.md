@@ -394,7 +394,7 @@ Design invariants represented in the migrations/DBML include:
 - `database/medora.dbml` — canonical ERD content (its header count/status is stale).
 - `database/medora.dbdiagram` — diagram/layout companion.
 - `database/DATABASE_ARCHITECTURE_V2.md`, `SCHEMA_ARCHITECTURE.md`, and `SCHEMA_DATA_DICTIONARY.md` — schema explanations, some superseded by later migrations.
-- `database/MEDORA_FINAL_INTEGRATION_REPORT.md`, `PREFLIGHT_REPORT_V2.md`, and `TEAMMATE_UPGRADE_GUIDE.md` — integration/preflight/team handoff documents. These do not replace the live migration history.
+- `Data dump files/database/MEDORA_FINAL_INTEGRATION_REPORT.md`, `PREFLIGHT_REPORT_V2.md`, and `TEAMMATE_UPGRADE_GUIDE.md` — integration/preflight/team handoff documents. These do not replace the live migration history.
 
 ## 6. End-to-end workflows
 
@@ -514,15 +514,15 @@ No build, lint, test suite, or live database verification was run as part of thi
 
 Repository documentation includes implementation summaries, setup guides, design decisions, visual audit reports, and handoffs. Some reports are historical and conflict with later code/migrations; check dates and prefer current source when they disagree.
 
-- **Project/setup and current-state material:** `README.md`, `PROJECT_CURRENT_STATE_REPORT.md`, `MEDORA_SESSION_SUMMARY.mb`, `HANDOFF_FOR_OMAR.md`, `UNCOMMITTED_CHANGES.md`, `AGENTS.md`.
-- **Backend/API:** `BACKEND_IMPLEMENTATION_OVERVIEW.md`, `BACKEND_COMPLETION_AUDIT.md`, `BACKEND_ENDPOINT_IMPLEMENTATION_GUIDE.md`, `ADMIN_BACKEND_INTEGRATION_PLAN.md`.
-- **Frontend:** `FRONTEND_IMPLEMENTATION_OVERVIEW.md`, `FRONTEND_CHANGES_FOR_OMAR.md`, `FRONTEND_TABLE_AND_LAYOUT_FIX_REPORT.md`, `PatientJourney.md`.
-- **Patient:** `PATIENT_BACKEND_IMPLEMENTATION_REPORT.md`, `PATIENT_FINAL_INTEGRATION_REPORT.md`, `PATIENT_FRONTEND_INTEGRATION_REPORT.md`, `PATIENT_PROFILE_SETTINGS_IMPLEMENTATION_REPORT.md`.
-- **Reception:** `RECEPTIONIST_APPOINTMENTS_IMPLEMENTATION_REPORT.md`, `RECEPTIONIST_BACKEND_EXECUTION_PLAN.md`, `RECEPTIONIST_BACKEND_IMPLEMENTATION_REPORT.md`, `RECEPTIONIST_OVERVIEW_IMPLEMENTATION_REPORT.md`, `RECEPTIONIST_PROFILE_SETTINGS_REPORT.md`, `RECEPTIONIST_REMAINING_WORK.md`, `RECEPTIONIST_UI_VISUAL_CORRECTION_REPORT.md`, `WAITING_QUEUE_IMPLEMENTATION_REPORT.md`.
-- **Doctor and Medical AI:** `DOCTOR_DASHBOARD_CONSOLIDATION_REPORT.md`, `DOCTOR_HERO_REFINEMENT_REPORT.md`, `MEDICAL_AI_ASSISTANT_FRONTEND_REPORT.md`.
-- **Theme/visual audits:** `DARK_MODE_HOVER_AND_ACCENT_FIX_REPORT.md`, `DARK_MODE_READABILITY_AUDIT_REPORT.md`, `GLOBAL_DARK_MODE_VISUAL_REFINEMENT_REPORT.md`, `GLOBAL_FRONTEND_BUG_FIX_REPORT.md`.
+- **Project/setup and current-state material:** `README.md`, `Data dump files/PROJECT_CURRENT_STATE_REPORT.md`, `MEDORA_SESSION_SUMMARY.mb`, `Data dump files/HANDOFF_FOR_OMAR.md`, `Data dump files/UNCOMMITTED_CHANGES.md`, `AGENTS.md`.
+- **Backend/API:** `Data dump files/BACKEND_IMPLEMENTATION_OVERVIEW.md`, `Data dump files/BACKEND_COMPLETION_AUDIT.md`, `BACKEND_ENDPOINT_IMPLEMENTATION_GUIDE.md`, `Data dump files/ADMIN_BACKEND_INTEGRATION_PLAN.md`.
+- **Frontend:** `Data dump files/FRONTEND_IMPLEMENTATION_OVERVIEW.md`, `Data dump files/FRONTEND_CHANGES_FOR_OMAR.md`, `Data dump files/FRONTEND_TABLE_AND_LAYOUT_FIX_REPORT.md`, `PatientJourney.md`.
+- **Patient:** `Data dump files/PATIENT_BACKEND_IMPLEMENTATION_REPORT.md`, `Data dump files/PATIENT_FINAL_INTEGRATION_REPORT.md`, `Data dump files/PATIENT_FRONTEND_INTEGRATION_REPORT.md`, `Data dump files/PATIENT_PROFILE_SETTINGS_IMPLEMENTATION_REPORT.md`.
+- **Reception:** `Data dump files/RECEPTIONIST_APPOINTMENTS_IMPLEMENTATION_REPORT.md`, `Data dump files/RECEPTIONIST_BACKEND_EXECUTION_PLAN.md`, `Data dump files/RECEPTIONIST_BACKEND_IMPLEMENTATION_REPORT.md`, `Data dump files/RECEPTIONIST_OVERVIEW_IMPLEMENTATION_REPORT.md`, `Data dump files/RECEPTIONIST_PROFILE_SETTINGS_REPORT.md`, `Data dump files/RECEPTIONIST_REMAINING_WORK.md`, `Data dump files/RECEPTIONIST_UI_VISUAL_CORRECTION_REPORT.md`, `Data dump files/WAITING_QUEUE_IMPLEMENTATION_REPORT.md`.
+- **Doctor and Medical AI:** `Data dump files/DOCTOR_DASHBOARD_CONSOLIDATION_REPORT.md`, `Data dump files/DOCTOR_HERO_REFINEMENT_REPORT.md`, `Data dump files/MEDICAL_AI_ASSISTANT_FRONTEND_REPORT.md`.
+- **Theme/visual audits:** `Data dump files/DARK_MODE_HOVER_AND_ACCENT_FIX_REPORT.md`, `Data dump files/DARK_MODE_READABILITY_AUDIT_REPORT.md`, `Data dump files/GLOBAL_DARK_MODE_VISUAL_REFINEMENT_REPORT.md`, `GLOBAL_FRONTEND_BUG_FIX_REPORT.md`.
 - **Authentication and decisions:** `EMAIL_VERIFICATION_SETUP.md`, `FIREBASE_GOOGLE_AUTH_SETUP.md`, `PHASE2_003_DECISIONS.md`, `Admin.md`.
-- **Other project notes:** `m.md`, `MEDORA_SESSION_SUMMARY.mb`.
+- **Other project notes:** `Data dump files/m.md`, `MEDORA_SESSION_SUMMARY.mb`.
 - **API/design docs under `docs/`:** `API_DECISIONS.md`, `FRONTEND_API_HANDOFF.md`, `PATIENT_API_HANDOFF.md`, `PATIENT_FRONTEND_API_MAPPING.md`, `PATIENT_ACCOUNT_SECURITY.md`, `LANDING_MOTION_AND_DIALOGS.md`.
 - **Database docs:** see `database/` files listed in section 5.5.
 

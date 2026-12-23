@@ -30,3 +30,6 @@ firebase-admin*.json
 docs/ux-evidence/phase2/.auth/
 docs/ux-evidence/phase2/run-*/
 docs/ux-evidence/phase2/artifacts/
+
+# Archived historical documentation and local evidence
+/Data dump files/local-only/

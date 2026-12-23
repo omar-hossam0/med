@@ -117,11 +117,11 @@ Docker (dev auto-sync):
 
 Reports:
 
-- `docs/MEDORA_TASK02_DOCTOR_UX_IMPLEMENTATION_REPORT.md`
-- `docs/MEDORA_TASK02_DOCTOR_REQUIREMENTS_MATRIX.md`
-- `docs/MEDORA_TASK02_DOCTOR_TEST_REPORT.md`
-- `docs/MEDORA_TASK02_BACKEND_COMPATIBILITY_REPORT.md`
-- `docs/MEDORA_TASK02_FINAL_UX_COMPLETION_REPORT.md` (final FINAL-01…FINAL-32 checklist)
+- `Data dump files/docs/MEDORA_TASK02_DOCTOR_UX_IMPLEMENTATION_REPORT.md`
+- `Data dump files/docs/MEDORA_TASK02_DOCTOR_REQUIREMENTS_MATRIX.md`
+- `Data dump files/docs/MEDORA_TASK02_DOCTOR_TEST_REPORT.md`
+- `Data dump files/docs/MEDORA_TASK02_BACKEND_COMPATIBILITY_REPORT.md`
+- `Data dump files/docs/MEDORA_TASK02_FINAL_UX_COMPLETION_REPORT.md` (final FINAL-01…FINAL-32 checklist)
 - This report: `docs/MEDORA_DOCTOR_DASHBOARD_UX_ENHANCEMENT_REPORT.md`
 
 ---
@@ -144,7 +144,7 @@ Reports:
 
 Test environment notes: browser suites were run with a freshly restarted backend because the in-memory clinical-read limiter (300 reads / 15 min) is not reconfigured; fixtures were re-seeded with the existing disposable scripts. All test data is synthetic; only `medora_test_ux` and `medora_test_t02` were used.
 
-Evidence: `docs/ux-evidence/task02/before|after/` (30 + 30 screenshots) and `docs/ux-evidence/task02-final/` (`transcript-unsaved.png`, `report-review-error.png`, `report-generation-requested.png`, `medical-ai-context.png`).
+Evidence: `docs/ux-evidence/task02/before|after/` (30 + 30 screenshots) and `Data dump files/docs/ux-evidence/task02-final/` (`transcript-unsaved.png`, `report-review-error.png`, `report-generation-requested.png`, `medical-ai-context.png`).
 
 ---
 
@@ -208,10 +208,10 @@ Note: the `.dockerignore` excludes `docs/` and `*.md`; this report and other doc
 
 ## 8. Evidence
 
-- Before/after screenshots (Task 02): `docs/ux-evidence/task02/before/` and `docs/ux-evidence/task02/after/` (30 + 30, all measured "after" pages 0 px overflow).
-- Final screenshots: `docs/ux-evidence/task02-final/`.
-- Requirements matrix: `docs/MEDORA_TASK02_DOCTOR_REQUIREMENTS_MATRIX.md`.
-- Final acceptance checklist (FINAL-01…FINAL-32): `docs/MEDORA_TASK02_FINAL_UX_COMPLETION_REPORT.md`.
+- Before/after screenshots (Task 02): `Data dump files/docs/ux-evidence/task02/before/` and `Data dump files/docs/ux-evidence/task02/after/` (30 + 30, all measured "after" pages 0 px overflow).
+- Final screenshots: `Data dump files/docs/ux-evidence/task02-final/`.
+- Requirements matrix: `Data dump files/docs/MEDORA_TASK02_DOCTOR_REQUIREMENTS_MATRIX.md`.
+- Final acceptance checklist (FINAL-01…FINAL-32): `Data dump files/docs/MEDORA_TASK02_FINAL_UX_COMPLETION_REPORT.md`.
 
 ---
 

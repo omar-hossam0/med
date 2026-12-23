@@ -62,7 +62,7 @@ After Google sign-in:
 
 Completing verification signs the patient in directly, so there is no second trip
 through `/login`. See `EMAIL_VERIFICATION_SETUP.md` and
-`FRONTEND_CHANGES_FOR_OMAR.md`.
+`Data dump files/FRONTEND_CHANGES_FOR_OMAR.md`.
 
 ## Environment
 

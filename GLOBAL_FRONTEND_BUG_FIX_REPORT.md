@@ -3,7 +3,7 @@
 **Report date:** 30 November 2026
 **Scope:** frontend only (`src/`, `public/`, `tailwind.config.ts`, `AGENTS.md`)
 **Verification harness:** `scripts/verify-frontend.mjs`, `scripts/capture-loading.mjs`
-**Evidence:** `docs/frontend-fix/` (before / final / extended / interaction)
+**Evidence:** `Data dump files/docs/frontend-fix/` (before / final / extended / interaction)
 
 ---
 
@@ -67,8 +67,8 @@ z-index:0; pointer-events:none`), inside the footer's existing `relative isolate
 box. It scrolls with the footer and cannot escape it.
 
 **Verified.** `body` background-image no longer contains any `svg+xml` (asserted on every render);
-`docs/frontend-fix/final/dark-session-check-1440.png` shows a clean gradient with no waves;
-`docs/frontend-fix/final/interaction/dark-footer-1440.png` shows the waves inside the footer.
+`Data dump files/docs/frontend-fix/final/dark-session-check-1440.png` shows a clean gradient with no waves;
+`Data dump files/docs/frontend-fix/final/interaction/dark-footer-1440.png` shows the waves inside the footer.
 
 ---
 
@@ -305,7 +305,7 @@ column — take the full row below 480 px:
 ```
 
 The form still fits inside 390 × 844 with ~70 px of slack, and the short-screen zoom rules are
-untouched. Re-verified: `docs/frontend-fix/check-signup/dark-signup-390.png`, 0 px overflow.
+untouched. Re-verified: `Data dump files/docs/frontend-fix/check-signup/dark-signup-390.png`, 0 px overflow.
 
 ---
 
@@ -482,7 +482,7 @@ consultation stage content, AI answers) were not, because they cannot exist with
    `public/__audit-sw-slow.js` mock `/api/auth/me`. Nothing in the app registers them, but they
    must be deleted before any deployment — a service worker that fakes an authenticated session
    has no business in production.
-6. **`PROJECT_CURRENT_STATE_REPORT.md` is untracked** in the working tree (pre-existing, not part
+6. **`Data dump files/PROJECT_CURRENT_STATE_REPORT.md` is untracked** in the working tree (pre-existing, not part
    of this change) — decide whether to commit or discard it.
 7. **`src/assets/doctor-hero-foreground.png` is now unused** but retained so the asset is not
    lost. It can be deleted once the hero is finalised.

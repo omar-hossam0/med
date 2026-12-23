@@ -48,6 +48,6 @@ Deliver a configuration matrix, isolated test output and startup instructions. D
 - `scheduler_api.py`
 - `scheduler_requirements.txt`
 - `scheduler_tests/test_scheduler.py`
-- `MEDORA_SCHEDULER_INTEGRATION_REPORT.md`
+- `Data dump files/MEDORA_SCHEDULER_INTEGRATION_REPORT.md`
 
 Use the [shared verification rules](README.md#verification-rules) for database tests, privacy and handoff.

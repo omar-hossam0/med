@@ -108,7 +108,7 @@ Login and signup redirect to `/verify-email` when verification is required, and
 append `&delivery=failed` when `verificationSent === false` so the screen never
 tells a patient to check an inbox that will stay empty.
 
-See `FRONTEND_CHANGES_FOR_OMAR.md` for the full frontend handover.
+See `Data dump files/FRONTEND_CHANGES_FOR_OMAR.md` for the full frontend handover.
 
 ## Email delivery
 

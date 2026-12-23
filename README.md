@@ -300,3 +300,7 @@ service is `postgresql-x64-18`.
 | `PHASE2_003_DECISIONS.md` | Phase 2 schema decisions and trade-offs |
 | `CHANGES_AND_NEXT_STEPS.md` | Full record of changes made and the work remaining |
 | `audit/` | Back-end audit report and coverage ledger |
+| [User testing guide](MEDORA_USER_TESTING_GUIDE.md) | Local launch and role-based workflows |
+| [Backend task register](docs/backend-tasks/README.md) | Backend specifications and progress |
+| [UX improvement tasks](docs/ux-improvement-tasks/) | Current workflow improvement plans and verification |
+| [Archived documentation and screenshots](Data%20dump%20files/README.md) | Historical reports, screenshots and original file inventory |

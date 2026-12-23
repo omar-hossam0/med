@@ -77,7 +77,7 @@ Confirm whether users need notifications for every intermediate transition or on
 
 - `Backend/services/{patientService,schedulingService,aiSchedulingService,patientClinicalService,publishedReportService,followUpService,notificationService}.js`, `Backend/routes/patientRoutes.js`, `Backend/controllers/patientController.js`.
 - `src/lib/api/patient.ts`, `src/components/patient/appointments/{BookingView,AppointmentsModule,AppointmentsList,AppointmentDetailsView,CancelModal,RescheduleModal}.tsx`, `src/components/patient/PatientTopbar.tsx`, `src/components/patient/medical-records/{MedicalRecordsModule,ReportsView,VisitView}.tsx`, existing follow-up components.
-- [Patient UX report](../MEDORA_TASK01_PATIENT_UX_REPORT.md), [Flexible requests specification](../backend-tasks/18-flexible-requests.md), [Release rules](../backend-tasks/11-report-release.md), [Follow-up specification](../backend-tasks/25-agent-3.md).
+- [Patient UX report](../../Data%20dump%20files/docs/MEDORA_TASK01_PATIENT_UX_REPORT.md), [Flexible requests specification](../backend-tasks/18-flexible-requests.md), [Release rules](../backend-tasks/11-report-release.md), [Follow-up specification](../backend-tasks/25-agent-3.md).
 
 ## 8. Owner decisions
 
