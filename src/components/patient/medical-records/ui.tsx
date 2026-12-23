@@ -306,3 +306,7 @@ export function demoExport(title: string, lines: string[]): string {
     "End of demo export.",
   ].join("\n");
 }
+
+export function releasedReportText(title: string, lines: string[]): string {
+  return ["MEDORA HEALTHCARE — RELEASED PATIENT REPORT", "", title, ...lines].join("\n");
+}

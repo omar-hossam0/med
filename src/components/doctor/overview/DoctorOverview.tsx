@@ -13,8 +13,8 @@ import {
 } from "@/lib/mock/doctorPortal";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
 import { useConsultationWorkflow } from "@/components/doctor/consultation/ConsultationWorkflowProvider";
-import { consultationUrl, scheduleUrl } from "@/lib/doctor/navigation";
-import { consultationReason, consultationStartedAt } from "@/lib/api/doctor";
+import { consultationUrl, scheduleUrl, consultationReviewUrl } from "@/lib/doctor/navigation";
+import { consultationReason, consultationStartedAt, doctorApi, type ApiSchedulingReview } from "@/lib/api/doctor";
 import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import {
   AppointmentStatusCard,
@@ -68,6 +68,7 @@ export function DoctorOverview() {
     appointments,
     patients,
     counts,
+    clinicalAttention,
     recentPatients,
     doctor,
     status,
@@ -110,6 +111,13 @@ export function DoctorOverview() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const [schedulingReviews, setSchedulingReviews] = useState<ApiSchedulingReview[]>([]);
+  const refreshScheduling = useCallback(async () => {
+    try { setSchedulingReviews((await doctorApi.listSchedulingReviews()).reviews); } catch { /* Retain last verified list. */ }
+  }, []);
+  useEffect(() => { void refreshScheduling(); }, [refreshScheduling]);
+  useVisibleInterval(refreshScheduling, 45_000, status === "ready");
+
   // A receptionist check-in should reach the dashboard without a manual reload.
   useVisibleInterval(() => reload(), 45_000, status === "ready");
 
@@ -145,7 +153,7 @@ export function DoctorOverview() {
       .filter((state): state is NonNullable<typeof state> => Boolean(state));
 
     const transcripts = activeStates.filter(
-      (state) => state.transcript.id && !state.transcript.approvedVersionId,
+      (state) => state.transcript.id && state.transcript.latestVersionId !== state.transcript.approvedVersionId,
     ).length;
     const summariesToPublish = activeStates.filter((state) => {
       const report1 = state.reports.report1;
@@ -154,7 +162,18 @@ export function DoctorOverview() {
     const recordUpdates = activeStates.filter((state) => state.recordUpdates.status === "pending").length;
     const followUpDecisions = activeStates.filter((state) => state.followUp.status === "recommended").length;
 
+    const exactLink = (predicate: (state: NonNullable<typeof activeStates[number]>) => boolean, step: string) => {
+      const match = activeConsultations.find(item => item.state && predicate(item.state));
+      return match?.appointmentId ? consultationReviewUrl(match.appointmentId, step) : consultationUrl("pending-review");
+    };
+    const attentionCount = (key: string, fallback: number) => clinicalAttention ? clinicalAttention.find(item => item.key === key)?.count ?? 0 : fallback;
+    const attentionLink = (key: string, step: string, fallback: string) => {
+      const id = clinicalAttention?.find(item => item.key === key)?.appointmentId;
+      return id ? consultationReviewUrl(id, step) : fallback;
+    };
     return [
+      { key: "scheduling-reviews", label: "AI scheduling reviews", count: schedulingReviews.length,
+        href: schedulingReviews[0] ? `/doctor/appointments?review=${encodeURIComponent(schedulingReviews[0].id)}` : "/doctor/appointments", tone: "amber", icon: ListChecks },
       {
         key: "waiting",
         label: "Patients waiting to be seen",
@@ -166,40 +185,40 @@ export function DoctorOverview() {
       {
         key: "reports",
         label: "Reports awaiting approval",
-        count: counts.pendingReports,
-        href: consultationUrl("pending-review"),
+        count: attentionCount("reports", counts.pendingReports),
+        href: attentionLink("reports", "reports", consultationUrl("pending-review")),
         tone: "amber",
         icon: ClipboardList,
       },
       {
         key: "transcripts",
         label: "Transcripts awaiting approval",
-        count: transcripts,
-        href: consultationUrl("pending-review"),
+        count: attentionCount("transcripts", transcripts),
+        href: attentionLink("transcripts", "transcript", exactLink(state => Boolean(state.transcript.id && state.transcript.latestVersionId !== state.transcript.approvedVersionId), "transcript")),
         tone: "amber",
         icon: FileText,
       },
       {
         key: "publish",
         label: "Patient summaries awaiting publication",
-        count: summariesToPublish,
-        href: consultationUrl("pending-review"),
+        count: attentionCount("publish", summariesToPublish),
+        href: attentionLink("publish", "reports", exactLink(state => state.reports.report1?.status === "approved", "reports")),
         tone: "blue",
         icon: Send,
       },
       {
         key: "record-updates",
         label: "Record updates awaiting review",
-        count: recordUpdates,
-        href: consultationUrl("pending-review"),
+        count: attentionCount("record-updates", recordUpdates),
+        href: attentionLink("record-updates", "record-updates", exactLink(state => state.recordUpdates.status === "pending", "record-updates")),
         tone: "amber",
         icon: ListChecks,
       },
       {
         key: "followup-decisions",
         label: "Follow-ups awaiting your decision",
-        count: followUpDecisions,
-        href: consultationUrl("pending-review"),
+        count: attentionCount("followup-decisions", followUpDecisions),
+        href: attentionLink("followup-decisions", "follow-up", consultationUrl("pending-review")),
         tone: "blue",
         icon: ListChecks,
       },
@@ -212,7 +231,7 @@ export function DoctorOverview() {
         icon: Clock,
       },
     ];
-  }, [activeConsultations, counts]);
+  }, [activeConsultations, counts, schedulingReviews, clinicalAttention]);
 
   const selectedAppointment = appointmentId
     ? appointments.find((appointment) => appointment.id === appointmentId) ?? null

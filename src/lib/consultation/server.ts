@@ -93,7 +93,7 @@ function toReport(report: ApiReport): Report {
   const approved = [...report.versions].reverse().find((version) => version.reviewDecision === "approved");
 
   const status: Report["status"] =
-    report.publicationState === "published"
+    report.publicationState === "published" && latest?.id === report.publishedVersionId
       ? "published"
       : latest?.reviewDecision === "approved"
         ? "approved"
@@ -114,6 +114,8 @@ function toReport(report: ApiReport): Report {
     latestVersionId: latest?.id ?? null,
     latestReviewDecision: latest?.reviewDecision ?? null,
     approvedVersionId: approved?.id ?? null,
+    versions: report.versions,
+    publishedVersionId: report.publishedVersionId ?? null,
   };
 }
 
@@ -169,7 +171,7 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
   const reports: Partial<Record<ReportKey, Report>> = {};
   for (const report of workflow.reports) {
     const view = toReport(report);
-    reports[view.key] = view;
+    if (view.key !== "report3") reports[view.key] = view;
   }
 
   const reportSources = parseReportSource(workflow);
@@ -222,7 +224,8 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
       transcription: granted("transcription"),
       ai: granted("ai_assisted_documentation"),
       declined: audioConsent?.status === "declined",
-      recordedAt: consultation.consents[0]?.grantedAt ?? consultation.consents[0]?.createdAt ?? null,
+      recordedAt: ["audio_recording", "transcription", "ai_assisted_documentation"].every(type => consentRows.some(row => row.consentType === type))
+        ? consultation.consents[0]?.grantedAt ?? consultation.consents[0]?.createdAt ?? null : null,
       rows: consentRows,
     },
     recording: {
@@ -233,6 +236,10 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
       createdAt: latestRecording?.createdAt ?? null,
       transferStatus: latestRecording?.transferStatus ?? null,
       transcriptionStatus: latestRecording?.transcription?.status ?? null,
+      transferErrorCode: latestRecording?.transferErrorCode ?? null,
+      transcriptionErrorCode: latestRecording?.transcription?.errorCode ?? null,
+      retentionExpiresAt: latestRecording?.retentionExpiresAt ?? null,
+      storageProvider: latestRecording?.storageProvider ?? null,
     },
     transcript: {
       id: workflow.transcript?.id ?? null,
@@ -247,6 +254,7 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
         decision: version.reviewDecision,
         isDoctorEdited: version.isDoctorEdited,
         createdAt: version.createdAt,
+        text: version.content,
       })),
     },
     gates: {
@@ -256,6 +264,8 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
       canGenerateReports: Boolean(workflow.gates?.canGenerateReports),
     },
     reports,
+    reportGeneration: workflow.reportGeneration,
+    demoInput: workflow.demoInput,
     recordUpdates: { proposals, status: proposalStatus },
     followUp: {
       id: followUp?.id ?? null,
@@ -307,8 +317,7 @@ function isStepDone(state: ConsultationState, step: StepKey): boolean {
     case "transcript":
       return state.transcript.status === "approved";
     case "reports": {
-      const reports = Object.values(state.reports);
-      return reports.length > 0 && reports.every((report) => report && report.approvedVersionId);
+      return Boolean(state.reports.report1?.approvedVersionId && state.reports.report2?.approvedVersionId);
     }
     case "record-updates":
       return state.recordUpdates.status === "applied" || state.recordUpdates.status === "deferred";

@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import {
   describeApiError,
   notificationApi,
@@ -66,6 +67,8 @@ export function PatientDataProvider({ children }: { children: React.ReactNode })
   const [error, setError] = useState<PatientContextValue["error"]>(null);
 
   const requestId = useRef(0);
+  const notificationGeneration = useRef(0);
+  const notificationBusy = useRef(false);
 
   const loadAll = useCallback(async () => {
     if (!userId) {
@@ -78,6 +81,7 @@ export function PatientDataProvider({ children }: { children: React.ReactNode })
     }
 
     const id = ++requestId.current;
+    const notificationId = ++notificationGeneration.current;
     setLoading(true);
     try {
       const [profileRes, dashboardRes, notificationRes] = await Promise.all([
@@ -88,8 +92,10 @@ export function PatientDataProvider({ children }: { children: React.ReactNode })
       if (id !== requestId.current) return;
       setProfileState(profileRes.profile);
       setDashboard(dashboardRes.dashboard);
-      setNotifications(notificationRes.notifications);
-      setUnreadCount(notificationRes.unreadCount);
+      if (notificationId === notificationGeneration.current) {
+        setNotifications(notificationRes.notifications);
+        setUnreadCount(notificationRes.unreadCount);
+      }
       setError(null);
     } catch (err) {
       if (id !== requestId.current) return;
@@ -102,6 +108,8 @@ export function PatientDataProvider({ children }: { children: React.ReactNode })
   // Re-run whenever the identity changes, and drop cached data immediately so a
   // stale patient identity can never flash after an account switch.
   useEffect(() => {
+    notificationGeneration.current += 1;
+    notificationBusy.current = false;
     setProfileState(null);
     setDashboard(null);
     setNotifications([]);
@@ -122,17 +130,30 @@ export function PatientDataProvider({ children }: { children: React.ReactNode })
   }, [userId]);
 
   const refreshNotifications = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || notificationBusy.current) return;
+    notificationBusy.current = true;
+    const generation = ++notificationGeneration.current;
     try {
       const res = await notificationApi.list({ limit: 10 });
+      if (generation !== notificationGeneration.current) return;
       setNotifications(res.notifications);
       setUnreadCount(res.unreadCount);
     } catch {
       /* keep the last known state */
+    } finally {
+      notificationBusy.current = false;
     }
   }, [userId]);
 
+  useVisibleInterval(refreshNotifications, 30_000, Boolean(userId));
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") void refreshNotifications(); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refreshNotifications]);
+
   const applyNotificationRead = useCallback((id: string) => {
+    notificationGeneration.current += 1;
     setNotifications((current) =>
       current.map((item) =>
         item.id === id ? { ...item, status: "read", readAt: new Date().toISOString() } : item,

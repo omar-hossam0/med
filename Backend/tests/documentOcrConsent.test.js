@@ -8,7 +8,7 @@ const otherPatient = randomUUID();
 process.env.OCR_SERVICE_URL = "http://127.0.0.1:1";
 process.env.OCR_SERVICE_API_KEY = "test-ocr-key";
 process.env.OCR_PATIENT_ENGINE = "gemini";
-process.env.OCR_GEMINI_DEMO_PATIENT_IDS = demoPatient;
+process.env.OCR_GEMINI_DEMO_PATIENT_IDS = "";
 
 const pool = require("../config/db");
 const ocr = require("../services/ocrClient");
@@ -18,7 +18,7 @@ const { uploadOwnDocument } = require("../services/documentService");
 const { processOnce } = require("../services/documentJobRunner");
 const { GEMINI_CONSENT_SCOPE, GEMINI_CONSENT_VERSION } = require("../utils/documentOcrConsent");
 
-test("demo OCR uses Gemini only for the allowed patient with recorded consent", async (t) => {
+test("Gemini OCR serves every patient account and requires recorded consent", async (t) => {
   const file = Buffer.from("synthetic consent routing test");
   const version = {
     id: randomUUID(), mime_type: "image/png",
@@ -34,9 +34,12 @@ test("demo OCR uses Gemini only for the allowed patient with recorded consent", 
   };
   let queued;
   const engines = [];
+  const failures = [];
   t.mock.method(pool, "connect", async () => ({
-    async query(sql) {
+    async query(sql, params) {
+      if (sql.includes("SET ocr_error_code = $1")) failures.push(params[0]);
       if (sql.includes("WITH candidate AS")) return { rows: [queued] };
+      if (sql.includes("SELECT id FROM patient_documents") && sql.includes("FOR UPDATE")) return { rows: [{ id: queued.id }], rowCount: 1 };
       if (sql.includes("INSERT INTO agent_executions")) return { rows: [{ id: randomUUID() }] };
       return { rows: [] };
     },
@@ -69,5 +72,7 @@ test("demo OCR uses Gemini only for the allowed patient with recorded consent", 
     queued = job;
     await processOnce();
   }
-  assert.deepEqual(engines, ["tesseract", "tesseract", "tesseract", "tesseract", "gemini"]);
+  assert.deepEqual(engines, ["gemini", "gemini"]);
+  assert.deepEqual(failures, ["ocr_consent_required", "ocr_consent_required", "ocr_consent_required"]);
+  assert.equal(require("../config/ocr").patientEngineFor(randomUUID()), "gemini");
 });

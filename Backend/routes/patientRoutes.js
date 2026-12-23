@@ -27,9 +27,9 @@ router.get("/dashboard", privateNoStore, patientController.getDashboard);
 /* --------------------------- scheduling --------------------------------- */
 
 router.get("/availability/slots", patientController.getSlots);
-router.get("/appointments", requirePermission("appointments.view_own"), patientController.listAppointments);
-router.get("/appointments/:id", requirePermission("appointments.view_own"), patientController.getAppointment);
-router.get("/appointments/:id/timeline", requirePermission("appointments.view_own"), patientController.getAppointmentTimeline);
+router.get("/appointments", privateNoStore, requirePermission("appointments.view_own"), patientController.listAppointments);
+router.get("/appointments/:id", privateNoStore, requirePermission("appointments.view_own"), patientController.getAppointment);
+router.get("/appointments/:id/timeline", privateNoStore, requirePermission("appointments.view_own"), patientController.getAppointmentTimeline);
 router.post("/appointments", requirePermission("appointments.create"), mutate, patientController.createAppointment);
 router.post("/appointments/:id/reschedule", requirePermission("appointments.view_own", "appointments.create"), mutate, patientController.rescheduleAppointment);
 router.post("/appointments/:id/cancel", requirePermission("appointments.view_own"), mutate, patientController.cancelAppointment);
@@ -50,7 +50,7 @@ router.get("/transcripts/:id", readClinical, patientController.getTranscript);
 
 /* ------------------------- follow-ups ----------------------------------- */
 
-router.get("/follow-ups", patientController.listFollowUps);
+router.get("/follow-ups", privateNoStore, patientController.listFollowUps);
 router.post("/appointment-proposals/:id/select", mutate, patientController.selectProposal);
 
 module.exports = router;

@@ -17,7 +17,7 @@ export default function ReceptionistPatientsPage() {
 
   return (
     <>
-      <PatientsDirectory onRegister={() => setRegisterOpen(true)} initialQuery={initialQuery} />
+      <PatientsDirectory key={`${initialQuery}:${search.get("status") ?? ""}`} onRegister={() => setRegisterOpen(true)} initialQuery={initialQuery} initialStatus={search.get("status") ?? undefined} />
       <RegisterPatientWizard open={registerOpen} onClose={() => setRegisterOpen(false)} mode="standalone" />
     </>
   );

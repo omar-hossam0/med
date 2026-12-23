@@ -54,7 +54,7 @@ export function PrimaryBtn({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] disabled:cursor-not-allowed disabled:opacity-45 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-45"
     >
       {children}
     </button>
@@ -67,7 +67,7 @@ export function SecondaryBtn({ children, onClick, disabled }: { children: ReactN
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DDE9E6] bg-white px-4 text-[12px] font-medium text-[#0F2D4A] transition hover:bg-surface-hover dark:border-border dark:bg-[#334E68] dark:text-white dark:hover:bg-[#3D5C7A]"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[12px] font-medium text-foreground transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
     >
       {children}
     </button>
@@ -163,7 +163,7 @@ export function Modal({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
 
-        {footer && <footer className="flex items-center justify-end gap-2 border-t border-[#EDF3F3] px-5 py-3 dark:border-border">{footer}</footer>}
+        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">{footer}</footer>}
       </div>
     </div>
   );

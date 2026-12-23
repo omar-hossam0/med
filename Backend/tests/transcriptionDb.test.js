@@ -357,7 +357,8 @@ describe("Consent and draft transcription", { skip: !fixtures.DB_ENABLED }, () =
     const { id, rid } = await prepare({ transcribe: false, transfer: false });
     assert.equal((await upload(id, rid, wav.subarray(0, 140))).status, 422);
     assert.equal((await upload(id, rid, wav, otherSession)).status, 403);
-    assert.equal((await upload(id, rid)).status, 200);
+    assert.equal((await send(base(id) + "/recordings/" + rid + "/fixture", {}, otherSession)).status, 403);
+    assert.equal((await send(base(id) + "/recordings/" + rid + "/fixture", {})).status, 200);
     const uploaded = await saved(rid);
     const retainedBytes = audio.get(uploaded);
     assert.equal(uploaded.checksum_sha256, audio.DIGEST);

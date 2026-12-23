@@ -40,6 +40,7 @@ import { StatusBadge } from "../ui";
 import { TAB_TRANSITION } from "@/components/transitions/tabs";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { cn } from "@/lib/cn";
+import { appointmentProgress, canRescheduleAppointment, canCancelAppointment } from "@/lib/patient/appointmentProgress";
 
 type RangeFilter = "any" | "next30" | "last30" | "year";
 
@@ -135,6 +136,7 @@ export function AppointmentsList({
       }
 
       const time = appointment.startsAt.getTime();
+      if (filters.range !== "any" && appointment.hasTime === false) return false;
       if (filters.range === "next30" && (time < todayStart || time > addDays(today, 30).getTime())) {
         return false;
       }
@@ -488,8 +490,10 @@ export function AppointmentsList({
         ) : (
           visible.map((appointment) => {
             const doctor = resolveDoctor(appointment.doctorId);
-            const parts = dateParts(appointment.startsAt);
+            const parts = dateParts(appointment.startsAt, appointment.timezone);
             const isUpcoming = appointment.status === "Upcoming";
+            const hasTime = appointment.hasTime !== false;
+            const progress = appointmentProgress(appointment);
             const menuOpen = menuId === appointment.id;
 
             return (
@@ -502,12 +506,12 @@ export function AppointmentsList({
                   <div className="flex items-start gap-3 xl:contents">
                     <div className="grid w-[52px] shrink-0 place-items-center rounded-xl border border-[#E9F1F0] bg-[#FBFDFD] dark:bg-surface-muted py-1.5">
                       <span className="text-[18px] font-bold leading-none text-[#0F2D4A] dark:text-foreground">
-                        {parts.day}
+                        {hasTime ? parts.day : "—"}
                       </span>
                       <span className="mt-0.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-[#F4F8F5]">
-                        {parts.month}
+                        {hasTime ? parts.month : "Flexible"}
                       </span>
-                      <span className="text-[10px] text-[#9AA9B8] dark:text-foreground-muted">{parts.year}</span>
+                      <span className="text-[10px] text-foreground-secondary">{hasTime ? parts.year : "request"}</span>
                     </div>
 
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -542,9 +546,9 @@ export function AppointmentsList({
                       <Clock size={13} className="mt-0.5 shrink-0 text-[#9AA9B8] dark:text-foreground-muted" />
                       <div className="min-w-0">
                         <p className="text-[12.5px] font-medium leading-snug text-[#33475B] dark:text-foreground">
-                          {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
+                          {hasTime ? formatTimeRange(appointment.startsAt, appointment.durationMinutes, appointment.timezone) : "Time being arranged"}
                         </p>
-                        <p className="mt-0.5 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">Local clinic time</p>
+                        <p className="mt-0.5 text-[11.5px] text-foreground-secondary">{hasTime ? `${appointment.pendingConfirmation ? "Requested · " : ""}${appointment.timezone ?? "Clinic time"}` : "Flexible request"}</p>
                       </div>
                     </div>
 
@@ -562,7 +566,7 @@ export function AppointmentsList({
                         <span className="truncate">
                           {appointment.consultationType === "Online"
                             ? "Online consultation"
-                            : doctor?.clinic ?? "Medora Medical Center"}
+                            : appointment.location ?? doctor?.clinic ?? "Clinic location to be confirmed"}
                         </span>
                       </p>
                     </div>
@@ -574,7 +578,7 @@ export function AppointmentsList({
 
                   {/* Actions */}
                   <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                    {isUpcoming ? (
+                    {canRescheduleAppointment(appointment) ? (
                       <>
                         <button
                           type="button"
@@ -652,9 +656,9 @@ export function AppointmentsList({
                               </button>
                             )}
 
-                            {isUpcoming && (
+                            {(canRescheduleAppointment(appointment) || canCancelAppointment(appointment)) && (
                               <>
-                                <button
+                                {canRescheduleAppointment(appointment) && <button
                                   type="button"
                                   role="menuitem"
                                   onClick={() => {
@@ -665,9 +669,9 @@ export function AppointmentsList({
                                 >
                                   <RotateCcw size={13} className="text-[#8A99A8] dark:text-foreground-muted" />
                                   Reschedule
-                                </button>
+                                </button>}
                                 <div className="my-1 border-t border-[#EEF4F4] dark:border-border" />
-                                <button
+                                {canCancelAppointment(appointment) && <button
                                   type="button"
                                   role="menuitem"
                                   onClick={() => {
@@ -678,7 +682,7 @@ export function AppointmentsList({
                                 >
                                   <X size={13} />
                                   Cancel Appointment
-                                </button>
+                                </button>}
                               </>
                             )}
                           </div>
@@ -687,6 +691,7 @@ export function AppointmentsList({
                     </div>
                   </div>
                 </div>
+                {appointment.pendingConfirmation && <p className="mt-3 border-t border-border pt-2 text-xs text-foreground-secondary"><strong className="text-foreground">{progress.label}</strong> · {progress.next}</p>}
               </article>
             );
           })

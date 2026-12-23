@@ -72,7 +72,7 @@ export function BookingView({
   onBack: () => void;
   onChangeDoctor: () => void;
   /** Resolves to an error message, or null when the request was accepted. */
-  onConfirm: (draft: BookingDraft) => Promise<string | null>;
+  onConfirm: (draft: BookingDraft) => Promise<{ message: string; code?: string } | null>;
 }) {
   const reduce = useReducedMotion();
   const requestedDoctorId = initialDoctorId?.trim() || undefined;
@@ -251,8 +251,8 @@ export function BookingView({
         endsAt: slot?.endsAt,
       });
       if (error) {
-        setValidationMessage(error);
-        if (!flexible) {
+        setValidationMessage(error.message);
+        if (!flexible && error.code === "slot_taken") {
           setTime(null);
           setStep(1);
           try {
@@ -447,8 +447,7 @@ export function BookingView({
                         <strong className="font-semibold text-[#0F2D4A] dark:text-foreground">
                           I don&apos;t have a preferred time.
                         </strong>{" "}
-                        Ask the clinic to propose a suitable time. You will be told when it is confirmed — a
-                        proposal is not a booking.
+                        Ask the clinic to arrange a suitable time. A doctor reviews the recommendation and reception confirms the appointment. Track progress in My Appointments.
                       </span>
                     </label>
 
@@ -800,9 +799,9 @@ export function BookingView({
                     <SecondaryButton onClick={() => goToStep(2)}>
                       <ArrowLeft size={13} /> Back to Details
                     </SecondaryButton>
-                    <PrimaryButton disabled={flexible && !narrativeReady} onClick={handleConfirm}>
+                    <PrimaryButton disabled={submitting || (flexible && !narrativeReady)} onClick={handleConfirm}>
                       <CheckCircle2 size={14} />
-                      Submit Request
+                      {submitting ? "Submitting…" : "Submit Request"}
                     </PrimaryButton>
                   </div>
                 </motion.div>
@@ -1072,7 +1071,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0A9189] to-[#14B8A6] px-4 text-[12.5px] font-semibold text-white shadow-[0_14px_26px_-16px_rgba(10,145,137,0.85)] transition hover:from-[#087F78] hover:to-[#0FA79A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189] disabled:cursor-not-allowed disabled:from-[#DCEBE9] disabled:to-[#DCEBE9] disabled:text-[#8FAFAB] dark:disabled:from-surface-muted dark:disabled:to-surface-muted dark:disabled:text-foreground-muted disabled:shadow-none sm:w-auto"
+      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-foreground-secondary sm:w-auto"
     >
       {children}
     </button>

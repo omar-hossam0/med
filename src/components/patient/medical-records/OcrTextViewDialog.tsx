@@ -11,6 +11,7 @@
 
 import { useEffect } from "react";
 import { ScanLine, X } from "lucide-react";
+import { OcrLine } from "@/components/ui/OcrLine";
 import type { ApiMedicalDocument } from "@/lib/api/patient";
 
 function formatDate(value: string | null) {
@@ -108,7 +109,7 @@ export function OcrTextViewDialog({
                   <span className="w-5 shrink-0 text-right text-[10px] leading-5 text-[#9AA9B8] dark:text-foreground-muted">
                     {index + 1}
                   </span>
-                  <span className="min-w-0 whitespace-pre-wrap break-words">{line}</span>
+                  <span className="min-w-0"><OcrLine text={line} /></span>
                 </li>
               ))}
             </ol>

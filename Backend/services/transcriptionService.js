@@ -147,6 +147,11 @@ async function upload(ctx) {
   }
 }
 
+async function uploadApprovedFixture(ctx) {
+  const bytes = require("node:fs").readFileSync(require("node:path").join(__dirname, "../tests/fixtures/synthetic-speech.wav"));
+  return upload({ ...ctx, body: bytes });
+}
+
 function inputHash(visit, row) {
   return sha256(JSON.stringify([visit.id, visit.patient_user_id, visit.doctor_user_id, row.id,
     row.consent_id, row.storage_key, row.checksum_sha256, row.size_bytes, row.duration_seconds]));
@@ -283,5 +288,5 @@ async function transcribe(ctx) {
   return complete({ body: { ...work.receipt, ...output } }, work.remote);
 }
 
-module.exports = { assertOwner, beforeUpload, upload, claim, complete, transcribe, cancelForConsent,
+module.exports = { assertOwner, beforeUpload, upload, uploadApprovedFixture, claim, complete, transcribe, cancelForConsent,
   expired, stale, key, MAX_ATTEMPTS };

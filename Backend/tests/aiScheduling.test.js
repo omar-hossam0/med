@@ -462,6 +462,8 @@ describe("AI scheduling routes — authorization and gating", () => {
 
   it("401 for an anonymous caller", async () => {
     assert.equal((await api("/api/staff/ai-scheduling/eligible-requests")).status, 401);
+    assert.equal((await api("/api/staff/ai-scheduling/runs")).status, 401);
+    assert.equal((await api("/api/staff/ai-scheduling/proposals")).status, 401);
     assert.equal((await api("/api/staff/ai-scheduling/runs", { method: "POST", body: RUN_BODY })).status, 401);
     assert.equal(upstreamCalls, 0);
   });
@@ -469,6 +471,8 @@ describe("AI scheduling routes — authorization and gating", () => {
   it("403 for a doctor on the staff scheduling routes", async () => {
     const result = await api("/api/staff/ai-scheduling/runs", { method: "POST", body: RUN_BODY, session: doctor });
     assert.equal(result.status, 403);
+    assert.equal((await api("/api/staff/ai-scheduling/runs", { session: doctor })).status, 403);
+    assert.equal((await api("/api/staff/ai-scheduling/proposals", { session: doctor })).status, 403);
     assert.equal(upstreamCalls, 0);
   });
 
@@ -476,6 +480,7 @@ describe("AI scheduling routes — authorization and gating", () => {
     const limited = mint("55555555-5555-4555-8555-555555555555", ["receptionist"], []);
     const result = await api("/api/staff/ai-scheduling/runs", { method: "POST", body: RUN_BODY, session: limited });
     assert.equal(result.status, 403);
+    assert.equal((await api("/api/staff/ai-scheduling/proposals", { session: limited })).status, 403);
     assert.equal(upstreamCalls, 0);
   });
 

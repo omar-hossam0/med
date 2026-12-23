@@ -33,6 +33,7 @@
     "test:new": "node --test --test-concurrency=1 tests/unit.test.js tests/reportDispatch.test.js tests/reportContent.test.js tests/colabDemo.test.js tests/syntheticAudio.test.js tests/rbac.test.js tests/patient.test.js tests/scheduling.test.js tests/appointmentQueue.test.js tests/clinical.test.js tests/adminExtensions.test.js tests/reference.test.js tests/doctorWorkspace.test.js tests/medicalRag.test.js tests/aiScheduling.test.js tests/ocrClient.test.js tests/storageService.test.js tests/documentEnvelope.test.js tests/documentVisibility.test.js tests/recordAccess.test.js tests/identitySessions.test.js tests/databaseSafety.test.js && node --test --test-concurrency=1 tests/reportDispatchDb.test.js && node --test --test-concurrency=1 tests/transcriptionDb.test.js",
     "test:schema": "node tests/schema-v2.test.js",
     "test:ai-scheduling": "node --test tests/aiScheduling.test.js",
+    "test:persistent-scheduling": "node config/testDb.js && node --test tests/persistentSchedulingDb.test.js",
     "test:rag-documents": "node --test tests/ragDocumentLifecycle.test.js",
     "test:avatars": "node --test tests/avatar.test.js"
   },

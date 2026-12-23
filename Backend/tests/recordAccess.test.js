@@ -49,7 +49,9 @@ beforeEach(() => {
   care = false;
   activeGrant = false;
   review = { id: versionId, doctor_user_id: doctor.id, patient_user_id: patient.id,
-    review_status: "pending", proposal_status: "active", case_description: marker };
+    review_status: "pending", proposal_status: "active", case_description: marker,
+    appointment_doctor_id: doctor.id, appointment_status: "requested", appointment_version: 1,
+    source_appointment_version: 1, run_status: "completed", effective_status: "active", queue_status: "awaiting_review" };
   source = { id: versionId, consultation_id: consultationId, patient_user_id: patient.id, review_decision: "approved" };
 });
 
@@ -80,7 +82,8 @@ async function query(sql, args = [], inTransaction = false) {
   }
   if (statement.includes("FROM appointment_scheduling_results r")) {
     if (statement.includes("LIMIT 100")) {
-      assert.match(statement, /WHERE run.doctor_user_id = \$1/);
+      assert.match(statement, /WHERE c.doctor_user_id = \$1/);
+      assert.match(statement, /c.appointment_doctor_id = \$1/);
       assert.match(statement, /FROM care_relationships/);
       return args[0] === review.doctor_user_id && care ? rows(review) : rows();
     }

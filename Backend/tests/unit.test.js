@@ -15,7 +15,7 @@ const {
   mapDbError, sha256, pagination, page, zonedTimeToUtc, localDateIn, dayWindow, dateOnly, iso,
 } = require("../utils/dbHelpers");
 const {
-  serializeAppointment, serializeDoctor, serializeSlot, appointmentReference,
+  serializeAppointment, serializeDoctor, serializeSlot, appointmentReference, serializeDashboardAppointment,
   toUiAppointmentStatus, toDbConsultationType, serializePatientProfile,
 } = require("../utils/patientSerializers");
 const {
@@ -38,6 +38,20 @@ const {
   patientReference, ageFromDateOfBirth, conditionGroupOf,
   toDoctorAppointmentStatus, clockInZone, minutesBetween, statusSplit,
 } = require("../utils/doctorWorkspace");
+
+describe("Patient dashboard appointment timing", () => {
+  it("uses clinic-local day and hides an unconfirmed flexible time", () => {
+    const start = new Date("2026-12-22T23:30:00.000Z");
+    const row = { id: crypto.randomUUID(), status: "confirmed", scheduled_start_at: start, timezone: "Africa/Cairo" };
+    const confirmed = serializeDashboardAppointment(row);
+    assert.equal(confirmed.date, "2026-12-23");
+    assert.equal(confirmed.time, "01:30");
+    const pending = serializeDashboardAppointment({ ...row, status: "pending_confirmation", requested_start_at: null });
+    assert.equal(pending.startsAt, null);
+    assert.equal(pending.date, "Flexible request");
+    assert.equal(pending.time, "Time being arranged");
+  });
+});
 
 describe("Validator extensions", () => {
   it("accepts and normalizes ISO datetimes", () => {

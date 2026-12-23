@@ -291,7 +291,15 @@ async function registerRecording(ctx) {
       throw httpError(403, "consent_required", "A granted audio recording consent is required before registering a recording.");
     }
 
-    if (managed) audio.requireEnabled();
+    if (managed) {
+      audio.requireEnabled();
+      const existing = await client.query(`SELECT * FROM consultation_recordings WHERE consultation_id=$1 AND storage_provider=$2
+        AND consent_id=$3 AND status <> 'deleted' AND retention_expires_at>now() ORDER BY created_at DESC LIMIT 1`, [consultationId, audio.PROVIDER, consent.rows[0].id]);
+      if (existing.rowCount) {
+        const { storage_key, ...recording } = existing.rows[0];
+        return { recording };
+      }
+    }
     const { rows } = await client.query(
       `INSERT INTO consultation_recordings
          (consultation_id, consent_id, storage_provider, storage_key, mime_type,

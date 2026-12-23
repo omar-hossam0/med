@@ -6,6 +6,8 @@ import { ReceptionistSidebar } from "@/components/receptionist/ReceptionistSideb
 import { ReceptionistTopbar } from "@/components/receptionist/ReceptionistTopbar";
 import { ComingSoonProvider } from "@/components/patient/ComingSoon";
 import { RouteGuard } from "@/components/auth/RouteGuard";
+import { useAuth } from "@/lib/auth-context";
+import { ReceptionWorkspaceProvider } from "@/lib/receptionist/workspace-context";
 
 /**
  * Receptionist shell. Mirrors the patient and doctor shells exactly — same
@@ -15,9 +17,11 @@ import { RouteGuard } from "@/components/auth/RouteGuard";
 export default function ReceptionistLayout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const { user } = useAuth();
 
   return (
     <RouteGuard allow={["receptionist"]}>
+      <ReceptionWorkspaceProvider key={user?.id ?? "anonymous"}>
       <ComingSoonProvider>
         <div className="min-h-screen bg-[#F6FAFA] text-[#0F2D4A] dark:bg-transparent dark:text-foreground">
           <ReceptionistSidebar open={open} onClose={() => setOpen(false)} />
@@ -31,6 +35,7 @@ export default function ReceptionistLayout({ children }: { children: React.React
           </div>
         </div>
       </ComingSoonProvider>
+      </ReceptionWorkspaceProvider>
     </RouteGuard>
   );
 }

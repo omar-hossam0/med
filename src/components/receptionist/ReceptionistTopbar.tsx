@@ -40,7 +40,7 @@ type SearchResults = {
 type SearchState =
   | { status: "idle"; results: null; error: null }
   | { status: "loading"; results: SearchResults | null; error: null }
-  | { status: "ready"; results: SearchResults; error: null }
+  | { status: "ready"; results: SearchResults; error: string | null }
   | { status: "error"; results: SearchResults | null; error: string };
 
 export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
@@ -164,7 +164,7 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
         appointments:
           appointments.status === "fulfilled" ? appointments.value.appointments : [],
       };
-      setSearchState({ status: "ready", results, error: null });
+      setSearchState({ status: "ready", results, error: failures.length ? "Some search results could not be loaded. Retry for the complete results." : null });
     })();
   }, [debouncedQuery, searchNonce]);
 
@@ -191,7 +191,10 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
       setMarkingId(null);
     }
 
-    if (
+    if (notification.relatedEntityType === "appointment_scheduling_result" && notification.relatedEntityId) {
+      setBellOpen(false);
+      router.push(`/receptionist/appointments?tab=ai-scheduling&proposal=${encodeURIComponent(notification.relatedEntityId)}`);
+    } else if (
       notification.relatedEntityType === "appointment" &&
       notification.relatedEntityId
     ) {
@@ -231,9 +234,10 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
             if (event.key === "Enter" && results) {
               const firstPatient = results.patients[0];
               const firstAppointment = results.appointments[0];
+              const firstDoctor = results.doctors[0];
               if (firstPatient) go(`/receptionist/patients/${firstPatient.id}`);
               else if (firstAppointment) go(`/receptionist/appointments/${firstAppointment.id}`);
-              else if (query.trim().length >= 2) go(`/receptionist/patients?q=${encodeURIComponent(query.trim())}`);
+              else if (firstDoctor) go(`/receptionist/appointments?doctor=${firstDoctor.id}`);
             }
           }}
           placeholder="Search for patients, doctors, or appointments..."
@@ -265,6 +269,7 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
             </span>
           </div>
           <div aria-hidden className="mx-2 mb-1 h-px bg-[var(--menu-border)]" />
+          {searchState.status === "ready" && searchState.error && <div role="status" className="px-3 py-2 text-xs text-foreground-secondary">{searchState.error} <button type="button" className="font-semibold underline" onClick={() => setSearchNonce((value) => value + 1)}>Retry</button></div>}
 
           {searchState.status === "loading" ? (
             <div className="flex items-center justify-center gap-2 px-3 py-7 text-[11.5px] text-foreground-secondary">
@@ -290,7 +295,7 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
             </div>
           ) : totalResults === 0 ? (
             <p className="px-3 py-7 text-center text-[11.5px] text-foreground-secondary">
-              No patients, doctors or appointments match “{query.trim()}”.
+              {searchState.error ? "No results from the available searches." : `No patients, doctors or appointments match “${query.trim()}”.`}
             </p>
           ) : (
             <div className="max-h-[330px] overflow-y-auto">
@@ -457,6 +462,8 @@ export function ReceptionistTopbar({ onMenu }: { onMenu: () => void }) {
         <AccountMenu
           name={displayName}
           subtitle={roleLabel}
+          hideIdentityOnMobile
+          hideChevronOnMobile
           onProfile={() => router.push("/receptionist/profile")}
           onSettings={() => router.push("/receptionist/settings")}
           onSignOut={() => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, X } from "lucide-react";
 import {
@@ -21,6 +21,8 @@ import { CancelModal } from "./CancelModal";
 import { RescheduleModal } from "./RescheduleModal";
 import { STEP_TRANSITION } from "@/components/transitions/stepper";
 import { ErrorPanel } from "@/components/patient/states";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
+import { canCancelAppointment, canRescheduleAppointment } from "@/lib/patient/appointmentProgress";
 
 type View = "list" | "book" | "details";
 
@@ -34,6 +36,7 @@ type View = "list" | "book" | "details";
 export function AppointmentsModule() {
   const reduce = useReducedMotion();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { refreshDashboard } = usePatientData();
 
   const [ready, setReady] = useState(false);
@@ -58,21 +61,41 @@ export function AppointmentsModule() {
 
   const appointmentsRef = useRef<Appointment[]>(appointments);
   appointmentsRef.current = appointments;
+  const requestId = useRef<string | null>(null);
+  const bookingBusy = useRef(false);
+  const loadGeneration = useRef(0);
+  const loadingRef = useRef(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailTick, setDetailTick] = useState(0);
 
   /* ---------------- Load real appointments + directory ---------------- */
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (background = false) => {
+    if (background && loadingRef.current) return;
+    loadingRef.current = true;
+    const generation = ++loadGeneration.current;
     try {
-      const [listRes, doctorsRes] = await Promise.all([
-        patientApi.listAppointments({ limit: 200 }),
+      const [first, doctorsRes] = await Promise.all([
+        patientApi.listAppointments({ limit: 100 }),
         patientApi.listDoctors(),
       ]);
-      const mapped = toUiAppointments(listRes.appointments);
+      const all = [...first.appointments];
+      let next = first;
+      while (next.pagination.hasMore && next.pagination.returned > 0) {
+        next = await patientApi.listAppointments({ limit: 100, offset: next.pagination.offset + next.pagination.returned });
+        if (generation !== loadGeneration.current) return;
+        all.push(...next.appointments);
+      }
+      if (generation !== loadGeneration.current) return;
+      const mapped = toUiAppointments(all);
       setAppointments(mapped);
       appointmentsRef.current = mapped;
       setDoctors(toUiDoctors(doctorsRes.doctors));
       setLoadError(null);
     } catch (err) {
-      setLoadError(describeApiError(err).message);
+      if (generation === loadGeneration.current) setLoadError(describeApiError(err).message);
+    } finally {
+      if (generation === loadGeneration.current) loadingRef.current = false;
     }
   }, []);
 
@@ -86,6 +109,7 @@ export function AppointmentsModule() {
       const nextView = params.get("view");
 
       if (nextView === "book") {
+        requestId.current = params.get("request");
         setBookDoctorId(
           params.get("doctor") ?? params.get("doctorId") ?? undefined,
         );
@@ -117,6 +141,35 @@ export function AppointmentsModule() {
     return () => window.removeEventListener("popstate", applyFromUrl);
   }, [reload]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("appointment") ?? params.get("id");
+    if (id && (params.get("appointment") || params.get("view") === "details")) {
+      setSelectedId(id); setView("details");
+    }
+  }, [searchParams]);
+
+  const outstanding = appointments.some(item => item.status === "Upcoming");
+  useVisibleInterval(() => reload(true), 30_000, ready && (outstanding || view === "details") && view !== "book");
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") void reload(true); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [reload]);
+
+  useEffect(() => {
+    if (view !== "details" || !selectedId) return;
+    let cancelled = false;
+    setDetailLoading(true); setDetailError(null);
+    patientApi.getAppointment(selectedId).then(res => {
+      if (cancelled) return;
+      const item = toUiAppointment(res.appointment);
+      setAppointments(current => [item, ...current.filter(row => row.id !== item.id)]);
+    }).catch(err => { if (!cancelled) setDetailError(describeApiError(err).message); })
+      .finally(() => { if (!cancelled) setDetailLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedId, view, detailTick]);
+
   /* ---------------- Feedback toast ---------------- */
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -132,6 +185,7 @@ export function AppointmentsModule() {
   const navigate = useCallback(
     (next: View, options: { id?: string; doctorId?: string } = {}) => {
       if (next === "book") {
+        requestId.current = null;
         setBookDoctorId(options.doctorId);
         setBookingKey((key) => key + 1);
       }
@@ -196,7 +250,7 @@ export function AppointmentsModule() {
   /* ---------------- Eligibility guards ---------------- */
   const openReschedule = (id: string) => {
     const target = appointments.find((item) => item.id === id);
-    if (!target || target.status !== "Upcoming") {
+    if (!target || !canRescheduleAppointment(target)) {
       showToast("Only upcoming appointments can be rescheduled.");
       return;
     }
@@ -205,7 +259,7 @@ export function AppointmentsModule() {
 
   const openCancel = (id: string) => {
     const target = appointments.find((item) => item.id === id);
-    if (!target || target.status !== "Upcoming") {
+    if (!target || !canCancelAppointment(target)) {
       showToast("Only upcoming appointments can be cancelled.");
       return;
     }
@@ -214,15 +268,24 @@ export function AppointmentsModule() {
 
   /* ---------------- Real mutations ---------------- */
 
-  const handleBook = async (draft: BookingDraft): Promise<string | null> => {
+  const handleBook = async (draft: BookingDraft): Promise<{ message: string; code?: string } | null> => {
+    if (bookingBusy.current) return { message: "Your request is already being submitted." };
     if (!draft.flexible && (!draft.startsAt || !draft.endsAt)) {
-      return "The selected slot has expired. Please choose another time.";
+      return { message: "The selected slot has expired. Please choose another time.", code: "slot_taken" };
     }
     if (draft.flexible && draft.notes.trim().length < 20) {
-      return "Describe your symptoms in at least 20 characters so a time can be proposed.";
+      return { message: "Describe your symptoms in at least 20 characters so a time can be proposed." };
     }
+    bookingBusy.current = true;
     try {
+      if (!requestId.current) {
+        requestId.current = crypto.randomUUID();
+        const url = new URL(window.location.href);
+        url.searchParams.set("request", requestId.current);
+        window.history.replaceState(null, "", url);
+      }
       const res = await patientApi.createAppointment({
+        client_request_id: requestId.current,
         doctor_id: draft.doctorId,
         consultation_type: draft.consultationType === "Online" ? "online" : "in_person",
         ...(draft.flexible
@@ -235,7 +298,7 @@ export function AppointmentsModule() {
         patient_notes: draft.notes || undefined,
       });
       const created = toUiAppointment(res.appointment);
-      setAppointments((current) => [created, ...current]);
+      setAppointments((current) => [created, ...current.filter(item => item.id !== created.id)]);
       appointmentsRef.current = [created, ...appointmentsRef.current];
       if (res.emergency) {
         // The request is already persisted; the urgent panel must not hide it.
@@ -247,7 +310,9 @@ export function AppointmentsModule() {
       refreshDashboard();
       return null;
     } catch (err) {
-      return describeApiError(err).message;
+      return describeApiError(err);
+    } finally {
+      bookingBusy.current = false;
     }
   };
 
@@ -276,11 +341,13 @@ export function AppointmentsModule() {
         ),
       ]);
       setRescheduleId(null);
+      await reload();
       refreshDashboard();
       showToast(
         `New slot requested for ${formatLongDate(replacement.startsAt)} at ${time}. Awaiting confirmation.`,
       );
     } catch (err) {
+      await reload();
       showToast(describeApiError(err).message);
     }
   };
@@ -301,7 +368,7 @@ export function AppointmentsModule() {
       refreshDashboard();
       showToast("Appointment cancelled.");
     } catch (err) {
-      setCancelId(null);
+      await reload();
       showToast(describeApiError(err).message);
     }
   };
@@ -330,6 +397,15 @@ export function AppointmentsModule() {
 
   return (
     <>
+      {loadError && appointments.length > 0 && <ErrorPanel message={`Refresh failed. Showing last saved appointments. ${loadError}`} onRetry={() => void reload()} />}
+      {/* Keep list controls mounted while the patient reads an appointment. */}
+      <div hidden={view !== "list"}>
+        {!(loadError && appointments.length === 0) && <AppointmentsList
+          appointments={appointments} today={today} doctors={doctors}
+          onBook={() => navigate("book")} onView={(id) => navigate("details", { id })}
+          onReschedule={openReschedule} onCancel={openCancel} onBookAgain={(doctorId) => navigate("book", { doctorId })}
+        />}
+      </div>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={viewKey}
@@ -350,19 +426,6 @@ export function AppointmentsModule() {
             </div>
           )}
 
-          {view === "list" && !(loadError && appointments.length === 0) && (
-            <AppointmentsList
-              appointments={appointments}
-              today={today}
-              doctors={doctors}
-              onBook={() => navigate("book")}
-              onView={(id) => navigate("details", { id })}
-              onReschedule={openReschedule}
-              onCancel={openCancel}
-              onBookAgain={(doctorId) => navigate("book", { doctorId })}
-            />
-          )}
-
           {view === "book" && (
             <BookingView
               key={bookingKey}
@@ -379,7 +442,7 @@ export function AppointmentsModule() {
           )}
 
           {view === "details" &&
-            (selectedAppointment ? (
+            (detailError ? <div className="space-y-3"><button type="button" onClick={backToList} className="text-sm font-semibold text-foreground underline">Back to Appointments</button><ErrorPanel message={detailError} onRetry={() => setDetailTick(value => value + 1)} /></div> : selectedAppointment ? (
               <AppointmentDetailsView
                 appointment={selectedAppointment}
                 doctor={doctors.find((item) => item.id === selectedAppointment.doctorId) ?? null}
@@ -389,7 +452,7 @@ export function AppointmentsModule() {
                 onBookAgain={(doctorId) => navigate("book", { doctorId })}
                 onNotify={showToast}
               />
-            ) : !ready ? (
+            ) : detailLoading ? (
               <div
                 role="status"
                 aria-busy="true"

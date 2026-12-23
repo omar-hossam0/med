@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -109,111 +109,14 @@ export function ReportsStep({
   onBack: () => void;
 }) {
   const reports = ORDER.map((key) => state.reports[key]).filter(Boolean);
-  const [requested, setRequested] = useState(false);
-
-  useEffect(() => {
-    if (reports.length > 0) setRequested(false);
-  }, [reports.length]);
-
-  // A failed request must not leave the button stuck on "Requested" — the
-  // doctor needs to be able to retry.
-  useEffect(() => {
-    if (actionError) setRequested(false);
-  }, [actionError]);
-  const approvedCount = reports.filter((report) =>
-    ["approved", "published"].includes(report!.status),
-  ).length;
+  const generation = state.reportGeneration;
+  const currentGeneration = generation?.sourceVersionId === generation?.approvedSourceVersionId;
+  const jobState = generation?.disabled ? "disabled" : currentGeneration ? generation?.state ?? "idle" : "idle";
+  const pending = jobState === "waiting" || jobState === "running";
+  const approvedCount = reports.filter(report => report?.status === "approved" || report?.status === "published").length;
   const canContinue = Boolean(state.reports.report2?.approvedVersionId);
-
-  if (reports.length === 0) {
-    return (
-      <StepCard className="flex flex-col">
-        <div className="px-4 pt-4 sm:px-5">
-          <StepHeading
-            title="Reports"
-            description="Agent 1 drafts three reports from the approved transcript. Generation only starts when the dispatch worker and its provider are configured."
-            badge={
-              <Chip tone="amber" dot>
-                Not available yet
-              </Chip>
-            }
-          />
-        </div>
-
-        <div className="space-y-3 px-4 py-4 sm:px-5">
-          <Notice tone="amber" title="No drafts have been generated yet">
-            Report 1, Report 2 and Report 3 are created only by Agent 1 from the
-            approved transcript. Nothing is simulated here: if the provider is
-            not configured, starting generation returns an honest error and no
-            draft appears.
-          </Notice>
-
-          {actionError ? (
-            <Notice tone="red" title="Report generation could not be started">
-              {actionError}
-            </Notice>
-          ) : null}
-
-          {requested && !actionError ? (
-            <Notice tone="teal" title="Generation requested">
-              The report service has accepted the request. A request is not a finished report —
-              drafts appear here only when the worker has produced them. You can keep this page
-              open or re-check the consultation.
-            </Notice>
-          ) : null}
-
-          <div className="rounded-xl border border-border bg-surface-muted/40 px-3 py-2.5 dark:bg-surface-elevated/30">
-            <p className="text-[12px] font-semibold text-foreground">
-              What is ready
-            </p>
-            <ul className="mt-1 space-y-1 text-[12px] leading-relaxed text-foreground-secondary">
-              <li>
-                • Approved transcript v{state.transcript.version} is stored and
-                immutable.
-              </li>
-              <li>
-                • The review, publish and record-update endpoints are wired and
-                wait for a draft.
-              </li>
-              <li>
-                • When a worker creates the drafts, they appear here for review.
-              </li>
-            </ul>
-          </div>
-
-          <InfoNote>
-            This screen will not simulate generation. A report exists only when
-            the agent service has actually produced one.
-          </InfoNote>
-        </div>
-
-        <ActionBar className="mt-auto">
-          <OutlineButton onClick={onBack} className="mr-auto">
-            <ArrowLeft size={13} aria-hidden />
-            Back to transcript
-          </OutlineButton>
-          {onRefresh ? (
-            <OutlineButton onClick={onRefresh}>
-              <RefreshCw size={12} aria-hidden />
-              Check for drafts
-            </OutlineButton>
-          ) : null}
-          <PrimaryButton
-            onClick={() => {
-              setRequested(true);
-              onGenerate();
-            }}
-            disabled={busy === "reports" || requested}
-          >
-            {busy === "reports" ? "Starting…" : requested ? "Requested" : "Generate reports"}
-          </PrimaryButton>
-          <PrimaryButton onClick={onContinue} disabled={!canContinue} arrow>
-            Record Updates
-          </PrimaryButton>
-        </ActionBar>
-      </StepCard>
-    );
-  }
+  const labels: Record<string, string> = { idle: "Ready to request", waiting: "Waiting for worker", running: "Generating drafts", ready: "Drafts ready", incomplete: "Incomplete output", failed: "Generation failed", cancelled: "Generation cancelled", disabled: "Generation disabled" };
+  const explanation = generation?.eligibilityErrorCode === "demo_source_ineligible" ? "This transcript is outside the approved demonstration inputs." : !state.consent.ai ? "Active AI documentation consent is required." : generation?.disabled ? "The report worker or provider is disabled." : pending ? "The saved request will continue while you navigate away. Drafts appear after the worker saves both reports." : jobState === "incomplete" ? "The provider did not return both valid drafts. Existing versions remain available." : jobState === "failed" ? "The provider failed. Retry the approved source when available." : "Agent 1 prepares Report 1 and Report 2 for your review. Report 3 is reserved.";
 
   return (
     <>
@@ -224,13 +127,20 @@ export function ReportsStep({
             description="Review each report against the approved transcript. Report 1 can be published to the patient after approval."
             badge={
               <Chip
-                tone={approvedCount === reports.length ? "green" : "amber"}
+                tone={approvedCount === 2 ? "green" : "amber"}
                 dot
               >
-                {approvedCount}/{reports.length} approved
+                {approvedCount}/2 approved
               </Chip>
             }
           />
+        </div>
+
+        <div className="mx-4 mt-3 sm:mx-5" role="status">
+          <Notice tone={jobState === "failed" || jobState === "incomplete" ? "amber" : "teal"} title={labels[jobState] ?? jobState}>
+            {explanation} {state.transcript.versions.find(version => version.id === generation?.approvedSourceVersionId) ? `Source transcript v${state.transcript.versions.find(version => version.id === generation?.approvedSourceVersionId)?.versionNumber}.` : ""} {currentGeneration && generation?.attempt ? `Attempt ${generation.attempt}.` : ""}
+            {currentGeneration && generation?.errorCode ? ` (${generation.errorCode})` : ""}
+          </Notice>
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 px-4 pb-4 pt-3.5 sm:px-5 lg:grid-cols-3">
@@ -257,7 +167,7 @@ export function ReportsStep({
                       <Icon size={19} aria-hidden />
                     </span>
                     <Chip tone="gray" dot>
-                      Missing
+                      {disabled ? "Reserved" : "Awaiting draft"}
                     </Chip>
                   </div>
                   <h3 className="mt-2.5 text-[13px] font-bold text-foreground">
@@ -266,13 +176,13 @@ export function ReportsStep({
                   <p className="text-[12.5px] font-semibold text-foreground-secondary">
                     {meta.subtitle}
                   </p>
-                  <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-foreground-muted">
-                    Agent 1 did not create this report.
+                  <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-foreground-secondary">
+                    {disabled ? "Purpose and destination are awaiting specification." : "The draft will appear when generation succeeds."}
                   </p>
                   <button
                     type="button"
                     disabled
-                    className="mt-2.5 h-8 cursor-not-allowed rounded-full bg-surface-muted text-[12.5px] font-semibold text-foreground-muted"
+                    className="mt-2.5 h-8 cursor-not-allowed rounded-full bg-surface-muted text-[12.5px] font-semibold text-foreground-secondary"
                   >
                     Not available yet
                   </button>
@@ -311,15 +221,16 @@ export function ReportsStep({
                 <p className="text-[12.5px] font-semibold text-foreground-secondary">
                   {meta.subtitle}
                 </p>
-                <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-foreground-muted">
+                <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-foreground-secondary">
                   {meta.description}
                 </p>
 
-                <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-foreground-muted">
+                <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-foreground-secondary">
                   <span>v{report.version || "—"}</span>
                   {report.status === "draft" ? (
                     <span>· awaiting review</span>
                   ) : null}
+                  {report.publicationState === "published" && report.status !== "published" ? <span>· earlier version published</span> : null}
                   {report.publicationState === "withdrawn" ? (
                     <span>· withdrawn</span>
                   ) : null}
@@ -329,7 +240,7 @@ export function ReportsStep({
                   <button
                     type="button"
                     disabled
-                    className="mt-2.5 h-8 cursor-not-allowed rounded-full bg-surface-muted text-[12.5px] font-semibold text-foreground-muted"
+                    className="mt-2.5 h-8 cursor-not-allowed rounded-full bg-surface-muted text-[12.5px] font-semibold text-foreground-secondary"
                   >
                     Not available yet
                   </button>
@@ -347,7 +258,7 @@ export function ReportsStep({
                   <button
                     type="button"
                     onClick={() => onOpenReview("report1")}
-                    className="mt-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 text-[12px] font-semibold text-primary transition hover:bg-primary/20"
+                    className="mt-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-primary/30 bg-surface text-[12px] font-semibold text-foreground transition hover:bg-surface-hover"
                   >
                     <UploadCloud size={12} aria-hidden />
                     Publish to Patient
@@ -379,6 +290,10 @@ export function ReportsStep({
             Back
           </OutlineButton>
           <InfoNote>Nothing is published automatically.</InfoNote>
+          {onRefresh && <OutlineButton onClick={onRefresh}><RefreshCw size={12} /> Refresh drafts</OutlineButton>}
+          <PrimaryButton onClick={onGenerate} disabled={!state.gates.canGenerateReports || Boolean(busy) || pending}>
+            {busy === "reports" ? "Starting…" : pending ? "Generation in progress" : jobState === "failed" || jobState === "incomplete" ? "Retry generation" : reports.length ? "Generate new drafts" : "Generate reports"}
+          </PrimaryButton>
           <PrimaryButton onClick={onContinue} disabled={!canContinue} arrow>
             <CheckCheck size={12} aria-hidden />
             Record Updates

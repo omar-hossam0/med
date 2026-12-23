@@ -79,7 +79,7 @@ if settings.cors_allow_origins:
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["X-API-Key", REQUEST_ID_HEADER, "Content-Type"],
-        expose_headers=[REQUEST_ID_HEADER, "X-OCR-Engine", "X-OCR-Pages"],
+        expose_headers=[REQUEST_ID_HEADER, "X-OCR-Engine", "X-OCR-Pages", "X-OCR-Page-Lines"],
     )
 
 limiter = SlidingWindowLimiter(settings.rate_limit_per_minute)
@@ -342,6 +342,7 @@ async def ocr_extract(
         headers={
             "X-OCR-Engine": result.engine_used,
             "X-OCR-Pages": str(result.pages_processed),
+            "X-OCR-Page-Lines": ",".join(str(count) for count in result.page_line_counts),
         },
     )
 

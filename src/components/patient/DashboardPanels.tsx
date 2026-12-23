@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import {
   ChevronRight,
   CalendarPlus,
@@ -28,7 +30,7 @@ import { EmptyPanel, ErrorPanel, InlineSkeleton, SectionSkeleton } from "./state
 import { cn } from "@/lib/cn";
 
 const CARD =
-  "flex h-full flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]";
+  "flex h-full min-w-0 flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]";
 
 /* ---------------- Recent Appointments ---------------- */
 export function RecentAppointmentsCard() {
@@ -91,7 +93,7 @@ export function RecentAppointmentsCard() {
                     {appointment.time}
                   </span>
                 </span>
-                <StatusBadge status={appointment.status} />
+                <StatusBadge status={appointment.statusLabel ?? appointment.status} />
                 <ChevronRight size={13} className="shrink-0 text-ink-muted" />
               </Link>
             </li>
@@ -114,7 +116,7 @@ const FOLLOW_UP_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-function formatSlot(iso: string | null) {
+function formatSlot(iso: string | null, timeZone?: string) {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
@@ -124,10 +126,14 @@ function formatSlot(iso: string | null) {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone,
   });
 }
 
 export function FollowUpsCard() {
+  const search = useSearchParams();
+  const focusProposal = search.get("proposal");
+  const focusFollowUp = search.get("followUp");
   const [reloadKey, setReloadKey] = useState(0);
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -139,6 +145,12 @@ export function FollowUpsCard() {
 
   const followUps: FollowUp[] = resource.data?.followUps ?? [];
   const proposals: AppointmentProposal[] = resource.data?.proposals ?? [];
+  const focused = focusFollowUp ?? proposals.find(proposal => proposal.id === focusProposal)?.followUpId;
+  const hasFocus = Boolean(focusFollowUp || focusProposal);
+  const [showAll, setShowAll] = useState(false);
+  const reloadFollowUps = resource.reload;
+  useEffect(() => { if (hasFocus) { setShowAll(true); reloadFollowUps(); } }, [focusFollowUp, focusProposal, hasFocus, reloadFollowUps]);
+  useVisibleInterval(reloadFollowUps, 30_000, !resource.loading && followUps.some(item => !["completed", "cancelled", "declined"].includes(item.status)));
   const openProposals = proposals.filter(
     (proposal) => proposal.status === "proposed",
   );
@@ -151,13 +163,14 @@ export function FollowUpsCard() {
       setReloadKey((value) => value + 1);
     } catch (err) {
       setActionError(describeApiError(err).message);
+      resource.reload();
     } finally {
       setSelectingId(null);
     }
   };
 
   return (
-    <div className={cn(CARD, "xl:col-span-4")}>
+    <div id="follow-up-plan" className={cn(CARD, "xl:col-span-4 scroll-mt-24")}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[15px] font-semibold text-[#0F2D4A] dark:text-foreground">
           Follow-up Plan
@@ -190,14 +203,18 @@ export function FollowUpsCard() {
         />
       ) : (
         <div className="mt-2.5 flex-1 space-y-2">
-          {followUps.slice(0, 3).map((followUp) => {
-            const related = openProposals.filter(
+          {hasFocus && !resource.loading && (!focused || !followUps.some(item => item.id === focused)) && <p role="status" className="text-sm text-foreground-secondary">The linked follow-up is unavailable. You can review your other recommendations below.</p>}
+          {(showAll ? followUps : followUps.slice(0, 3)).map((followUp) => {
+            const related = proposals.filter(
               (proposal) => proposal.followUpId === followUp.id,
             );
+            const booked = related.find(p => p.status === "booked");
+            const selected = related.find(p => p.status === "selected");
+            const available = !booked && !selected && ["accepted", "scheduling"].includes(followUp.status) ? related.filter(p => p.status === "proposed") : [];
             return (
               <div
                 key={followUp.id}
-                className="rounded-xl border border-[#EBF2F1] p-2.5 dark:border-border"
+                className={cn("rounded-xl border border-border p-2.5", focused === followUp.id && "ring-2 ring-primary")}
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 flex-1 text-[12.5px] font-medium leading-snug text-[#0F2D4A] dark:text-foreground">
@@ -213,24 +230,27 @@ export function FollowUpsCard() {
                     ? " · "
                     : ""}
                   {followUp.recommendedIntervalDays
-                    ? `Every ${followUp.recommendedIntervalDays} days`
+                    ? `Recommended interval: ${followUp.recommendedIntervalDays} days`
                     : ""}
                 </p>
 
-                {related.length > 0 && (
+                {booked?.bookedAppointmentId && <Link href={`/patient/appointments?appointment=${booked.bookedAppointmentId}`} className="mt-2 block rounded-lg border border-border p-2 text-sm font-semibold text-foreground">Booked · View appointment</Link>}
+                {!booked && selected && <p className="mt-2 text-sm text-foreground-secondary">Selected time: {formatSlot(selected.startsAt, selected.timezone)}. Awaiting clinic confirmation.</p>}
+                {!booked && !selected && !available.length && related.some(p => p.status === "expired") && <p className="mt-2 text-xs text-foreground-secondary">The offered times expired. Contact the clinic for another available time.</p>}
+                {available.length > 0 && (
                   <div className="mt-2 space-y-1.5">
-                    {related.map((proposal) => (
+                    {available.map((proposal) => (
                       <button
                         key={proposal.id}
                         type="button"
                         disabled={selectingId !== null}
                         onClick={() => void select(proposal)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#CFE9E5] bg-[#F7FEFC] px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[#0A9189] transition hover:bg-[#EAFBF8] disabled:opacity-60 dark:border-primary/40 dark:bg-primary/10 dark:text-[#F4F8F5] dark:hover:bg-primary/20"
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-foreground transition hover:bg-surface-hover disabled:opacity-60"
                       >
                         <span className="truncate">
                           {selectingId === proposal.id
                             ? "Selecting…"
-                            : formatSlot(proposal.startsAt)}
+                            : `Select ${formatSlot(proposal.startsAt, proposal.timezone)}`}
                         </span>
                         <ArrowRight size={12} aria-hidden className="shrink-0" />
                       </button>
@@ -240,6 +260,7 @@ export function FollowUpsCard() {
               </div>
             );
           })}
+          {!showAll && followUps.length > 3 && <button type="button" className="text-sm font-semibold underline text-foreground" onClick={() => setShowAll(true)}>View all follow-ups</button>}
 
           {actionError && (
             <p className="rounded-lg bg-[#FDECEF] px-2.5 py-1.5 text-[11px] font-medium text-[#C0353B] dark:bg-[#E5484D]/20 dark:text-[#FFC9D1]">
@@ -298,12 +319,12 @@ export function QuickActionsCard() {
             <Link
               key={action.key}
               href={QUICK_HREFS[action.key] ?? "/patient/dashboard"}
-              className="group flex items-center gap-1.5 rounded-xl border border-[#EBF2F1] p-2 text-left transition hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
+              className="group flex min-w-0 items-center gap-1.5 rounded-xl border border-[#EBF2F1] p-2 text-left transition hover:border-[#CFE9E5] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
             >
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E6FAF7] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5]">
                 <Icon size={14} />
               </span>
-              <span className="min-w-0 flex-1 text-[12px] font-medium leading-tight text-[#0F2D4A] dark:text-foreground">
+              <span className="min-w-0 flex-1 break-words text-[12px] font-medium leading-tight text-[#0F2D4A] dark:text-foreground">
                 {action.label}
               </span>
               <ChevronRight

@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import { ApiError, staffApi } from "@/lib/api/staff";
 import {
   toActivity,
@@ -47,6 +48,7 @@ export type AsyncState<T> = {
   status: LoadStatus;
   error: string | null;
   reload: () => Promise<void>;
+  updatedAt: number | null;
 };
 
 function messageFor(err: unknown) {
@@ -84,35 +86,63 @@ function useAsync<T>(
   loader: () => Promise<T>,
   deps: unknown[],
   initial: T | null = null,
+  live = false,
 ): AsyncState<T> {
   const [data, setData] = useState<T | null>(initial);
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
+  const running = useRef(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (background = false) => {
+    if (background && running.current) return;
+    running.current = true;
     const current = ++generation.current;
-    setStatus("loading");
-    setError(null);
     try {
       const result = await loader();
       if (current !== generation.current) return;
       setData(result);
+      setUpdatedAt(Date.now());
+      setError(null);
       setStatus("ready");
     } catch (err) {
       if (current !== generation.current) return;
       setError(messageFor(err));
       setStatus("error");
+    } finally {
+      if (current === generation.current) running.current = false;
     }
     // loader is recreated whenever deps change; that is intentional.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
   useEffect(() => {
+    generation.current += 1;
+    running.current = false;
+    setData(initial);
+    setStatus("loading");
+    setError(null);
+    setUpdatedAt(null);
     void run();
+    return () => { generation.current += 1; running.current = false; };
+    // initial is a fallback, not a request dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run]);
 
-  return { data, status, error, reload: run };
+  useVisibleInterval(() => run(true), 30_000, live);
+  useEffect(() => {
+    if (!live) return;
+    const refresh = () => { if (document.visibilityState === "visible") void run(true); };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("medora:appointments-changed", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("medora:appointments-changed", refresh);
+    };
+  }, [live, run]);
+
+  return { data, status, error, reload: run, updatedAt };
 }
 
 /* ---------------------------------------------------------------- dashboard -- */
@@ -125,11 +155,21 @@ export type DashboardView = {
   doctors: OverviewDoctor[];
   timezone: string;
   today: string;
+  attention: { awaitingReview: number | null; readyToConfirm: number | null; needsAttention: number | null; fixed: number; flexible: number; invitations: number | null; followUps: number | null };
+  confirmedToday: number;
 };
 
 export function useDashboard(): AsyncState<DashboardView> {
   return useAsync<DashboardView>(async () => {
-    const data = await staffApi.getDashboard();
+    const [data, secondary] = await Promise.all([
+      staffApi.getDashboard(),
+      Promise.allSettled([
+        staffApi.aiSchedulingListProposals({ limit: 1 }),
+        staffApi.listPatients({ status: "pending_activation", limit: 1 }),
+        staffApi.listFollowUps({ stage: "ready_to_book", limit: 1 }),
+      ] as const),
+    ]);
+    const [proposals, invitations, followUps] = secondary;
     return {
       stats: toOverviewStats(data),
       queue: toQueueRows(data),
@@ -138,8 +178,18 @@ export function useDashboard(): AsyncState<DashboardView> {
       doctors: data.doctors.map(toOverviewDoctor),
       timezone: data.dashboard.timezone,
       today: data.dashboard.today,
+      attention: {
+        fixed: data.dashboard.fixedRequests,
+        flexible: data.dashboard.flexibleRequests,
+        awaitingReview: proposals.status === "fulfilled" ? proposals.value.counts.awaiting_review : null,
+        readyToConfirm: proposals.status === "fulfilled" ? proposals.value.counts.ready_to_confirm : null,
+        needsAttention: proposals.status === "fulfilled" ? proposals.value.counts.needs_attention : null,
+        invitations: invitations.status === "fulfilled" ? invitations.value.pagination.total : null,
+        followUps: followUps.status === "fulfilled" ? followUps.value.counts.readyToBook : null,
+      },
+      confirmedToday: data.dashboard.confirmedToday,
     };
-  }, []);
+  }, [], null, true);
 }
 
 /* ----------------------------------------------------------------- patients -- */
@@ -209,6 +259,7 @@ export type AppointmentListView = {
 };
 
 export function useAppointments(query: {
+  request_mode?: "fixed" | "flexible";
   tab?: "all" | "today" | "upcoming" | "pending" | "queue" | "follow_ups";
   status?: string;
   doctor_id?: string;
@@ -237,7 +288,8 @@ export function useAppointments(query: {
     query.visit_type,
     query.limit,
     query.offset,
-  ]);
+    query.request_mode,
+  ], null, true);
 }
 
 export type AppointmentDetailView = {
@@ -253,7 +305,7 @@ export function useAppointment(id: string): AsyncState<AppointmentDetailView> {
       staffApi.listNotes(id),
     ]);
     return {
-      appointment: toAppointment(detail.appointment),
+      appointment: toAppointment(detail.appointment, detail.timezone),
       timeline: toTimeline(detail.timeline),
       notes: notes.notes.map((note) => ({
         id: note.id,
@@ -262,7 +314,7 @@ export function useAppointment(id: string): AsyncState<AppointmentDetailView> {
         at: note.createdAt,
       })),
     };
-  }, [id]);
+  }, [id], null, true);
 }
 
 /* ------------------------------------------------------ doctors and slots -- */
@@ -323,5 +375,5 @@ export function useFollowUps(
       followUps: toFollowUps(data.followUps),
       counts: data.counts,
     };
-  }, [query.stage, query.q, query.limit, query.offset]);
+  }, [query.stage, query.q, query.limit, query.offset], null, true);
 }

@@ -11,6 +11,7 @@
  */
 const { iso, dateOnly } = require("./dbHelpers");
 const { ocrError, ragError } = require("./documentErrors");
+const { hasRecordedGeminiConsent } = require("./documentOcrConsent");
 
 // OCR engine names originate in a service response header.
 const OCR_ENGINES = new Set(["pdfplumber_digital", "tesseract_pdf_ocr", "tesseract", "gemini_vision", "unknown"]);
@@ -70,6 +71,7 @@ function serializeDocument(row, { ragConfigured = false, includeText = false, ex
     ocr: {
       engine: OCR_ENGINES.has(row.ocr_engine) ? row.ocr_engine : null,
       pages: row.page_count || null,
+      pageLineCounts: Array.isArray(row.ocr_page_line_counts) ? row.ocr_page_line_counts : null,
       detectedType: detected,
       detectedTypeLabel: detected ? DOC_TYPE_LABELS[detected] || detected : null,
       extractedDate,
@@ -81,7 +83,7 @@ function serializeDocument(row, { ragConfigured = false, includeText = false, ex
       attempts: row.ocr_attempts,
     },
     rag: {
-      status: ragStatusOf(row, ragConfigured),
+      status: row.requires_reindex ? "review_pending" : ragStatusOf(row, ragConfigured),
       attempts: row.rag_attempts,
       ...ragError(row.rag_error_code),
       requestedAt: iso(row.rag_requested_at),
@@ -89,7 +91,9 @@ function serializeDocument(row, { ragConfigured = false, includeText = false, ex
     // Mirrors the retry rules in documentService: a failed OCR, a failed RAG
     // stage, or an OCR-succeeded document whose RAG step never ran. An
     // `upload_failed` row cannot be retried because the bytes were never stored.
-    canRetry: ["ocr_failed", "rag_failed", "ocr_succeeded"].includes(row.status),
+    canRetry: !row.requires_reindex && ["ocr_failed", "rag_failed", "ocr_succeeded"].includes(row.status)
+      && !(row.status === "ocr_failed" && externalOcrRequired && !hasRecordedGeminiConsent(row)),
+    review: { status: row.review_decision || "unreviewed", reviewedAt: iso(row.reviewed_at), requiresReindex: Boolean(row.requires_reindex) },
     // External-processing disclosure state. A missing record is visible, not
     // implied: the patient can see that no transfer was authorised.
     consent: {

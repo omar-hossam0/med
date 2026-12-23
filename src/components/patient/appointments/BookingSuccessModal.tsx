@@ -82,7 +82,7 @@ export function BookingSuccessModal({
                 id="booking-success-title"
                 className="mt-3 text-[18px] font-semibold tracking-[-0.01em] text-[#0F2D4A] dark:text-foreground"
               >
-                Appointment Booked Successfully!
+                {appointment.confirmed ? "Appointment confirmed" : "Appointment request submitted"}
               </h2>
               <p className="mt-1 max-w-[340px] text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                 Your request was submitted and is waiting for the clinic to confirm it.
@@ -104,7 +104,7 @@ export function BookingSuccessModal({
                   <p className="truncate text-[12px] text-[#8A99A8] dark:text-foreground-muted">{doctor?.specialty ?? ""}</p>
                 </div>
                 <span className="ml-auto shrink-0 rounded-full bg-[#E6FAF7] dark:bg-primary/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#0A9189] dark:text-[#F4F8F5]">
-                  {appointment.status}
+                  {appointment.statusLabel ?? appointment.status}
                 </span>
               </div>
 
@@ -114,7 +114,7 @@ export function BookingSuccessModal({
                     <CalendarDays size={11} /> Date
                   </dt>
                   <dd className="text-right text-[12px] font-medium text-[#33475B] dark:text-foreground">
-                    {formatLongDate(appointment.startsAt)}
+                    {appointment.hasTime === false ? "Flexible request" : formatLongDate(appointment.startsAt, appointment.timezone)}
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-3">
@@ -122,7 +122,7 @@ export function BookingSuccessModal({
                     <Clock size={11} /> Time
                   </dt>
                   <dd className="text-right text-[12px] font-medium text-[#33475B] dark:text-foreground">
-                    {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
+                    {appointment.hasTime === false ? "Time being arranged" : `${formatTimeRange(appointment.startsAt, appointment.durationMinutes, appointment.timezone)}${appointment.pendingConfirmation ? " (requested)" : ""}`}
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-3">
@@ -155,7 +155,7 @@ export function BookingSuccessModal({
               <button
                 type="button"
                 onClick={onViewAll}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A9189] dark:bg-primary px-3 text-[12px] font-semibold text-white dark:text-primary-foreground shadow-[0_12px_24px_-14px_rgba(10,145,137,0.75)] transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition hover:bg-primary-hover"
               >
                 <CalendarDays size={13} />
                 View My Appointments
@@ -163,7 +163,7 @@ export function BookingSuccessModal({
               <button
                 type="button"
                 onClick={onBookAnother}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA] dark:hover:bg-surface-hover"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[12px] font-semibold text-foreground transition hover:bg-surface-hover"
               >
                 <CalendarPlus size={13} />
                 Book Another Appointment

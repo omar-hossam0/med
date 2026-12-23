@@ -18,10 +18,12 @@ async function loadPublishedReports(executor, patientId, { reportId = null, cons
   if (reportId) filters.push(`AND mr.id = $${params.push(reportId)}`);
   if (consultationId) filters.push(`AND mr.consultation_id = $${params.push(consultationId)}`);
   const { rows } = await executor.query(
-    `SELECT mr.*, s.name AS specialty, cl.name AS location_name${detail}
+    `SELECT mr.*, s.name AS specialty, cl.name AS location_name, d.full_name AS doctor_name,
+            CASE WHEN c.status = 'completed' AND c.patient_user_id = mr.patient_user_id THEN c.id END AS related_visit_id${detail}
        FROM medical_reports mr
        ${PUBLISHED_REPORT_JOIN}
        LEFT JOIN consultations c ON c.id = mr.consultation_id
+       LEFT JOIN users d ON d.id = mr.doctor_user_id
        LEFT JOIN appointments a ON a.id = c.appointment_id
        LEFT JOIN specialties s ON s.id = a.specialty_id
        LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id

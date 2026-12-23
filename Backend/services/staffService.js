@@ -106,6 +106,12 @@ async function getDashboard({ actorId }) {
              AND COALESCE(scheduled_start_at, requested_start_at) <  $2)::int AS today_total,
          (SELECT count(*) FROM appointments
            WHERE status IN ('requested', 'pending_confirmation'))::int AS pending_requests,
+         (SELECT count(*) FROM appointments WHERE status IN ('requested', 'pending_confirmation')
+           AND COALESCE(scheduled_start_at, requested_start_at) IS NOT NULL)::int AS fixed_requests,
+         (SELECT count(*) FROM appointments WHERE status IN ('requested', 'pending_confirmation')
+           AND COALESCE(scheduled_start_at, requested_start_at) IS NULL)::int AS flexible_requests,
+         (SELECT count(*) FROM appointments WHERE status = 'confirmed'
+           AND scheduled_start_at >= $1 AND scheduled_start_at < $2)::int AS confirmed_today,
          (SELECT count(*) FROM appointments
            WHERE status = 'checked_in'
              AND COALESCE(scheduled_start_at, requested_start_at) >= $1
@@ -172,6 +178,9 @@ async function getDashboard({ actorId }) {
     dashboard: {
       todayTotal: s.today_total,
       pendingRequests: s.pending_requests,
+      fixedRequests: s.fixed_requests,
+      flexibleRequests: s.flexible_requests,
+      confirmedToday: s.confirmed_today,
       checkedIn: s.checked_in,
       waiting: s.waiting,
       inConsultation: s.in_consultation,

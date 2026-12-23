@@ -14,6 +14,7 @@ import type { ReportKey, StepKey } from "@/lib/consultation/model";
 import { ConsultationStepper, PatientContextHeader } from "./ConsultationShell";
 import { useConsultationWorkflow } from "./ConsultationWorkflowProvider";
 import { useUnsavedWorkGuard } from "@/components/doctor/UnsavedWorkGuard";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import { ConsentStep } from "./ConsentStep";
 import { RecordingStep } from "./RecordingStep";
 import { TranscriptStep } from "./TranscriptStep";
@@ -58,7 +59,7 @@ export function ConsultationRun({
       const found = payload.consultations[0] ?? null;
       setConsultation(found);
       setLookup(found ? "ready" : "missing");
-      if (found) workflow.ensure(found.id);
+      if (found) await workflow.reload(found.id);
     } catch (err) {
       setLookupError(messageFor(err, "The consultation could not be loaded."));
       setLookup("error");
@@ -81,6 +82,8 @@ export function ConsultationRun({
   const state = consultationId ? workflow.stateFor(consultationId) : null;
   const status = consultationId ? workflow.statusFor(consultationId) : "idle";
   const loadError = consultationId ? workflow.errorFor(consultationId) : null;
+  const generationPending = ["queued", "running"].includes(state?.reportGeneration?.status ?? "");
+  useVisibleInterval(() => workflow.reload(consultationId), 10_000, Boolean(consultationId && generationPending && !workflow.busy));
 
   const go = useCallback(
     (step: StepKey | "completed") => {
@@ -349,14 +352,8 @@ export function ConsultationRun({
           state={state}
           busy={workflow.busy}
           actionError={workflow.actionError}
-          onRegister={(metadata) =>
-            workflow.registerRecording(consultationId, metadata)
-          }
           onContinue={() => go("transcript")}
           onBack={() => go("consent")}
-          onViewProfile={() => {
-            if (confirmLeave()) router.push(`/doctor/patients/${state.patientId}`);
-          }}
         />
       ) : null}
 

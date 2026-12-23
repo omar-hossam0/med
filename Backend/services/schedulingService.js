@@ -11,6 +11,7 @@
  *  - internal_notes never leaves staff responses.
  */
 const pool = require("../config/db");
+const { createHash } = require("node:crypto");
 const auditService = require("./auditService");
 const triageService = require("./triageService");
 const { Validator, UUID_REGEX } = require("../utils/validators");
@@ -377,7 +378,7 @@ async function notifyStaff(client, { title, body, entityId, entityType = "appoin
 }
 
 /** Write the appointment.created event plus the first timeline entry. */
-async function recordCreation(client, ctx, appointmentId, patientUserId, changeSource) {
+async function recordCreation(client, ctx, appointmentId, patientUserId, changeSource, requestFingerprint = null) {
   await auditService.recordMutation(client, {
     actorUserId: ctx.actorId,
     eventType: "appointment.created",
@@ -386,7 +387,7 @@ async function recordCreation(client, ctx, appointmentId, patientUserId, changeS
     entityId: appointmentId,
     patientUserId,
     after: { status: "requested", version: 1 },
-    metadata: { change_source: changeSource },
+    metadata: { change_source: changeSource, ...(requestFingerprint ? { request_fingerprint: requestFingerprint } : {}) },
     context: ctx.context,
   });
   await auditService.recordAppointmentTransition(client, {
@@ -496,6 +497,47 @@ function tabStatuses(tab) {
   return PATIENT_TABS[key] || null;
 }
 
+async function patientTrackedAppointments(rows, patientId) {
+  const ids = rows.map(row => row.id);
+  if (!ids.length) return [];
+  const [proposalProgress, links] = await Promise.all([
+    require("./aiSchedulingService").patientProgress(patientId, rows.filter(row => !row.requested_start_at && !row.scheduled_start_at && row.status === "requested").map(row => row.id)),
+    pool.query(`SELECT a.id, a.rescheduled_from_appointment_id,
+      (SELECT n.id FROM appointments n WHERE n.rescheduled_from_appointment_id=a.id AND n.patient_user_id=$1 ORDER BY n.created_at DESC,n.id DESC LIMIT 1) AS replacement_id,
+      (SELECT c.id FROM consultations c WHERE c.appointment_id=a.id AND c.patient_user_id=$1 AND c.status='completed' LIMIT 1) AS visit_id
+      FROM appointments a WHERE a.patient_user_id=$1 AND a.id=ANY($2::uuid[])`, [patientId, ids]),
+  ]);
+  const byId = new Map(links.rows.map(row => [row.id, row]));
+  return rows.map(row => {
+    const appointment = serializeAppointment(row);
+    const progress = proposalProgress.get(row.id);
+    const flexible = !row.requested_start_at;
+    const stage = membershipStage(row, progress);
+    const link = byId.get(row.id);
+    return {
+      ...appointment, timezone: row.timezone || DEFAULT_TIMEZONE, flexible,
+      startsAt: flexible && appointment.pendingConfirmation ? null : appointment.startsAt,
+      endsAt: flexible && appointment.pendingConfirmation ? null : appointment.endsAt,
+      schedulingProgress: { stage, updatedAt: progress?.updatedAt ?? new Date(row.updated_at ?? row.created_at).toISOString() },
+      rescheduledFromId: link?.rescheduled_from_appointment_id ?? null,
+      replacementId: link?.replacement_id ?? null,
+      relatedVisitId: link?.visit_id ?? null,
+    };
+  });
+}
+
+function membershipStage(row, progress) {
+  if (row.status === "requested") return progress?.stage ?? (row.requested_start_at ? "awaiting_confirmation" : "request_received");
+  if (row.status === "pending_confirmation") return "awaiting_confirmation";
+  if (["confirmed", "checked_in", "waiting", "in_progress", "completed"].includes(row.status)) return "confirmed";
+  return "closed";
+}
+
+function patientTimeline(rows, patientId) {
+  return rows.map(row => ({ ...serializeTimelineEntry(row), changedByUserId: null,
+    reason: row.changed_by_user_id === patientId && row.change_source === "patient" ? row.reason : null }));
+}
+
 async function listPatientAppointments({ query, actorId }) {
   const { limit, offset } = pagination(query, { defaultLimit: 50 });
   const status = optionalText(query.status, 30);
@@ -521,7 +563,7 @@ async function listPatientAppointments({ query, actorId }) {
 
   const total = totals.rows[0].total;
   return {
-    appointments: rows.rows.map((row) => serializeAppointment(row)),
+    appointments: await patientTrackedAppointments(rows.rows, actorId),
     pagination: {
       total,
       limit,
@@ -544,10 +586,9 @@ async function getPatientAppointment(ctx) {
        FROM v_appointment_status_timeline WHERE appointment_id = $1 ORDER BY changed_at`,
     [id]
   );
-  return {
-    appointment: serializeAppointment(appointment, { includeTimeline: true }),
-    timeline: rows.map(serializeTimelineEntry),
-  };
+  const [tracked] = await patientTrackedAppointments([appointment], actorId);
+  const timeline = patientTimeline(rows, actorId);
+  return { appointment: { ...tracked, timeline }, timeline };
 }
 
 async function getAppointmentTimeline(ctx) {
@@ -562,12 +603,13 @@ async function getAppointmentTimeline(ctx) {
        FROM v_appointment_status_timeline WHERE appointment_id = $1 ORDER BY changed_at`,
     [id]
   );
-  return { timeline: rows.map(serializeTimelineEntry) };
+  return { timeline: patientTimeline(rows, actorId) };
 }
 
 async function createAppointment(ctx) {
   const { body } = ctx;
   const v = new Validator();
+  const clientRequestId = v.uuid(body.client_request_id, "client_request_id")?.toLowerCase() ?? null;
   const doctorId = v.uuid(body.doctor_id, "doctor_id", { required: true });
   // The specialty is a property of the doctor, not a patient choice. It is
   // accepted only so an older client that already sends it keeps working, and
@@ -599,7 +641,24 @@ async function createAppointment(ctx) {
     throw httpError(400, "validation_error", "Please describe your symptoms so a time can be proposed.");
   }
 
+  const requestFingerprint = clientRequestId ? createHash("sha256").update(JSON.stringify([
+    clientRequestId, ctx.actorId, doctorId, suppliedSpecialtyId, locationId, consultationType,
+    flexible, requestedStart ? new Date(requestedStart).toISOString() : null,
+    requestedEnd ? new Date(requestedEnd).toISOString() : null, reason, patientNotes,
+  ])).digest("hex") : null;
+
   const booked = await withTransaction(async (client) => {
+    if (clientRequestId) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('patient-booking:' || $1::text, 0))", [clientRequestId]);
+      const existing = await fetchAppointment(client, clientRequestId);
+      if (existing) {
+        const match = existing.patient_user_id === ctx.actorId && await client.query(
+          `SELECT 1 FROM audit_logs WHERE entity_id=$1 AND actor_user_id=$2 AND event_type='appointment.created'
+           AND metadata->>'request_fingerprint'=$3`, [clientRequestId, ctx.actorId, requestFingerprint]);
+        if (!match || !match.rowCount) throw httpError(409, "request_id_conflict", "This request ID is already in use. Start a new booking if you intend a different request.");
+        return { appointment: serializeAppointment(existing), replayed: true };
+      }
+    }
     const doctor = await doctorContext(client, doctorId);
     if (doctor.status !== "active" || doctor.verification_status !== "verified") {
       throw httpError(400, "validation_error", "The selected doctor is not available for booking.");
@@ -631,17 +690,17 @@ async function createAppointment(ctx) {
       `INSERT INTO appointments
          (patient_user_id, doctor_user_id, specialty_id, clinic_location_id,
           consultation_type, status, requested_start_at, requested_end_at,
-          reason, patient_notes, booked_by_user_id, version)
-       VALUES ($1, $2, $3, $4, $5, 'requested', $6, $7, $8, $9, $1, 1)
+          reason, patient_notes, booked_by_user_id, version, id)
+       VALUES ($1, $2, $3, $4, $5, 'requested', $6, $7, $8, $9, $1, 1, COALESCE($10::uuid,gen_random_uuid()))
        RETURNING id`,
-      [ctx.actorId, doctorId, specialtyId, resolvedLocationId, consultationType, requestedStart, requestedEnd, reason, patientNotes]
+      [ctx.actorId, doctorId, specialtyId, resolvedLocationId, consultationType, requestedStart, requestedEnd, reason, patientNotes, clientRequestId]
     );
     const id = inserted.rows[0].id;
 
     await ensureCareRelationship(client, {
       patientUserId: ctx.actorId, doctorUserId: doctorId, appointmentId: id, grantedBy: ctx.actorId,
     });
-    await recordCreation(client, ctx, id, ctx.actorId, "patient");
+    await recordCreation(client, ctx, id, ctx.actorId, "patient", requestFingerprint);
     await notifyStaff(client, {
       title: "New appointment request",
       body: flexible
@@ -656,6 +715,9 @@ async function createAppointment(ctx) {
   // The request is committed at this point. Triage is a bounded, best-effort
   // AFTER-COMMIT step: a slow or unavailable provider must never roll back a
   // valid appointment request, and its absence is not a medical all-clear.
+  const persisted = await fetchAppointment(pool, booked.appointment.id);
+  if (persisted) [booked.appointment] = await patientTrackedAppointments([persisted], ctx.actorId);
+  if (booked.replayed && booked.appointment.rawStatus !== "requested") return booked;
   const triage = await triageService.triageOne({
     caseText: patientNotes || reason,
     requestId: ctx.requestId,
@@ -826,8 +888,10 @@ async function listStaffAppointments({ query, actorId }) {
   const patient = optionalText(query.patient, 120);
   const visitType = optionalText(query.visit_type, 20);
   const tab = optionalText(query.tab, 20);
+  const requestMode = optionalText(query.request_mode, 20);
 
   const v = new Validator();
+  if (requestMode) v.oneOf(requestMode, "request_mode", ["fixed", "flexible"], { required: false, label: "Request mode" });
   if (tab) {
     v.oneOf(tab, "tab", ["all", "today", "upcoming", "pending", "queue", "follow_ups"], {
       required: false,
@@ -864,7 +928,10 @@ async function listStaffAppointments({ query, actorId }) {
   const baseWhere = `
         ($1::text IS NULL OR a.status = $1)
         AND ($2::uuid IS NULL OR a.doctor_user_id = $2)
-        AND ($3::text IS NULL OR p.full_name ILIKE '%' || $3 || '%')
+        AND ($3::text IS NULL OR p.full_name ILIKE '%' || $3 || '%'
+             OR EXISTS (SELECT 1 FROM users doctor WHERE doctor.id = a.doctor_user_id
+                        AND doctor.full_name ILIKE '%' || $3 || '%')
+             OR ('MDR-' || left(replace(a.id::text, '-', ''), 8)) ILIKE '%' || $3 || '%')
         AND ($4::timestamptz IS NULL
              OR (COALESCE(a.scheduled_start_at, a.requested_start_at) >= $4
                  AND COALESCE(a.scheduled_start_at, a.requested_start_at) < $5))
@@ -874,7 +941,10 @@ async function listStaffAppointments({ query, actorId }) {
         AND ($8::timestamptz IS NULL
              OR COALESCE(a.scheduled_start_at, a.requested_start_at) < $8)
         AND ($9::timestamptz IS NOT NULL)
-        AND ($10::timestamptz IS NOT NULL)`;
+        AND ($10::timestamptz IS NOT NULL)
+        AND ($11::text IS NULL OR (a.status IN ('requested','pending_confirmation') AND
+          (($11 = 'fixed' AND COALESCE(a.scheduled_start_at, a.requested_start_at) IS NOT NULL)
+           OR ($11 = 'flexible' AND COALESCE(a.scheduled_start_at, a.requested_start_at) IS NULL))))`;
 
   const tabWhere = {
     all: "TRUE",
@@ -901,6 +971,7 @@ async function listStaffAppointments({ query, actorId }) {
     toWindow,
     todayWindow.start,
     todayWindow.end,
+    requestMode,
   ];
 
   const [rows, total, counts] = await Promise.all([
@@ -909,7 +980,7 @@ async function listStaffAppointments({ query, actorId }) {
         WHERE ${baseWhere}
           AND ${tabWhere}
         ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) DESC NULLS LAST
-        LIMIT $11 OFFSET $12`,
+        LIMIT $12 OFFSET $13`,
       [...baseParams, limit, offset]
     ),
     pool.query(
@@ -974,7 +1045,7 @@ async function listStaffAppointments({ query, actorId }) {
   };
 }
 
-async function getStaffAppointment({ params }) {
+async function getStaffAppointment({ params, actorId }) {
   const id = assertUuid(params.id, "Appointment");
   const appointment = await fetchAppointment(pool, id);
   if (!appointment) throw httpError(404, "not_found", "Appointment not found.");
@@ -984,7 +1055,8 @@ async function getStaffAppointment({ params }) {
     [id]
   );
   return {
-    appointment: serializeAppointment(appointment, { includeInternal: true }),
+    appointment: serializeAppointment(appointment, { includeInternal: true, includePatient: true }),
+    timezone: await resolveStaffTimezone(actorId),
     timeline: rows.map(serializeTimelineEntry),
   };
 }

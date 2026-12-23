@@ -138,6 +138,8 @@ describe("Patient report release", { skip: !fixtures.DB_ENABLED }, () => {
     await cachedRead.json();
     assert.equal(served.detail.body.report.publishedVersionId, a);
     assert.equal(served.record.body.record.publishedVersionId, a);
+    assert.equal(served.record.body.record.relatedVisitId, visit.consultation);
+    assert.equal(served.list.body.reports[0].relatedVisitId, visit.consultation);
     assert.deepEqual(served.detail.body.report.sections, refsText.A.sections);
     assert.deepEqual(served.record.body.record.sections, refsText.A.sections);
     assert.equal(served.list.body.reports[0].publishedVersionId, a);

@@ -17,8 +17,17 @@ export { ApiError };
 
 export type ApiAiSchedulingRunRow = {
   id: string;
+  runId: string;
   appointmentId: string;
   patientName: string | null;
+  doctorId: string;
+  doctorName: string | null;
+  consultationType: "in_person" | "online";
+  appointmentVersion: number;
+  appointmentStatus: string;
+  expiresAt: string | null;
+  timezone: string;
+  bookedAppointmentId: string | null;
   requestedAt: string | null;
   suggestedAppointmentAt: string | null;
   suggestedAppointmentEndAt: string | null;
@@ -33,12 +42,21 @@ export type ApiAiSchedulingRunRow = {
   proposalStatus: "active" | "expired" | "superseded" | "booked" | "invalidated";
   needsHumanReview: boolean;
   canConfirm: boolean;
+  canReview: boolean;
+  canReplace: boolean;
+  queueStatus: ApiAiSchedulingQueueStatus;
+  actionReasonCode: string;
 };
+
+export type ApiAiSchedulingQueueStatus = "awaiting_review" | "ready_to_confirm" | "needs_attention" | "confirmed" | "history";
+type SchedulingPagination = { total: number; limit: number; offset: number; hasMore: boolean };
 
 export type ApiAiSchedulingRunSummary = {
   id: string;
   status: "pending" | "completed" | "failed" | "superseded";
   doctorId?: string;
+  doctorName?: string | null;
+  createdAt?: string | null;
   clinicLocationId?: string | null;
   consultationType?: string;
   windowFrom?: string;
@@ -204,6 +222,9 @@ export type ApiTimelineEntry = {
 export type ApiDashboard = {
   todayTotal: number;
   pendingRequests: number;
+  fixedRequests: number;
+  flexibleRequests: number;
+  confirmedToday: number;
   checkedIn: number;
   waiting: number;
   inConsultation: number;
@@ -278,6 +299,7 @@ export type ApiInvitationResult = {
 /* ------------------------------------------------------------- query types -- */
 
 export type AppointmentListQuery = {
+  request_mode?: "fixed" | "flexible";
   tab?: "all" | "today" | "upcoming" | "pending" | "queue" | "follow_ups";
   status?: string;
   doctor_id?: string;
@@ -383,7 +405,7 @@ export const staffApi = {
     }>(`/api/staff/appointments${qs(query as Record<string, string | number | undefined>)}`),
 
   getAppointment: (id: string) =>
-    request<{ appointment: ApiAppointment; timeline: ApiTimelineEntry[] }>(
+    request<{ appointment: ApiAppointment; timeline: ApiTimelineEntry[]; timezone: string }>(
       `/api/staff/appointments/${id}`,
     ),
 
@@ -519,6 +541,7 @@ export const staffApi = {
     from: string;
     to: string;
     clinic_location_id?: string;
+    replace_proposal_id?: string;
   }) =>
     request<{
       run: ApiAiSchedulingRunSummary;
@@ -530,6 +553,12 @@ export const staffApi = {
     request<{ run: ApiAiSchedulingRunSummary; results: ApiAiSchedulingRunRow[] }>(
       `/api/staff/ai-scheduling/runs/${id}`,
     ),
+
+  aiSchedulingListRuns: (query: { doctor_id?: string; status?: ApiAiSchedulingRunSummary["status"]; limit?: number; offset?: number } = {}) =>
+    request<{ runs: ApiAiSchedulingRunSummary[]; pagination: SchedulingPagination }>(`/api/staff/ai-scheduling/runs${qs(query)}`),
+
+  aiSchedulingListProposals: (query: { doctor_id?: string; status?: ApiAiSchedulingQueueStatus; appointment_id?: string; proposal_id?: string; run_id?: string; limit?: number; offset?: number } = {}) =>
+    request<{ proposals: ApiAiSchedulingRunRow[]; counts: Record<ApiAiSchedulingQueueStatus, number>; pagination: SchedulingPagination }>(`/api/staff/ai-scheduling/proposals${qs(query)}`),
 
   /** Confirm one clinically approved proposal through the existing booking path. */
   aiSchedulingConfirm: (proposalId: string, version: number) =>

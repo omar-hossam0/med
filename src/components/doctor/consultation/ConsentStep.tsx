@@ -87,12 +87,12 @@ export function ConsentStep({
   });
 
   useEffect(() => {
-    setDecision({
-      audio: state.consent.audio,
-      transcription: state.consent.transcription,
-      ai: state.consent.ai,
-    });
-  }, [state.consent.audio, state.consent.transcription, state.consent.ai]);
+    setDecision(current => ({
+      audio: state.consent.rows.some(row => row.consentType === "audio_recording") ? state.consent.audio : current.audio,
+      transcription: state.consent.rows.some(row => row.consentType === "transcription") ? state.consent.transcription : current.transcription,
+      ai: state.consent.rows.some(row => row.consentType === "ai_assisted_documentation") ? state.consent.ai : current.ai,
+    }));
+  }, [state.consent.rows, state.consent.audio, state.consent.transcription, state.consent.ai]);
 
   const recorded = Boolean(state.consent.recordedAt);
   const canContinue = recorded;
@@ -164,6 +164,7 @@ export function ConsentStep({
                 <ConsentCheckbox
                   key={scope.type}
                   checked={decision[scope.key]}
+                  disabled={Boolean(busy) || state.consent.rows.some(row => row.consentType === scope.type)}
                   onChange={(next) =>
                     setDecision((current) => ({
                       ...current,
@@ -184,10 +185,9 @@ export function ConsentStep({
               ) : null}
 
               {!decision.audio ? (
-                <p className="rounded-xl bg-[#F7FCFB] px-3 py-2 text-[12px] leading-relaxed text-foreground-muted dark:bg-surface-muted/50">
+                <p className="rounded-xl bg-[#F7FCFB] px-3 py-2 text-[12px] leading-relaxed text-foreground-secondary dark:bg-surface-muted/50">
                   Audio recording is unchecked, so the Recording step will be
-                  skipped. AI report generation stays disabled without a model
-                  provider regardless of this decision.
+                  skipped. AI documentation can be consented to separately.
                 </p>
               ) : null}
             </>
@@ -235,7 +235,7 @@ export function ConsentStep({
               type="button"
               onClick={() => void onDecline()}
               disabled={busy === "consent"}
-              className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#8A9AAA] transition hover:text-[#C0353B] disabled:opacity-50 dark:text-foreground-muted dark:hover:text-[#FFC9D1]"
+              className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#8A9AAA] transition hover:text-[#C0353B] disabled:opacity-50 dark:text-foreground-secondary dark:hover:text-[#FFC9D1]"
             >
               Record declined consent
             </button>
@@ -244,7 +244,7 @@ export function ConsentStep({
                 const saved = await onRecord(decision);
                 if (saved) onContinue();
               }}
-              disabled={!decision.audio || busy === "consent"}
+              disabled={busy === "consent"}
               arrow
             >
               {busy === "consent" ? "Saving…" : "Record Consent"}

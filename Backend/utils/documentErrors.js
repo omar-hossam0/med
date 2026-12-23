@@ -1,12 +1,15 @@
 // Only application-owned codes and copy may cross the document API boundary.
 // Historical error messages can contain arbitrary upstream exception text.
 const OCR_MESSAGES = {
+  ocr_consent_required: "Upload the document again and acknowledge Gemini processing to continue.",
+  ocr_interrupted: "Document reading was interrupted. It can be retried.",
   ocr_empty_text: "We couldn't read any text from this file.",
   ocr_invalid_document: "This file type isn't supported, or the file is damaged.",
   ocr_too_large: "This document is too large to process.",
   ocr_unauthorized: "The document service is not configured correctly.",
   ocr_rate_limited: "The document service is busy. Please try again shortly.",
   ocr_upstream_error: "The document service failed to process this file.",
+  ocr_engine_unavailable: "The selected document reader is temporarily unavailable. Please retry when it is available.",
   ocr_unreachable: "The document service is unavailable. Please try again.",
   ocr_bad_response: "The document service returned an unexpected response.",
   document_version_missing: "The document version is unavailable.",
@@ -19,6 +22,7 @@ const OCR_MESSAGES = {
 const INDEX_FAILED = "The document could not be indexed for Medical AI search.";
 const RAG_MESSAGES = {
   rag_not_configured: "The Medical AI service is not configured, so this document was not indexed.",
+  rag_index_not_found: "Medical AI could not locate this document in its index.",
   rag_missing_text: "The document has no OCR text to index.",
   rag_index_unconfirmed: "The Medical AI service accepted this document but never confirmed that it was indexed.",
   rag_invalid_request: INDEX_FAILED,

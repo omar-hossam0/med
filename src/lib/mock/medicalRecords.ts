@@ -183,6 +183,7 @@ export type MedicalReport = {
   title: string;
   date: string;
   doctorId: string;
+  doctorName?: string | null;
   specialty: string;
   facility: string;
   description: string;

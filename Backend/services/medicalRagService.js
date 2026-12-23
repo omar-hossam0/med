@@ -34,6 +34,7 @@ const {
   DOCUMENT_ID_MAX,
   isUuid,
   reportDocumentId,
+  uploadDocumentId,
   parseDocumentId,
   isAcceptableIngestDocumentId,
 } = require("./ragDocumentIdentity");
@@ -486,6 +487,14 @@ async function assertNoPendingRevocation(executor, patientId) {
   }
 }
 
+async function assertNoPendingOcrCorrection(executor, patientId) {
+  const { rows } = await executor.query(
+    `SELECT 1 FROM patient_documents d JOIN patient_document_ocr_reviews review ON review.document_version_id=d.current_version_id
+      WHERE d.patient_user_id=$1 AND d.deleted_at IS NULL AND review.requires_reindex LIMIT 1`, [patientId]
+  );
+  if (rows.length) throw httpError(409, "rag_correction_pending", "A reviewed document correction awaits indexing. Medical AI is temporarily unavailable for this patient.");
+}
+
 async function ask(ctx) {
   const patientId = assertUuid(ctx.params.id, "Patient");
   const v = new Validator();
@@ -502,6 +511,7 @@ async function ask(ctx) {
   // Authorization BEFORE any upstream call: a denied doctor must not cause the
   // RAG service to read anything at all.
   await accessService.assertCareAccess(pool, ctx, patientId);
+  await assertNoPendingOcrCorrection(pool, patientId);
   await assertNoPendingRevocation(pool, patientId);
 
   const conversationId = requestedConversationId || crypto.randomUUID();
@@ -535,6 +545,8 @@ async function ask(ctx) {
     throw mapped;
   }
 
+  await assertNoPendingOcrCorrection(pool, patientId);
+  await assertNoPendingRevocation(pool, patientId);
   const resolved = await resolveSources(pool, patientId, result.sources);
 
   // A citation naming another patient's report is a data-leak signal. The
@@ -600,6 +612,7 @@ async function summary(ctx) {
   v.done();
 
   await accessService.assertCareAccess(pool, ctx, patientId);
+  await assertNoPendingOcrCorrection(pool, patientId);
   await assertNoPendingRevocation(pool, patientId);
 
   const requestId = requestIdOf(ctx);
@@ -625,6 +638,8 @@ async function summary(ctx) {
     throw mapped;
   }
 
+  await assertNoPendingOcrCorrection(pool, patientId);
+  await assertNoPendingRevocation(pool, patientId);
   const resolvedSources = await resolveSources(pool, patientId, result.sources);
   const mismatch = resolvedSources.find((source) => source.resolution.reason === "patient_mismatch");
   if (mismatch) {
@@ -760,6 +775,13 @@ async function getConversation(ctx) {
     [rows.map((row) => row.id)]
   );
 
+  const { rows: corrected } = await pool.query(
+    `SELECT DISTINCT d.id, v.id AS version_id FROM patient_documents d
+       JOIN patient_document_versions v ON v.document_id=d.id
+       JOIN patient_document_ocr_reviews r ON r.document_version_id=v.id
+      WHERE d.patient_user_id=$1 AND r.requires_reindex`, [patientId]
+  );
+  const correctedIds = new Set(corrected.flatMap(item => [uploadDocumentId(item.id), uploadDocumentId(item.version_id)]));
   const byQuery = new Map();
   for (const citation of citations) {
     const list = byQuery.get(citation.rag_query_id) || [];
@@ -788,7 +810,7 @@ async function getConversation(ctx) {
           sourceLabel: citation.source_label,
           // Stored citations are shown as evidence only; the resolution is
           // recomputed on the ask response, not trusted from history.
-          resolution: { resolvable: false, reason: "no_local_record" },
+          resolution: { resolvable: false, reason: correctedIds.has(citation.source_document_id) ? "ocr_correction_pending" : "no_local_record" },
         })),
       })),
     },

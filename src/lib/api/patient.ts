@@ -36,6 +36,7 @@ export type PatientDocument = {
   ocr: {
     engine: string | null;
     pages: number | null;
+    pageLineCounts?: number[] | null;
     detectedType: DocumentType | null;
     detectedTypeLabel: string | null;
     extractedDate: string | null;
@@ -177,6 +178,12 @@ export type PatientAppointment = {
   location: string | null;
   address: string | null;
   createdAt: string | null;
+  timezone?: string;
+  flexible?: boolean;
+  schedulingProgress?: { stage: "request_received" | "awaiting_review" | "awaiting_confirmation" | "needs_scheduling" | "confirmed" | "closed"; updatedAt: string };
+  rescheduledFromId?: string | null;
+  replacementId?: string | null;
+  relatedVisitId?: string | null;
 };
 
 export type TimelineEntry = {
@@ -190,6 +197,7 @@ export type TimelineEntry = {
 };
 
 export type CreateAppointmentPayload = {
+  client_request_id?: string;
   doctor_id: string;
   consultation_type: "in_person" | "online";
   /** Required unless `flexible` is true. */
@@ -414,6 +422,7 @@ export type AppointmentProposal = {
     | "cancelled";
   bookedAppointmentId: string | null;
   createdAt: string | null;
+  timezone?: string;
 };
 
 export type FollowUpsResponse = {
@@ -452,6 +461,7 @@ export type DashboardNextAppointment = {
   address: string;
   status?: RawAppointmentStatus;
   pendingConfirmation?: boolean;
+  timezone?: string;
 };
 
 export type DashboardAppointment = {
@@ -462,6 +472,9 @@ export type DashboardAppointment = {
   time: string;
   status: AppointmentBucket;
   startsAt: string | null;
+  statusLabel?: string;
+  pendingConfirmation?: boolean;
+  timezone?: string;
 };
 
 export type DashboardCounts = {
@@ -988,6 +1001,7 @@ export type ApiMedicalDocument = {
     errorCode: string | null;
     errorMessage: string | null;
   };
+  review?: { status: "unreviewed" | "reviewed" | "corrected"; reviewedAt: string | null; requiresReindex: boolean };
   /** Server-side retry eligibility. The UI must not guess it. */
   canRetry: boolean;
   /** Deterministic machine-read indicator. Never a clinical approval. */

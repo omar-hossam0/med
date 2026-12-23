@@ -256,9 +256,9 @@ export function AppointmentsCard({
                       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[9.5px] font-bold text-[#0A9189] dark:bg-primary/25 dark:text-[#C9E8B8]">
                         {initials(row.patientName)}
                       </span>
-                      <span className="truncate text-[#0F2D4A] dark:text-foreground">
+                      <Link href={`/receptionist/appointments/${row.id}`} className="truncate text-foreground hover:underline">
                         {row.patientName}
-                      </span>
+                      </Link>
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-[#5B6B7C] dark:text-foreground-secondary">
@@ -323,9 +323,9 @@ export function WaitingQueueCard({ rows, loading }: { rows: QueueRow[]; loading:
                 <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.bg} ${tone.fg}`}>
                   <Icon size={14} aria-hidden />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[11.5px] text-[#0F2D4A] dark:text-foreground">
+                <Link href={`/receptionist/appointments?tab=today&status=${({q1:"checked_in",q2:"waiting",q3:"in_progress",q4:"completed"} as Record<string,string>)[row.id] ?? ""}`} className="min-w-0 flex-1 truncate text-[11.5px] text-foreground hover:underline">
                   {row.label}
-                </span>
+                </Link>
                 <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10.5px] font-bold ${tone.bg} ${tone.fg}`}>
                   {row.count}
                 </span>

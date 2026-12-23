@@ -98,6 +98,8 @@ export type Report = {
   latestVersionId: string | null;
   latestReviewDecision: "approved" | "rejected" | null;
   approvedVersionId: string | null;
+  versions?: import("@/lib/api/doctor").ApiReportVersion[];
+  publishedVersionId?: string | null;
 };
 
 export type ProposalCategory = "condition" | "medication" | "allergy" | "history" | "test";
@@ -157,6 +159,10 @@ export type ConsultationState = {
     /** Server transfer state of a managed recording, when one exists. */
     transferStatus: string | null;
     transcriptionStatus: string | null;
+    transferErrorCode?: string | null;
+    transcriptionErrorCode?: string | null;
+    retentionExpiresAt?: string | null;
+    storageProvider?: string | null;
   };
   transcript: {
     id: string | null;
@@ -172,6 +178,7 @@ export type ConsultationState = {
       decision: "approved" | "rejected" | null;
       isDoctorEdited: boolean;
       createdAt: string | null;
+      text?: string;
     }[];
   };
   /** Server-derived capabilities (from the workflow snapshot gates). */
@@ -182,6 +189,8 @@ export type ConsultationState = {
     canGenerateReports: boolean;
   };
   reports: Partial<Record<ReportKey, Report>>;
+  reportGeneration?: import("@/lib/api/doctor").ApiConsultationWorkflow["reportGeneration"];
+  demoInput?: import("@/lib/api/doctor").ApiConsultationWorkflow["demoInput"];
   recordUpdates: {
     proposals: RecordProposal[];
     status: "pending" | "applied" | "deferred" | "empty";

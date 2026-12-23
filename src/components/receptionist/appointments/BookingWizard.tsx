@@ -149,6 +149,13 @@ export function BookingWizard({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ id: string } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const dirty = open && !result && (step > initialStepFor(preselect) || Boolean(draft.doctor) || Boolean(draft.reason.trim()) || Boolean(draft.patient && !preselect));
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const debouncedQuery = useDebouncedValue(query, 300);
 
@@ -173,6 +180,8 @@ export function BookingWizard({
   }, [open, preselect?.id]);
 
   const close = () => {
+    if (submitting) return;
+    if (dirty && !window.confirm("Discard this unfinished booking?")) return;
     reset();
     onClose();
   };
@@ -211,12 +220,24 @@ export function BookingWizard({
       setResult({ id: appointment.id });
       window.dispatchEvent(new Event("medora:appointments-changed"));
     } catch (err) {
+      // A lost response can leave a committed booking. Recover its exact
+      // patient, doctor and interval before offering another attempt.
+      try {
+        const existing = await staffApi.listAppointments({ doctor_id: draft.doctor.id, patient: draft.patient.name, date: draft.date, limit: 100 });
+        const booked = existing.appointments.find((item) => item.patientId === draft.patient?.id && item.rawStatus === "confirmed" && new Date(item.startsAt ?? "").getTime() === new Date(draft.slot?.startsAt ?? "").getTime() && new Date(item.endsAt ?? "").getTime() === new Date(draft.slot?.endsAt ?? "").getTime());
+        if (booked) {
+          setResult({ id: booked.id });
+          window.dispatchEvent(new Event("medora:appointments-changed"));
+          return;
+        }
+      } catch { /* Keep the original error and draft when recovery is unavailable. */ }
       if (err instanceof ApiError && err.code === "slot_taken") {
         // The slot was taken between generation and submission. Keep every
         // selection and send the receptionist back to pick another slot.
         setFailure("That slot was just taken. Choose another time.");
         setDraft((d) => ({ ...d, slot: null }));
         setStep(2);
+        await slotsState.reload();
       } else {
         setFailure(
           err instanceof ApiError ? err.message : "The appointment could not be booked.",
@@ -454,6 +475,8 @@ export function BookingWizard({
                   <p className="text-[10.5px] text-[#B45309] dark:text-[#FCD34D]">Pick a date to see its slots.</p>
                 ) : slotsState.status === "loading" ? (
                   <p className="text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">Loading available slots…</p>
+                ) : slotsState.status === "error" ? (
+                  <p role="alert" className="text-xs text-foreground">{slotsState.error} <button type="button" className="font-semibold underline" onClick={() => void slotsState.reload()}>Retry slots</button></p>
                 ) : slots.length === 0 ? (
                   <p className="text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">
                     This doctor has no availability configured for that day.
@@ -473,7 +496,7 @@ export function BookingWizard({
                           className={cn(
                             "rounded-lg border px-2 py-1.5 text-[11px] font-medium transition",
                             active
-                              ? "border-[#0A9189] bg-[#0A9189] text-white dark:border-primary dark:bg-primary dark:text-primary-foreground"
+                              ? "border-primary bg-primary text-primary-foreground"
                               : "border-[#E3EEEC] text-[#0F2D4A] hover:border-[#BFE3DA] hover:bg-[#F5FDFB] dark:border-border dark:text-foreground dark:hover:bg-surface-hover",
                             off && "cursor-not-allowed border-dashed opacity-40",
                           )}

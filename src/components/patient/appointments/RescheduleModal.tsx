@@ -150,11 +150,11 @@ export function RescheduleModal({
               </div>
               <div className="flex items-center gap-1.5 text-[12px] text-[#33475B] dark:text-foreground">
                 <CalendarDays size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
-                {formatLongDate(appointment.startsAt)}
+                {appointment.hasTime === false ? "Flexible request" : formatLongDate(appointment.startsAt, appointment.timezone)}
               </div>
               <div className="flex items-center gap-1.5 text-[12px] text-[#33475B] dark:text-foreground">
                 <Clock size={12} className="text-[#9AA9B8] dark:text-foreground-muted" />
-                {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
+                {appointment.hasTime === false ? "Time being arranged" : formatTimeRange(appointment.startsAt, appointment.durationMinutes, appointment.timezone)}
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFBF8] dark:bg-primary/20 px-2 py-0.5 text-[11.5px] font-semibold text-[#0A9189] dark:text-[#F4F8F5]">
                 {appointment.consultationType === "Online" ? (

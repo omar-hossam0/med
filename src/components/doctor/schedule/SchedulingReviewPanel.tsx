@@ -9,7 +9,9 @@
  * diagnosis, and approving a recommendation does NOT create an appointment.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import { Brain, ChevronDown, ChevronUp, Loader2, ShieldAlert } from "lucide-react";
 import {
   ApiError,
@@ -35,7 +37,7 @@ const STATUS_LABEL: Record<ApiSchedulingReview["schedulingStatus"], string> = {
   emergency_escalation: "Emergency escalation",
 };
 
-function formatSlot(value: string | null) {
+function formatSlot(value: string | null, timezone?: string) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
@@ -44,6 +46,7 @@ function formatSlot(value: string | null) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: timezone,
   });
 }
 
@@ -57,34 +60,53 @@ function describe(error: unknown): string {
 }
 
 export function SchedulingReviewPanel() {
-  const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<"pending" | "all">("pending");
+  const linkedId = useSearchParams().get("review");
+  const [open, setOpen] = useState(Boolean(linkedId));
+  const [status, setStatus] = useState<"pending" | "all">(linkedId ? "all" : "pending");
   const [reviews, setReviews] = useState<ApiSchedulingReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [noteById, setNoteById] = useState<Record<string, string>>({});
+  const sequence = useRef(0);
+  const inFlight = useRef(false);
+  const deciding = useRef(false);
+  const invalidate = useCallback(() => { sequence.current++; inFlight.current = false; }, []);
 
   const load = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const token = ++sequence.current;
     setLoading(true);
     setError(null);
     try {
       const result = await doctorApi.listSchedulingReviews(status);
-      setReviews(result.reviews);
+      if (token !== sequence.current) return;
+      if (linkedId && status === "all" && !result.reviews.some(row=>row.id===linkedId)) {
+        const {review} = await doctorApi.getSchedulingReview(linkedId);
+        if (token !== sequence.current) return;
+        setReviews([review, ...result.reviews]);
+      } else setReviews(linkedId ? [...result.reviews].sort((a,b)=>Number(b.id===linkedId)-Number(a.id===linkedId)) : result.reviews);
     } catch (caught) {
-      setReviews([]);
-      setError(describe(caught));
+      if(token === sequence.current) setError(describe(caught));
     } finally {
-      setLoading(false);
+      if(token === sequence.current){inFlight.current=false;setLoading(false);}
     }
-  }, [status]);
+  }, [status, linkedId]);
 
   useEffect(() => {
+    invalidate();
     void load();
-  }, [load]);
+    const focus = () => { if(document.visibilityState === "visible") void load(); };
+    window.addEventListener("focus",focus);
+    return () => {invalidate();window.removeEventListener("focus",focus);};
+  }, [load, invalidate]);
+  useEffect(()=>{if(linkedId){setOpen(true);setStatus("all");}},[linkedId]);
+  useVisibleInterval(load,30_000,!busyId);
 
   const decide = async (review: ApiSchedulingReview, decision: "approved" | "rejected") => {
-    if (busyId) return;
+    if (deciding.current) return;
+    deciding.current=true;
     setBusyId(review.id);
     setError(null);
     try {
@@ -92,15 +114,21 @@ export function SchedulingReviewPanel() {
         decision,
         note: noteById[review.id]?.trim() || undefined,
       });
+      sequence.current++;
+      inFlight.current=false;
       await load();
     } catch (caught) {
+      sequence.current++;
+      inFlight.current=false;
+      await load();
       setError(describe(caught));
     } finally {
+      deciding.current=false;
       setBusyId(null);
     }
   };
 
-  const pendingCount = reviews.filter((row) => row.reviewStatus === "pending").length;
+  const pendingCount = reviews.filter((row) => row.canReview).length;
 
   return (
     <section className="mb-3 rounded-2xl border border-[#E6EFEE] bg-white dark:border-border dark:bg-surface">
@@ -120,6 +148,7 @@ export function SchedulingReviewPanel() {
           <span className="block text-[11px] text-[#5B6B7C] dark:text-foreground-secondary">
             {loading
               ? "Loading recommendations…"
+              : error && reviews.length === 0 ? "Review list unavailable — expand to retry"
               : pendingCount > 0
                 ? `${pendingCount} recommendation(s) awaiting your clinical review`
                 : "No recommendations awaiting review"}
@@ -221,7 +250,7 @@ export function SchedulingReviewPanel() {
                     <div className="flex justify-between gap-2">
                       <dt className="text-[#5B6B7C] dark:text-foreground-muted">Suggested appointment</dt>
                       <dd className="text-right font-medium text-[#0F2D4A] dark:text-foreground">
-                        {formatSlot(review.suggestedAppointmentAt)}
+                        {formatSlot(review.suggestedAppointmentAt, review.timezone)}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
@@ -246,7 +275,8 @@ export function SchedulingReviewPanel() {
                     </p>
                   ) : null}
 
-                  {review.reviewStatus === "pending" && review.proposalStatus === "active" ? (
+                  <p className="mt-1.5 text-xs text-foreground-secondary">{review.proposalStatus}{review.expiresAt ? ` · Expires ${formatSlot(review.expiresAt, review.timezone)} (${review.timezone})` : ""}</p>
+                  {review.canReview ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <input
                         value={noteById[review.id] ?? ""}
@@ -261,7 +291,7 @@ export function SchedulingReviewPanel() {
                         type="button"
                         onClick={() => void decide(review, "approved")}
                         disabled={busyId === review.id}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A9189] px-3 text-[11.5px] font-semibold text-white disabled:opacity-60 dark:bg-primary dark:text-primary-foreground"
+                        className="inline-flex h-8 items-center gap-1 rounded-full bg-primary px-3 text-[11.5px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                       >
                         {busyId === review.id ? <Loader2 size={11} className="animate-spin" aria-hidden /> : null}
                         Approve
@@ -278,7 +308,7 @@ export function SchedulingReviewPanel() {
                   ) : (
                     <p className="mt-1.5 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
                       {review.reviewStatus === "approved"
-                        ? `Approved${review.reviewedAt ? ` ${formatSlot(review.reviewedAt)}` : ""} — the front desk can now confirm the booking.`
+                        ? `Approved${review.reviewedAt ? ` ${formatSlot(review.reviewedAt, review.timezone)}` : ""} — ${review.canConfirm ? "the front desk can now confirm the booking." : review.proposalStatus === "booked" ? "appointment confirmed." : "the front desk must review the current scheduling state."}`
                         : review.reviewStatus === "rejected"
                           ? "Rejected — no booking will be made from this recommendation."
                           : `Proposal ${review.proposalStatus}.`}

@@ -5,7 +5,7 @@
  * clinical values. Fields with no persisted source are honest empties
  * (empty arrays, empty strings, zero counts, null where the UI expects null).
  */
-const { iso, dateOnly, timeLabel } = require("./dbHelpers");
+const { iso, dateOnly, localDateIn } = require("./dbHelpers");
 
 const UI_APPOINTMENT_STATUS = {
   requested: "Upcoming",
@@ -292,14 +292,20 @@ function serializeNotification(row) {
 }
 
 function serializeDashboardAppointment(row) {
-  const startsAt = iso(row.scheduled_start_at || row.requested_start_at);
+  const pendingConfirmation = PENDING_CONFIRMATION_STATUSES.includes(row.status);
+  const startsAt = pendingConfirmation && !row.requested_start_at ? null : iso(row.scheduled_start_at || row.requested_start_at);
+  const timezone = row.timezone || "Africa/Cairo";
+  const date = startsAt ? new Date(startsAt) : null;
   return {
     id: row.id,
     doctor: row.doctor_full_name || "",
     specialty: row.specialty || "",
-    date: dateOnly(row.scheduled_start_at || row.requested_start_at),
-    time: timeLabel(row.scheduled_start_at || row.requested_start_at),
+    date: date ? localDateIn(timezone, date) : "Flexible request",
+    time: date ? new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date) : "Time being arranged",
     status: toUiAppointmentStatus(row.status),
+    statusLabel: APPOINTMENT_STATUS_LABEL[row.status] || toUiAppointmentStatus(row.status),
+    pendingConfirmation,
+    timezone,
     startsAt,
   };
 }

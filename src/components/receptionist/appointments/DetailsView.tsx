@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowLeft, CalendarDays, Check, ChevronRight, Clock, Mail, Phone, Stethoscope, User } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ApiError, CANCELLATION_REASONS, staffApi, type ApiSlot } from "@/lib/api/staff";
@@ -17,7 +18,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { MiniCalendar } from "./BookingWizard";
 import { CARD, GhostBtn, Initials, Modal, PrimaryBtn, StatusPill, TONE } from "./ui";
 
-const canConfirm = (a: ReceptionistAppointment) => a.rawStatus === "requested" || a.rawStatus === "pending_confirmation";
+const canConfirm = (a: ReceptionistAppointment) => Boolean(a.start) && (a.rawStatus === "requested" || a.rawStatus === "pending_confirmation");
 const canCheckIn = (a: ReceptionistAppointment) => a.rawStatus === "confirmed";
 const canReschedule = (a: ReceptionistAppointment) =>
   ["requested", "pending_confirmation", "confirmed", "checked_in"].includes(a.rawStatus);
@@ -66,9 +67,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
       window.dispatchEvent(new Event("medora:appointments-changed"));
     } catch (err) {
       const conflict = err instanceof ApiError && err.code === "version_conflict";
-      if (conflict) {
-        await detail.reload();
-      }
+      await detail.reload();
       setFailure(
         conflict
           ? "This appointment was changed by someone else. Review the latest state and try again."
@@ -81,7 +80,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
     }
   };
 
-  if (detail.status === "error") {
+  if (detail.status === "error" && !appointment) {
     return (
       <div className="mx-auto w-full max-w-[1240px]">
         <button type="button" onClick={onBack} className="mb-2 inline-flex items-center gap-1 text-[11.5px] text-[#5B6B7C] dark:text-foreground-secondary">
@@ -89,6 +88,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
         </button>
         <div role="alert" className={cn(CARD, "p-8 text-center text-[12.5px] text-[#9B2C3A] dark:text-[#FFC9D1]")}>
           {detail.error ?? "The appointment could not be loaded."}
+          <button type="button" onClick={() => void detail.reload()} className="ml-3 rounded-full border border-border px-3 py-1 text-foreground">Retry</button>
         </div>
       </div>
     );
@@ -127,26 +127,21 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
           {canConfirm(appointment) && (
             <PrimaryBtn onClick={() => { setFailure(null); setDialog("confirm"); }}>Confirm Appointment</PrimaryBtn>
           )}
+          {appointment.rawStatus === "requested" && !appointment.start && (
+            <Link href={`/receptionist/appointments?tab=ai-scheduling&appointment=${appointment.id}`} className="rounded-full border border-border px-4 py-2 text-xs font-semibold">View AI Proposal</Link>
+          )}
           {canCheckIn(appointment) && (
             <PrimaryBtn onClick={() => { setFailure(null); setRoom(appointment.room ?? ""); setDialog("checkin"); }}>Check In</PrimaryBtn>
           )}
           {appointment.rawStatus === "checked_in" && (
-            <PrimaryBtn onClick={() => void mutate("Patient moved to the waiting area.", () => staffApi.wait(appointment.id, appointment.version))}>
+            <PrimaryBtn disabled={busy} onClick={() => void mutate("Patient moved to the waiting area.", () => staffApi.wait(appointment.id, appointment.version))}>
               Move to Waiting
             </PrimaryBtn>
           )}
-          {appointment.rawStatus === "waiting" && (
-            <PrimaryBtn onClick={() => void mutate("Consultation started.", () => staffApi.start(appointment.id, appointment.version))}>
-              Start Consultation
-            </PrimaryBtn>
-          )}
-          {appointment.rawStatus === "in_progress" && (
-            <PrimaryBtn onClick={() => void mutate("Visit completed.", () => staffApi.complete(appointment.id, appointment.version))}>
-              Complete Visit
-            </PrimaryBtn>
-          )}
+          {appointment.rawStatus === "waiting" && <span className="text-xs font-medium text-foreground-secondary">Awaiting doctor{appointment.waitMinutes !== null ? ` · ${appointment.waitMinutes} min` : ""}</span>}
+          {appointment.rawStatus === "in_progress" && <span className="text-xs font-medium text-foreground-secondary">Consultation in progress</span>}
           {canReschedule(appointment) && (
-            <GhostBtn onClick={() => { setFailure(null); setDialog("reschedule"); }}>Reschedule</GhostBtn>
+            <GhostBtn onClick={() => { setFailure(null); setDialog("reschedule"); }}>{appointment.rawStatus === "requested" && !appointment.start ? "Schedule manually" : "Reschedule"}</GhostBtn>
           )}
           {canCancel(appointment) && (
             <GhostBtn
@@ -166,6 +161,7 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
           )}
         </div>
       </header>
+      {detail.status === "error" && <p role="alert" className="mb-3 text-sm text-foreground">Refresh failed. Showing last saved appointment. <button type="button" onClick={() => void detail.reload()} className="underline">Retry</button></p>}
 
       {flash && (
         <p role="status" className="mb-3 rounded-xl bg-[#E7FBF8] px-3 py-2 text-[11.5px] font-medium text-[#047857] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]">
@@ -332,8 +328,9 @@ export function AppointmentDetailsView({ id, onBack }: { id: string; onBack: () 
         busy={busy}
         failure={failure}
         onConfirm={async (slot) => {
-          await mutate("Appointment rescheduled.", () =>
-            staffApi.reschedule(appointment.id, {
+          const manual = appointment.rawStatus === "requested" && !appointment.start;
+          await mutate(manual ? "Appointment scheduled. Confirm the selected time." : "Appointment rescheduled.", () =>
+            (manual ? staffApi.schedule : staffApi.reschedule)(appointment.id, {
               version: appointment.version,
               scheduled_start_at: slot.startsAt,
               scheduled_end_at: slot.endsAt,
@@ -474,15 +471,16 @@ function RescheduleDialog({
   const [slot, setSlot] = useState<ApiSlot | null>(null);
   const slotsState = useSlots(appointment.doctorId, date, appointment.consultationType === "Online" ? "online" : "in_person");
   const slots = slotsState.data ?? [];
+  const manual = appointment.rawStatus === "requested" && !appointment.start;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Reschedule Appointment"
-      subtitle="Current appointment → new date and time"
+      title={manual ? "Schedule Appointment Manually" : "Reschedule Appointment"}
+      subtitle={manual ? "Choose an available time, then confirm the appointment." : "Current appointment → new date and time"}
       width={560}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn disabled={!slot || busy} onClick={() => slot && void onConfirm(slot)}>{busy ? "Saving…" : "Confirm Reschedule"}</PrimaryBtn></>}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn disabled={!slot || busy} onClick={() => slot && void onConfirm(slot)}>{busy ? "Saving…" : manual ? "Save selected time" : "Confirm Reschedule"}</PrimaryBtn></>}
     >
       <div className="mb-3 rounded-xl border border-[#EDF4F2] px-3 py-2 text-[11.5px] dark:border-border">
         <p className="font-medium text-[#0F2D4A] dark:text-foreground">{patientName}</p>
@@ -506,6 +504,8 @@ function RescheduleDialog({
           <p className="col-span-full text-[10.5px] text-[#B45309] dark:text-[#FCD34D]">Pick a date to see available slots.</p>
         ) : slotsState.status === "loading" ? (
           <p className="col-span-full text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">Loading slots…</p>
+        ) : slotsState.status === "error" ? (
+          <p role="alert" className="col-span-full text-xs text-foreground">{slotsState.error} <button type="button" className="font-semibold underline" onClick={() => void slotsState.reload()}>Retry slots</button></p>
         ) : slots.length === 0 ? (
           <p className="col-span-full text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">No availability on that day.</p>
         ) : (
@@ -519,7 +519,7 @@ function RescheduleDialog({
               className={cn(
                 "rounded-lg border px-2 py-1.5 text-[11px] font-medium transition",
                 slot?.startsAt === option.startsAt
-                  ? "border-[#0A9189] bg-[#0A9189] text-white dark:border-primary dark:bg-primary dark:text-primary-foreground"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "border-[#E3EEEC] text-[#0F2D4A] hover:bg-[#F5FDFB] dark:border-border dark:text-foreground dark:hover:bg-surface-hover",
                 !option.available && "cursor-not-allowed border-dashed opacity-40",
               )}

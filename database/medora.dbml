@@ -1487,6 +1487,33 @@ Table patient_document_versions {
   Note: "IMPLEMENTED (migration 023). Immutable file identity. OCR text lives here, not on the logical document, because it belongs to one exact file."
 }
 
+Table patient_document_ocr_reviews {
+  id uuid [pk, default: `gen_random_uuid()`]
+  document_version_id uuid [not null]
+  revision_number integer [not null]
+  previous_review_id uuid
+  source_ocr_execution_id uuid
+  source_text_hash char(64) [not null]
+  reviewer_user_id uuid [not null]
+  decision varchar(12) [not null]
+  effective_text text [not null, note: 'Clinician-only correction; raw machine text remains separate.']
+  effective_lines jsonb [not null]
+  verified_type varchar(20)
+  verified_date date
+  reason text
+  requires_reindex boolean [not null, default: false]
+  created_at timestamptz [not null, default: `clock_timestamp()`]
+  indexes {
+    (document_version_id, revision_number) [unique]
+    (document_version_id, id) [unique]
+  }
+  Note: 'Migration 031: append-only review history; corrected evidence blocks new patient-scoped RAG until replacement policy is implemented.'
+}
+Ref: patient_document_versions.id < patient_document_ocr_reviews.document_version_id [delete: restrict]
+Ref: patient_document_ocr_reviews.(document_version_id, id) < patient_document_ocr_reviews.(document_version_id, previous_review_id) [delete: restrict]
+Ref: agent_executions.id < patient_document_ocr_reviews.source_ocr_execution_id [delete: restrict]
+Ref: users.id < patient_document_ocr_reviews.reviewer_user_id [delete: restrict]
+
 // =============================================================================
 // G6. AI SCHEDULING (migration 022)
 // =============================================================================
@@ -1622,6 +1649,7 @@ TableGroup "OCR & RAG" {
   rag_citations
   patient_documents
   patient_document_versions
+  patient_document_ocr_reviews
 }
 
 TableGroup "Operations" {

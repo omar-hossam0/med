@@ -44,6 +44,7 @@ type DoctorWorkspaceValue = {
   today: string | null;
   counts: ApiDashboard["counts"];
   statusSplit: ApiDashboard["statusSplit"];
+  clinicalAttention: ApiDashboard["clinicalAttention"];
   pendingTasks: ApiDashboard["pendingTasks"];
   recentPatients: ApiDashboard["recentPatients"];
   /** Server-selected next appointment, or null when the server has none. */
@@ -228,6 +229,7 @@ export function DoctorWorkspaceProvider({ children }: { children: React.ReactNod
       today: data?.today ?? null,
       counts: data?.counts ?? EMPTY_COUNTS,
       statusSplit: data?.statusSplit ?? [],
+      clinicalAttention: data?.clinicalAttention,
       pendingTasks: data?.pendingTasks ?? [],
       recentPatients: data?.recentPatients ?? [],
       nextAppointment: data?.nextAppointment ?? null,

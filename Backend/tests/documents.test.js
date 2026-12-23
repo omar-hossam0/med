@@ -411,6 +411,94 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal(response.status, 403);
   });
 
+  it("notifies once on terminal reading failure and preserves the original for an explicit retry", async t => {
+    const created=await uploadLab();const id=created.body.document.id;
+    const ocr=require("../services/ocrClient");
+    t.mock.method(ocr,"extract",async()=>{throw new ocr.OcrError("ocr_engine_unavailable","Synthetic outage",{retryable:false});});
+    await documentJobRunner.processOnce(id);
+    const first=await detail(id);assert.equal(first.body.document.status,"ocr_failed");assert.ok(first.body.document.canRetry);
+    await fixtures.api(baseUrl,`/api/patient/documents/${id}/retry`,{method:"POST",session:patientSession});
+    await documentJobRunner.processOnce(id);
+    const pool=require("../config/db");
+    const {rows}=await pool.query(`SELECT body,metadata FROM notifications WHERE recipient_user_id=$1 AND related_entity_id=$2`,[patient.id,id]);
+    assert.equal(rows.length,1);assert.equal(rows[0].metadata.document_milestone,"action_required");assert.ok(!rows[0].body.includes(STUB_OUTPUT.raw_text));
+    const original=await fetch(`${baseUrl}/api/patient/documents/${id}/file`,{headers:{Cookie:patientSession.cookie}});assert.equal(original.status,200);
+  });
+
+  it("retries only indexing after a failure, sends a single ready notice, and recovers vector revocation", async t => {
+    const created=await uploadLab();const id=created.body.document.id;
+    await documentJobRunner.processOnce(id);
+    const pool=require("../config/db");const config=require("../config/ragConfig");const rag=require("../integrations/ragClient");
+    const before=await pool.query("SELECT ocr_raw_text FROM patient_document_versions WHERE id=$1",[created.body.document.version.id]);
+    t.mock.method(config,"isConfigured",()=>true);
+    let sends=0;
+    t.mock.method(rag,"ingestDocument",async payload=>{sends++;if(sends===1)throw Object.assign(Error("Synthetic indexing outage"),{code:"rag_invalid_request"});return {documentId:payload.document_id,status:"processing"};});
+    await documentJobRunner.retryRag(id);assert.equal((await detail(id)).body.document.status,"rag_failed");
+    await documentJobRunner.retryRag(id);assert.equal((await detail(id)).body.document.status,"rag_pending");
+    t.mock.method(rag,"getDocumentStatus",async()=>({status:"indexed",updatedAt:new Date().toISOString()}));
+    await documentJobRunner.reconcilePendingIngestions(id);await documentJobRunner.reconcilePendingIngestions(id);
+    assert.equal((await detail(id)).body.document.status,"rag_indexed");assert.equal(sends,2);
+    const after=await pool.query("SELECT ocr_raw_text FROM patient_document_versions WHERE id=$1",[created.body.document.version.id]);assert.deepEqual(after.rows,before.rows);
+    const notices=await pool.query(`SELECT metadata->>'document_milestone' AS milestone FROM notifications WHERE related_entity_id=$1 ORDER BY milestone`,[id]);assert.deepEqual(notices.rows.map(row=>row.milestone),["action_required","ready"]);
+    await fixtures.api(baseUrl,`/api/patient/documents/${id}`,{method:"DELETE",session:patientSession});
+    let outage=true;t.mock.method(rag,"deleteDocument",async()=>{if(outage)throw Object.assign(Error("Synthetic outage"),{code:"rag_unavailable"});return {status:"deleted"};});
+    assert.equal(await documentJobRunner.synchronizeRevocations(id),0);
+    const state=await pool.query("SELECT rag_deleted_at,rag_delete_attempts FROM patient_documents WHERE id=$1",[id]);assert.equal(state.rows[0].rag_deleted_at,null);assert.ok(state.rows[0].rag_delete_attempts>0);
+    await pool.query("UPDATE patient_documents SET rag_delete_last_attempt_at=now()-interval '1 hour' WHERE id=$1",[id]);outage=false;
+    assert.equal(await documentJobRunner.synchronizeRevocations(id),1);
+    assert.ok((await pool.query("SELECT rag_deleted_at FROM patient_documents WHERE id=$1",[id])).rows[0].rag_deleted_at);
+  });
+
+  it("recovers an interrupted OCR claim without allowing a late result to overwrite the document", async t => {
+    const created = await uploadLab();
+    const id=created.body.document.id;
+    const ocr=require("../services/ocrClient");
+    const real=ocr.extract;
+    let release, started;
+    const entered=new Promise(resolve=>{started=resolve;});
+    const hold=new Promise(resolve=>{release=resolve;});
+    t.mock.method(ocr,"extract",async args=>{started();await hold;return real(args);});
+    const abandoned=documentJobRunner.processOnce(id);
+    await entered;
+    await documentJobRunner.recoverExpiredOcrClaims(id,new Date(Date.now()+24*3600000));
+    release();await abandoned;
+    const pending=await detail(id);assert.equal(pending.body.document.status,"ocr_pending");assert.equal(pending.body.document.ocr.hasText,false);
+    // The simulated recovery does not make the original file unavailable.
+    const original=await fetch(`${baseUrl}/api/patient/documents/${id}/file`,{headers:{Cookie:patientSession.cookie}});assert.equal(original.status,200);
+  });
+
+  it("saves immutable clinician OCR revisions, rejects stale edits, and blocks outdated RAG evidence", async () => {
+    const created = await uploadLab();
+    const id = created.body.document.id;
+    await drainJobs();
+    const versionId = created.body.document.version.id;
+    const url = `/api/doctor/documents/${id}/ocr-reviews`;
+    const review = (body, session = doctorSession) => fixtures.api(baseUrl, url, { method: "POST", session, body });
+    const base = { version_id: versionId, expected_review_id: null, decision: "reviewed" };
+    assert.equal((await review(base, outsiderDoctorSession)).status, 403);
+    assert.equal((await review(base, patientSession)).status, 403);
+    const confirmed = await review(base);
+    assert.equal(confirmed.status, 201, JSON.stringify(confirmed.body));
+    assert.equal(confirmed.body.review.revision, 1);
+    assert.equal(confirmed.body.review.requiresReindex, false);
+    const correction = { ...base, expected_review_id: confirmed.body.review.id, decision: "corrected", text: "Fictional corrected line: 13.8 g/dL", reason: "Compared against the synthetic original", verified_type: "lab_result", verified_date: "2026-10-15" };
+    const copies = await Promise.all([review(correction),review(correction)]);
+    assert.deepEqual(copies.map(item=>item.status).sort(), [201,409]);
+    const history = await fixtures.api(baseUrl,url,{session:doctorSession});
+    assert.equal(history.status,200);assert.equal(history.body.reviews.length,2);
+    assert.equal(history.body.reviews[0].text,correction.text);
+    assert.equal(history.body.reviews[0].requiresReindex,true);
+    const pool = require("../config/db");
+    const {rows:[raw]} = await pool.query("SELECT ocr_raw_text,ocr_lines FROM patient_document_versions WHERE id=$1",[versionId]);
+    assert.equal(raw.ocr_raw_text,STUB_OUTPUT.raw_text);assert.deepEqual(raw.ocr_lines,STUB_OUTPUT.lines);
+    await assert.rejects(pool.query("UPDATE patient_document_ocr_reviews SET effective_text='altered' WHERE id=$1",[history.body.reviews[0].id]),{code:"23001"});
+    const patientRead=await detail(id);assertMetadataOnly(patientRead.body.document);assert.equal(patientRead.body.document.review.requiresReindex,true);
+    assert.equal(patientRead.body.document.rag.status,"review_pending");assert.equal(patientRead.body.document.canRetry,false);
+    assert.equal((await fixtures.api(baseUrl,`/api/patient/documents/${id}/retry`,{method:"POST",session:patientSession})).body.code,"ocr_review_reindex_pending");
+    const blocked=await fixtures.api(baseUrl,`/api/doctor/patients/${patient.id}/rag/ask`,{method:"POST",session:doctorSession,body:{question:"What does the fictional document say?"}});
+    assert.equal(blocked.status,409);assert.equal(blocked.body.code,"rag_correction_pending");
+  });
+
   it("soft-deletes a document and removes the stored object", async () => {
     const created = await uploadLab();
     const documentId = created.body.document.id;

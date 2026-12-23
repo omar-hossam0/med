@@ -41,6 +41,8 @@ const RETRY_BASE_SECONDS = Number(process.env.DOCUMENT_RETRY_BASE_SECONDS || 30)
  */
 const RAG_RECONCILE_SECONDS = Number(process.env.RAG_RECONCILE_TIMEOUT_MS || 600_000) / 1000;
 const JOBS_PER_TICK = 5;
+// Longer than all HTTP attempts and bounded delays combined.
+const OCR_LEASE_SECONDS = Math.ceil(((ocrConfig.timeoutMs + 60_000) * (ocrConfig.maxRetries + 1) + 60_000) / 1000);
 
 /** Errors worth retrying at the document level. Everything else is terminal. */
 const RETRYABLE_RAG_CODES = new Set([
@@ -68,17 +70,27 @@ function log(event, fields = {}) {
   console.log(JSON.stringify({ scope: "documentJobRunner", event, at: new Date().toISOString(), ...fields }));
 }
 
+async function notifyMilestone(client, document, milestone) {
+  const ready = milestone === "ready";
+  await client.query(
+    `INSERT INTO notifications(recipient_user_id,category,channel,title,body,related_entity_type,related_entity_id,status,metadata)
+     SELECT patient_user_id,'system','in_app',$2,$3,'patient_document',id,'sent',jsonb_build_object('document_milestone',$4::text)
+       FROM patient_documents WHERE id=$1 AND deleted_at IS NULL ON CONFLICT DO NOTHING`,
+    [document.id, ready ? "Document ready" : "Document needs attention", ready ? "Your document has been processed. View its status in Medical Records." : "Document processing needs attention. Open Medical Records for the available actions.", milestone]
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Claim                                                               */
 /* ------------------------------------------------------------------ */
 
-async function claimOcrJob(client) {
+async function claimOcrJob(client, documentId = null) {
   const { rows } = await client.query(
     `WITH candidate AS (
        SELECT id
          FROM patient_documents
         WHERE status = 'ocr_pending'
-          AND deleted_at IS NULL
+          AND deleted_at IS NULL AND ($2::uuid IS NULL OR id=$2)
           AND (ocr_attempts = 0
                OR updated_at <= now() - make_interval(secs => $1::int * ocr_attempts))
         ORDER BY created_at ASC
@@ -90,10 +102,31 @@ async function claimOcrJob(client) {
             ocr_attempts = d.ocr_attempts + 1
        FROM candidate c
       WHERE d.id = c.id
-     RETURNING d.*`,
-    [RETRY_BASE_SECONDS]
+     RETURNING d.*, d.updated_at::text AS claim_stamp`,
+    [RETRY_BASE_SECONDS, documentId]
   );
   return rows[0] || null;
+}
+
+async function lockOcrClaim(client, document) {
+  const result = await client.query(
+    `SELECT id FROM patient_documents WHERE id = $1 AND current_version_id IS NOT DISTINCT FROM $2::uuid
+      AND status = 'ocr_running' AND deleted_at IS NULL AND ocr_attempts = $3
+      AND updated_at = $4::timestamptz FOR UPDATE`,
+    [document.id, document.current_version_id, document.ocr_attempts, document.claim_stamp]
+  );
+  return result.rowCount === 1;
+}
+
+async function recoverExpiredOcrClaims(documentId = null, asOf = new Date()) {
+  const { rows } = await pool.query(
+    `SELECT *, updated_at::text AS claim_stamp FROM patient_documents
+       WHERE status = 'ocr_running' AND deleted_at IS NULL
+         AND updated_at < $2::timestamptz - make_interval(secs => $1::int)
+         AND ($3::uuid IS NULL OR id=$3)
+       ORDER BY updated_at LIMIT 20`, [OCR_LEASE_SECONDS, asOf, documentId]
+  );
+  for (const row of rows) await failOcr(row, { code: "ocr_interrupted", retryable: true });
 }
 
 async function loadVersion(versionId) {
@@ -139,6 +172,7 @@ async function recordOcrExecution(client, { document, version, result, detected,
         user_selected_type: document.user_selected_type,
         type_mismatch: typeMismatch,
         pages: result.pages,
+        page_line_counts: result.pageLineCounts ?? null,
         // No clinical text, no prompt, no document content.
       }),
     ]
@@ -185,12 +219,15 @@ async function processClaimed(document) {
     return;
   }
 
+  // Recheck the claim immediately before external processing.
+  if (!await withTransaction(client => lockOcrClaim(client, document))) return;
   const startedAt = new Date();
-  const configuredEngine = ocrConfig.patientEngineFor(document.patient_user_id);
-  // Jobs queued before Gemini was enabled may have no external-transfer consent.
-  const engine = configuredEngine === "gemini" && !hasRecordedGeminiConsent(document)
-    ? "tesseract"
-    : configuredEngine;
+  const engine = ocrConfig.patientEngineFor(document.patient_user_id);
+  // Legacy jobs without recorded transfer consent need patient action.
+  if (engine === "gemini" && !hasRecordedGeminiConsent(document)) {
+    await failOcr(document, { code: "ocr_consent_required", retryable: false });
+    return;
+  }
   let result;
   try {
     result = await ocrClient.extract({
@@ -212,7 +249,8 @@ async function processClaimed(document) {
 
   const detected = result.output.detected_doc_type;
 
-  await withTransaction(async (client) => {
+  const saved = await withTransaction(async (client) => {
+    if (!await lockOcrClaim(client, document)) return false;
     const executionId = await recordOcrExecution(client, {
       document,
       version,
@@ -230,7 +268,8 @@ async function processClaimed(document) {
               ocr_engine = $5,
               ocr_execution_id = $6,
               ocr_error_code = NULL,
-              ocr_error_message = NULL
+              ocr_error_message = NULL,
+              page_count = COALESCE($8, page_count)
         WHERE id = $7`,
       [
         result.output.raw_text,
@@ -240,6 +279,7 @@ async function processClaimed(document) {
         result.engineUsed,
         executionId,
         version.id,
+        Number.isInteger(result.pages) && result.pages > 0 ? result.pages : null,
       ]
     );
 
@@ -269,7 +309,9 @@ async function processClaimed(document) {
         // Deliberately no text.
       },
     });
+    return true;
   });
+  if (!saved) return;
 
   log("ocr_completed", {
     documentId: document.id,
@@ -285,7 +327,8 @@ async function processClaimed(document) {
 async function failOcr(document, { code, retryable, message = null }) {
   const willRetry = retryable && document.ocr_attempts < MAX_OCR_ATTEMPTS;
 
-  await withTransaction(async (client) => {
+  const saved = await withTransaction(async (client) => {
+    if (!await lockOcrClaim(client, document)) return false;
     if (document.current_version_id) {
       await client.query(
         `UPDATE patient_document_versions
@@ -316,7 +359,10 @@ async function failOcr(document, { code, retryable, message = null }) {
         will_retry: willRetry,
       },
     });
+    if (!willRetry) await notifyMilestone(client, document, "action_required");
+    return true;
   });
+  if (!saved) return;
 
   log("ocr_failed", {
     documentId: document.id,
@@ -361,11 +407,14 @@ function buildIngestPayload(document, version) {
 
 async function attemptRag(documentId) {
   const { rows } = await pool.query(
-    `SELECT * FROM patient_documents WHERE id = $1 AND deleted_at IS NULL`,
+    `SELECT d.*, EXISTS (SELECT 1 FROM patient_document_ocr_reviews review WHERE review.document_version_id=d.current_version_id AND review.requires_reindex) AS requires_reindex
+       FROM patient_documents d WHERE id = $1 AND deleted_at IS NULL`,
     [documentId]
   );
   const document = rows[0];
   if (!document) return { status: "missing" };
+  if (document.requires_reindex) return { status: "review_pending" };
+  if (!["ocr_succeeded", "rag_failed"].includes(document.status)) return { status: document.status };
 
   if (!ragConfig.isConfigured()) {
     // Graceful degradation (P6 option A): OCR succeeded and the text is stored;
@@ -390,16 +439,20 @@ async function attemptRag(documentId) {
 
   const payload = buildIngestPayload(document, version);
 
-  await pool.query(
+  const claimed = await pool.query(
     `UPDATE patient_documents
         SET status = 'rag_pending',
             rag_requested_at = now(),
             rag_attempts = rag_attempts + 1,
             rag_error_code = NULL,
             rag_error_message = NULL
-      WHERE id = $1`,
-    [document.id]
+      WHERE id = $1 AND status = $2 AND deleted_at IS NULL AND current_version_id=$3
+        AND NOT EXISTS (SELECT 1 FROM patient_document_ocr_reviews review WHERE review.document_version_id=current_version_id AND review.requires_reindex)
+      RETURNING rag_requested_at::text AS request_stamp`,
+    [document.id, document.status, document.current_version_id]
   );
+  if (!claimed.rowCount) return { status: "not_claimed" };
+  document.request_stamp = claimed.rows[0].request_stamp;
 
   try {
     // 202 means ACCEPTED, not indexed. The row stays `rag_pending` until the
@@ -438,12 +491,14 @@ async function markRagFailed(document, code, message, retryable) {
   const willRetry = retryable && attempts < MAX_RAG_ATTEMPTS;
 
   await withTransaction(async (client) => {
-    await client.query(
-      `UPDATE patient_documents
-          SET status = $1, rag_error_code = $2, rag_error_message = $3
-        WHERE id = $4`,
-      [willRetry ? "ocr_succeeded" : "rag_failed", code, message, document.id]
+    const result = await client.query(
+      `UPDATE patient_documents SET status = $1, rag_error_code = $2, rag_error_message = $3
+        WHERE id=$4 AND deleted_at IS NULL AND status IN ('ocr_succeeded','rag_pending','rag_failed')
+          AND ($5::timestamptz IS NULL OR rag_requested_at=$5::timestamptz)`,
+      [willRetry ? "ocr_succeeded" : "rag_failed", code, message, document.id, document.request_stamp ?? null]
     );
+    if (!result.rowCount) return;
+    if (!willRetry) await notifyMilestone(client, document, "action_required");
 
     await auditService.record(client, {
       actorUserId: null,
@@ -479,16 +534,16 @@ const RAG_STATUS_SKEW_MS = 120_000;
  * honest but useless: a document that indexed in 3 seconds still looked
  * unconfirmed for ten minutes.
  */
-async function reconcilePendingIngestions() {
+async function reconcilePendingIngestions(documentId = null) {
   const { rows } = await pool.query(
-    `SELECT id, patient_user_id, current_version_id, rag_requested_at
+    `SELECT id, patient_user_id, current_version_id, rag_requested_at, rag_requested_at::text AS request_stamp, rag_attempts
        FROM patient_documents
       WHERE status = 'rag_pending'
         AND deleted_at IS NULL
         AND current_version_id IS NOT NULL
-        AND rag_requested_at IS NOT NULL
+        AND rag_requested_at IS NOT NULL AND ($1::uuid IS NULL OR id=$1)
       ORDER BY rag_requested_at ASC
-      LIMIT 25`
+      LIMIT 25`, [documentId]
   );
 
   let reconciled = 0;
@@ -520,12 +575,17 @@ async function reconcilePendingIngestions() {
         unconfirmed += 1;
         continue;
       }
-      await pool.query(
-        `UPDATE patient_documents
-            SET status = 'rag_indexed', rag_error_code = NULL, rag_error_message = NULL
-          WHERE id = $1 AND status = 'rag_pending'`,
-        [row.id]
-      );
+      await withTransaction(async client => {
+        const updated = await client.query(
+          `UPDATE patient_documents SET status='rag_indexed', rag_error_code=NULL, rag_error_message=NULL
+            WHERE id=$1 AND status='rag_pending' AND deleted_at IS NULL AND rag_requested_at=$2::timestamptz
+              AND current_version_id=$3`, [row.id,row.request_stamp,row.current_version_id]
+        );
+        if (updated.rowCount) {
+          const review = await client.query(`SELECT 1 FROM patient_document_ocr_reviews WHERE document_version_id=$1 AND requires_reindex LIMIT 1`, [row.current_version_id]);
+          if (!review.rowCount) await notifyMilestone(client,row,"ready");
+        }
+      });
       reconciled += 1;
       log("rag_indexed", { documentId: row.id });
       continue;
@@ -533,7 +593,7 @@ async function reconcilePendingIngestions() {
 
     if (status.status === "failed") {
       await markRagFailed(
-        { id: row.id, patient_user_id: row.patient_user_id, rag_attempts: 0 },
+        { ...row, rag_attempts: Math.max(0, row.rag_attempts - 1) },
         `rag_${status.errorCode || "index_failed"}`,
         "The Medical AI service could not index this document.",
         false
@@ -543,14 +603,9 @@ async function reconcilePendingIngestions() {
     }
 
     if (status.status === "deleted") {
-      // Revoked upstream while we still thought it was indexing. The local row
-      // already owns that state; just stop waiting on it.
-      await pool.query(
-        `UPDATE patient_documents
-            SET status = 'deleted', deleted_at = COALESCE(deleted_at, now())
-          WHERE id = $1 AND status = 'rag_pending'`,
-        [row.id]
-      );
+      // Upstream index removal cannot delete the patient's original file.
+      await markRagFailed({ ...row, rag_attempts: Math.max(0, row.rag_attempts - 1) },
+        "rag_index_not_found", "Medical AI no longer contains this document.", false);
       reconciled += 1;
       continue;
     }
@@ -561,7 +616,7 @@ async function reconcilePendingIngestions() {
       const ageSeconds = (Date.now() - requestedAt) / 1000;
       if (ageSeconds > RAG_RECONCILE_SECONDS) {
         await markRagFailed(
-          { id: row.id, patient_user_id: row.patient_user_id, rag_attempts: 0 },
+          { ...row, rag_attempts: Math.max(0, row.rag_attempts - 1) },
           "rag_index_not_found",
           "The Medical AI service has no record of this document.",
           true
@@ -587,7 +642,7 @@ async function reconcilePendingIngestions() {
  * so a revocation has to cover all of them - deleting only the current version
  * would leave an older one searchable.
  */
-async function synchronizeRevocations() {
+async function synchronizeRevocations(documentId = null) {
   // A revocation is never abandoned: while it is outstanding the patient's
   // Medical AI is blocked (409 rag_revocation_pending), so giving up after N
   // attempts would wedge the account permanently. Retries back off
@@ -597,14 +652,14 @@ async function synchronizeRevocations() {
     `SELECT id, patient_user_id
        FROM patient_documents
       WHERE rag_delete_requested_at IS NOT NULL
-        AND rag_deleted_at IS NULL
+        AND rag_deleted_at IS NULL AND ($1::uuid IS NULL OR id=$1)
         AND (
           rag_delete_last_attempt_at IS NULL
           OR rag_delete_last_attempt_at <= now() - make_interval(secs =>
                LEAST(300, 5 * power(2, LEAST(rag_delete_attempts, 6))))
         )
       ORDER BY rag_delete_requested_at ASC
-      LIMIT 5`
+      LIMIT 5`, [documentId]
   );
 
   let revoked = 0;
@@ -682,6 +737,7 @@ async function reconcileRag() {
   );
 
   for (const row of stale.rows) {
+    await notifyMilestone(pool, row, "action_required");
     await auditService.record(pool, {
       actorUserId: null,
       actorType: "service",
@@ -733,12 +789,12 @@ async function reconcileRag() {
 /* ------------------------------------------------------------------ */
 
 /** Process at most one pending document. Returns the document, or null. */
-async function processOnce() {
+async function processOnce(documentId = null) {
   const client = await pool.connect();
   let document;
   try {
     await client.query("BEGIN");
-    document = await claimOcrJob(client);
+    document = await claimOcrJob(client, documentId);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
@@ -756,6 +812,7 @@ async function tick() {
   if (ticking) return;
   ticking = true;
   try {
+    await recoverExpiredOcrClaims();
     for (let processed = 0; processed < JOBS_PER_TICK; processed += 1) {
       const job = await processOnce();
       if (!job) break;
@@ -804,7 +861,8 @@ function kick() {
 async function retryRag(documentId) {
   await pool.query(
     `UPDATE patient_documents SET rag_attempts = 0, rag_error_code = NULL, rag_error_message = NULL
-      WHERE id = $1`,
+      WHERE id = $1 AND deleted_at IS NULL AND status IN ('ocr_succeeded','rag_failed')
+      AND NOT EXISTS (SELECT 1 FROM patient_document_ocr_reviews review WHERE review.document_version_id=current_version_id AND review.requires_reindex)`,
     [documentId]
   );
   return attemptRag(documentId);
@@ -816,7 +874,10 @@ module.exports = {
   kick,
   tick,
   processOnce,
+  recoverExpiredOcrClaims,
   reconcileRag,
+  reconcilePendingIngestions,
+  synchronizeRevocations,
   attemptRag,
   retryRag,
   buildIngestPayload,

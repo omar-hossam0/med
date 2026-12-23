@@ -89,6 +89,7 @@ class ExtractionResult:
     output: OcrOutput
     engine_used: str
     pages_processed: int
+    page_line_counts: list[int]
 
 
 def _find_tesseract_cmd() -> Optional[str]:
@@ -267,7 +268,7 @@ def _gemini_extract_lines(pil_img: Image.Image) -> tuple[list[str], Optional[str
 
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.gemini_model}:generateContent?key={settings.gemini_api_key}"
+        f"{settings.gemini_model}:generateContent"
     )
     payload = {
         "contents": [
@@ -283,7 +284,7 @@ def _gemini_extract_lines(pil_img: Image.Image) -> tuple[list[str], Optional[str
 
     try:
         with httpx.Client(timeout=45.0) as client:
-            resp = client.post(url, json=payload)
+            resp = client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
             resp.raise_for_status()
             body = resp.json()
 
@@ -291,10 +292,10 @@ def _gemini_extract_lines(pil_img: Image.Image) -> tuple[list[str], Optional[str
         parsed = json.loads(text_resp)
     except httpx.HTTPStatusError as exc:
         raise RuntimeError(
-            f"Gemini API error ({exc.response.status_code}): {exc.response.text[:300]}"
+            f"Gemini API error ({exc.response.status_code})."
         ) from exc
     except Exception as exc:
-        raise RuntimeError(f"Gemini Vision request failed: {exc}") from exc
+        raise RuntimeError("Gemini Vision request failed.") from exc
     if not isinstance(parsed, dict):
         raise RuntimeError("Gemini Vision returned unexpected JSON structure.")
     lines = [str(ln).strip() for ln in (parsed.get("lines") or []) if str(ln).strip()]
@@ -327,19 +328,18 @@ def _assert_page_budget(page_count: int, max_pages: int) -> None:
         )
 
 
-def _extract_digital_pdf_lines(file_bytes: bytes, max_pages: int) -> tuple[list[str], int]:
-    """Extract ordered text lines from a digital PDF using pdfplumber."""
-    all_lines: list[str] = []
+def _extract_digital_pdf_pages(file_bytes: bytes, max_pages: int) -> list[list[str]]:
+    """Extract each page separately. Empty or visually ordered Arabic pages need OCR."""
+    pages: list[list[str]] = []
     with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-        page_count = len(pdf.pages)
-        _assert_page_budget(page_count, max_pages)
+        _assert_page_budget(len(pdf.pages), max_pages)
         for page in pdf.pages:
             text = page.extract_text(layout=False) or ""
-            for ln in text.splitlines():
-                cleaned = ln.strip()
-                if cleaned:
-                    all_lines.append(cleaned)
-    return all_lines, page_count
+            # Arabic presentation forms are visual glyph sequences, not reliable
+            # logical reading order. Re-read the rendered page locally instead.
+            visual_arabic = any("\ufb50" <= c <= "\ufdff" or "\ufe70" <= c <= "\ufeff" for c in text)
+            pages.append([] if visual_arabic else [line.strip() for line in text.splitlines() if line.strip()])
+    return pages
 
 
 def _render_pdf_to_images(file_bytes: bytes, dpi: int, max_pages: int) -> list[Image.Image]:
@@ -404,7 +404,7 @@ def extract_document(
 
     page_budget = max_pages if max_pages is not None else settings.max_pdf_pages
 
-    all_lines: list[str] = []
+    extracted_pages: list[list[str]] = []
     gemini_type: Optional[str] = None
     gemini_date: Optional[str] = None
     pages_processed = 1
@@ -413,14 +413,15 @@ def extract_document(
     if kind == "pdf":
         # Step 1: Try fast digital PDF extraction first (unless gemini was forced)
         try:
-            digital_lines, pages_processed = _extract_digital_pdf_lines(file_bytes, page_budget)
+            digital_pages = _extract_digital_pdf_pages(file_bytes, page_budget)
+            pages_processed = len(digital_pages)
         except OcrTextTooLargeError:
             raise
         except Exception as exc:
             raise OcrUnsupportedFileError(f"Could not read PDF file: {exc}") from exc
 
-        if digital_lines and not use_gemini:
-            all_lines = digital_lines
+        if digital_pages and all(digital_pages) and not use_gemini:
+            extracted_pages = digital_pages
             engine_used = "pdfplumber_digital"
         else:
             # Step 2: Scanned PDF -> render pages and run image OCR
@@ -432,15 +433,17 @@ def extract_document(
                 raise OcrUnsupportedFileError(f"Could not render PDF pages: {exc}") from exc
             pages_processed = len(images)
             engine_used = "gemini_vision" if use_gemini else "tesseract_pdf_ocr"
-            for img in images:
+            for index, img in enumerate(images):
                 if use_gemini:
                     lines, g_type, g_date = _gemini_extract_lines(img)
-                    all_lines.extend(lines)
+                    extracted_pages.append(lines)
                     # First non-null wins across pages (see docstring).
                     gemini_type = gemini_type or g_type
                     gemini_date = gemini_date or g_date
+                elif digital_pages[index]:
+                    extracted_pages.append(digital_pages[index])
                 else:
-                    all_lines.extend(_tesseract_extract_lines(img))
+                    extracted_pages.append(_tesseract_extract_lines(img))
     else:
         try:
             pil_img = Image.open(io.BytesIO(file_bytes))
@@ -450,11 +453,13 @@ def extract_document(
 
         if use_gemini:
             engine_used = "gemini_vision"
-            all_lines, gemini_type, gemini_date = _gemini_extract_lines(pil_img)
+            lines, gemini_type, gemini_date = _gemini_extract_lines(pil_img)
+            extracted_pages = [lines]
         else:
             engine_used = "tesseract"
-            all_lines = _tesseract_extract_lines(pil_img)
+            extracted_pages = [_tesseract_extract_lines(pil_img)]
 
+    all_lines = [line for page in extracted_pages for line in page]
     raw_before_clean = "\n".join(all_lines).strip()
 
     # Contract validation: raw_text must be >= 1 non-whitespace char and <= 100,000 chars
@@ -464,7 +469,8 @@ def extract_document(
     detected_type = gemini_type or detect_document_type(raw_before_clean)
     extracted_date = gemini_date or extract_document_date(raw_before_clean, all_lines)
 
-    cleaned_lines = clean_and_organize_lines(all_lines, doc_type=detected_type)
+    cleaned_pages = [clean_and_organize_lines(page, doc_type=detected_type) for page in extracted_pages]
+    cleaned_lines = [line for page in cleaned_pages for line in page]
     raw_text = "\n".join(cleaned_lines).strip()
 
     if not raw_text:
@@ -484,4 +490,5 @@ def extract_document(
         output=output,
         engine_used=engine_used,
         pages_processed=pages_processed,
+        page_line_counts=[len(page) for page in cleaned_pages],
     )

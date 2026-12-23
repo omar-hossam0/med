@@ -25,10 +25,10 @@ const rawText = marker + "-text";
 const lines = [marker + "-line"];
 const documentKeys = [
   "id", "patientUserId", "uploadedByUserId", "type", "typeLabel", "date", "title",
-  "status", "version", "ocr", "rag", "canRetry", "consent", "quality", "createdAt", "updatedAt",
+  "status", "version", "ocr", "rag", "canRetry", "consent", "quality", "review", "createdAt", "updatedAt",
 ];
 const ocrKeys = [
-  "engine", "pages", "detectedType", "detectedTypeLabel", "extractedDate",
+  "engine", "pages", "pageLineCounts", "detectedType", "detectedTypeLabel", "extractedDate",
   "typeMismatch", "dateMismatch", "hasText", "errorCode", "errorMessage", "attempts",
 ];
 
@@ -46,8 +46,10 @@ function assertPrivateFieldsAbsent(body) {
 function assertDisclosureMetadata(doc) {
   keys(doc.consent, ["externalRequired", "scope", "version", "grantedAt"]);
   keys(doc.quality, ["machineRead", "needsReview", "reason"]);
+  keys(doc.review, ["status", "reviewedAt", "requiresReindex"]);
+  assert.equal(typeof doc.review.requiresReindex, "boolean");
   assert.equal(typeof doc.consent.externalRequired, "boolean");
-  assert.equal(doc.canRetry, ["ocr_failed", "rag_failed", "ocr_succeeded"].includes(doc.status));
+  assert.equal(doc.canRetry, !doc.review.requiresReindex && ["ocr_failed", "rag_failed", "ocr_succeeded"].includes(doc.status));
   assert.equal(doc.quality.machineRead, true);
   assert.equal(doc.quality.needsReview, doc.ocr.typeMismatch || doc.ocr.dateMismatch);
   assert.equal(doc.quality.reason, doc.ocr.typeMismatch ? "type_mismatch" : doc.ocr.dateMismatch ? "date_mismatch" : null);

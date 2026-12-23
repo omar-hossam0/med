@@ -33,7 +33,7 @@ export type MedicalSourceResolution =
         /** The document was re-uploaded and the exact cited version cannot be established. */
         | "version_ambiguous"
         /** The patient deleted the document after it was cited. */
-        | "revoked";
+        | "revoked" | "ocr_correction_pending";
     }
   | {
       resolvable: true;

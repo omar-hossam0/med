@@ -12,6 +12,7 @@ import { AccountMenu } from "@/components/ui/AccountMenu";
 import { useDoctorWorkspace } from "@/components/doctor/DoctorWorkspace";
 import { doctorApi, messageFor } from "@/lib/api/doctor";
 import { notificationApi, type PatientNotification } from "@/lib/api/patient";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import { cn } from "@/lib/cn";
 
 type SearchResult = {
@@ -24,6 +25,7 @@ type SearchResult = {
 
 /** Where a notification points, when the linked record is one the doctor owns. */
 function notificationHref(item: PatientNotification): string | null {
+  if (item.relatedEntityType === "appointment_scheduling_result" && item.relatedEntityId) return `/doctor/appointments?review=${encodeURIComponent(item.relatedEntityId)}`;
   if (item.relatedEntityType === "appointment") return "/doctor/appointments";
   if (item.category === "report_ready") return "/doctor/consultation?tab=pending-review";
   return null;
@@ -121,7 +123,11 @@ export function DoctorTopbar({ onMenu }: { onMenu: () => void }) {
 
   useEffect(() => {
     void loadUnread();
+    const focus = () => { if (document.visibilityState === "visible") void loadUnread(); };
+    window.addEventListener("focus", focus);
+    return () => window.removeEventListener("focus", focus);
   }, [loadUnread]);
+  useVisibleInterval(loadUnread, 30_000);
 
   const openNotifications = async () => {
     const next = !notifOpen;

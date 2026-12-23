@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { DashboardGreeting } from "@/components/patient/DashboardGreeting";
 import { DashboardStats } from "@/components/patient/DashboardStats";
 import {
@@ -30,17 +31,17 @@ export default function PatientDashboardPage() {
         className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-12"
       >
         <RecentAppointmentsCard />
-        <FollowUpsCard />
+        <Suspense fallback={<p role="status" className="text-foreground-secondary">Loading follow-ups…</p>}><FollowUpsCard /></Suspense>
         <QuickActionsCard />
       </RevealOnScroll>
 
       <RevealOnScroll
         stagger={60}
-        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[1.12fr_1fr_1.18fr]"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)_minmax(0,1.18fr)]"
       >
         <RecentLabResultsCard />
         <MyDoctorsCard />
-        <div className="h-full md:col-span-2 xl:col-span-1">
+        <div className="h-full min-w-0 md:col-span-2 xl:col-span-1">
           <NotificationsCard />
         </div>
       </RevealOnScroll>
