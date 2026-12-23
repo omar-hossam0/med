@@ -1,290 +1,96 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Check,
-  Database,
-  FileCheck2,
-  FileText,
-  ShieldCheck,
-  UploadCloud,
-  X,
-} from "lucide-react";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
+import { useUnsavedWork } from "@/components/doctor/UnsavedWorkGuard";
+import { SelectField } from "@/components/ui/SelectField";
+import { summarySections, type ReportSection } from "@/lib/reportContent";
 import { useConsultationWorkflow } from "./ConsultationWorkflowProvider";
 import type { ConsultationState, ReportKey } from "@/lib/consultation/model";
-import { Chip, DemoNote, InfoNote, Notice, OutlineButton, PrimaryButton } from "./ui";
+import { Chip, Notice, OutlineButton, PrimaryButton } from "./ui";
 
-const TITLES: Record<
-  ReportKey,
-  {
-    title: string;
-    subtitle: string;
-    icon: typeof FileText;
-    tone: "teal" | "blue" | "purple";
-  }
-> = {
-  report1: {
-    title: "Patient Visit Summary",
-    subtitle: "Intended for the patient once approved and published.",
-    icon: FileCheck2,
-    tone: "teal",
-  },
-  report2: {
-    title: "Structured Clinical Profile",
-    subtitle: "Source for Agent 2 record updates. Not patient-facing.",
-    icon: Database,
-    tone: "blue",
-  },
-  report3: {
-    title: "Medical Report",
-    subtitle: "Doctor-facing clinical report. Not patient-facing.",
-    icon: FileText,
-    tone: "purple",
-  },
-};
+const PROFILE_FIELDS = [["chief_complaint", "Chief complaint"], ["history_of_present_illness", "History of present illness"], ["assessment_and_diagnosis", "Assessment and diagnosis"], ["treatment_plan", "Treatment plan"]] as const;
+const textField = "medora-field w-full rounded-xl border border-border bg-surface p-2 text-sm text-foreground";
 
-/**
- * Individual report review.
- *
- * Shows the report beside the approved transcript it was generated from, so the
- * doctor can verify claims against the source. Editing is intentionally absent:
- * the API accepts structured JSON content plus a source transcript version, and
- * a plain-text edit cannot be mapped onto that contract honestly.
- */
-export function ReportReviewPanel({
-  state,
-  reportKey,
-  busy,
-  onClose,
-}: {
-  state: ConsultationState;
-  reportKey: ReportKey | null;
-  busy: string | null;
-  onClose: () => void;
-}) {
+export function ReportReviewPanel({ state, reportKey, busy, onClose }: { state: ConsultationState; reportKey: ReportKey | null; busy: string | null; onClose: () => void }) {
   const workflow = useConsultationWorkflow();
-  const [error, setError] = useState<string | null>(null);
   const report = reportKey ? state.reports[reportKey] : undefined;
-  const meta = reportKey ? TITLES[reportKey] : null;
+  const [versionId, setVersionId] = useState<string>("");
+  const [editing, setEditing] = useState(false);
+  const [sections, setSections] = useState<ReportSection[]>([]);
+  const [profile, setProfile] = useState<Record<string, unknown>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [reason, setReason] = useState("");
+  const versions = report?.versions ?? [];
+  const version = versions.find(item => item.id === versionId) ?? versions.at(-1);
+  const source = state.transcript.versions.find(item => item.id === version?.sourceTranscriptVersionId);
+  const approved = version?.reviewDecision === "approved";
+  const published = report?.publicationState === "published" && report.publishedVersionId === version?.id;
+  const isProfile = reportKey === "report2";
+  const profileDate = isProfile && version?.content && typeof version.content === "object" && !Array.isArray(version.content)
+    ? (version.content as Record<string, unknown>).consultation_date : null;
+  const canEdit = Boolean(source?.decision === "approved" && version && reportKey !== "report3");
+  useUnsavedWork(editing, "The report correction has not been saved.");
+  useEffect(() => { setVersionId(""); setEditing(false); setError(null); setWithdrawing(false); setReason(""); }, [reportKey]);
+  if (!report || !version || !reportKey) return null;
 
-  // A failure belongs to the report it happened on, not the next one opened.
-  useEffect(() => {
+  const act = async (action: () => Promise<boolean>) => {
     setError(null);
-  }, [reportKey]);
-
-  if (!reportKey || !report || !meta) {
-    return (
-      <DoctorOverlay open={false} onClose={onClose} variant="dialog" title="">
-        {null}
-      </DoctorOverlay>
-    );
-  }
-
-  const Icon = meta.icon;
-  const reviewed = report.latestReviewDecision !== null;
-  const approved = report.latestReviewDecision === "approved";
-  const published = report.publicationState === "published";
-
-  const act = async (fn: () => Promise<boolean>) => {
-    setError(null);
-    const ok = await fn();
-    if (ok) onClose();
-    else setError(workflow.lastActionError() ?? "The action failed.");
+    const ok = await action();
+    if (!ok) setError(workflow.lastActionError() ?? "The action could not be saved.");
+    return ok;
   };
-
-  return (
-    <DoctorOverlay
-      open
-      onClose={onClose}
-      variant="dialog"
-      size="xl"
-      title={meta.title}
-      description={meta.subtitle}
-      footer={
-        <div className="flex flex-wrap items-center gap-2">
-          <OutlineButton onClick={onClose} className="mr-auto">
-            Close
-          </OutlineButton>
-
-          {!reviewed ? (
-            <>
-              <button
-                type="button"
-                disabled={busy === "review-report"}
-                onClick={() =>
-                  report.latestVersionId &&
-                  act(() =>
-                    workflow.reviewReport(
-                      state.consultationId,
-                      report.latestVersionId!,
-                      "rejected",
-                    ),
-                  )
-                }
-                className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#C0353B] transition hover:underline disabled:opacity-50 dark:text-[#FFC9D1]"
-              >
-                Reject
-              </button>
-              <PrimaryButton
-                disabled={!report.latestVersionId || busy === "review-report"}
-                onClick={() =>
-                  report.latestVersionId &&
-                  act(() =>
-                    workflow.reviewReport(
-                      state.consultationId,
-                      report.latestVersionId!,
-                      "approved",
-                    ),
-                  )
-                }
-              >
-                <Check size={13} strokeWidth={3} aria-hidden />
-                {busy === "review-report" ? "Saving…" : "Approve Report"}
-              </PrimaryButton>
-            </>
-          ) : (
-            <>
-              <Chip tone={approved ? "green" : "red"} dot>
-                {approved ? "Approved" : "Rejected"}
-              </Chip>
-              {reportKey === "report1" && approved && !published ? (
-                <PrimaryButton
-                  disabled={!report.latestVersionId || busy === "publish-report"}
-                  onClick={() => {
-                    const versionId = report.latestVersionId;
-                    if (versionId) void act(() => workflow.publishReport1(state.consultationId, report.id, versionId));
-                  }}
-                >
-                  <UploadCloud size={13} aria-hidden />
-                  {busy === "publish-report"
-                    ? "Publishing…"
-                    : "Publish to Patient"}
-                </PrimaryButton>
-              ) : null}
-            </>
-          )}
-        </div>
+  const beginEdit = () => {
+    if (isProfile) {
+      const content = version.content && typeof version.content === "object" && !Array.isArray(version.content) ? version.content as Record<string, unknown> : {};
+      const allowed = new Set([...PROFILE_FIELDS.map(([key]) => key), "consultation_date", "full_report_text"]);
+      if (Object.keys(content).some(key => !allowed.has(key as typeof PROFILE_FIELDS[number][0] | "consultation_date" | "full_report_text"))) {
+        setError("This historical profile uses fields outside the agreed Report 2 editor contract."); return;
       }
-    >
-      {error ? (
-        <div className="mb-3">
-          <Notice tone="red" title="The report action was not saved">
-            {error}
-          </Notice>
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EAFBF7] dark:bg-primary/20 text-[#0A9189] dark:text-primary-dark">
-              <Icon size={15} aria-hidden />
-            </span>
-            <Chip tone={approved ? "green" : reviewed ? "red" : "amber"} dot>
-              {published
-                ? "Published"
-                : approved
-                  ? "Approved"
-                  : reviewed
-                    ? "Rejected"
-                    : "Awaiting review"}
-            </Chip>
-            <Chip tone="gray">v{report.version || "—"}</Chip>
-            <Chip tone="blue">Transcript v{state.transcript.version}</Chip>
-          </div>
-
-          <div className="mt-2.5 max-h-[46vh] overflow-y-auto rounded-xl border border-border bg-[#FCFEFD] p-3 dark:bg-surface-muted">
-            {report.body ? (
-              <div className="space-y-2.5">
-                {report.body
-                  .split("\n")
-                  .filter(Boolean)
-                  .map((line, index) => {
-                    const isHeading =
-                      /^[A-Z][A-Z\s]{3,}$/.test(line.trim()) ||
-                      /^(Summary|What we discussed|Your next steps|History|Assessment|Plan|OBSERVATIONS|PLAN|CONDITIONS|ALLERGIES|CURRENT MEDICATIONS|PATIENT|VISIT REASON)$/i.test(
-                        line.trim(),
-                      );
-                    return isHeading ? (
-                      <p
-                        key={index}
-                        className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#0A9189] dark:text-primary-dark"
-                      >
-                        {line}
-                      </p>
-                    ) : (
-                      <p
-                        key={index}
-                        className="text-[12px] leading-relaxed text-foreground"
-                      >
-                        {line}
-                      </p>
-                    );
-                  })}
-              </div>
-            ) : (
-              <Notice tone="gray" title="No content attached">
-                This version has no rendered text. The agent created the report
-                row without content.
-              </Notice>
-            )}
-          </div>
-
-          <div className="mt-2 flex items-start gap-1.5 rounded-xl bg-[#F7FCFB] dark:bg-surface-muted px-3 py-2">
-            <ShieldCheck
-              size={11}
-              aria-hidden
-              className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark"
-            />
-            <p className="text-[11.5px] leading-relaxed text-[#8A9AAA] dark:text-foreground-muted">
-              {reportKey === "report1"
-                ? "Approving keeps this private. Use Publish to Patient to release it."
-                : "This report is never shown to the patient."}
-            </p>
-          </div>
-        </div>
-
-        <div className="min-w-0">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">
-            Source transcript · v{state.transcript.version}
-          </p>
-          <div className="mt-2 max-h-[46vh] space-y-1.5 overflow-y-auto rounded-xl bg-[#F7FCFB] p-2.5 dark:bg-surface-muted">
-            {state.transcript.text ? (
-              state.transcript.text.split(/\r?\n/).filter(Boolean).map((line, index) => (
-                <p
-                  key={`${index}-${line}`}
-                  className="rounded-lg bg-white/70 px-2.5 py-1.5 text-[12px] leading-relaxed text-[#4A5C6E] dark:bg-surface dark:text-foreground-secondary"
-                >
-                  {line}
-                </p>
-              ))
-            ) : (
-              <p className="text-[12px] text-foreground-muted">
-                No transcript text is available for this version.
-              </p>
-            )}
-          </div>
-          <DemoNote>
-            Compare the draft against this source before approving. AI drafts
-            can be incomplete or wrong.
-          </DemoNote>
-        </div>
+      setProfile(content);
+    } else setSections(summarySections(version).length ? summarySections(version) : [{ heading: "Summary", body: "" }]);
+    setEditing(true); setError(null);
+  };
+  const close = () => {
+    if (busy) return;
+    if (editing && !window.confirm("Discard the unsaved report correction?")) return;
+    setEditing(false); onClose();
+  };
+  const save = async () => {
+    if (!source) return;
+    const content = isProfile ? Object.fromEntries(Object.entries(profile).filter(([key]) => key !== "full_report_text")) : { sections: sections.map(section => ({ heading: section.heading.trim(), body: section.body.trim() })) };
+    if (await act(() => workflow.createReportVersion(state.consultationId, report.id, { content, content_schema_version: isProfile ? "v1" : "v2", source_transcript_version_id: source.id }))) {
+      setEditing(false); setVersionId("");
+    }
+  };
+  return <DoctorOverlay open onClose={close} variant="dialog" size="xl" title={report.title} description={report.subtitle} footer={
+    <div className="flex flex-wrap items-center gap-2">
+      <OutlineButton onClick={close} className="mr-auto">Close</OutlineButton>
+      {editing ? <><OutlineButton onClick={() => { if (window.confirm("Discard this correction?")) setEditing(false); }}>Discard edit</OutlineButton><PrimaryButton disabled={Boolean(busy) || (!isProfile && sections.some(s => !s.heading.trim() || !s.body.trim()))} onClick={() => void save()}>Save new version</PrimaryButton></> : <>
+        <OutlineButton disabled={!canEdit || Boolean(busy)} onClick={beginEdit}>Edit as new version</OutlineButton>
+        {!version.reviewDecision && <><OutlineButton disabled={Boolean(busy)} onClick={() => void act(() => workflow.reviewReport(state.consultationId, version.id, "rejected"))}>Reject</OutlineButton><PrimaryButton disabled={Boolean(busy)} onClick={() => void act(() => workflow.reviewReport(state.consultationId, version.id, "approved"))}>Approve Report</PrimaryButton></>}
+        {reportKey === "report1" && approved && report.publicationState !== "published" && <PrimaryButton disabled={Boolean(busy)} onClick={() => { if (window.confirm(`Publish version ${version.versionNumber} to ${state.patientName}?`)) void act(() => workflow.publishReport1(state.consultationId, report.id, version.id)); }}>Publish to Patient</PrimaryButton>}
+        {reportKey === "report1" && report.publicationState === "published" && <OutlineButton disabled={Boolean(busy)} onClick={() => setWithdrawing(true)}>Withdraw release</OutlineButton>}
+      </>}
+    </div>}>
+    <div className="space-y-3">
+      {error && <Notice tone="red" title="The report action could not be completed">{error}</Notice>}
+      <SelectField id="report-version" label="Report version" placeholder="Choose version" value={version.id} onChange={next => { if (!editing || window.confirm("Discard the unsaved correction?")) { setEditing(false); setVersionId(next); setError(null); } }} options={versions.map(item => ({ value: item.id, label: `v${item.versionNumber} · ${item.reviewDecision ?? "draft"}${report.publishedVersionId === item.id && report.publicationState === "published" ? " · published" : ""}` }))} />
+      <div className="flex flex-wrap gap-2"><Chip tone={approved ? "green" : "amber"}>Version {version.versionNumber} · {version.reviewDecision ?? "draft"}</Chip>{published && <Chip tone="teal">Published to patient</Chip>}<Chip tone="gray">Source transcript {source ? `v${source.versionNumber}` : "unavailable"}</Chip></div>
+      {report.publicationState === "published" && !published && <Notice tone="teal" title="A different version is published">The patient continues to receive version {versions.find(item => item.id === report.publishedVersionId)?.versionNumber ?? "previously released"}.</Notice>}
+      {withdrawing && <div className="space-y-2 rounded-xl border border-border bg-surface p-3"><label htmlFor="withdraw-reason" className="text-sm font-semibold text-foreground">Reason for withdrawing the patient release</label><textarea id="withdraw-reason" className={textField} value={reason} onChange={event => setReason(event.target.value)} /><p className="text-sm text-foreground-secondary">Withdrawal removes patient access and retains clinical history.</p><PrimaryButton disabled={!reason.trim() || Boolean(busy)} onClick={async () => { if (window.confirm("Withdraw the released patient report?" ) && await act(() => workflow.withdrawReport1(state.consultationId, report.id, reason.trim()))) setWithdrawing(false); }}>Confirm withdrawal</PrimaryButton></div>}
+      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+        <section className="min-w-0 space-y-2 rounded-xl border border-border bg-surface p-3">
+          <h3 className="text-sm font-semibold text-foreground">{editing ? "Corrected draft" : "Report content"}</h3>
+          {isProfile && <p className="text-xs text-foreground-secondary">Consultation date: {typeof profileDate === "string" ? profileDate : "Not recorded"}</p>}
+          {editing ? isProfile ? PROFILE_FIELDS.map(([key, label]) => <label key={key} className="block space-y-1 text-xs font-semibold text-foreground">{label}<textarea className={textField} rows={4} value={typeof profile[key] === "string" ? profile[key] as string : ""} onChange={event => setProfile(current => ({ ...current, [key]: event.target.value || null }))} /></label>) : <>
+            {sections.map((section, index) => <div key={index} className="space-y-1"><label className="block text-xs text-foreground">Section heading<input className={textField} value={section.heading} onChange={event => setSections(current => current.map((item, i) => i === index ? { ...item, heading: event.target.value } : item))} /></label><label className="block text-xs text-foreground">Section text<textarea className={textField} rows={4} value={section.body} onChange={event => setSections(current => current.map((item, i) => i === index ? { ...item, body: event.target.value } : item))} /></label>{sections.length > 1 && <OutlineButton onClick={() => setSections(current => current.filter((_, i) => i !== index))}>Remove section</OutlineButton>}</div>)}<OutlineButton onClick={() => setSections(current => [...current, { heading: "", body: "" }])}>Add section</OutlineButton>
+          </> : <div className="max-h-[46vh] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{isProfile ? version.renderedText || PROFILE_FIELDS.map(([key, label]) => { const value = (version.content as Record<string, unknown>)?.[key]; return typeof value === "string" ? `${label}\n${value}` : ""; }).filter(Boolean).join("\n\n") : summarySections(version).map(section => `${section.heading}\n${section.body}`).join("\n\n") || "No readable content is available."}</div>}
+        </section>
+        <section className="min-w-0 rounded-xl border border-border bg-surface-subtle p-3"><h3 className="text-sm font-semibold text-foreground">Exact source transcript</h3><p className="mt-2 max-h-[46vh] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground-secondary">{source?.text || "The source version is unavailable in this consultation snapshot."}</p></section>
       </div>
-
-      {reviewed && !approved ? (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#FBD9DD] bg-[#FFF5F6] px-3 py-2 dark:border-[#FB7185]/35 dark:bg-[#E5484D]/20">
-          <X
-            size={12}
-            aria-hidden
-            className="mt-[1px] shrink-0 text-[#C0353B] dark:text-[#FFC9D1]"
-          />
-          <p className="text-[12px] leading-relaxed text-[#8A3A3F] dark:text-[#FFC9D1]">
-            This version was rejected. A new version must be created by the
-            agent service; this panel cannot rewrite it.
-          </p>
-        </div>
-      ) : null}
-    </DoctorOverlay>
-  );
+      <p className="text-xs text-foreground-secondary">Check the clinic-local visit date and retain relative follow-up intervals when the transcript gives no calendar date. Corrections create a new reviewable version. Only an explicitly released Report 1 version is visible to the patient.</p>
+    </div>
+  </DoctorOverlay>;
 }

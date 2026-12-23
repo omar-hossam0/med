@@ -93,6 +93,7 @@ export function UploadDocument({
   const [title, setTitle] = useState("");
   const [errors, setErrors] = useState<Partial<Record<"file" | "type" | "date" | "consent" | "form", string>>>({});
   const [status, setStatus] = useState<Status>("idle");
+  const uploading = useRef(false);
   // External-processing acknowledgement. Never preselected.
   const [consent, setConsent] = useState(false);
   const [accepted, setAccepted] = useState<ApiMedicalDocument | null>(null);
@@ -129,7 +130,7 @@ export function UploadDocument({
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (status === "uploading") return;
+    if (uploading.current) return;
 
     const next: typeof errors = {};
     if (!type) next.type = "Choose the type of document before selecting a file.";
@@ -138,6 +139,7 @@ export function UploadDocument({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    uploading.current = true;
     setStatus("uploading");
     try {
       const result = await patientApi.uploadDocument({
@@ -154,6 +156,8 @@ export function UploadDocument({
     } catch (error) {
       setStatus("error");
       setErrors({ form: describeFailure(error) });
+    } finally {
+      uploading.current = false;
     }
   };
 
@@ -167,13 +171,13 @@ export function UploadDocument({
           </span>
           <h2 className="mt-3 text-[17px] font-bold text-[#0F2D4A] dark:text-foreground">Document uploaded</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
-            Open Medical Records to check the current status of {accepted.title || accepted.typeLabel} and view the original file.
+            {accepted.title || accepted.typeLabel} has been accepted. Reading and search preparation continue in the background. Open this document in Medical Records to follow the saved status and view the original.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => onUploaded(accepted)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] dark:bg-primary dark:text-primary-foreground"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition hover:bg-primary-hover dark:bg-primary dark:text-primary-foreground"
             >
               View in Medical Records
             </button>
@@ -253,7 +257,7 @@ export function UploadDocument({
                     className={cn(
                       "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
                       selected
-                        ? "bg-[#0A9189] text-white dark:bg-primary dark:text-primary-foreground"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-[#E7FBF8] text-[#087F78] dark:bg-primary/20 dark:text-primary-dark",
                     )}
                   >
@@ -313,6 +317,7 @@ export function UploadDocument({
             <input
               ref={inputRef}
               type="file"
+              aria-label="Choose medical document file"
               accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
               disabled={locked}
               className="sr-only"
@@ -392,6 +397,7 @@ export function UploadDocument({
               />
               <input
                 type="date"
+                aria-label="Document date"
                 value={date}
                 max={todayIso()}
                 onChange={(event) => {
@@ -415,6 +421,7 @@ export function UploadDocument({
             </span>
             <input
               type="text"
+              aria-label="Document title"
               value={title}
               maxLength={300}
               onChange={(event) => setTitle(event.target.value)}
@@ -465,7 +472,7 @@ export function UploadDocument({
           <button
             type="submit"
             disabled={status === "uploading" || !file || !type}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-primary dark:text-primary-foreground"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 dark:bg-primary dark:text-primary-foreground"
           >
             {status === "uploading" ? (
               <Loader2 size={13} className="animate-spin" aria-hidden />

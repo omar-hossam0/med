@@ -25,6 +25,10 @@ import {
 import { RegisterPatientWizard } from "@/components/receptionist/patients/RegisterPatientWizard";
 import { BookingWizard } from "./BookingWizard";
 import { AiSchedulingPanel } from "./AiSchedulingPanel";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useWorkspaceValue } from "@/lib/receptionist/workspace-context";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import { ActionsMenu, CARD, EmptyState, GhostBtn, Initials, Modal, PrimaryBtn, Segmented, StatusPill } from "./ui";
 
 type Tab = "all" | "today" | "upcoming" | "followups" | "pending" | "queue";
@@ -68,20 +72,31 @@ export function AppointmentsModule({
   initialPatientId,
   initialTab,
   initialDoctorId,
+  initialStatus,
+  initialFollowUpStage,
+  initialRequestMode,
 }: {
   onOpen: (id: string) => void;
   initialPatientId?: string;
   initialTab?: Tab;
   initialDoctorId?: string;
+  initialStatus?: string;
+  initialFollowUpStage?: string;
+  initialRequestMode?: "fixed" | "flexible";
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab ?? "all");
+  const [tab, setTab] = useWorkspaceValue<Tab>("appointment-tab", initialTab ?? "all", Boolean(initialTab));
+  const router = useRouter();
+  const pathname = usePathname();
   const [aiOpen, setAiOpen] = useState(false);
-  const [view, setView] = useState<View>("list");
-  const [query, setQuery] = useState("");
-  const [doctor, setDoctor] = useState(initialDoctorId ?? "");
-  const [status, setStatus] = useState("");
-  const [visitType, setVisitType] = useState("");
-  const [offset, setOffset] = useState(0);
+  const explicit = Boolean(initialTab || initialDoctorId || initialPatientId || initialStatus || initialRequestMode);
+  const [view, setView] = useWorkspaceValue<View>("appointment-view", "list", explicit);
+  const [query, setQuery] = useWorkspaceValue("appointment-query", "", explicit);
+  const [doctor, setDoctor] = useWorkspaceValue("appointment-doctor", initialDoctorId ?? "", explicit);
+  const [status, setStatus] = useWorkspaceValue("appointment-status", Object.keys(STATUS_TO_API).find((label) => STATUS_TO_API[label] === initialStatus) ?? "", explicit);
+  const [visitType, setVisitType] = useWorkspaceValue("appointment-visit", "", explicit);
+  const [date, setDate] = useWorkspaceValue("appointment-date", "", explicit);
+  const [offset, setOffset] = useWorkspaceValue("appointment-offset", 0, explicit);
+  const [requestMode, setRequestMode] = useWorkspaceValue("appointment-request-mode", initialRequestMode, explicit);
   const [wizard, setWizard] = useState(Boolean(initialPatientId));
   const [registerOpen, setRegisterOpen] = useState(false);
   const [newPatient, setNewPatient] = useState<ReceptionistPatient | null>(null);
@@ -99,19 +114,17 @@ export function AppointmentsModule({
     doctor_id: doctor || undefined,
     status: status ? STATUS_TO_API[status] ?? status : undefined,
     visit_type: visitType ? VISIT_TO_API[visitType] : undefined,
+    date: date || undefined,
     limit: PAGE_SIZE,
     offset,
+    request_mode: tab === "pending" ? requestMode : undefined,
   });
 
   const preselected = newPatient ?? (initialPatientId ? selectedPatient.data ?? null : null);
 
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem("medora_reception_view") === "calendar") setView("calendar");
-    } catch {
-      // localStorage can be unavailable in private/embedded contexts.
-    }
-  }, []);
+    if (initialTab) { setTab(initialTab); setOffset(0); }
+  }, [initialTab, setTab, setOffset]);
 
   const appointments = listState.data?.appointments ?? [];
   const counts = listState.data?.counts ?? {
@@ -140,7 +153,9 @@ export function AppointmentsModule({
     setDoctor("");
     setStatus("");
     setVisitType("");
+    setDate("");
     setOffset(0);
+    setRequestMode(undefined);
   };
 
   const rowActions = (appointment: ReceptionistAppointment) => {
@@ -148,9 +163,11 @@ export function AppointmentsModule({
       { label: "View Details", onClick: () => onOpen(appointment.id) },
     ];
     if (appointment.rawStatus === "requested" || appointment.rawStatus === "pending_confirmation") {
-      items.push({ label: "Confirm Appointment", onClick: () => onOpen(appointment.id) });
+      items.push(appointment.start ? { label: "Confirm Appointment", onClick: () => onOpen(appointment.id) } :
+        { label: "View AI Proposal", onClick: () => router.push(`/receptionist/appointments?tab=ai-scheduling&appointment=${appointment.id}`) });
     }
     if (appointment.rawStatus === "confirmed") items.push({ label: "Check In", onClick: () => onOpen(appointment.id) });
+    if (appointment.rawStatus === "checked_in") items.push({ label: "Move to Waiting", onClick: () => onOpen(appointment.id) });
     if (["requested", "pending_confirmation", "confirmed", "checked_in"].includes(appointment.rawStatus)) {
       items.push({ label: "Reschedule", onClick: () => onOpen(appointment.id) });
     }
@@ -185,7 +202,16 @@ export function AppointmentsModule({
             <button
               key={item.id}
               type="button"
-              onClick={() => { setTab(item.id); setOffset(0); if (item.id === "followups") setView("list"); }}
+              onClick={() => {
+                setTab(item.id);
+                setOffset(0);
+                if (item.id === "followups") setView("list");
+                if (pathname === "/receptionist/appointments") {
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("tab", item.id);
+                  window.history.replaceState(null, "", url);
+                }
+              }}
               aria-pressed={tab === item.id}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium transition",
@@ -208,6 +234,7 @@ export function AppointmentsModule({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/receptionist/appointments?tab=ai-scheduling" className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[11.5px] font-semibold text-foreground">AI Scheduling Requests</Link>
           {tab === "pending" && (
             <button
               type="button"
@@ -239,12 +266,13 @@ export function AppointmentsModule({
       ) : null}
 
       {tab === "followups" ? (
-        <FollowUpsView onOpen={onOpen} />
+        <FollowUpsView onOpen={onOpen} initialStage={initialFollowUpStage} />
       ) : view === "calendar" ? (
         <CalendarView onOpen={onOpen} timezone={timezone} />
       ) : (
         <>
           <div className={cn(CARD, "mb-3 flex flex-wrap items-center gap-2 p-2.5")}>
+            {tab === "pending" && <div className="w-[180px]"><SelectField id="request-mode" label="Request type" placeholder="All requests" value={requestMode ?? "all"} onChange={(value) => { setRequestMode(value === "fixed" || value === "flexible" ? value : undefined); setOffset(0); }} options={[{ value: "all", label: "All requests" }, { value: "fixed", label: "Selected time" }, { value: "flexible", label: "Flexible" }]} /></div>}
             <div className="relative min-w-[180px] flex-1">
               <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99A8]" />
               <input
@@ -285,12 +313,15 @@ export function AppointmentsModule({
                 options={[{ value: "", label: "All visit types" }, ...VISIT_TYPES.map((item) => ({ value: item, label: item }))]}
               />
             </div>
+            <label className="flex min-w-0 flex-col gap-1 text-xs text-foreground-secondary">Date <input type="date" value={date} onChange={(event) => changeFilter(setDate)(event.target.value)} className="medora-field min-w-0 rounded-lg border border-border bg-surface px-2 py-2 text-foreground" /></label>
             <GhostBtn onClick={resetFilters}>Reset</GhostBtn>
           </div>
 
           <section className={cn(CARD, "overflow-hidden")}>
             {listState.status === "loading" && appointments.length === 0 ? (
               <EmptyState title="Loading appointments" body="Reading today's schedule from the database…" />
+            ) : listState.status === "error" && !listState.data ? (
+              <EmptyState title="Appointments unavailable" body="Retry the request to load appointments." />
             ) : appointments.length === 0 ? (
               <EmptyState
                 title="No appointments match these filters"
@@ -328,7 +359,7 @@ export function AppointmentsModule({
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{appointment.doctorName}</td>
                           <td className="whitespace-nowrap px-4 py-3 text-[#5B6B7C] dark:text-foreground-secondary">{appointment.visitType}</td>
-                          <td className="px-4 py-3"><StatusPill status={appointment.status} /></td>
+                          <td className="px-4 py-3"><StatusPill status={appointment.status} />{appointment.rawStatus === "waiting" && appointment.waitMinutes !== null && <p className="mt-1 text-xs text-foreground-secondary">Waiting {appointment.waitMinutes} min</p>}</td>
                           <td className="px-4 py-3">
                             <span className="flex items-center gap-1">
                               <button type="button" onClick={() => onOpen(appointment.id)} aria-label={`View ${appointment.patientName}`}
@@ -357,7 +388,7 @@ export function AppointmentsModule({
                             </p>
                           </div>
                         </div>
-                        <StatusPill status={appointment.status} />
+                        <div><StatusPill status={appointment.status} />{appointment.rawStatus === "waiting" && appointment.waitMinutes !== null && <p className="mt-1 text-xs text-foreground-secondary">Waiting {appointment.waitMinutes} min</p>}</div>
                       </div>
                       <div className="mt-2 flex items-center justify-between">
                         <span className="text-[10.5px] text-foreground-secondary">{appointment.visitType} · {appointmentDateLabel(appointment)}</span>
@@ -439,9 +470,9 @@ const EVENT_SKIN: Record<string, string> = {
 };
 
 function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; timezone?: string }) {
-  const [range, setRange] = useState<Range>("week");
-  const [anchor, setAnchor] = useState(new Date());
-  const [doctor, setDoctor] = useState("");
+  const [range, setRange] = useWorkspaceValue<Range>("calendar-range", "week");
+  const [anchor, setAnchor] = useWorkspaceValue("calendar-anchor", new Date());
+  const [doctor, setDoctor] = useWorkspaceValue("calendar-doctor", "");
   const [rows, setRows] = useState<ReceptionistAppointment[]>([]);
   const [viewTimezone, setViewTimezone] = useState<string | undefined>(timezone);
   const [today, setToday] = useState<string | null>(null);
@@ -449,6 +480,7 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
   const [error, setError] = useState<string | null>(null);
   const [truncated, setTruncated] = useState(false);
   const generation = useRef(0);
+  const calendarBusy = useRef(false);
   const doctorsState = useDoctors();
 
   const visible = useMemo(() => {
@@ -473,9 +505,11 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
   const from = iso(visible.start);
   const to = iso(visible.end);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
+    if (background && calendarBusy.current) return;
+    calendarBusy.current = true;
     const requestGeneration = ++generation.current;
-    setLoading(true);
+    if (!background) setLoading(true);
     setError(null);
     setTruncated(false);
 
@@ -518,13 +552,18 @@ function CalendarView({ onOpen, timezone }: { onOpen: (id: string) => void; time
           : "The schedule could not be loaded.",
       );
     } finally {
-      if (requestGeneration === generation.current) setLoading(false);
+      if (requestGeneration === generation.current) { calendarBusy.current = false; setLoading(false); }
     }
   }, [from, to, timezone]);
 
   useEffect(() => {
     void load();
+    const refresh = () => { if (document.visibilityState === "visible") void load(true); };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("medora:appointments-changed", refresh);
+    return () => { generation.current += 1; calendarBusy.current = false; window.removeEventListener("focus", refresh); window.removeEventListener("medora:appointments-changed", refresh); };
   }, [load]);
+  useVisibleInterval(() => load(true), 30_000);
 
   const startOfWeek = new Date(anchor);
   startOfWeek.setDate(anchor.getDate() - anchor.getDay());
@@ -731,8 +770,8 @@ function MonthGrid({ anchor, list, onOpen, todayKey }: { anchor: Date; list: Rec
 
 const STAGES = ["Recommended", "Awaiting Selection", "Ready to Book", "Booked", "Completed"] as const;
 
-function FollowUpsView({ onOpen }: { onOpen: (id: string) => void }) {
-  const [stage, setStage] = useState<(typeof STAGES)[number] | "all">("all");
+function FollowUpsView({ onOpen, initialStage }: { onOpen: (id: string) => void; initialStage?: string }) {
+  const [stage, setStage] = useState<(typeof STAGES)[number] | "all">(STAGES.find((value) => value.toLowerCase().replace(/ /g, "_") === initialStage) ?? "all");
   const [booking, setBooking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -796,7 +835,7 @@ function FollowUpsView({ onOpen }: { onOpen: (id: string) => void }) {
             No follow-ups in this stage. Rows appear only once the clinical chain produces them.
           </p>
         ) : (
-          <div className="hidden overflow-x-auto md:block">
+          <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-left">
               <thead>
                 <tr className="text-[10px] uppercase tracking-[0.08em] text-[#5B6B7C] dark:text-foreground-muted">

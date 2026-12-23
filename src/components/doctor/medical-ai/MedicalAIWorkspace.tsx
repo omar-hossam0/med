@@ -85,6 +85,8 @@ function describeError(error: unknown): { message: string; kind: MedicalAIState 
           message: "The Medical AI service is busy right now. Please try again in a moment.",
           kind: "rate_limited",
         };
+      case "rag_correction_pending":
+        return { message: "A doctor-reviewed document correction awaits indexing. Review the original documents while Medical AI is temporarily unavailable for this patient.", kind: "service_unavailable" };
       case "rag_model_mismatch":
         return {
           message: "The Medical AI index must be rebuilt before it can answer questions.",

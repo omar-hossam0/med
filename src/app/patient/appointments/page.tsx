@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AppointmentsModule } from "@/components/patient/appointments/AppointmentsModule";
 
 export const metadata: Metadata = {
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function PatientAppointmentsPage() {
-  return <AppointmentsModule />;
+  return <Suspense fallback={<p role="status" className="text-foreground-secondary">Loading appointments…</p>}><AppointmentsModule /></Suspense>;
 }

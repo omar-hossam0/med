@@ -3,7 +3,7 @@
  * made inside a database transaction. Only a digest of the lease secret is kept.
  */
 const crypto = require("node:crypto");
-const { assertUuid, iso, sha256, withTransaction } = require("../utils/dbHelpers");
+const { assertUuid, iso, sha256, withTransaction, localDateIn } = require("../utils/dbHelpers");
 const { httpError } = require("../utils/httpError");
 const { configuredSecret, safeEqual } = require("../middleware/serviceAuth");
 const audit = require("./auditService");
@@ -57,9 +57,13 @@ function jobIdentity(source, intent) {
 async function eligibleSource(client, id) {
   const { rows: [source] } = await client.query(
     `SELECT tv.id, tv.content, tv.content_format, tv.reviewed_by_user_id, t.language,
-            c.id AS consultation_id, c.patient_user_id, c.doctor_user_id
+            c.id AS consultation_id, c.patient_user_id, c.doctor_user_id,
+            COALESCE(c.started_at, a.scheduled_start_at) AS visit_at,
+            COALESCE(cl.timezone, 'Africa/Cairo') AS clinic_timezone
        FROM transcript_versions tv JOIN transcripts t ON t.id = tv.transcript_id
        JOIN consultations c ON c.id = t.consultation_id
+       LEFT JOIN appointments a ON a.id = c.appointment_id
+       LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
        JOIN consultation_consents cc ON cc.consultation_id = c.id AND cc.patient_user_id = c.patient_user_id
        JOIN users u ON u.id = tv.reviewed_by_user_id
        JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
@@ -227,7 +231,8 @@ async function claim({ body }) {
       claim_token: secret, input_hash: row.input_hash, source_transcript_version_id: source.id,
       consultation_id: source.consultation_id,
       input: { schema: SCHEMA, intent: row.metadata.intent, content: source.content,
-        format: source.content_format, language: source.language },
+        format: source.content_format, language: source.language,
+        consultation_date: source.visit_at ? localDateIn(source.clinic_timezone, new Date(source.visit_at)) : null },
     } };
   });
 }

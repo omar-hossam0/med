@@ -208,6 +208,19 @@ def test_digital_pdf_extracts_contract_valid_output():
     assert r.headers["X-OCR-Pages"] == "1"
 
 
+def test_mixed_pdf_recovers_non_digital_page_and_preserves_provenance(monkeypatch):
+    from app.services import ocr_engine as engine_module
+
+    monkeypatch.setattr(engine_module, "_extract_digital_pdf_pages", lambda *_: [["Report Date: 2026-10-15", "Hemoglobin: 13.8 g/dL"], []])
+    monkeypatch.setattr(engine_module, "_render_pdf_to_images", lambda *args, **kwargs: [Image.new("RGB", (100, 100)), Image.new("RGB", (100, 100))])
+    monkeypatch.setattr(engine_module, "_tesseract_extract_lines", lambda image: ["Blood pressure: 120/80"])
+    result = extract_document(make_pdf([["synthetic"], ["synthetic"]]), engine="tesseract")
+    assert result.page_line_counts == [2, 1]
+    assert result.output.lines == ["Report Date: 2026-10-15", "Hemoglobin: 13.8 g/dL", "Blood pressure: 120/80"]
+    assert result.pages_processed == 2
+    assert result.engine_used == "tesseract_pdf_ocr"
+
+
 def test_extracted_date_is_normalised_to_iso():
     """F3: a day-first date must leave the service as ISO, never verbatim."""
     output = OcrOutput(raw_text="Report Date: 15/10/2026", extracted_date="15/10/2026")

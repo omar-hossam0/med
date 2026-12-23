@@ -3,6 +3,7 @@
 import { useAuth } from "@/lib/auth-context";
 import { formatPersonName } from "@/lib/format";
 import { useDashboard } from "@/lib/receptionist/hooks";
+import Link from "next/link";
 import {
   ActivityCard,
   AppointmentsCard,
@@ -33,7 +34,7 @@ function greeting() {
 export default function ReceptionistOverviewPage() {
   const { user } = useAuth();
   const name = formatPersonName(user?.full_name) || "there";
-  const { data, status, error, reload } = useDashboard();
+  const { data, status, error, reload, updatedAt } = useDashboard();
 
   const loading = status === "loading";
   const stats = data?.stats ?? [];
@@ -71,8 +72,31 @@ export default function ReceptionistOverviewPage() {
         </div>
       ) : null}
 
-      <ReceptionHero />
+      <section className="mt-4 rounded-2xl border border-border bg-surface p-4" aria-labelledby="attention-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="attention-heading" className="text-base font-semibold text-foreground">Requires Attention</h2>
+          <button type="button" onClick={() => void reload()} className="rounded-full border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-surface-hover">Refresh</button>
+        </div>
+        {updatedAt && <p className="mt-1 text-xs text-foreground-secondary">Last updated {new Date(updatedAt).toLocaleTimeString(undefined, { timeZone: data?.timezone })}{status === "error" ? " · showing last successful snapshot" : ""}</p>}
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {[
+            ["Ready to confirm", data?.attention.readyToConfirm, "/receptionist/appointments?tab=ai-scheduling&status=ready_to_confirm"],
+            ["Requests with selected time", data?.attention.fixed, "/receptionist/appointments?tab=pending&request_mode=fixed"],
+            ["Flexible requests", data?.attention.flexible, "/receptionist/appointments?tab=pending&request_mode=flexible"],
+            ["Awaiting doctor review", data?.attention.awaitingReview, "/receptionist/appointments?tab=ai-scheduling&status=awaiting_review"],
+            ["AI proposals needing attention", data?.attention.needsAttention, "/receptionist/appointments?tab=ai-scheduling&status=needs_attention"],
+            ["Pending patient activation", data?.attention.invitations, "/receptionist/patients?status=pending_activation"],
+            ["Follow-ups ready to book", data?.attention.followUps, "/receptionist/appointments?tab=followups&stage=ready_to_book"],
+          ].map(([label, count, href]) => (
+            <Link key={String(label)} href={String(href)} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle p-3 text-sm font-medium text-foreground hover:bg-surface-hover">
+              <span>{label}</span><span className="shrink-0 font-semibold tabular-nums" title={count === null ? "Count unavailable; refresh to retry" : undefined}>{count ?? "—"}</span>
+            </Link>
+          ))}
+        </div>
+        {data && Object.values(data.attention).some((count) => count === null) && <p role="status" className="mt-2 text-xs text-foreground-secondary">Some counts are unavailable. Refresh to retry.</p>}
+      </section>
       <StatRow stats={stats} loading={loading} />
+      <Link href="/receptionist/appointments?tab=today&status=confirmed" className="mt-3 flex items-center justify-between rounded-xl border border-border bg-surface p-3 font-medium text-foreground hover:bg-surface-hover"><span>Confirmed today · ready for arrival</span><span>{data?.confirmedToday ?? "—"}</span></Link>
 
       <div className="mt-3.5 grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-[1.72fr_0.92fr_1fr]">
         <div id="appointments" className="min-w-0 lg:col-span-2 xl:col-span-1">
@@ -90,6 +114,7 @@ export default function ReceptionistOverviewPage() {
         <DoctorsAvailabilityCard doctors={doctors} loading={loading} />
         <FrontDeskTasksCard />
       </div>
+      <ReceptionHero />
 
       <p className="mt-3 text-[11.5px] text-[#9AA9B8] dark:text-foreground-muted">
         {loading

@@ -15,7 +15,7 @@ const { httpError } = require("../utils/httpError");
 const { assertUuid, sha256, iso, withTransaction } = require("../utils/dbHelpers");
 const { serializeReport } = require("../utils/clinicalSerializers");
 const { loadPublishedReports } = require("./publishedReportService");
-const { REPORT_1, SUMMARY_VERSION, summaryContent, reportPresentation } = require("../utils/reportContent");
+const { REPORT_1, REPORT_2, PROFILE_SECTIONS, SUMMARY_VERSION, summaryContent, profileDraftContent, reportPresentation } = require("../utils/reportContent");
 
 const REPORT_TYPES = [
   "report_1_patient_summary",
@@ -400,6 +400,13 @@ async function createReportVersion(ctx) {
       storedSchema = SUMMARY_VERSION;
       // Rendering is derived from the one stored representation.
       storedText = null;
+    } else if (report.report_type === REPORT_2 && schemaVersion === "v1" && PROFILE_SECTIONS.some(([key]) => Object.hasOwn(content, key))) {
+      const allowed = new Set([...PROFILE_SECTIONS.map(([key]) => key), "consultation_date", "full_report_text"]);
+      if (Object.keys(content).some(key => !allowed.has(key))) throw httpError(422, "invalid_report_content", "Unsupported structured profile field.");
+      const profile = profileDraftContent(content);
+      if (!profile) throw httpError(422, "invalid_report_content", "Provide valid structured profile fields.");
+      storedContent = profile;
+      storedText = profile.full_report_text;
     }
     const canonical = JSON.stringify(storedContent);
     const { rows } = await client.query(

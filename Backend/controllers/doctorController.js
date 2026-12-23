@@ -38,6 +38,7 @@ module.exports = {
   registerRecording: handler(consultationService.registerRecording, 201),
   updateRecording: handler(consultationService.updateRecording),
   uploadRecording: handler(speech.upload),
+  uploadApprovedFixture: handler(speech.uploadApprovedFixture),
   transcribeRecording: handler(speech.transcribe, 201),
 
   listConsultationTranscripts: handler(clinicalReviewService.listConsultationTranscripts),

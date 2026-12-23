@@ -95,11 +95,11 @@ export function CancelModal({
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#EEF4F4] dark:border-border pt-2">
               <p className="flex items-center gap-1 text-[12px] text-[#33475B] dark:text-foreground">
                 <CalendarDays size={11} className="text-[#9AA9B8] dark:text-foreground-muted" />
-                {formatLongDate(appointment.startsAt)}
+                {appointment.hasTime === false ? "Flexible request" : formatLongDate(appointment.startsAt, appointment.timezone)}
               </p>
               <p className="flex items-center gap-1 text-[12px] text-[#33475B] dark:text-foreground">
                 <Clock size={11} className="text-[#9AA9B8] dark:text-foreground-muted" />
-                {formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
+                {appointment.hasTime === false ? "Time being arranged" : formatTimeRange(appointment.startsAt, appointment.durationMinutes, appointment.timezone)}
               </p>
             </div>
             <p className="mt-1 text-[10px] text-[#9AA9B8] dark:text-foreground-muted">

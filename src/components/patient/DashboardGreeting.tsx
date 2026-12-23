@@ -295,6 +295,8 @@ export function DashboardGreeting() {
                 </span>
               </div>
 
+              {next.timezone && <p className="mt-1 text-[11px] text-foreground-secondary">Clinic time ({next.timezone})</p>}
+
               <Link
                 href={next.id ? `/patient/appointments?appointment=${encodeURIComponent(next.id)}` : "/patient/appointments"}
                 className="mt-3 flex w-full items-center gap-2.5 rounded-lg text-left transition hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"

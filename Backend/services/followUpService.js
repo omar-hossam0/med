@@ -168,9 +168,12 @@ async function listPatientFollowUps({ actorId }) {
       [actorId]
     ),
     pool.query(
-      `SELECT * FROM appointment_proposals
-        WHERE patient_user_id = $1 AND status IN ('proposed', 'selected', 'booked')
-        ORDER BY proposed_start_at`,
+      `SELECT ap.*, COALESCE(cl.timezone, 'Africa/Cairo') AS timezone,
+        CASE WHEN ap.status IN ('proposed','selected') AND (ap.expires_at <= now() OR ap.proposed_start_at <= now()) THEN 'expired' ELSE ap.status END AS effective_status
+        FROM appointment_proposals ap LEFT JOIN doctor_profiles dp ON dp.user_id=ap.doctor_user_id
+        LEFT JOIN clinic_locations cl ON cl.id=COALESCE(ap.clinic_location_id,dp.primary_location_id)
+        WHERE ap.patient_user_id = $1 AND ap.status IN ('proposed', 'selected', 'booked', 'expired', 'cancelled', 'declined')
+        ORDER BY ap.proposed_start_at`,
       [actorId]
     ),
   ]);
@@ -178,6 +181,18 @@ async function listPatientFollowUps({ actorId }) {
     followUps: followUps.rows.map(serializeFollowUp),
     proposals: proposals.rows.map(serializeAppointmentProposal),
   };
+}
+
+async function assertOpenFollowUp(client, proposal) {
+  if (!proposal.follow_up_id) return;
+  const { rows } = await client.query("SELECT * FROM follow_ups WHERE id=$1 FOR UPDATE", [proposal.follow_up_id]);
+  const followUp = rows[0];
+  if (!followUp || followUp.patient_user_id !== proposal.patient_user_id || !["accepted", "scheduling"].includes(followUp.status)) {
+    throw httpError(409, "follow_up_unavailable", "This follow-up is no longer available for booking.");
+  }
+  const existing = await client.query(`SELECT 1 FROM appointment_proposals WHERE follow_up_id=$1 AND id<>$2
+    AND (status='booked' OR (status='selected' AND proposed_start_at > now() AND (expires_at IS NULL OR expires_at > now())))`, [followUp.id, proposal.id]);
+  if (existing.rowCount) throw httpError(409, "follow_up_already_selected", "A time has already been selected for this follow-up.");
 }
 
 async function selectProposal(ctx) {
@@ -191,12 +206,18 @@ async function selectProposal(ctx) {
       throw httpError(404, "not_found", "Proposal not found.");
     }
     const proposal = current.rows[0];
+    if (proposal.status === "booked") return { proposal: serializeAppointmentProposal(proposal) };
+    if ((proposal.status === "proposed" || proposal.status === "selected") &&
+        (new Date(proposal.proposed_start_at) <= new Date() || (proposal.expires_at && new Date(proposal.expires_at) <= new Date()))) {
+      throw httpError(409, "proposal_expired", "This proposal has expired.");
+    }
+    if (proposal.status === "selected") return { proposal: serializeAppointmentProposal(proposal) };
     if (proposal.status !== "proposed") {
       throw httpError(409, "invalid_status_transition", "Only a proposed slot can be selected.");
     }
-    if (proposal.expires_at && new Date(proposal.expires_at) <= new Date()) {
-      throw httpError(409, "proposal_expired", "This proposal has expired.");
-    }
+    await assertOpenFollowUp(client, proposal);
+    await assertSlotFree(client, { doctorId: proposal.doctor_user_id, startAt: proposal.proposed_start_at,
+      endAt: proposal.proposed_end_at, consultationType: proposal.consultation_type, excludeProposalId: proposal.id });
     const { rows } = await client.query(
       `UPDATE appointment_proposals SET status = 'selected', updated_at = now()
         WHERE id = $1 RETURNING *`,
@@ -241,12 +262,14 @@ async function bookProposal(ctx) {
     );
     if (current.rowCount === 0) throw httpError(404, "not_found", "Proposal not found.");
     const proposal = current.rows[0];
+    if (proposal.status === "booked") return { proposal: serializeAppointmentProposal(proposal), appointment: serializeAppointment(await fetchAppointment(client, proposal.booked_appointment_id)) };
     if (proposal.status !== "selected") {
       throw httpError(409, "invalid_status_transition", "Only a selected proposal can be booked.");
     }
     if (proposal.expires_at && new Date(proposal.expires_at) <= new Date()) {
       throw httpError(409, "proposal_expired", "This proposal has expired.");
     }
+    await assertOpenFollowUp(client, proposal);
 
     const doctor = await client.query(
       `SELECT specialty_id FROM doctor_profiles WHERE user_id = $1`,

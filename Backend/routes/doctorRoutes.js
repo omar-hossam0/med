@@ -6,6 +6,7 @@ const medicalRagController = require("../controllers/medicalRagController");
 const aiSchedulingController = require("../controllers/aiSchedulingController");
 const { requireAuth, requireRole, requirePermission } = require("../middleware/auth");
 const { verifyCsrf } = require("../middleware/csrf");
+const privateNoStore = require("../middleware/privateNoStore");
 const {
   clinicalReadLimiter,
   clinicalMutationLimiter,
@@ -57,6 +58,7 @@ router.post("/consultations/:id/recordings", mutate, doctorController.registerRe
 router.patch("/consultations/:id/recordings/:recordingId", mutate, doctorController.updateRecording);
 router.put("/consultations/:id/recordings/:recordingId/audio", requirePermission("transcripts.review"),
   mutate, beforeUpload, express.raw({ type: "audio/wav", limit: MAX_BYTES, inflate: false }), doctorController.uploadRecording);
+router.post("/consultations/:id/recordings/:recordingId/fixture", requirePermission("transcripts.review"), mutate, doctorController.uploadApprovedFixture);
 router.post("/consultations/:id/recordings/:recordingId/transcribe", requirePermission("transcripts.review"),
   mutate, doctorController.transcribeRecording);
 
@@ -122,8 +124,8 @@ router.get("/rag/conversations/:id", readClinical, medicalRagController.getConve
 // Only the doctor who owns the scheduling run may read or decide its reviews,
 // and the detail/decision paths re-check care access. No new permission is
 // introduced: a doctor role plus run ownership is the narrowest correct rule.
-router.get("/ai-scheduling/reviews", readClinical, aiSchedulingController.listReviews);
-router.get("/ai-scheduling/reviews/:id", readClinical, aiSchedulingController.getReview);
+router.get("/ai-scheduling/reviews", privateNoStore, readClinical, aiSchedulingController.listReviews);
+router.get("/ai-scheduling/reviews/:id", privateNoStore, readClinical, aiSchedulingController.getReview);
 router.post("/ai-scheduling/reviews/:id/decision", mutate, aiSchedulingController.decideReview);
 
 /* ------------------------- follow-ups ----------------------------------- */

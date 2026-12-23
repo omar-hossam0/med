@@ -58,13 +58,13 @@ export function TranscriptStep({
   const [draft, setDraft] = useState(
     () => workflow.getTranscriptDraft(consultationId) ?? savedText,
   );
-  const [editing, setEditing] = useState(!state.transcript.approvedVersionId);
+  const [editing, setEditing] = useState(state.transcript.latestVersionId !== state.transcript.approvedVersionId || !state.transcript.approvedVersionId);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   // Moving to another consultation must never show the previous patient's draft.
   useEffect(() => {
     setDraft(workflow.getTranscriptDraft(consultationId) ?? state.transcript.text);
-    setEditing(!state.transcript.approvedVersionId);
+    setEditing(state.transcript.latestVersionId !== state.transcript.approvedVersionId || !state.transcript.approvedVersionId);
     setConfirmOpen(false);
     // Only re-read when the consultation changes; edits stay in local state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,10 +72,10 @@ export function TranscriptStep({
 
   // Approval freezes the version, so the editor closes.
   useEffect(() => {
-    if (state.transcript.approvedVersionId) setEditing(false);
-  }, [state.transcript.approvedVersionId, consultationId]);
+    if (state.transcript.approvedVersionId && state.transcript.latestVersionId === state.transcript.approvedVersionId) setEditing(false);
+  }, [state.transcript.approvedVersionId, state.transcript.latestVersionId, consultationId]);
 
-  const approved = state.transcript.status === "approved";
+  const approved = Boolean(state.transcript.latestVersionId && state.transcript.latestVersionId === state.transcript.approvedVersionId);
   const dirty = draft.trim() !== savedText.trim();
   const empty = draft.trim().length === 0;
   const canApprove =
@@ -142,12 +142,22 @@ export function TranscriptStep({
                 rows={16}
                 aria-label="Consultation transcript"
                 placeholder="Doctor: …&#10;Patient: …"
-                className="w-full resize-y rounded-2xl border border-border bg-input-background px-3 py-2.5 text-[12.5px] leading-relaxed text-foreground outline-none transition placeholder:text-foreground-muted focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="w-full resize-y rounded-2xl border border-border bg-input-background px-3 py-2.5 text-[12.5px] leading-relaxed text-foreground outline-none transition placeholder:text-foreground-secondary focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             )}
 
+            {editing && state.demoInput?.manualTranscript ? (
+              <div className="mt-2">
+                <OutlineButton onClick={() => {
+                  if (!dirty || window.confirm("Replace the unsaved text with the approved fictional transcript?")) {
+                    updateDraft(state.demoInput!.speechCorrection ?? state.demoInput!.manualTranscript);
+                  }
+                }}>{state.demoInput.speechCorrection ? "Use approved fictional correction" : "Use approved fictional transcript"}</OutlineButton>
+                <p className="mt-1 text-xs text-foreground-secondary">Colab accepts this approved fictional example for report generation. The short audio phrase alone may not contain enough information to create both drafts.</p>
+              </div>
+            ) : null}
             {empty ? (
-              <p className="mt-2 text-[12px] text-foreground-muted">
+              <p className="mt-2 text-[12px] text-foreground-secondary">
                 Write or paste the transcript, then save a version before approving.
               </p>
             ) : null}
@@ -175,7 +185,7 @@ export function TranscriptStep({
               <InfoNote>
                 {state.gates.canTranscribe
                   ? "Speech-to-text is enabled for this deployment: a consented recording can be transcribed on the server, and the draft still needs your review here."
-                  : "Speech-to-text is not enabled in this deployment. This text is stored verbatim as a transcript version attributed to you; no model was used to produce it."}
+                  : "You can manually enter or correct the draft here. Saved text is attributed to you; a recording-derived draft retains its source."}
               </InfoNote>
             </div>
           </div>
@@ -192,13 +202,13 @@ export function TranscriptStep({
               {busy === "transcript" ? "Saving…" : "Save Version"}
             </SecondaryButton>
             {approved ? (
-              <PrimaryButton onClick={onContinue} arrow>
+              <PrimaryButton onClick={onContinue} disabled={dirty} arrow>
                 Continue to Reports
               </PrimaryButton>
             ) : (
               <PrimaryButton
                 onClick={() => setConfirmOpen(true)}
-                disabled={!canApprove}
+                disabled={!canApprove || Boolean(busy)}
                 arrow
               >
                 Approve Transcript
@@ -243,7 +253,7 @@ export function TranscriptStep({
                 Version history
               </p>
               {state.transcript.versions.length === 0 ? (
-                <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-muted">
+                <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-secondary">
                   No version yet
                   {state.recording.seconds > 0
                     ? ` · ${Math.max(1, Math.round(state.recording.seconds / 60))} min of audio metadata`
@@ -267,9 +277,9 @@ export function TranscriptStep({
                         {version.decision ?? "draft"}
                       </span>
                       {version.isDoctorEdited ? (
-                        <span className="text-foreground-muted">edited</span>
+                        <span className="text-foreground-secondary">edited</span>
                       ) : null}
-                      <span className="ml-auto text-foreground-muted">
+                      <span className="ml-auto text-foreground-secondary">
                         {version.createdAt ? new Date(version.createdAt).toLocaleDateString() : ""}
                       </span>
                     </li>
@@ -284,7 +294,7 @@ export function TranscriptStep({
               <p className="text-[12px] font-semibold text-foreground">
                 Need to change something?
               </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-foreground-muted">
+              <p className="mt-1 text-[12px] leading-relaxed text-foreground-secondary">
                 Saving an edit creates a new version. The approved version is
                 never rewritten, and any report already generated stays linked
                 to the version it came from.
@@ -345,7 +355,7 @@ export function TranscriptStep({
             </span>
             . Clinical accuracy is your responsibility.
           </p>
-          <p className="rounded-xl bg-[#F7FCFB] px-3 py-2 text-[12px] leading-relaxed text-foreground-muted dark:bg-surface-muted">
+          <p className="rounded-xl bg-[#F7FCFB] px-3 py-2 text-[12px] leading-relaxed text-foreground-secondary dark:bg-surface-muted">
             Approving publishes nothing to the patient. Reports are reviewed and
             published separately.
           </p>
@@ -378,7 +388,7 @@ function ChecklistItem({
         className={
           done
             ? "text-[12px] leading-relaxed text-foreground-secondary"
-            : "text-[12px] leading-relaxed text-foreground-muted"
+            : "text-[12px] leading-relaxed text-foreground-secondary"
         }
       >
         {children}

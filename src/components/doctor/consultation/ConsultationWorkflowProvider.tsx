@@ -82,6 +82,10 @@ type Context = {
   ) => Promise<boolean>;
   revokeConsent: (consultationId: string, consentId: string, reason?: string) => Promise<boolean>;
   registerRecording: (consultationId: string, metadata: RecordingMetadata) => Promise<boolean>;
+  uploadFixture: (consultationId: string, file?: File) => Promise<boolean>;
+  transcribeFixture: (consultationId: string, recordingId: string) => Promise<boolean>;
+  getAudioDraft: (consultationId: string) => File | null;
+  setAudioDraft: (consultationId: string, file: File | null) => void;
   saveTranscript: (consultationId: string, text: string) => Promise<boolean>;
   approveTranscript: (consultationId: string, versionId: string) => Promise<boolean>;
   /**
@@ -100,6 +104,8 @@ type Context = {
     decision: "approved" | "rejected",
   ) => Promise<boolean>;
   publishReport1: (consultationId: string, reportId: string, versionId: string) => Promise<boolean>;
+  createReportVersion: (consultationId: string, reportId: string, body: Parameters<typeof doctorApi.createReportVersion>[1]) => Promise<boolean>;
+  withdrawReport1: (consultationId: string, reportId: string, reason: string) => Promise<boolean>;
   reviewProposal: (
     consultationId: string,
     proposalId: string,
@@ -135,29 +141,36 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
   const [consultations, setConsultations] = useState<ApiConsultationSummary[]>([]);
   const [consultationsStatus, setConsultationsStatus] = useState<LoadStatus>("idle");
   const [consultationsError, setConsultationsError] = useState<string | null>(null);
-  const inFlight = useRef<Record<string, boolean>>({});
+  const inFlight = useRef<Record<string, Promise<void> | undefined>>({});
   const initialLoadStarted = useRef(false);
   const transcriptDrafts = useRef<Record<string, string>>({});
+  const audioDrafts = useRef<Record<string, { file: File; until: number }>>({});
   const actionErrorRef = useRef<string | null>(null);
+  const actionBusy = useRef(false);
+  const generationIntents = useRef<Record<string, string>>({});
 
-  const load = useCallback(async (consultationId: string) => {
-    if (!consultationId || inFlight.current[consultationId]) return;
-    inFlight.current[consultationId] = true;
-    setStatuses((current) => ({ ...current, [consultationId]: "loading" }));
-    try {
-      const snapshot = await doctorApi.getConsultationWorkflow(consultationId);
-      setWorkflows((current) => ({ ...current, [consultationId]: snapshot }));
-      setErrors((current) => ({ ...current, [consultationId]: null }));
-      setStatuses((current) => ({ ...current, [consultationId]: "ready" }));
-    } catch (err) {
-      setErrors((current) => ({
-        ...current,
-        [consultationId]: messageFor(err, "The consultation could not be loaded."),
-      }));
-      setStatuses((current) => ({ ...current, [consultationId]: "error" }));
-    } finally {
-      inFlight.current[consultationId] = false;
+  const load = useCallback(async (consultationId: string, afterMutation = false) => {
+    if (!consultationId) return;
+    const pending = inFlight.current[consultationId];
+    if (pending) {
+      await pending;
+      if (!afterMutation) return;
     }
+    const task = (async () => {
+      setStatuses(current => ({ ...current, [consultationId]: "loading" }));
+      try {
+        const snapshot = await doctorApi.getConsultationWorkflow(consultationId);
+        setWorkflows(current => ({ ...current, [consultationId]: snapshot }));
+        setErrors(current => ({ ...current, [consultationId]: null }));
+        setStatuses(current => ({ ...current, [consultationId]: "ready" }));
+      } catch (err) {
+        setErrors(current => ({ ...current, [consultationId]: messageFor(err, "The consultation could not be loaded.") }));
+        setStatuses(current => ({ ...current, [consultationId]: "error" }));
+      }
+    })();
+    inFlight.current[consultationId] = task;
+    try { await task; }
+    finally { if (inFlight.current[consultationId] === task) delete inFlight.current[consultationId]; }
   }, []);
 
   const ensure = useCallback(
@@ -242,22 +255,26 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       action: () => Promise<unknown>,
       fallback: string,
     ) => {
+      if (actionBusy.current) return false;
+      actionBusy.current = true;
       setBusy(key);
       setActionError(null);
       actionErrorRef.current = null;
       try {
         await action();
-        await load(consultationId);
+        await load(consultationId, true);
         // Keep the queue status in step with the mutation without re-fetching
         // every workflow.
         void refreshList();
         return true;
       } catch (err) {
+        await load(consultationId, true);
         const message = messageFor(err, fallback);
         actionErrorRef.current = message;
         setActionError(message);
         return false;
       } finally {
+        actionBusy.current = false;
         setBusy(null);
       }
     },
@@ -278,9 +295,8 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
           // A consent row is immutable and unique per scope. Skipping the ones
           // already stored makes a retry after a partial network failure safe
           // instead of failing with `consent_exists`.
-          const existing = new Set(
-            (workflows[consultationId]?.consultation.consents ?? []).map((consent) => consent.consentType),
-          );
+          const snapshot = await doctorApi.getConsultationWorkflow(consultationId);
+          const existing = new Set(snapshot.consultation.consents.map(consent => consent.consentType));
           for (const consentType of CONSENT_TYPES) {
             if (existing.has(consentType)) continue;
             await doctorApi.createConsent(consultationId, {
@@ -292,7 +308,7 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
         },
         "The consent decision could not be recorded.",
       ),
-    [run, workflows],
+    [run],
   );
 
   const revokeConsent = useCallback(
@@ -300,7 +316,7 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       run(
         "revoke-consent",
         consultationId,
-        () => doctorApi.revokeConsent(consultationId, consentId, { reason }),
+        async () => { await doctorApi.revokeConsent(consultationId, consentId, { reason }); delete audioDrafts.current[consultationId]; },
         "The consent could not be revoked.",
       ),
     [run],
@@ -317,13 +333,36 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
     [run],
   );
 
+  const getAudioDraft = useCallback((consultationId: string) => {
+    const entry = audioDrafts.current[consultationId];
+    if (!entry || entry.until <= Date.now()) { delete audioDrafts.current[consultationId]; return null; }
+    return entry.file;
+  }, []);
+  const setAudioDraft = useCallback((consultationId: string, file: File | null) => {
+    if (file) {
+      const until = Date.now() + 15 * 60_000;
+      audioDrafts.current[consultationId] = { file, until };
+      window.setTimeout(() => { if (audioDrafts.current[consultationId]?.until === until) delete audioDrafts.current[consultationId]; }, 15 * 60_000);
+    }
+    else delete audioDrafts.current[consultationId];
+  }, []);
+  const uploadFixture = useCallback((consultationId: string, file?: File) => run("recording", consultationId, async () => {
+    const { recording } = await doctorApi.registerSyntheticRecording(consultationId);
+    if (file) await doctorApi.uploadRecordingAudio(consultationId, recording.id, file);
+    else await doctorApi.uploadSyntheticFixture(consultationId, recording.id);
+    delete audioDrafts.current[consultationId];
+  }, "The approved audio fixture could not be uploaded."), [run]);
+  const transcribeFixture = useCallback((consultationId: string, recordingId: string) =>
+    run("transcription", consultationId, () => doctorApi.transcribeRecording(consultationId, recordingId), "Transcription could not be completed."), [run]);
+
   const saveTranscript = useCallback(
     (consultationId: string, text: string) =>
       run(
         "transcript",
         consultationId,
         async () => {
-          const existing = workflows[consultationId]?.transcript;
+          const existing = (await doctorApi.getConsultationWorkflow(consultationId)).transcript;
+          if (existing?.versions.at(-1)?.content === text.trim()) return;
           if (existing) {
             await doctorApi.createTranscriptVersion(existing.id, text);
           } else {
@@ -332,7 +371,7 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
         },
         "The transcript could not be saved.",
       ),
-    [run, workflows],
+    [run],
   );
 
   const approveTranscript = useCallback(
@@ -367,7 +406,11 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       run(
         "reports",
         consultationId,
-        () => doctorApi.regenerateReports(versionId),
+        async () => {
+          const id = generationIntents.current[versionId] ??= crypto.randomUUID();
+          await doctorApi.regenerateReports(versionId, id);
+          delete generationIntents.current[versionId];
+        },
         "Report generation could not be started.",
       ),
     [run],
@@ -394,6 +437,15 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       ),
     [run],
   );
+  const createReportVersion = useCallback((consultationId: string, reportId: string, body: Parameters<typeof doctorApi.createReportVersion>[1]) =>
+    run("edit-report", consultationId, async () => {
+      const snapshot = await doctorApi.getConsultationWorkflow(consultationId);
+      const latest = snapshot.reports.find(report => report.id === reportId)?.versions.at(-1);
+      if (latest?.sourceTranscriptVersionId === body.source_transcript_version_id && latest.contentSchemaVersion === body.content_schema_version && JSON.stringify(latest.content) === JSON.stringify(body.content) && !latest.reviewDecision) return;
+      await doctorApi.createReportVersion(reportId, body);
+    }, "The corrected draft could not be saved."), [run]);
+  const withdrawReport1 = useCallback((consultationId: string, reportId: string, reason: string) =>
+    run("withdraw-report", consultationId, () => doctorApi.withdrawReport(reportId, reason), "The release could not be withdrawn."), [run]);
 
   const reviewProposal = useCallback(
     (consultationId: string, proposalId: string, decision: "approved" | "rejected") =>
@@ -474,6 +526,10 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       recordConsents,
       revokeConsent,
       registerRecording,
+      uploadFixture,
+      transcribeFixture,
+      getAudioDraft,
+      setAudioDraft,
       saveTranscript,
       approveTranscript,
       getTranscriptDraft,
@@ -482,6 +538,8 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       regenerateReports,
       reviewReport,
       publishReport1,
+      createReportVersion,
+      withdrawReport1,
       reviewProposal,
       applyProposal,
       acceptFollowUp,
@@ -503,6 +561,10 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       recordConsents,
       revokeConsent,
       registerRecording,
+      uploadFixture,
+      transcribeFixture,
+      getAudioDraft,
+      setAudioDraft,
       saveTranscript,
       approveTranscript,
       getTranscriptDraft,
@@ -511,6 +573,8 @@ export function ConsultationWorkflowProvider({ children }: { children: React.Rea
       regenerateReports,
       reviewReport,
       publishReport1,
+      createReportVersion,
+      withdrawReport1,
       reviewProposal,
       applyProposal,
       acceptFollowUp,

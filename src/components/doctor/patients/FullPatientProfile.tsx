@@ -51,6 +51,9 @@ import {
 import { doctorApi, type ApiPatientDocument } from "@/lib/api/doctor";
 import { chartToRecord } from "@/lib/doctor/adapters";
 import { StartConsultationDialog } from "./StartConsultationDialog";
+import { DocumentReviewDialog } from "./DocumentReviewDialog";
+import { OcrLine } from "@/components/ui/OcrLine";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 import { cn } from "@/lib/cn";
 
 /* ------------------------------------------------------------------ */
@@ -1382,6 +1385,8 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
   const [detailLoading, setDetailLoading] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const detailRequest = useRef(0);
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
 
   const retry = async (id: string) => {
@@ -1400,6 +1405,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
   };
 
   const toggleText = async (id: string) => {
+    const request = ++detailRequest.current;
     if (openId === id) {
       setOpenId(null);
       setDetail(null);
@@ -1412,11 +1418,11 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
     setDetailLoading(true);
     try {
       const result = await doctorApi.getPatientDocument(id);
-      setDetail(result.document);
+      if (request === detailRequest.current) setDetail(result.document);
     } catch {
-      setDetailError("The machine-read text could not be loaded, or you are not authorized to view it.");
+      if (request === detailRequest.current) setDetailError("The machine-read text could not be loaded, or you are not authorized to view it.");
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   };
 
@@ -1425,7 +1431,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
     (async () => {
       try {
         const result = await doctorApi.listPatientDocuments(patientUserId, { limit: 50 });
-        if (!cancelled) setDocuments(result.documents);
+        if (!cancelled) { setDocuments(result.documents); setError(null); }
       } catch {
         if (!cancelled) {
           setDocuments([]);
@@ -1437,6 +1443,15 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
       cancelled = true;
     };
   }, [patientUserId, reloadToken]);
+
+  useEffect(() => { detailRequest.current++; setOpenId(null); setDetail(null); setReviewId(null); }, [patientUserId]);
+  const pendingDocuments = Boolean(documents?.some(item => ["uploaded", "ocr_pending", "ocr_running", "rag_pending"].includes(item.status)));
+  useVisibleInterval(() => setReloadToken(value => value + 1), 5000, pendingDocuments);
+  useEffect(() => {
+    const refresh = () => { if (window.document.visibilityState === "visible") setReloadToken(value => value + 1); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
 
   if (error) {
     return <p className="mt-2 text-[11.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">{error}</p>;
@@ -1450,6 +1465,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
 
   return (
     <>
+    <div className="mt-2 flex justify-end"><button type="button" className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-surface-hover" onClick={() => setReloadToken(value => value + 1)}>Refresh document status</button></div>
     {retryMessage ? (
       <p role="status" className="mt-2 rounded-lg bg-[#F2FBF9] px-2.5 py-2 text-[11.5px] text-[#0F5F5A] dark:bg-primary/10 dark:text-foreground-secondary">
         {retryMessage}
@@ -1457,7 +1473,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
     ) : null}
     <ul className="mt-2 divide-y divide-[#F2F7F7] dark:divide-border">
       {documents.map((document) => {
-        const state = UPLOAD_STATE[document.status] ?? {
+        const state = document.review?.requiresReindex ? { label: "Correction awaiting indexing", tone: UPLOAD_STATE.rag_pending.tone } : UPLOAD_STATE[document.status] ?? {
           label: document.status,
           tone: "bg-[#F1F6F6] text-[#5B6B7C] dark:bg-surface-muted dark:text-foreground-secondary",
         };
@@ -1477,6 +1493,8 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
                   {document.typeLabel} · {document.date ? formatPortalDate(document.date) : "date not recorded"}
                   {document.version ? ` · v${document.version.number}` : ""} · uploaded by patient
                 </span>
+                <span className="mt-1 block text-xs text-foreground-secondary">OCR: {document.ocr.hasText ? "Text extracted" : document.status === "ocr_failed" ? "Reading failed" : "Awaiting text"} · Review: {document.review?.status || "unreviewed"} · Medical AI: {document.review?.requiresReindex ? "Correction awaiting indexing" : document.rag.status.replaceAll("_", " ")}</span>
+                <span className="block text-xs text-foreground-secondary">Engine: {document.ocr.engine || "Not reported"} · Updated {new Date(document.updatedAt).toLocaleString()}</span>
                 {document.ocr.typeMismatch && document.ocr.detectedTypeLabel ? (
                   <span className="mt-1 inline-flex rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E] dark:bg-[#51452C] dark:text-[#FCD34D]">
                     Patient selected “{document.typeLabel}”, machine read it as {document.ocr.detectedTypeLabel}
@@ -1488,7 +1506,8 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
                   </span>
                 ) : null}
               </span>
-              <span className="flex shrink-0 items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-1.5">
+                {document.ocr.hasText && <button type="button" onClick={() => setReviewId(document.id)} className="inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-semibold text-foreground hover:bg-surface-hover">Review / Correct</button>}
                 {document.ocr.hasText ? (
                   <button
                     type="button"
@@ -1533,7 +1552,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
                   <p className="mt-2 text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">Loading extracted text…</p>
                 ) : detailError ? (
                   <p className="mt-2 text-[11.5px] text-[#9B2C3A] dark:text-[#FFC9D1]">{detailError}</p>
-                ) : detail ? (
+                ) : detail?.id === document.id ? (
                   <>
                     <dl className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-[#5B6B7C] dark:text-foreground-secondary">
                       <span>Engine: {detail.ocr.engine || "not recorded"}</span>
@@ -1543,9 +1562,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
                       <span>Version: {detail.version ? `v${detail.version.number}` : "not recorded"}</span>
                     </dl>
                     {detail.ocrText ? (
-                      <pre className="mt-2 max-h-[240px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white p-2 text-[11px] leading-relaxed text-[#33475B] dark:bg-surface dark:text-foreground">
-                        {detail.ocrText}
-                      </pre>
+                      <div className="mt-2 max-h-[240px] overflow-auto rounded-lg bg-white p-2 text-[11px] leading-relaxed text-[#33475B] dark:bg-surface dark:text-foreground">{detail.ocrText.split("\n").map((line,index)=><div key={index} dir="auto"><OcrLine text={line} /></div>)}</div>
                     ) : (
                       <p className="mt-2 text-[11.5px] text-[#8A9AAA] dark:text-foreground-muted">
                         No extracted text is stored for this document.
@@ -1558,7 +1575,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
                         </summary>
                         <ol className="mt-1 max-h-[200px] list-decimal overflow-auto pl-5 text-[10.5px] leading-relaxed text-[#5B6B7C] dark:text-foreground-secondary">
                           {detail.ocrLines.slice(0, 200).map((line, index) => (
-                            <li key={`${index}-${line.slice(0, 12)}`}>{line}</li>
+                            <li dir="auto" key={`${index}-${line.slice(0, 12)}`}><OcrLine text={line} /></li>
                           ))}
                         </ol>
                       </details>
@@ -1571,6 +1588,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
         );
       })}
     </ul>
+    {reviewId && <DocumentReviewDialog key={reviewId} documentId={reviewId} onClose={() => setReviewId(null)} onSaved={() => setReloadToken(value => value + 1)} />}
     </>
   );
 }

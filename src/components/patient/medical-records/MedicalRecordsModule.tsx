@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FileQuestion, Upload } from "lucide-react";
 import {
   isWithinRange,
@@ -47,6 +47,7 @@ import {
   EmptyState,
   Toast,
   demoExport,
+  releasedReportText,
   downloadTextFile,
   type ToastState,
   type ToastTone,
@@ -198,6 +199,7 @@ type BackTarget = {
 
 export function MedicalRecordsModule() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<PageKey>("overview");
@@ -260,11 +262,19 @@ export function MedicalRecordsModule() {
     return () => window.removeEventListener("popstate", onPopState);
   }, [applyFromUrl]);
 
+  // Next navigation to another query on the same route does not emit popstate.
+  // Internal navigation already updates local state, so preserve its back stack.
+  useEffect(() => {
+    const next = parseUrl();
+    if (next.tab !== tab || next.detail?.type !== detail?.type || next.detail?.id !== detail?.id) applyFromUrl();
+  }, [searchParams, tab, detail, applyFromUrl]);
+
   const pushUrl = useCallback(
-    (next: { tab: PageKey; detail?: DetailState | null }) => {
+    (next: { tab: PageKey; detail?: DetailState | null; documentId?: string }) => {
       const params = new URLSearchParams();
       if (next.tab !== "overview") params.set("tab", next.tab);
       if (next.detail) params.set(DETAIL_PARAM[next.detail.type], next.detail.id);
+      if (next.documentId) params.set("document", next.documentId);
       const query = params.toString();
       window.history.pushState(
         {},
@@ -496,23 +506,24 @@ export function MedicalRecordsModule() {
   );
 
   const downloadReport = useCallback(
-    (report: MedicalReport) => {
-      downloadTextFile(
-        `${report.title.replace(/\s+/g, "-").toLowerCase()}-demo.txt`,
-        demoExport(report.title, [
-          `Date: ${report.date}`,
-          `Specialty: ${report.specialty}`,
-          `Facility: ${report.facility}`,
-          `Status: ${report.status}`,
-          "",
-          ...report.sections.flatMap((section) => [
-            section.heading.toUpperCase(),
-            section.body,
+    async (report: MedicalReport) => {
+      try {
+        const response = await patientApi.getRecord("report", report.id);
+        const released = toUiReport(response.record);
+        downloadTextFile(
+          `${released.title.replace(/\s+/g, "-").toLowerCase()}.txt`,
+          releasedReportText(released.title, [
+            `Date: ${released.date}`,
+            `Doctor: ${released.doctorName ?? "Medora care team"}`,
+            `Specialty: ${released.specialty}`,
+            `Facility: ${released.facility}`,
+            `Status: ${released.status}`,
             "",
+            ...released.sections.flatMap((section) => [section.heading.toUpperCase(), section.body, ""]),
           ]),
-        ]),
-      );
-      notify("Report downloaded as a demo text file.", "info");
+        );
+        notify("Report downloaded.", "success");
+      } catch { notify("This report is unavailable for download. Refresh your records.", "info"); }
     },
     [notify],
   );
@@ -530,12 +541,12 @@ export function MedicalRecordsModule() {
   );
 
   const handleUploaded = useCallback(
-    (_document: ApiMedicalDocument) => {
+    (document: ApiMedicalDocument) => {
       updateList("documents", { query: "", filters: EMPTY_RECORD_FILTERS, category: "All" });
       setTab("documents");
       setDetail(null);
       setBackStack([]);
-      pushUrl({ tab: "documents" });
+      pushUrl({ tab: "documents", documentId: document.id });
       notify("Document uploaded.", "success");
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     },
@@ -598,9 +609,9 @@ export function MedicalRecordsModule() {
   /* Detail screens ---------------------------------------------------- */
 
   if (detail) {
-    const record = detailRecord.data;
+    const record = detailRecord.data?.id === detail.id ? detailRecord.data : null;
 
-    if (detailRecord.loading && !record) {
+    if (detailRecord.loading || (!record && !detailRecord.error && !detailRecord.loaded)) {
       return (
         <div className="space-y-2.5">
           {detailBack()}
@@ -726,6 +737,7 @@ export function MedicalRecordsModule() {
           }
           onOpenVisit={(id) => openDetail("visit", id, "reports")}
           onToast={(message) => notify(message, "info")}
+          onDownload={() => void downloadReport(report)}
         />
         <Toast toast={toast} onClose={() => setToast(null)} />
       </div>

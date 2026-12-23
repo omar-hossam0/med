@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarDays, Check, MapPin, UserRound, Mail, Phone, AlertTriangle } from "lucide-react";
 import { SelectField } from "@/components/ui/SelectField";
@@ -71,6 +71,14 @@ export function RegisterPatientWizard(props: Props) {
   );
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [existing, setExisting] = useState<ReceptionistPatient | null>(null);
+  const dirty = open && !result && Object.values(draft).some(Boolean);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const reset = () => {
     setStep(0);
@@ -79,14 +87,17 @@ export function RegisterPatientWizard(props: Props) {
     setResult(null);
     setSubmitting(false);
     setFailure(null);
+    setExisting(null);
   };
 
   const close = () => {
+    if (submitting) return;
+    if (dirty && !window.confirm("Discard this unfinished patient registration?")) return;
     reset();
     onClose();
   };
 
-  const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const update = (patch: Partial<Draft>) => { setExisting(null); setDraft((d) => ({ ...d, ...patch })); };
 
   const validateStep = (s: number) => {
     const nextErrors: Partial<Record<keyof Draft, string>> = {};
@@ -137,6 +148,11 @@ export function RegisterPatientWizard(props: Props) {
       });
       setResult({ patient: toPatient(response.patient), invitation: response.invitation });
     } catch (err) {
+      try {
+        const result = await staffApi.listPatients({ q: draft.email.trim(), limit: 25 });
+        const match = result.patients.find((patient) => patient.email.toLowerCase() === draft.email.trim().toLowerCase());
+        if (match) setExisting(toPatient(match));
+      } catch { /* The registration error remains available when lookup fails. */ }
       if (err instanceof ApiError) {
         // Field-level errors from the server win over the local checks.
         if (err.errors?.length) {
@@ -188,7 +204,8 @@ export function RegisterPatientWizard(props: Props) {
         result ? (
           <>
             <SecondaryBtn onClick={registerAnother}>Register Another Patient</SecondaryBtn>
-            <PrimaryBtn onClick={viewDetails}>View Patient Details</PrimaryBtn>
+            {props.mode === "standalone" && <SecondaryBtn onClick={() => { const id = result.patient.id; close(); router.push(`/receptionist/appointments?patient=${id}`); }}>Book appointment</SecondaryBtn>}
+            <PrimaryBtn onClick={viewDetails}>{props.mode === "booking" ? "Continue to booking" : "View Patient Details"}</PrimaryBtn>
           </>
         ) : (
           <>
@@ -209,7 +226,7 @@ export function RegisterPatientWizard(props: Props) {
     >
       {result ? (
         <div className="flex flex-col items-center gap-2 py-2 text-center">
-          <span className="grid h-16 w-16 place-items-center rounded-full bg-[#E7FBF8] dark:bg-primary/20 text-[#059669] dark:bg-primary/20 dark:text-primary-dark">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-primary/15 text-foreground">
             <Check size={28} strokeWidth={3} aria-hidden />
           </span>
           <h3 className="text-[16px] font-bold text-[#0F2D4A] dark:text-foreground">
@@ -253,6 +270,16 @@ export function RegisterPatientWizard(props: Props) {
               {failure}
             </p>
           ) : null}
+          {existing && <div className="mt-3 rounded-xl border border-border bg-surface-subtle p-3 text-sm text-foreground">
+            <p>An existing account matches this email. Verify the patient before continuing.</p>
+            <p className="mt-1 font-semibold">{existing.name} · {existing.patientId}</p>
+            <button type="button" className="mt-2 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={() => {
+              const patient = existing;
+              reset(); onClose();
+              if (props.mode === "booking") props.onComplete(patient);
+              else router.push(`/receptionist/patients/${patient.id}`);
+            }}>Use existing patient</button>
+          </div>}
 
           {step === 0 && (
             <div className="mt-4 space-y-3">

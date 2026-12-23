@@ -133,6 +133,7 @@ export type ApiDashboard = {
   counts: ApiDashboardCounts;
   todayAppointments: ApiTodayAppointment[];
   statusSplit: { status: string; count: number; percent: number }[];
+  clinicalAttention?: { key: string; count: number; appointmentId: string | null }[];
   pendingTasks: { key: string; label: string; count: number; tone: string }[];
   nextAppointment: ApiTodayAppointment | null;
   recentPatients: { id: string; name: string; reference: string; lastVisit: string | null }[];
@@ -280,7 +281,7 @@ export type ApiMedicalRagSourceResolution =
       resolvable: false;
       reason: "no_local_record" | "not_found" | "unrecognised_document" | "patient_mismatch"
         /** The document was re-uploaded and the exact cited version cannot be established. */
-        | "version_ambiguous" | "revoked";
+        | "version_ambiguous" | "revoked" | "ocr_correction_pending";
     }
   | {
       resolvable: true;
@@ -345,6 +346,9 @@ export type ApiMedicalRagSummary = {
 /* Patient-uploaded medical documents (doctor view)                    */
 /* ------------------------------------------------------------------ */
 
+export type ApiOcrReview = { id: string; versionId: string; revision: number; previousReviewId: string | null; reviewerId: string; reviewerName: string | null; decision: "reviewed" | "corrected"; text: string; lines: string[]; type: string | null; date: string | null; reason: string | null; requiresReindex: boolean; createdAt: string };
+export type ApiOcrReviewInput = { version_id: string; expected_review_id: string | null; decision: "reviewed" | "corrected"; text?: string; reason?: string; verified_type?: string | null; verified_date?: string | null };
+
 export type ApiPatientDocument = {
   id: string;
   patientUserId: string;
@@ -358,6 +362,7 @@ export type ApiPatientDocument = {
   ocr: {
     engine: string | null;
     pages: number | null;
+    pageLineCounts?: number[] | null;
     detectedType: string | null;
     detectedTypeLabel: string | null;
     extractedDate: string | null;
@@ -387,6 +392,7 @@ export type ApiPatientDocument = {
     grantedAt: string | null;
   };
   canRetry: boolean;
+  review?: { status: "unreviewed" | "reviewed" | "corrected"; reviewedAt: string | null; requiresReindex: boolean };
   /** Doctor detail only, after care access is checked. */
   ocrText?: string | null;
   ocrLines?: string[];
@@ -422,6 +428,8 @@ export type ApiSchedulingReview = {
   proposalStatus: "active" | "expired" | "superseded" | "booked" | "invalidated";
   needsHumanReview: boolean;
   canConfirm: boolean;
+  canReview: boolean;
+  timezone: string;
   urgencyLevel: number;
   aiReason: string | null;
   redFlags: string[];
@@ -473,6 +481,7 @@ export type ApiRecording = {
   retentionExpiresAt: string | null;
   /** Additive fields from the workflow snapshot. */
   transferStatus?: string;
+  transferErrorCode?: string | null;
   transcription?: { status?: string; attempt?: number; errorCode?: string | null; retryable?: boolean };
 };
 
@@ -616,6 +625,14 @@ export type ApiConsultationWorkflow = {
   proposals: ApiProposal[];
   followUps: ApiFollowUp[];
   gates: ApiWorkflowGates;
+  reportGeneration?: {
+    disabled: boolean; status: string; state: string; attempt: number;
+    executionId: string | null; sourceVersionId: string | null; approvedSourceVersionId: string | null;
+    eligibilityErrorCode: string | null; errorCode: string | null; retryable: boolean;
+    queuedAt: string | null; startedAt: string | null; completedAt: string | null;
+    outputs: Record<string, { state: string; versionId: string | null }>;
+  };
+  demoInput?: { manualTranscript: string; speechCorrection?: string | null; format: string; maxBytes: number; expiresMinutes: number } | null;
 };
 
 /* ------------------------------------------------------------------ */
@@ -777,6 +794,12 @@ export const doctorApi = {
     ),
 
   /* transcripts */
+  registerSyntheticRecording: (id: string) => request<{ recording: { id: string } }>(`/api/doctor/consultations/${id}/recordings`, {
+    method: "POST", body: JSON.stringify({ storage_provider: "synthetic_memory", mime_type: "audio/wav" }),
+  }),
+  uploadSyntheticFixture: (id: string, recordingId: string) => request<{ recording: { id: string; status: string } }>(`/api/doctor/consultations/${id}/recordings/${recordingId}/fixture`, { method: "POST" }),
+  uploadRecordingAudio: (id: string, recordingId: string, file: Blob) => request<{ recording: { id: string; status: string } }>(`/api/doctor/consultations/${id}/recordings/${recordingId}/audio`, { method: "PUT", headers: { "Content-Type": "audio/wav" }, body: file }),
+  transcribeRecording: (id: string, recordingId: string) => request<unknown>(`/api/doctor/consultations/${id}/recordings/${recordingId}/transcribe`, { method: "POST" }),
   listConsultationTranscripts: (consultationId: string) =>
     request<{ transcripts: ApiTranscript[] }>(
       `/api/doctor/consultations/${consultationId}/transcripts`,
@@ -828,6 +851,10 @@ export const doctorApi = {
     ),
 
   /* reports */
+  createReportVersion: (reportId: string, body: { content: Record<string, unknown>; source_transcript_version_id: string; content_schema_version: string; rendered_text?: string }) =>
+    request<{ version: ApiReportVersion }>(`/api/doctor/reports/${reportId}/versions`, { method: "POST", body: JSON.stringify(body) }),
+  withdrawReport: (reportId: string, reason: string) =>
+    request<{ report: ApiReport }>(`/api/doctor/reports/${reportId}/withdraw`, { method: "POST", body: JSON.stringify({ reason }) }),
   reviewReportVersion: (
     versionId: string,
     body: { decision: "approved" | "rejected"; note?: string },
@@ -919,6 +946,9 @@ export const doctorApi = {
     request<{ document: ApiPatientDocument & { ocrText?: string | null } }>(
       `/api/doctor/documents/${documentId}`,
     ),
+
+  listOcrReviews: (documentId: string) => request<{ versionId: string; reviews: ApiOcrReview[] }>(`/api/doctor/documents/${encodeURIComponent(documentId)}/ocr-reviews`),
+  saveOcrReview: (documentId: string, body: ApiOcrReviewInput) => request<{ review: ApiOcrReview }>(`/api/doctor/documents/${encodeURIComponent(documentId)}/ocr-reviews`, { method: "POST", body: JSON.stringify(body) }),
 
   /** Re-queue processing for a document whose OCR or indexing failed. */
   retryPatientDocument: (documentId: string) =>

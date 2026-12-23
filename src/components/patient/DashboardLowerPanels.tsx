@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { patientNotificationHref } from "@/lib/patient/notificationHref";
 import {
   Activity,
   Bell,
@@ -32,7 +34,7 @@ const LAB_TONES: Record<string, { bg: string; fg: string }> = {
 };
 
 const CARD_CLASS =
-  "flex h-full flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]";
+  "flex h-full min-w-0 flex-col rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)]";
 
 export function RecentLabResultsCard() {
   const { dashboard, loading } = usePatientData();
@@ -173,6 +175,7 @@ export function MyDoctorsCard() {
  * which the backend already produces.
  */
 export function NotificationsCard() {
+  const router = useRouter();
   const {
     notifications,
     unreadCount,
@@ -232,7 +235,11 @@ export function NotificationsCard() {
               >
                 <button
                   type="button"
-                  onClick={() => void markRead(notification.id, isUnread)}
+                  onClick={() => {
+                    void markRead(notification.id, isUnread);
+                    const href = patientNotificationHref(notification.relatedEntityType, notification.relatedEntityId);
+                    if (href) router.push(href);
+                  }}
                   className="flex w-full items-start gap-2.5 py-2.5 text-left transition hover:bg-[#FAFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A9189]"
                 >
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#E6FAF7] text-[#0A9189] dark:bg-primary/20 dark:text-[#F4F8F5]">

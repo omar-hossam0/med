@@ -49,6 +49,17 @@ export type Appointment = {
   pendingConfirmation?: boolean;
   /** Backend optimistic-concurrency token, required for reschedule/cancel. */
   version?: number;
+  rawStatus?: import("@/lib/api/patient").RawAppointmentStatus;
+  hasTime?: boolean;
+  flexible?: boolean;
+  timezone?: string;
+  location?: string | null;
+  address?: string | null;
+  confirmed?: boolean;
+  progress?: import("@/lib/api/patient").PatientAppointment["schedulingProgress"];
+  rescheduledFromId?: string | null;
+  replacementId?: string | null;
+  relatedVisitId?: string | null;
 };
 
 export type BookingDraft = {
@@ -137,7 +148,8 @@ export function isClosedDay(date: Date): boolean {
   return date.getDay() === 0;
 }
 
-export function formatLongDate(date: Date): string {
+export function formatLongDate(date: Date, timeZone?: string): string {
+  if (timeZone) return date.toLocaleDateString("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric" });
   return `${WEEKDAY_SHORT[date.getDay()]}, ${MONTH_SHORT[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }
 
@@ -153,7 +165,11 @@ export function formatMonthLong(date: Date): string {
   return `${date.toLocaleString("en-US", { month: "long" })} ${date.getFullYear()}`;
 }
 
-export function dateParts(date: Date): { day: string; month: string; year: string } {
+export function dateParts(date: Date, timeZone?: string): { day: string; month: string; year: string } {
+  if (timeZone) {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone, day: "2-digit", month: "short", year: "numeric" }).formatToParts(date);
+    return {day: parts.find(p => p.type === "day")?.value ?? "", month: parts.find(p => p.type === "month")?.value ?? "", year: parts.find(p => p.type === "year")?.value ?? ""};
+  }
   return {
     day: String(date.getDate()).padStart(2, "0"),
     month: MONTH_SHORT[date.getMonth()],
@@ -173,8 +189,12 @@ export function formatTime(time: string): string {
   return formatTimeValue(date);
 }
 
-export function formatTimeRange(start: Date, durationMinutes: number): string {
+export function formatTimeRange(start: Date, durationMinutes: number, timeZone?: string): string {
   const end = new Date(start.getTime() + durationMinutes * 60_000);
+  if (timeZone) {
+    const format = (date: Date) => date.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
+    return `${format(start)} – ${format(end)}`;
+  }
   return `${formatTimeValue(start)} – ${formatTimeValue(end)}`;
 }
 

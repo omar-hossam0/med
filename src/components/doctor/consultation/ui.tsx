@@ -172,9 +172,9 @@ export function DangerButton({
 export type Tone = "teal" | "green" | "amber" | "red" | "blue" | "purple" | "gray";
 
 const TONES: Record<Tone, string> = {
-  teal: "bg-[#EAFBF7] text-[#0A9189] dark:bg-primary/20 dark:text-[#F4F8F5]",
-  green: "bg-[#E7FBF8] dark:bg-primary/20 text-[#0A9189] dark:text-[#F4F8F5] dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]",
-  amber: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-[#C77A0A] dark:text-[#FCD34D] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
+  teal: "bg-[#EAFBF7] text-primary-dark dark:bg-primary/20 dark:text-foreground",
+  green: "bg-[#E7FBF8] text-primary-dark dark:bg-[#9FE3B8]/15 dark:text-[#9FE3B8]",
+  amber: "bg-[#FFF6E5] dark:bg-[#D98A0B]/20 text-foreground dark:text-[#FCD34D] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]",
   red: "bg-[#FDEEF1] dark:bg-[#E5484D]/20 text-[#C0353B] dark:text-[#FFC9D1] dark:bg-danger/20 dark:text-[#FFC9D1]",
   blue: "bg-[#EAF1FF] dark:bg-[#3B6EF6]/20 text-[#3B6EF6] dark:text-[#BFDBFE] dark:bg-info/20 dark:text-[#CFFAFE]",
   purple: "bg-[#F3ECFF] dark:bg-[#8B5CF6]/20 text-[#8B5CF6] dark:text-[#DDD6FE] dark:bg-[#A78BFA]/20 dark:text-[#DDD6FE]",
@@ -241,7 +241,7 @@ export function ActionBar({
 
 export function InfoNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-foreground-muted">
+    <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-foreground-secondary">
       <Info size={10} aria-hidden className="mt-[1px] shrink-0" />
       <span>{children}</span>
     </p>
@@ -314,10 +314,12 @@ export function IconTile({
 
 export function ConsentCheckbox({
   checked,
+  disabled = false,
   onChange,
   children,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onChange: (next: boolean) => void;
   children: React.ReactNode;
 }) {
@@ -326,6 +328,7 @@ export function ConsentCheckbox({
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
         className="peer sr-only"
       />

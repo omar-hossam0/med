@@ -85,6 +85,7 @@ export function toUiReport(record: Raw): MedicalReport {
     title: str(record.title) || "Patient summary report",
     date: str(record.date),
     doctorId: str(record.doctorId),
+    doctorName: str(record.doctorName) || null,
     specialty: str(record.specialty),
     facility: str(record.facility),
     description: str(record.description),

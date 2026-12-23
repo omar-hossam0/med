@@ -65,7 +65,7 @@ function knownFields(value, keys) {
   return record(value) ? Object.fromEntries(keys.filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]])) : value;
 }
 
-function drafts(payload, transcript) {
+function drafts(payload, transcript, visitDate) {
   // Rebuild both drafts from scalar fields. Never trust approved_at, rag_ingest,
   // the echoed transcript or any provider-supplied workflow instructions.
   requireShape(record(payload) && payload.ok === true && payload.source === "text" &&
@@ -75,6 +75,7 @@ function drafts(payload, transcript) {
   // Force the named-field contract even when a malformed object has no report_type.
   if (record(summary) && !Object.hasOwn(summary, "report_type")) summary.report_type = null;
   const profile = knownFields(payload.report_2, ["consultation_date", "generated", ...PROFILE_SECTIONS.map(([key]) => key)]);
+  if (record(profile) && visitDate !== undefined) profile.consultation_date = visitDate;
   const reports = {};
   if (summary !== undefined) reports[REPORT_1] = summary;
   if (profile !== undefined) reports[REPORT_2] = profile;
@@ -122,7 +123,7 @@ function client(env = process.env) {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ transcript }),
       }, 40000, 128000);
-      return drafts(data, transcript);
+      return drafts(data, transcript, input.consultation_date);
     },
   };
 }

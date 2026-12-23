@@ -12,7 +12,9 @@
  * authorised records and owns the booking transaction.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { SelectField } from "@/components/ui/SelectField";
 import { CalendarClock, CheckCircle2, Loader2, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { ApiError, staffApi, type ApiAiSchedulingRunRow, type ApiAiSchedulingRunSummary } from "@/lib/api/staff";
 import type { ApiDoctor } from "@/lib/api/staff";
@@ -45,13 +47,14 @@ const PROPOSAL_LABEL: Record<ApiAiSchedulingRunRow["proposalStatus"], string> = 
   invalidated: "Regeneration required",
 };
 
-function today(offset = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
+function today(offset = 0, timezone = "Africa/Cairo") {
+  const parts = new Intl.DateTimeFormat("en-GB", {year:"numeric",month:"2-digit",day:"2-digit",timeZone:timezone}).formatToParts(new Date());
+  const value = (type: string) => Number(parts.find(part=>part.type===type)?.value);
+  const date = new Date(Date.UTC(value("year"),value("month")-1,value("day")+offset));
   return date.toISOString().slice(0, 10);
 }
 
-function formatSlot(value: string | null) {
+function formatSlot(value: string | null, timezone?: string) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
@@ -60,6 +63,7 @@ function formatSlot(value: string | null) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: timezone,
   });
 }
 
@@ -113,18 +117,22 @@ export function AiSchedulingPanel({
   open,
   onClose,
   onBooked,
+  onGenerated,
+  replacement,
 }: {
   open: boolean;
   onClose: () => void;
   onBooked?: () => void;
+  onGenerated?: () => void;
+  replacement?: ApiAiSchedulingRunRow | null;
 }) {
   const [doctors, setDoctors] = useState<ApiDoctor[]>([]);
   const [doctorsError, setDoctorsError] = useState<string | null>(null);
 
-  const [doctorId, setDoctorId] = useState("");
-  const [consultationType, setConsultationType] = useState<"in_person" | "online">("in_person");
-  const [from, setFrom] = useState(today(1));
-  const [to, setTo] = useState(today(4));
+  const [doctorId, setDoctorId] = useState(replacement?.doctorId ?? "");
+  const [consultationType, setConsultationType] = useState<"in_person" | "online">(replacement?.consultationType ?? "in_person");
+  const [from, setFrom] = useState(today(1,replacement?.timezone));
+  const [to, setTo] = useState(today(4,replacement?.timezone));
 
   const [eligibleCount, setEligibleCount] = useState<number | null>(null);
   const [slotCount, setSlotCount] = useState<number | null>(null);
@@ -137,6 +145,7 @@ export function AiSchedulingPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const eligibilitySequence = useRef(0);
 
   useEffect(() => {
     if (!open || doctors.length > 0) return;
@@ -156,6 +165,7 @@ export function AiSchedulingPanel({
 
   const checkEligibility = useCallback(async () => {
     if (!doctorId) return;
+    const sequence = ++eligibilitySequence.current;
     setChecking(true);
     setError(null);
     try {
@@ -165,14 +175,16 @@ export function AiSchedulingPanel({
         from,
         to,
       });
+      if (sequence !== eligibilitySequence.current) return;
       setEligibleCount(result.eligibleCount);
       setSlotCount(result.availableSlotCount);
     } catch (caught) {
+      if (sequence !== eligibilitySequence.current) return;
       setEligibleCount(null);
       setSlotCount(null);
       setError(describe(caught));
     } finally {
-      setChecking(false);
+      if (sequence === eligibilitySequence.current) setChecking(false);
     }
   }, [doctorId, consultationType, from, to]);
 
@@ -215,13 +227,16 @@ export function AiSchedulingPanel({
         consultation_type: consultationType,
         from,
         to,
+        replace_proposal_id: replacement?.id,
       });
       setRun(result.run);
       setRows(result.results);
+      onGenerated?.();
       if (result.message) setNotice(result.message);
       else if (result.results.length === 0) setNotice("No requests are currently eligible for AI scheduling.");
     } catch (caught) {
       setError(describe(caught));
+      onGenerated?.();
     } finally {
       setGenerating(false);
     }
@@ -234,13 +249,13 @@ export function AiSchedulingPanel({
     setNotice(null);
     try {
       // The backend re-reads the version; the client only supplies the one it saw.
-      const version = await resolveVersion(row.appointmentId);
-      await staffApi.aiSchedulingConfirm(row.id, version);
+      await staffApi.aiSchedulingConfirm(row.id, row.appointmentVersion);
       setNotice(`Appointment confirmed for ${row.patientName ?? "the patient"}.`);
       if (run) await reloadRun(run.id);
       onBooked?.();
     } catch (caught) {
       setError(describe(caught));
+      if (run) await reloadRun(run.id).catch(()=>{});
     } finally {
       setConfirmingId(null);
     }
@@ -263,15 +278,17 @@ export function AiSchedulingPanel({
           </p>
           <div className="flex items-center gap-2">
             <GhostBtn onClick={onClose}>Close</GhostBtn>
-            <PrimaryBtn onClick={() => void generate()} disabled={!doctorId || generating || refreshingRun || Boolean(confirmingId) || eligibleCount === 0}>
+            <PrimaryBtn onClick={() => void generate()} disabled={!doctorId || checking || generating || refreshingRun || Boolean(confirmingId) || (!replacement && eligibleCount === 0) || Boolean(replacement && run?.status === "completed")}>
               {generating ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} aria-hidden />}
-              {generating ? "Generating…" : "Generate Schedule"}
+              {generating ? "Generating…" : replacement ? "Generate replacement" : "Generate Schedule"}
             </PrimaryBtn>
           </div>
         </div>
       }
     >
       <div className="space-y-3">
+        <Link href="/receptionist/appointments?tab=ai-scheduling" onClick={onClose} className="inline-flex rounded-full border border-border px-3 py-2 text-xs font-semibold text-foreground">View saved scheduling work</Link>
+        {replacement && <p className="text-sm text-foreground-secondary">Generate a fresh recommendation for {replacement.patientName ?? "this patient"}. The doctor must review it again.</p>}
         {doctorsError ? (
           <div role="alert" className="rounded-xl border border-[#F3C9CF] bg-[#FDECEF] px-3 py-2 text-[12px] text-[#9B2C3A] dark:border-[#E5484D]/40 dark:bg-[#E5484D]/15 dark:text-[#FFC9D1]">
             {doctorsError}
@@ -279,43 +296,12 @@ export function AiSchedulingPanel({
         ) : null}
 
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block">
-            <span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5B6B7C] dark:text-foreground-muted">
-              Doctor
-            </span>
-            <select
-              value={doctorId}
-              onChange={(event) => {
-                setDoctorId(event.target.value);
-                setRun(null);
-                setRows([]);
-                setNotice(null);
-              }}
-              className="mt-1 h-9 w-full rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12.5px] text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
-            >
-              <option value="">Select a doctor…</option>
-              {doctors.map((doctor) => (
-                <option key={doctor.id} value={doctor.id}>
-                  {doctor.name}
-                  {doctor.specialty ? ` — ${doctor.specialty}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5B6B7C] dark:text-foreground-muted">
-              Consultation type
-            </span>
-            <select
-              value={consultationType}
-              onChange={(event) => setConsultationType(event.target.value as "in_person" | "online")}
-              className="mt-1 h-9 w-full rounded-lg border border-[#E1EBEA] bg-white px-2.5 text-[12.5px] text-[#0F2D4A] dark:border-border dark:bg-input-background dark:text-foreground"
-            >
-              <option value="in_person">In person</option>
-              <option value="online">Online</option>
-            </select>
-          </label>
+          <SelectField id="ai-scheduling-doctor" label="Doctor" placeholder="Select a doctor" height={36} value={doctorId || "none"}
+            options={[{value:"none",label:"Select a doctor",disabled:true},...doctors.filter(d=>!replacement || d.id===replacement.doctorId).map(d=>({value:d.id,label:d.name+(d.specialty ? ` — ${d.specialty}` : "")}))]}
+            onChange={value=>{setDoctorId(value);setRun(null);setRows([]);setNotice(null);}}/>
+          <SelectField id="ai-scheduling-consultation-type" label="Consultation type" placeholder="Select type" height={36} value={consultationType}
+            options={[{value:"in_person",label:"In person"},{value:"online",label:"Online"}].filter(o=>!replacement || o.value===replacement.consultationType)}
+            onChange={value=>setConsultationType(value as "in_person" | "online")}/>
 
           <label className="block">
             <span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5B6B7C] dark:text-foreground-muted">
@@ -345,7 +331,7 @@ export function AiSchedulingPanel({
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E6EFEE] bg-[#FBFEFD] px-3 py-2 dark:border-border dark:bg-surface-muted">
           <span className="inline-flex items-center gap-1.5 text-[12px] text-[#33475B] dark:text-foreground-secondary">
             <CalendarClock size={13} aria-hidden />
-            {checking ? "Checking eligible requests…" : `${eligibleCount ?? 0} eligible request(s) · ${slotCount ?? 0} available slot(s)`}
+            {checking ? "Checking eligible requests…" : `${replacement ? 1 : eligibleCount ?? 0} ${replacement ? "replacement" : "new eligible"} request(s) · ${slotCount ?? 0} available slot(s)`}
           </span>
           {selectedDoctor ? (
             <span className="text-[11px] text-[#5B6B7C] dark:text-foreground-muted">
@@ -400,7 +386,7 @@ export function AiSchedulingPanel({
                         {formatRequested(row.requestedAt)}
                       </td>
                       <td className="px-3 py-2 text-[#0F2D4A] dark:text-foreground">
-                        {formatSlot(row.suggestedAppointmentAt)}
+                        {formatSlot(row.suggestedAppointmentAt, row.timezone)}
                       </td>
                       <td className="px-3 py-2">
                         <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold", tone.bg, tone.fg)}>
@@ -418,9 +404,9 @@ export function AiSchedulingPanel({
                         {row.canConfirm ? (
                           <button
                             type="button"
-                            onClick={() => void confirm(row)}
+                            onClick={() => { if (window.confirm(`Confirm the proposed appointment for ${row.patientName ?? "this patient"} at ${formatSlot(row.suggestedAppointmentAt, row.timezone)} (${row.timezone})?`)) void confirm(row); }}
                             disabled={Boolean(confirmingId) || refreshingRun || generating}
-                            className="inline-flex h-7 items-center gap-1 rounded-full bg-[#0A9189] px-2.5 text-[11px] font-semibold text-white disabled:opacity-60 dark:bg-primary dark:text-primary-foreground"
+                            className="inline-flex h-7 items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                           >
                             {confirmingId === row.id ? (
                               <Loader2 size={11} className="animate-spin" aria-hidden />
@@ -470,14 +456,4 @@ export function AiSchedulingPanel({
       </div>
     </Modal>
   );
-}
-
-/**
- * The confirm endpoint needs the appointment's CURRENT version. Reading it from
- * the appointment endpoint keeps the check honest: a stale value produces a 409
- * instead of a silent overwrite.
- */
-async function resolveVersion(appointmentId: string): Promise<number> {
-  const { appointment } = await staffApi.getAppointment(appointmentId);
-  return Number(appointment.version);
 }

@@ -361,6 +361,8 @@ describe("Durable report dispatch", { skip: !fixtures.DB_ENABLED }, () => {
     assert.equal(replay.status, 409);
     const first = await versions(item.id);
     assert.equal(first.length, 2);
+    const { rows: [date] } = await pool.query(`SELECT to_char(COALESCE(c.started_at,a.scheduled_start_at) AT TIME ZONE COALESCE(cl.timezone,'Africa/Cairo'),'YYYY-MM-DD') AS clinic_date FROM consultations c LEFT JOIN appointments a ON a.id=c.appointment_id LEFT JOIN clinic_locations cl ON cl.id=a.clinic_location_id WHERE c.id=$1`, [item.id]);
+    assert.equal(first.find(v => Object.hasOwn(v.content, "consultation_date")).content.consultation_date, date.clinic_date);
     assert.ok(first.every(v => v.source_transcript_version_id === item.version && !v.review_decision &&
       v.generated_by_execution_id && /^[a-f0-9]{64}$/.test(v.content_hash)));
     const result = await workflow(item.id);

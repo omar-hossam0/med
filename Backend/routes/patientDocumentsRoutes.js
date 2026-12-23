@@ -6,10 +6,11 @@ const { clinicalReadLimiter, clinicalMutationLimiter, documentUploadLimiter } = 
 const { singleDocumentFile } = require("../middleware/upload");
 
 const router = express.Router();
+const privateNoStore = require("../middleware/privateNoStore");
 
 // A patient may only ever reach their own documents: every service reads
 // `patient_user_id` from the session, never from the request.
-router.use(requireAuth, requireRole("patient"));
+router.use(requireAuth, requireRole("patient"), privateNoStore);
 
 // CSRF runs before multipart parsing: it only needs headers, and rejecting a
 // forged request before buffering a file is cheaper.

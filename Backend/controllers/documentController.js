@@ -2,6 +2,7 @@
 const { handler } = require("../utils/controllerHelpers");
 const { requestContext } = require("../services/auditService");
 const documentService = require("../services/documentService");
+const reviewService = require("../services/documentOcrReviewService");
 
 /**
  * File responses are the one place a controller writes to `res` itself: the
@@ -43,6 +44,8 @@ module.exports = {
   listForPatient: handler(documentService.listPatientDocumentsForDoctor),
   getForDoctor: handler(documentService.getDocumentForDoctor),
   retryForDoctor: handler(documentService.retryDocumentForDoctor, 202),
+  listOcrReviews: handler(reviewService.list),
+  createOcrReview: handler(reviewService.create, 201),
 
   /** GET /api/patient/documents/:id/file */
   ownFile: (req, res, next) => sendFile(req, res, next, documentService.getOwnFile),

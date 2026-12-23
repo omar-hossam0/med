@@ -335,11 +335,15 @@ function createOcrClient({
 
     const output = parseOcrOutput(body);
     const pagesHeader = Number(response.headers.get("x-ocr-pages"));
+    const countsHeader = response.headers.get("x-ocr-page-lines");
+    const counts = countsHeader && /^\d+(,\d+)*$/.test(countsHeader) ? countsHeader.split(",").map(Number) : null;
+    const pageLineCounts = counts && counts.length === pagesHeader && counts.every(Number.isSafeInteger) && counts.reduce((sum,count)=>sum+count,0) === output.lines.length ? counts : null;
 
     return {
       output,
       engineUsed: response.headers.get("x-ocr-engine") || "unknown",
-      pages: Number.isInteger(pagesHeader) && pagesHeader > 0 ? pagesHeader : 1,
+      pages: Number.isInteger(pagesHeader) && pagesHeader > 0 ? pagesHeader : null,
+      pageLineCounts,
       durationMs: Date.now() - startedAt,
     };
   }
@@ -448,6 +452,8 @@ function createOcrClient({
 
         const delay =
           err.retryAfterMs !== null ? err.retryAfterMs : backoffMs(attempt);
+        // Long provider cooldowns are handled by the durable job retry.
+        if (delay > 60_000) break;
         logWarning("ocr_retry", {
           requestId: correlationId,
           documentId,

@@ -374,6 +374,13 @@ skip("the receptionist can book a confirmed appointment for a patient", async ()
   assert.equal(res.body.appointment.room, "Room 2");
   assertNoClinicalLeak(res.body, "POST /appointments");
 
+  const detail = await api(baseUrl, `/api/staff/appointments/${res.body.appointment.id}`, { session: staffSession });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.appointment.patientId, patient.id);
+  assert.ok(detail.body.appointment.patientName);
+  assert.equal(typeof detail.body.timezone, "string");
+  assertNoClinicalLeak(detail.body, "GET /appointments/:id");
+
   const created = await pool.query(
     `SELECT confirmed_at, confirmed_by_user_id, booked_by_user_id
        FROM appointments WHERE id = $1`,
@@ -444,6 +451,23 @@ skip("the appointment list is paged in SQL and carries the six tab counts", asyn
     assert.equal(typeof res.body.counts[key], "number", `counts.${key} must be a number`);
   }
   assertNoClinicalLeak(res.body, "GET /appointments");
+});
+
+skip("dashboard request-mode totals match filtered staff appointment reads", async () => {
+  const [dashboard, fixed, flexible, invalid] = await Promise.all([
+    api(baseUrl, "/api/staff/dashboard", { session: staffSession }),
+    api(baseUrl, "/api/staff/appointments?tab=pending&request_mode=fixed&limit=1", { session: staffSession }),
+    api(baseUrl, "/api/staff/appointments?tab=pending&request_mode=flexible&limit=1", { session: staffSession }),
+    api(baseUrl, "/api/staff/appointments?request_mode=invalid", { session: staffSession }),
+  ]);
+  assert.equal(dashboard.status, 200);
+  assert.equal(fixed.status, 200);
+  assert.equal(flexible.status, 200);
+  assert.equal(invalid.status, 400);
+  const counts = dashboard.body.dashboard;
+  assert.equal(counts.fixedRequests, fixed.body.pagination.total);
+  assert.equal(counts.flexibleRequests, flexible.body.pagination.total);
+  assert.equal(counts.pendingRequests, counts.fixedRequests + counts.flexibleRequests);
 });
 
 skip("a stale version is refused with 409 version_conflict", async () => {

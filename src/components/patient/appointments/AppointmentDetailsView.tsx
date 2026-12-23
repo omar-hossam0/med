@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { appointmentProgress, canRescheduleAppointment, canCancelAppointment } from "@/lib/patient/appointmentProgress";
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -60,11 +62,14 @@ export function AppointmentDetailsView({
   const [tab, setTab] = useState<DetailTab>("Overview");
 
   const doctor = doctorProp;
-  const parts = dateParts(appointment.startsAt);
+  const parts = dateParts(appointment.startsAt, appointment.timezone);
   const isUpcoming = appointment.status === "Upcoming";
+  const progress = appointmentProgress(appointment);
+  const hasTime = appointment.hasTime !== false;
+  const confirmed = appointment.confirmed ?? !appointment.pendingConfirmation;
   const isOnline = appointment.consultationType === "Online";
-  const location = isOnline ? "Online consultation" : doctor?.clinic ?? CLINIC.name;
-  const address = isOnline ? "A secure video link will be shared before your visit." : doctor?.address ?? CLINIC.address;
+  const location = isOnline ? "Online consultation" : appointment.location ?? doctor?.clinic ?? "Clinic location to be confirmed";
+  const address = isOnline ? "Online consultation" : appointment.address ?? doctor?.address ?? "Address to be confirmed";
 
   const handleCalendarDownload = () => {
     const start = appointment.startsAt;
@@ -142,27 +147,27 @@ export function AppointmentDetailsView({
       <div className="mt-3 flex flex-wrap gap-2">
         {isUpcoming && (
           <>
-            <button
+            {canRescheduleAppointment(appointment) && <button
               type="button"
               onClick={onReschedule}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA] dark:hover:bg-surface-hover"
             >
               <CalendarDays size={13} /> Reschedule
-            </button>
-            <button
+            </button>}
+            {canCancelAppointment(appointment) && <button
               type="button"
               onClick={onCancel}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#F3C9CE] bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#E5484D] dark:text-[#FFC9D1] transition hover:bg-[#FDECEF] dark:hover:bg-[#E5484D]/30 dark:bg-[#E5484D]/20"
             >
               <CalendarX2 size={13} /> Cancel Appointment
-            </button>
-            <button
+            </button>}
+            {confirmed && hasTime && appointment.rawStatus !== "in_progress" && <button
               type="button"
               onClick={handleCalendarDownload}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A9189] dark:border-primary/40 bg-white dark:bg-surface px-3 text-[12px] font-semibold text-[#0A9189] dark:text-[#F4F8F5] transition hover:bg-[#F1FBFA] dark:hover:bg-surface-hover"
             >
               <Download size={13} /> Add to Calendar
-            </button>
+            </button>}
           </>
         )}
 
@@ -177,14 +182,26 @@ export function AppointmentDetailsView({
         )}
       </div>
 
+      <section className="mt-3 rounded-2xl border border-border bg-surface p-4" aria-label="Scheduling progress">
+        <p className="text-xs font-semibold text-foreground-secondary">Scheduling progress</p>
+        <p className="mt-1 text-base font-semibold text-foreground">{progress.label}</p>
+        <p className="mt-1 text-sm text-foreground-secondary">{progress.next}</p>
+        {appointment.progress?.updatedAt && <p className="mt-2 text-xs text-foreground-secondary">Updated {new Date(appointment.progress.updatedAt).toLocaleString(undefined, { timeZone: appointment.timezone })}</p>}
+        <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold text-foreground">
+          {appointment.rescheduledFromId && <Link className="underline" href={`/patient/appointments?appointment=${appointment.rescheduledFromId}`}>Original request</Link>}
+          {appointment.replacementId && <Link className="underline" href={`/patient/appointments?appointment=${appointment.replacementId}`}>Replacement request</Link>}
+          {appointment.relatedVisitId && <Link className="underline" href={`/patient/medical-records?visit=${appointment.relatedVisitId}`}>Related visit and released records</Link>}
+        </div>
+      </section>
+
       {/* Summary card */}
       <div className="mt-3 grid gap-4 rounded-2xl border border-[#E6EFEE] dark:border-border bg-white dark:bg-surface p-4 shadow-[0_8px_26px_-22px_rgba(15,45,74,0.28)] md:grid-cols-[96px_minmax(0,1fr)_220px] md:items-center">
         <div className="grid w-[84px] place-items-center rounded-xl bg-[#F4FCFA] dark:bg-primary/10 px-2 py-3">
-          <span className="text-[28px] font-bold leading-none text-[#0A9189] dark:text-[#F4F8F5]">{parts.day}</span>
+          <span className="text-[28px] font-bold leading-none text-foreground">{hasTime ? parts.day : "—"}</span>
           <span className="mt-1 text-[12px] font-semibold uppercase tracking-wide text-[#0A9189] dark:text-[#F4F8F5]">
-            {parts.month}
+            {hasTime ? parts.month : "Flexible"}
           </span>
-          <span className="text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">{parts.year}</span>
+          <span className="text-[11.5px] text-[#8A99A8] dark:text-foreground-muted">{hasTime ? parts.year : "request"}</span>
         </div>
 
         <div className="min-w-0">
@@ -246,11 +263,11 @@ export function AppointmentDetailsView({
 
       {/* Key information */}
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <InfoTile icon={CalendarDays} label="Date" value={formatLongDate(appointment.startsAt)} />
+        <InfoTile icon={CalendarDays} label={confirmed ? "Date" : "Requested date"} value={hasTime ? formatLongDate(appointment.startsAt, appointment.timezone) : "Flexible request"} />
         <InfoTile
           icon={Clock}
-          label="Time"
-          value={formatTimeRange(appointment.startsAt, appointment.durationMinutes)}
+          label={confirmed ? "Time" : "Requested time"}
+          value={hasTime ? `${formatTimeRange(appointment.startsAt, appointment.durationMinutes, appointment.timezone)}${appointment.timezone ? ` (${appointment.timezone})` : ""}` : "Time being arranged"}
         />
         <InfoTile
           icon={isOnline ? Video : UserRound}

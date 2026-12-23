@@ -15,6 +15,7 @@
  */
 
 const pool = require("../config/db");
+const access = require("./accessService");
 const { httpError } = require("../utils/httpError");
 const { iso, localDateIn, dayWindow } = require("../utils/dbHelpers");
 const {
@@ -85,7 +86,7 @@ async function getDashboard({ actorId, user }) {
   const today = localDateIn(timezone, now);
   const window = dayWindow(today, timezone);
 
-  const [appointments, pendingReports, followUps, recentPatients] = await Promise.all([
+  const [appointments, pendingReports, followUps, recentPatients, clinicalTasks] = await Promise.all([
     pool.query(
       `SELECT a.id, a.patient_user_id, a.status, a.reason,
               a.scheduled_start_at, a.scheduled_end_at,
@@ -117,7 +118,8 @@ async function getDashboard({ actorId, user }) {
     pool.query(
       `SELECT count(*)::int AS total
          FROM medical_reports
-        WHERE doctor_user_id = $1 AND status = ANY($2::varchar[])`,
+        WHERE doctor_user_id = $1 AND status = ANY($2::varchar[])
+          AND report_type IN ('report_1_patient_summary', 'report_2_structured_profile')`,
       [actorId, PENDING_REPORT_STATUSES]
     ),
     pool.query(
@@ -144,6 +146,39 @@ async function getDashboard({ actorId, user }) {
         LIMIT 5`,
       [actorId]
     ),
+    pool.query(
+      `WITH visits AS (
+         SELECT c.id,c.appointment_id,c.patient_user_id,c.doctor_user_id,c.started_at
+           FROM consultations c WHERE c.doctor_user_id=$1 AND c.status IN ('in_progress','completed')
+       ), tasks AS (
+         SELECT 'transcripts' AS key,v.appointment_id,v.started_at FROM visits v WHERE EXISTS (
+           SELECT 1 FROM transcripts t JOIN transcript_versions tv ON tv.transcript_id=t.id
+            WHERE t.consultation_id=v.id AND tv.review_decision IS NULL
+              AND tv.version_number=(SELECT max(x.version_number) FROM transcript_versions x WHERE x.transcript_id=t.id))
+         UNION ALL
+         SELECT 'publish',v.appointment_id,v.started_at FROM visits v WHERE EXISTS (
+           SELECT 1 FROM medical_reports r JOIN report_versions rv ON rv.report_id=r.id
+            WHERE r.consultation_id=v.id AND r.doctor_user_id=$1 AND r.patient_user_id=v.patient_user_id
+              AND r.report_type='report_1_patient_summary' AND r.publication_state<>'published' AND rv.review_decision='approved')
+         UNION ALL
+         SELECT 'record-updates',v.appointment_id,v.started_at FROM visits v WHERE EXISTS (
+           SELECT 1 FROM record_update_proposals p JOIN report_versions rv ON rv.id=p.source_report_version_id
+           JOIN medical_reports r ON r.id=rv.report_id
+            WHERE r.consultation_id=v.id AND p.patient_user_id=v.patient_user_id AND r.patient_user_id=v.patient_user_id
+              AND r.doctor_user_id=$1 AND p.status IN ('proposed','approved'))
+           AND ${access.careAccessSql("v.patient_user_id", "$1", "$2")}
+         UNION ALL
+         SELECT 'followup-decisions',v.appointment_id,v.started_at FROM visits v WHERE EXISTS (
+           SELECT 1 FROM follow_ups f WHERE f.consultation_id=v.id AND f.patient_user_id=v.patient_user_id AND f.status='recommended')
+           AND ${access.careAccessSql("v.patient_user_id", "$1", "$2")}
+         UNION ALL
+         SELECT 'reports',v.appointment_id,v.started_at FROM visits v WHERE EXISTS (
+           SELECT 1 FROM medical_reports r JOIN report_versions rv ON rv.report_id=r.id
+            WHERE r.consultation_id=v.id AND r.doctor_user_id=$1 AND r.patient_user_id=v.patient_user_id
+              AND r.report_type IN ('report_1_patient_summary','report_2_structured_profile') AND rv.review_decision IS NULL
+              AND rv.version_number=(SELECT max(x.version_number) FROM report_versions x WHERE x.report_id=r.id))
+       ) SELECT key,count(*)::int AS count,(array_agg(appointment_id ORDER BY started_at DESC NULLS LAST,appointment_id))[1] AS appointment_id
+           FROM tasks GROUP BY key`, [actorId, access.LIVE_APPOINTMENT_STATUSES])
   ]);
 
   const rows = appointments.rows;
@@ -181,6 +216,7 @@ async function getDashboard({ actorId, user }) {
     counts,
     todayAppointments: serialized,
     statusSplit: statusSplit(rows.map((row) => row.status)),
+    clinicalAttention: clinicalTasks.rows.map(row => ({ key: row.key, count: row.count, appointmentId: row.appointment_id })),
     pendingTasks: [
       { key: "reports", label: "Reports awaiting approval", count: counts.pendingReports, tone: "amber" },
       { key: "followups", label: "Follow-ups due this week", count: counts.followUps, tone: "mint" },

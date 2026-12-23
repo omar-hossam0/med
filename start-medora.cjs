@@ -2,7 +2,7 @@
 /* Run from VS Code PowerShell with node .\start-medora.cjs. */
 const options = {
   // Set the approved Agent 1 provider endpoint or the current Colab Quick Tunnel.
-  agent1Url: " https://currencies-barrel-downtown-streaming.trycloudflare.com",
+  agent1Url: "https://exist-occurring-anonymous-snow.trycloudflare.com",
   database: "medora_db",
   postgresService: "postgresql-x64-18",
   replacePreviousDemo: true,

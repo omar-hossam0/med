@@ -4,6 +4,7 @@ const aiSchedulingController = require("../controllers/aiSchedulingController");
 const { requireAuth, requireRole, requirePermission } = require("../middleware/auth");
 const { verifyCsrf } = require("../middleware/csrf");
 const { clinicalMutationLimiter } = require("../middleware/rateLimiter");
+const privateNoStore = require("../middleware/privateNoStore");
 
 const router = express.Router();
 
@@ -56,9 +57,11 @@ router.post("/appointments/:id/notes", ...staff, ...mutate, staffController.crea
 // payload from authorized records and reuse the existing booking transaction.
 // Static paths precede the /:id patterns.
 router.get("/ai-scheduling/health", ...staff, aiSchedulingController.readiness);
-router.get("/ai-scheduling/eligible-requests", ...staff, aiSchedulingController.listEligible);
+router.get("/ai-scheduling/eligible-requests", privateNoStore, ...staff, aiSchedulingController.listEligible);
+router.get("/ai-scheduling/runs", privateNoStore, ...staff, aiSchedulingController.listRuns);
+router.get("/ai-scheduling/proposals", privateNoStore, ...staff, aiSchedulingController.listProposals);
 router.post("/ai-scheduling/runs", ...staff, ...mutate, aiSchedulingController.createRun);
-router.get("/ai-scheduling/runs/:id", ...staff, aiSchedulingController.getRun);
+router.get("/ai-scheduling/runs/:id", privateNoStore, ...staff, aiSchedulingController.getRun);
 router.post("/ai-scheduling/proposals/:id/confirm", ...staff, ...mutate, aiSchedulingController.confirmProposal);
 
 // -- Doctors and availability ------------------------------------------------

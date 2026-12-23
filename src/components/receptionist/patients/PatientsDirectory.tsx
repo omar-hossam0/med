@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useWorkspaceValue } from "@/lib/receptionist/workspace-context";
 import { useRouter } from "next/navigation";
 import { Eye, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { SelectField } from "@/components/ui/SelectField";
@@ -41,13 +41,14 @@ const STATUS_TO_API: Record<PatientStatus, string> = {
 
 const PAGE_SIZE = 25;
 
-export function PatientsDirectory({ onRegister, initialQuery = "" }: { onRegister: () => void; initialQuery?: string }) {
+export function PatientsDirectory({ onRegister, initialQuery = "", initialStatus }: { onRegister: () => void; initialQuery?: string; initialStatus?: string }) {
   const router = useRouter();
-  const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState<"all" | "active" | "inactive">("all");
-  const [gender, setGender] = useState("");
-  const [status, setStatus] = useState("");
-  const [offset, setOffset] = useState(0);
+  const explicit = Boolean(initialQuery || initialStatus);
+  const [query, setQuery] = useWorkspaceValue("patient-query", initialQuery, explicit);
+  const [category, setCategory] = useWorkspaceValue<"all" | "active" | "inactive">("patient-category", "all", explicit);
+  const [gender, setGender] = useWorkspaceValue("patient-gender", "", explicit);
+  const [status, setStatus] = useWorkspaceValue("patient-status", Object.keys(STATUS_TO_API).find((label) => STATUS_TO_API[label as PatientStatus] === initialStatus) ?? "", explicit);
+  const [offset, setOffset] = useWorkspaceValue("patient-offset", 0, explicit);
 
   const debouncedQuery = useDebouncedValue(query, 300);
 

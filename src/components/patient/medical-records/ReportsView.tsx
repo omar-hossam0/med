@@ -14,11 +14,10 @@ import {
 import {
   formatRecordDate,
   getMedicalDoctor,
-  getVisit,
   type MedicalReport,
 } from "@/lib/mock/medicalRecords";
 import { RecordStatusBadge } from "./badges";
-import { InfoNote, SectionCard, demoExport, downloadTextFile } from "./ui";
+import { InfoNote, SectionCard, releasedReportText, downloadTextFile } from "./ui";
 
 export function ReportsList({
   reports,
@@ -50,7 +49,6 @@ export function ReportsList({
       <ul className="divide-y divide-[#F0F5F5]">
         {reports.map((report) => {
           const doctor = getMedicalDoctor(report.doctorId);
-          const visit = getVisit(report.relatedVisitId);
           return (
             <li key={report.id} className="px-3.5 py-3 transition hover:bg-[#FBFDFD] dark:hover:bg-surface-hover dark:bg-surface-muted">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start">
@@ -78,7 +76,7 @@ export function ReportsList({
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <UserRound size={10} aria-hidden />
-                      {doctor?.name ?? "Medora care team"}
+                      {report.doctorName ?? doctor?.name ?? "Medora care team"}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Stethoscope size={10} aria-hidden />
@@ -108,10 +106,10 @@ export function ReportsList({
                   >
                     <Download size={13} aria-hidden />
                   </button>
-                  {visit ? (
+                  {report.relatedVisitId ? (
                     <button
                       type="button"
-                      onClick={() => onOpenVisit(visit.id)}
+                      onClick={() => onOpenVisit(report.relatedVisitId!)}
                       className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
                     >
                       Related visit
@@ -137,23 +135,25 @@ export function ReportDetail({
   onBack,
   onOpenVisit,
   onToast,
+  onDownload,
   backLabel = "Back to Medical Reports",
 }: {
   report: MedicalReport;
   onBack: () => void;
   onOpenVisit: (id: string) => void;
   onToast: (message: string) => void;
+  onDownload?: () => void;
   backLabel?: string;
 }) {
   const doctor = getMedicalDoctor(report.doctorId);
-  const visit = getVisit(report.relatedVisitId);
 
   const download = () => {
+    if (onDownload) { onDownload(); return; }
     downloadTextFile(
-      `${report.title.replace(/\s+/g, "-").toLowerCase()}-demo.txt`,
-      demoExport(report.title, [
+      `${report.title.replace(/\s+/g, "-").toLowerCase()}.txt`,
+      releasedReportText(report.title, [
         `Date: ${formatRecordDate(report.date)}`,
-        `Doctor: ${doctor?.name ?? "Medora care team"}`,
+        `Doctor: ${report.doctorName ?? doctor?.name ?? "Medora care team"}`,
         `Specialty: ${report.specialty}`,
         `Facility: ${report.facility}`,
         `Status: ${report.status}`,
@@ -165,7 +165,7 @@ export function ReportDetail({
         ]),
       ]),
     );
-    onToast("Report downloaded as a demo text file.");
+    onToast("Report downloaded as a text file.");
   };
 
   return (
@@ -201,7 +201,7 @@ export function ReportDetail({
               </span>
               <span className="inline-flex items-center gap-1">
                 <UserRound size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
-                {doctor?.name ?? "Medora care team"}
+                {report.doctorName ?? doctor?.name ?? "Medora care team"}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Stethoscope size={11} className="text-[#9AA9B8] dark:text-foreground-muted" aria-hidden />
@@ -215,10 +215,10 @@ export function ReportDetail({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {visit ? (
+            {report.relatedVisitId ? (
               <button
                 type="button"
-                onClick={() => onOpenVisit(visit.id)}
+                onClick={() => onOpenVisit(report.relatedVisitId!)}
                 className="h-8 rounded-lg border border-[#E6EFEE] dark:border-border px-2.5 text-[12px] font-semibold text-[#5B6B7C] dark:text-foreground-secondary transition hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:text-[#0A9189] dark:hover:text-primary-light"
               >
                 Related Visit
@@ -227,7 +227,7 @@ export function ReportDetail({
             <button
               type="button"
               onClick={download}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A9189] dark:bg-primary px-2.5 text-[12px] font-semibold text-white dark:text-primary-foreground transition hover:bg-[#087F78] dark:hover:bg-primary-hover"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition hover:bg-primary-hover"
             >
               <Download size={12} aria-hidden />
               Download
@@ -259,7 +259,7 @@ export function ReportDetail({
 
         <div className="mt-3.5 flex flex-col gap-2 border-t border-[#EEF4F4] dark:border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[10px] text-[#9AA9B8] dark:text-foreground-muted">
-            Approved by {doctor?.name ?? "your care team"} · Read-only document
+            Approved by {report.doctorName ?? doctor?.name ?? "your care team"} · Read-only document
           </p>
           <button
             type="button"

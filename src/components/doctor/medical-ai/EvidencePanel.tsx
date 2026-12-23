@@ -161,7 +161,9 @@ export function EvidencePanel({
                           <p className="mt-2 text-[10.5px] text-[#5B6B7C] dark:text-foreground-muted">
                             {source.resolution.reason === "revoked"
                               ? "This document was removed by the patient after the answer was generated, so it can no longer be opened."
-                              : source.resolution.reason === "version_ambiguous"
+                              : source.resolution.reason === "ocr_correction_pending"
+                                ? "Historical machine-read evidence. A doctor has since corrected the document; the revised text awaits indexing."
+                                : source.resolution.reason === "version_ambiguous"
                                 ? "This document has been updated since the answer was generated, so the cited version cannot be opened with certainty."
                                 : "No original record is linked to this evidence, so it is shown as text only."}
                           </p>

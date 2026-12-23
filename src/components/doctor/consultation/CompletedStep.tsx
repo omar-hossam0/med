@@ -46,8 +46,8 @@ export function completionIndicators(state: ConsultationState): Indicator[] {
       value:
         reports.length === 0
           ? "Not generated yet"
-          : `${approvedReports}/${reports.length} approved`,
-      done: reports.length > 0 && approvedReports === reports.length,
+          : `${approvedReports}/2 approved`,
+      done: approvedReports === 2,
       required: true,
       step: "reports",
     },

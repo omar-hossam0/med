@@ -11,6 +11,7 @@ import { AccountMenu } from "@/components/ui/AccountMenu";
 import { Popover } from "@/components/ui/Popover";
 import { usePatientData } from "@/lib/patient/PatientDataProvider";
 import { notificationApi } from "@/lib/api/patient";
+import { patientNotificationHref } from "@/lib/patient/notificationHref";
 
 export function PatientTopbar({ onMenu }: { onMenu: () => void }) {
   const [query, setQuery] = useState("");
@@ -95,7 +96,7 @@ export function PatientTopbar({ onMenu }: { onMenu: () => void }) {
         <button
           ref={bellRef}
           type="button"
-          onClick={() => setBellOpen((value) => !value)}
+          onClick={() => { if (!bellOpen) refreshNotifications(); setBellOpen((value) => !value); }}
           aria-label={
             unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"
           }
@@ -141,14 +142,7 @@ export function PatientTopbar({ onMenu }: { onMenu: () => void }) {
             <ul className="max-h-[300px] overflow-y-auto">
               {notifications.map((notification) => {
                 const isUnread = notification.status !== "read";
-                const href =
-                  notification.relatedEntityType === "appointment" &&
-                  notification.relatedEntityId
-                    ? `/patient/appointments?appointment=${encodeURIComponent(notification.relatedEntityId)}`
-                    : notification.relatedEntityType === "medical_report" &&
-                        notification.relatedEntityId
-                      ? `/patient/medical-records?report=${encodeURIComponent(notification.relatedEntityId)}`
-                      : null;
+                const href = patientNotificationHref(notification.relatedEntityType, notification.relatedEntityId);
                 const inner = (
                   <>
                     <span
@@ -214,6 +208,8 @@ export function PatientTopbar({ onMenu }: { onMenu: () => void }) {
         <AccountMenu
           name={displayName}
           subtitle={roleLabel}
+          hideIdentityOnMobile
+          hideChevronOnMobile
           onProfile={() => router.push("/patient/profile")}
           onSettings={() => router.push("/patient/settings")}
           onSignOut={() => {

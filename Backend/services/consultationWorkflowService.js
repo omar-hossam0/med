@@ -386,6 +386,7 @@ async function getWorkflow(ctx) {
       approvedSourceVersionId: approvedSource?.id ?? null,
       eligibilityErrorCode: demoEligible === false ? "demo_source_ineligible" : null,
     },
+    demoInput: colab.configured() ? { manualTranscript: colab.MANUAL_DEMO_TEXT, speechCorrection: transcript?.recordingId && transcript.versions[0]?.content === audio.EXPECTED.content ? colab.DEMO_TEXTS[1] : null, format: "audio/wav", maxBytes: audio.MAX_BYTES, expiresMinutes: 15 } : null,
     gates: deriveGates({
       owner: consultation.doctor_user_id === ctx.actorId,
       visitStatus: consultation.status,

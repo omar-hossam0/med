@@ -9,6 +9,9 @@ module.exports = {
   /** POST /api/staff/ai-scheduling/runs */
   createRun: handler(aiSchedulingService.createRun, 201),
 
+  listRuns: handler(aiSchedulingService.listRuns),
+  listProposals: handler(aiSchedulingService.listProposals),
+
   /** GET /api/staff/ai-scheduling/runs/:id */
   getRun: handler(aiSchedulingService.getRun),
 

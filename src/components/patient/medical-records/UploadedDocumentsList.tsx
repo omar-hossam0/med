@@ -27,22 +27,24 @@ import {
   Upload,
 } from "lucide-react";
 import { ApiError, patientApi, type ApiMedicalDocument, type DocumentStatus } from "@/lib/api/patient";
+import { useSearchParams } from "next/navigation";
 import { EmptyState } from "./ui";
 import { OcrTextViewDialog } from "./OcrTextViewDialog";
 import { cn } from "@/lib/cn";
+import { useVisibleInterval } from "@/lib/hooks/useVisibleInterval";
 
 const PENDING: DocumentStatus[] = ["uploaded", "ocr_pending", "ocr_running", "rag_pending"];
 
 const STATUS_LABEL: Record<DocumentStatus, string> = {
   uploaded: "Uploaded",
   upload_failed: "Upload failed",
-  ocr_pending: "Processing document",
-  ocr_running: "Processing document",
+  ocr_pending: "Waiting to be read",
+  ocr_running: "Reading document",
   ocr_succeeded: "Document read",
   ocr_failed: "Unable to read document",
-  rag_pending: "Preparing document",
-  rag_indexed: "Ready",
-  rag_failed: "Processing incomplete",
+  rag_pending: "Preparing for Medical AI",
+  rag_indexed: "Ready for Medical AI",
+  rag_failed: "Search preparation incomplete",
   deleted: "Removed",
 };
 
@@ -87,6 +89,7 @@ export function UploadedDocumentsList({
   /** Lets the tab badge show the real number of stored documents. */
   onCount?: (total: number) => void;
 }) {
+  const searchParams = useSearchParams();
   const [documents, setDocuments] = useState<ApiMedicalDocument[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +111,7 @@ export function UploadedDocumentsList({
     apply();
     window.addEventListener("popstate", apply);
     return () => window.removeEventListener("popstate", apply);
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,6 +121,7 @@ export function UploadedDocumentsList({
       return;
     }
     setFocusState("loading");
+    setFocusDoc(null);
     patientApi
       .getDocument(focusedId)
       .then((result) => {
@@ -177,19 +181,32 @@ export function UploadedDocumentsList({
   }, [focusedId, status, documents]);
 
   // Bounded polling: only while something is genuinely in flight.
-  const hasPending = documents.some((document) => PENDING.includes(document.status));
+  const hasPending = documents.some((document) => PENDING.includes(document.status)) || Boolean(focusDoc && PENDING.includes(focusDoc.status));
+  const refresh = useCallback(async () => {
+    await load();
+    if (focusedId) {
+      try {
+        const { document } = await patientApi.getDocument(focusedId);
+        if (mounted.current) { setFocusDoc(document); setFocusState("idle"); }
+      } catch (caught) {
+        if (mounted.current) { setFocusDoc(null); setFocusState(caught instanceof ApiError && caught.status === 404 ? "missing" : "error"); }
+      }
+    }
+  }, [load, focusedId]);
+  useVisibleInterval(refresh, 5000, hasPending);
   useEffect(() => {
-    if (!hasPending) return;
-    const timer = window.setInterval(() => void load(), 5000);
-    return () => window.clearInterval(timer);
-  }, [hasPending, load]);
+    const onFocus = () => { if (window.document.visibilityState === "visible") void refresh(); };
+    window.addEventListener("focus", onFocus);
+    window.document.addEventListener("visibilitychange", onFocus);
+    return () => { window.removeEventListener("focus", onFocus); window.document.removeEventListener("visibilitychange", onFocus); };
+  }, [refresh]);
 
   const retry = async (document: ApiMedicalDocument) => {
     if (busyId) return;
     setBusyId(document.id);
     try {
       await patientApi.retryDocument(document.id);
-      await load();
+      await refresh();
     } catch {
       setError("This document could not be retried.");
     } finally {
@@ -216,7 +233,7 @@ export function UploadedDocumentsList({
     setBusyId(document.id);
     try {
       await patientApi.deleteDocument(document.id);
-      await load();
+      await refresh();
     } catch {
       setError("This document could not be removed.");
     } finally {
@@ -271,7 +288,7 @@ export function UploadedDocumentsList({
     );
   }
 
-  if (documents.length === 0) {
+  if (documents.length === 0 && !focusDoc) {
     return (
       <div className="space-y-2">
         {focusNotice}
@@ -283,7 +300,7 @@ export function UploadedDocumentsList({
           <button
             type="button"
             onClick={onUpload}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A9189] px-4 text-[12px] font-semibold text-white transition hover:bg-[#088077] dark:bg-primary dark:text-primary-foreground"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-semibold text-primary-foreground transition hover:bg-primary-hover dark:bg-primary dark:text-primary-foreground"
           >
             <Upload size={13} aria-hidden /> Upload Medical Document
           </button>
@@ -302,6 +319,7 @@ export function UploadedDocumentsList({
       ) : null}
 
       {focusNotice}
+      <div className="flex justify-end"><button type="button" onClick={() => void refresh()} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-surface-hover"><RefreshCw size={12} aria-hidden /> Refresh status</button></div>
       {focusDoc && !documents.some((document) => document.id === focusDoc.id) ? (
         <div className="rounded-2xl border border-[#0A9189] bg-[#F4FCFB] px-3 py-2.5 dark:border-primary dark:bg-surface-muted">
           <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#087F78] dark:text-primary-dark">
@@ -314,10 +332,10 @@ export function UploadedDocumentsList({
             <span
               className={cn(
                 "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                STATUS_TONE[focusDoc.status],
+                STATUS_TONE[focusDoc.review?.requiresReindex ? "rag_failed" : focusDoc.status],
               )}
             >
-              {STATUS_LABEL[focusDoc.status]}
+              {focusDoc.review?.requiresReindex ? "Correction awaiting indexing" : STATUS_LABEL[focusDoc.status]}
             </span>
             {focusDoc.ocr.hasText ? (
               <button
@@ -352,7 +370,7 @@ export function UploadedDocumentsList({
       <ul className="space-y-2">
         {documents.map((document) => {
           const Icon = TYPE_ICON[document.type] ?? FileText;
-          const pending = PENDING.includes(document.status);
+          const pending = !document.review?.requiresReindex && PENDING.includes(document.status);
           return (
             <li
               key={document.id}
@@ -378,6 +396,11 @@ export function UploadedDocumentsList({
                     {document.version ? ` · ${formatSize(document.version.sizeBytes)}` : ""}
                     {document.version?.pageCount ? ` · ${document.version.pageCount} page(s)` : ""}
                   </p>
+                  <p className="mt-1 text-xs text-foreground-secondary">
+                    OCR: {document.ocr.hasText ? "Text extracted" : document.status === "ocr_failed" ? "Reading failed" : "Awaiting text"} · Medical AI: {document.review?.requiresReindex ? "Correction awaiting indexing" : document.rag.status.replaceAll("_", " ")}
+                  </p>
+                  <p className="text-xs text-foreground-secondary">Doctor review: {document.review?.status ?? "unreviewed"}</p>
+                  <p className="text-xs text-foreground-secondary">Updated {new Date(document.updatedAt).toLocaleString()}</p>
                   {document.ocr.typeMismatch && document.ocr.detectedTypeLabel ? (
                     <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E] dark:bg-[#51452C] dark:text-[#FCD34D]">
                       <AlertTriangle size={9} aria-hidden />
@@ -412,11 +435,11 @@ export function UploadedDocumentsList({
                 <span
                   className={cn(
                     "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                    STATUS_TONE[document.status],
+                    STATUS_TONE[document.review?.requiresReindex ? "rag_failed" : document.status],
                   )}
                 >
                   {pending ? <Loader2 size={9} className="animate-spin" aria-hidden /> : null}
-                  {STATUS_LABEL[document.status]}
+                  {document.review?.requiresReindex ? "Correction awaiting indexing" : STATUS_LABEL[document.status]}
                 </span>
 
                 <div className="flex shrink-0 items-center gap-1">

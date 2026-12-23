@@ -15,7 +15,6 @@ const {
   assertUuid,
   iso,
   dateOnly,
-  timeLabel,
   optionalText,
   withTransaction,
   localDateIn,
@@ -230,7 +229,7 @@ async function getDashboard({ actorId, user }) {
     await Promise.all([
       pool.query(
         `SELECT a.*, s.name AS specialty, u.full_name AS doctor_full_name,
-                cl.name AS location_name, cl.address_line1, cl.city
+                cl.name AS location_name, cl.address_line1, cl.city, cl.timezone
            FROM appointments a
            JOIN specialties s ON s.id = a.specialty_id
            JOIN users u       ON u.id = a.doctor_user_id
@@ -298,13 +297,14 @@ async function getDashboard({ actorId, user }) {
       // the furthest future appointment.
       pool.query(
         `SELECT a.*, s.name AS specialty, u.full_name AS doctor_full_name,
-                cl.name AS location_name, cl.address_line1, cl.city
+                cl.name AS location_name, cl.address_line1, cl.city, cl.timezone
            FROM appointments a
            JOIN specialties s ON s.id = a.specialty_id
            JOIN users u       ON u.id = a.doctor_user_id
            LEFT JOIN clinic_locations cl ON cl.id = a.clinic_location_id
           WHERE a.patient_user_id = $1
             AND a.status = ANY($2::varchar[])
+            AND NOT (a.status IN ('requested','pending_confirmation') AND a.requested_start_at IS NULL)
             AND COALESCE(a.scheduled_start_at, a.requested_start_at) >= now()
           ORDER BY COALESCE(a.scheduled_start_at, a.requested_start_at) ASC
           LIMIT 1`,
@@ -336,14 +336,16 @@ async function getDashboard({ actorId, user }) {
   const stats = counts.rows[0];
   const appointmentRows = appointments.rows;
   const nextRow = next.rows[0] || null;
+  const nextTiming = nextRow && serializeDashboardAppointment(nextRow);
 
   const nextAppointment = nextRow
     ? {
         id: nextRow.id,
         doctor: nextRow.doctor_full_name,
         specialty: nextRow.specialty,
-        date: dateOnly(nextRow.scheduled_start_at || nextRow.requested_start_at),
-        time: timeLabel(nextRow.scheduled_start_at || nextRow.requested_start_at),
+        date: nextTiming.date,
+        time: nextTiming.time,
+        timezone: nextRow.timezone || "Africa/Cairo",
         location: nextRow.location_name || "",
         address: nextRow.address_line1 || "",
         status: nextRow.status,
