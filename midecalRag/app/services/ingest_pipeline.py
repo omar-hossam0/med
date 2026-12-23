@@ -159,6 +159,7 @@ def process_document(
     client: Any = None,
     upsert_fn: Callable | None = None,
     delete_fn: Callable | None = None,
+    require_current: bool = False,
 ) -> None:
     """Run one ingest attempt: manifest processing -> upsert new version ->
     delete other versions -> manifest indexed. Never raises (the manifest is
@@ -168,6 +169,10 @@ def process_document(
     dele = delete_fn or vs.delete_document
 
     with _doc_lock(request.document_id):
+        if require_current:
+            current = manifest.get_document_status(request.document_id, engine)
+            if current is None or current["version"] != version or current["status"] == "deleted":
+                return
         # Re-claim inside the lock (upsert) so the manifest version always
         # matches the job that ran last when two ingests of one id race.
         claimed = manifest.claim_processing(
@@ -228,8 +233,8 @@ def process_document(
             # searchable content for a document the patient removed - and the
             # Backend's revocation worker has already finished, so nothing
             # would ever clean it up.
-            current = manifest.get_document_status(request.document_id)
-            if current is None or current["status"] == "deleted":
+            current = manifest.get_document_status(request.document_id, engine)
+            if current is None or current["status"] == "deleted" or current["version"] != version:
                 logger.info(
                     "ingest_aborted_revoked_before_upsert document_id=%s",
                     request.document_id,
@@ -262,7 +267,9 @@ def process_document(
                 code = exc.code
             else:
                 code = "ingest_failed"
-            manifest.mark_failed(request.document_id, code, engine=engine)
+            current = manifest.get_document_status(request.document_id, engine)
+            if current and current["version"] == version:
+                manifest.mark_failed(request.document_id, code, engine=engine)
             # ids and class names only - never document text
             logger.warning(
                 "ingest_failed document_id=%s version=%s class=%s",

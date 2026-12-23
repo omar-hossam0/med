@@ -11,6 +11,7 @@ module.exports = {
 
   /** GET /api/doctor/patients/:id/rag/conversations */
   listConversations: handler(medicalRagService.listConversations),
+  listEvidenceSources: handler(medicalRagService.listEvidenceSources),
 
   /** GET /api/doctor/rag/conversations/:id */
   getConversation: handler(medicalRagService.getConversation),

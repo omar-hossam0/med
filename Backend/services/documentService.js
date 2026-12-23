@@ -81,8 +81,9 @@ function documentSelect({ includeText = false } = {}) {
     FROM patient_documents d
     LEFT JOIN patient_document_versions v ON v.id = d.current_version_id
     LEFT JOIN agent_executions job ON job.id=v.ocr_execution_id
-    LEFT JOIN LATERAL (SELECT decision, requires_reindex, created_at FROM patient_document_ocr_reviews
-      WHERE document_version_id=v.id ORDER BY revision_number DESC LIMIT 1) review ON true
+    LEFT JOIN LATERAL (SELECT r.decision, (r.requires_reindex AND receipt.status IS DISTINCT FROM 'indexed') AS requires_reindex, r.created_at FROM patient_document_ocr_reviews r
+      LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=r.id
+      WHERE r.document_version_id=v.id ORDER BY r.revision_number DESC LIMIT 1) review ON true
 `;
 }
 
@@ -471,7 +472,7 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
   const { rows } = await pool.query(
     `SELECT id, patient_user_id, current_version_id, status, uploaded_by_user_id,
             ocr_consent_scope, ocr_consent_version, ocr_consent_at, ocr_consent_actor_user_id,
-            EXISTS (SELECT 1 FROM patient_document_ocr_reviews review WHERE review.document_version_id=current_version_id AND review.requires_reindex) AS requires_reindex
+            COALESCE((SELECT review.requires_reindex AND receipt.status IS DISTINCT FROM 'indexed' FROM patient_document_ocr_reviews review LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=review.id WHERE review.document_version_id=current_version_id ORDER BY review.revision_number DESC LIMIT 1),false) AS requires_reindex
        FROM patient_documents
       WHERE id = $1 AND deleted_at IS NULL ${patientUserId ? "AND patient_user_id = $2" : ""}`,
     patientUserId ? [id, patientUserId] : [id]
@@ -493,7 +494,13 @@ async function retryDocument(ctx, { patientUserId = null } = {}) {
     );
   }
 
-  if (document.requires_reindex) throw httpError(409, "ocr_review_reindex_pending", "Corrected evidence is awaiting the new indexing workflow.");
+  if (document.requires_reindex) {
+    if (patientUserId) throw httpError(409,"ocr_review_reindex_pending","Corrected evidence is awaiting indexing by the clinical workflow.");
+    await pool.query(`UPDATE ocr_review_index_receipts SET status='pending',attempt_count=0,next_attempt_at=now()
+      WHERE status='failed' AND review_id=(SELECT id FROM patient_document_ocr_reviews WHERE document_version_id=$1 ORDER BY revision_number DESC LIMIT 1)`,[document.current_version_id]);
+    documentJobRunner.kick();
+    return {retried:"rag",outcome:"queued",document:await readMetadata(document.id,document.patient_user_id)};
+  }
 
   if (document.status === "rag_failed" || document.status === "ocr_succeeded") {
     const outcome = await documentJobRunner.retryRag(document.id);

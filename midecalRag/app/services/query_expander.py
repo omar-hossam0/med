@@ -1,10 +1,6 @@
 """Multilingual query expansion / translation for Phase 5 retrieval.
 
-Owner instruction (wins over the Phase 5 plan text "no LLM calls yet"):
-build the query preprocessing + expansion step now, with **OpenRouter as the
-primary provider and Gemini as a fallback**. This module is the only place
-that talks to those providers for expansion; generation stays OpenRouter-only
-in later phases.
+Provider order follows LLM_PROVIDER (Gemini by default).
 
 Design rules:
 - Never send patient documents; only the doctor's question.
@@ -25,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.config import get_settings
+from app.services.llm.base import remaining_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +53,7 @@ def _available_key(value: Any) -> bool:
 
 
 class QueryExpander:
-    """OpenRouter-primary / Gemini-fallback query expander.
+    """Configurable primary/fallback query expander.
 
     ``providers`` exists for tests: a mapping of provider name to a callable
     that receives the prompt and returns raw model text. Injected providers
@@ -71,6 +68,7 @@ class QueryExpander:
     ) -> None:
         self._enabled_override = enabled
         self._providers = providers or {}
+        self._injected_only = providers is not None
 
     @property
     def settings(self) -> Any:
@@ -84,6 +82,8 @@ class QueryExpander:
     def available(self, provider: str) -> bool:
         if provider in self._providers:
             return True
+        if self._injected_only:
+            return False
         if provider == "openrouter":
             return _available_key(self.settings.openrouter_api_key)
         if provider == "gemini":
@@ -101,7 +101,8 @@ class QueryExpander:
 
         prompt = _PROMPT_TEMPLATE.format(query=cleaned)
         last_error: str | None = None
-        for provider in ("openrouter", "gemini"):
+        providers = ("gemini", "openrouter") if self.settings.llm_provider == "gemini" else ("openrouter", "gemini")
+        for provider in providers:
             if not self.available(provider):
                 continue
             try:
@@ -154,7 +155,8 @@ class QueryExpander:
         client = OpenAI(
             api_key=api_key,
             base_url=base_url,
-            timeout=float(self.settings.query_expansion_timeout_seconds),
+            timeout=remaining_timeout(float(self.settings.query_expansion_timeout_seconds)),
+            max_retries=0,
         )
         response = client.chat.completions.create(
             model=model,

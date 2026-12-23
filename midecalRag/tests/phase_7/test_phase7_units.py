@@ -229,17 +229,18 @@ def test_sources_carry_type_date_and_snippet():
     assert "Amlodipine" in source.reference_snippet
 
 
-def test_section_without_citation_falls_back_to_its_doc_type():
+def test_section_without_citation_requires_regeneration():
     brief = "MEDICATIONS:\n- Amlodipine 5 mg once daily\n"
-    outcome, _, _ = run([brief])
+    outcome, _, _ = run([brief, "MEDICATIONS:\n- Amlodipine 5 mg once daily [1]"])
     assert outcome.status == "ok"
+    assert outcome.regenerated
     assert [s.document_id for s in outcome.sections[0].sources] == ["doc_rx"]
 
 
-def test_hallucinated_citation_is_dropped_and_counted():
+def test_hallucinated_citation_is_regenerated():
     brief = "MEDICATIONS:\n- Amlodipine 5 mg once daily [9]\n"
-    outcome, _, _ = run([brief])
-    assert outcome.hallucinated_citations == 1
+    outcome, _, _ = run([brief, "MEDICATIONS:\n- Amlodipine 5 mg once daily [1]"])
+    assert outcome.regenerated
     assert "[9]" not in outcome.sections[0].content
     assert [s.document_id for s in outcome.sections[0].sources] == ["doc_rx"]
 
@@ -361,7 +362,7 @@ def _point(patient, document_id, doc_type, doc_date, parent_id, text, raw=None):
 def test_collector_caps_documents_per_type(monkeypatch):
     from app.services import vectorstore
 
-    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None):
+    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None, **kwargs):
         if doc_type != "prescription":
             return []
         return [
@@ -377,7 +378,7 @@ def test_collector_caps_documents_per_type(monkeypatch):
 def test_collector_caps_total_documents(monkeypatch):
     from app.services import vectorstore
 
-    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None):
+    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None, **kwargs):
         return [
             _point(patient_id, f"{doc_type}_doc", doc_type, "2026-10-01", f"{doc_type}#p0", "value 1.0 mg")
         ]
@@ -390,7 +391,7 @@ def test_collector_caps_total_documents(monkeypatch):
 def test_collector_drops_foreign_patient_points(monkeypatch):
     from app.services import vectorstore
 
-    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None):
+    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None, **kwargs):
         if doc_type != "prescription":
             return []
         return [_point("someone_else", "doc_x", "prescription", "2026-10-01", "x#p0", "secret 9 mg")]
@@ -404,7 +405,7 @@ def test_collector_applies_the_date_filter(monkeypatch):
 
     seen: list[str | None] = []
 
-    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None):
+    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None, **kwargs):
         seen.append(date_from)
         return []
 
@@ -416,7 +417,7 @@ def test_collector_applies_the_date_filter(monkeypatch):
 def test_collector_keeps_the_richest_parent_text(monkeypatch):
     from app.services import vectorstore
 
-    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None):
+    def fake_search(patient_id, doc_type=None, date_from=None, limit=50, client=None, **kwargs):
         if doc_type != "lab_result":
             return []
         return [

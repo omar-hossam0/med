@@ -221,7 +221,7 @@ function ChatEmptyState({
 function DoctorMessage({ message, patient }: { message: ChatMessage; patient: MedicalAIPatient | null }) {
   if (message.role !== "user") return null;
   return (
-    <div className="flex items-end justify-end gap-2">
+    <div data-message-role="user" className="flex items-end justify-end gap-2">
       <div className="max-w-[78%]">
         <div className="rounded-2xl rounded-br-md bg-[#E7FBF8] px-3 py-2 text-[12.5px] leading-relaxed text-[#0F2D4A] dark:bg-primary/25 dark:text-foreground">
           {message.content}
@@ -265,7 +265,7 @@ function AIResponseCard({
       <div className="min-w-0 flex-1">
         <div className="rounded-2xl rounded-tl-md border border-[#E6EFEE] bg-white px-3 py-2.5 dark:border-border dark:bg-surface-elevated">
           <p className="text-[12px] leading-[1.55] text-[#33475B] dark:text-foreground">
-            {renderInline(message.answer)}
+            {renderInline(message.answer, message.citationMapping ? onCitationClick : undefined, message.sources.length)}
           </p>
 
           {message.sources.length ? (
@@ -457,16 +457,8 @@ export function docTypeLabel(type: string): string {
   }
 }
 
-/**
- * Inline `**bold**` plus literal `[n]` markers.
- *
- * Markers are rendered as plain text on purpose. The RAG service strips `[n]`
- * from the answer before returning it and orders `sources` by first citation,
- * so `[n]` does not reliably map to `sources[n-1]`. Wiring the two together
- * would invent a citation relationship that the contract does not guarantee;
- * the numbered evidence list below the answer is the reliable reference.
- */
-function renderInline(text: string) {
+/** Render a clickable marker only for answers with the canonical mapping. */
+function renderInline(text: string, onCitationClick?: (index:number)=>void, sourceCount=0) {
   const tokens = text.split(/(\*\*[^*]+\*\*|\[\d+\])/g).filter(Boolean);
   return tokens.map((token, index) => {
     if (token.startsWith("**") && token.endsWith("**")) {
@@ -477,6 +469,8 @@ function renderInline(text: string) {
       );
     }
     if (/^\[\d+\]$/.test(token)) {
+      const citation=Number(token.slice(1,-1));
+      if (onCitationClick && citation>0 && citation<=sourceCount) return <button type="button" key={index} aria-label={`Show source ${citation}`} className="mx-0.5 rounded text-xs font-semibold text-foreground underline" onClick={()=>onCitationClick(citation)}>{token}</button>;
       return (
         <span
           key={index}

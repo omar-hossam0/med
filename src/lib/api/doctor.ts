@@ -320,6 +320,7 @@ export type ApiMedicalRagAnswer = {
   question: string;
   answer: string;
   answerStatus: "answered" | "insufficient_evidence";
+  citationMapping?: boolean;
   sources: ApiMedicalRagSource[];
   requestId: string;
   createdAt: string | null;
@@ -403,6 +404,8 @@ export type ApiPatientDocument = {
 export type MedicalRagFilters = {
   docType?: string;
   dateFrom?: string;
+  dateTo?: string;
+  documentId?: string;
 };
 
 
@@ -975,16 +978,19 @@ export const doctorApi = {
   /* medical AI — generated answers from the patient's indexed documents */
   medicalRagAsk: (
     patientId: string,
-    body: { question: string; conversationId?: string | null; filters?: MedicalRagFilters },
+    body: { question: string; conversationId?: string | null; clientRequestId?: string; filters?: MedicalRagFilters },
   ) =>
     request<ApiMedicalRagAnswer>(`/api/doctor/patients/${patientId}/rag/ask`, {
       method: "POST",
       body: JSON.stringify({
         question: body.question,
+        client_request_id: body.clientRequestId,
         conversation_id: body.conversationId || undefined,
         optional_filters: filtersToBody(body.filters),
       }),
     }),
+
+  medicalRagSources: (patientId: string) => request<{sources:{documentId:string;label:string}[]}>(`/api/doctor/patients/${patientId}/rag/sources`),
 
   medicalRagSummary: (
     patientId: string,
@@ -1030,6 +1036,9 @@ export type ApiMedicalRagConversationThread = {
     question: string;
     answer: string | null;
     answerStatus: string;
+    citationMapping?: boolean;
+    clientRequestId?: string | null;
+    filters?: {document_id?:string;doc_type?:string;date_from?:string;date_to?:string} | null;
     createdAt: string | null;
     sources: (ApiMedicalRagSource & { sourceLabel?: string | null })[];
   }[];
@@ -1044,6 +1053,8 @@ function filtersToBody(filters?: MedicalRagFilters) {
   const body: Record<string, string> = {};
   if (filters.docType) body.doc_type = filters.docType;
   if (filters.dateFrom) body.date_from = filters.dateFrom;
+  if (filters.dateTo) body.date_to = filters.dateTo;
+  if (filters.documentId) body.document_id = filters.documentId;
   return Object.keys(body).length > 0 ? body : undefined;
 }
 

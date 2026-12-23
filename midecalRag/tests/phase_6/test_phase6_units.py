@@ -238,7 +238,7 @@ def test_empty_rewrite_falls_back_to_the_original_query():
 # --------------------------------------------------------------------------- #
 # citations
 # --------------------------------------------------------------------------- #
-def test_markers_are_stripped_and_sources_follow_first_citation_order():
+def test_markers_are_renumbered_and_sources_follow_first_citation_order():
     parents = [
         make_parent("a#p0", "docA", parent_text="Creatinine: 1.8 mg/dL", snippet="Creatinine: 1.8 mg/dL"),
         make_parent("b#p0", "docB", parent_text="Urea: 55 mg/dL", snippet="Urea: 55 mg/dL"),
@@ -246,7 +246,7 @@ def test_markers_are_stripped_and_sources_follow_first_citation_order():
     outcome, _, _ = run_pipeline(
         ["Urea was 55 mg/dL [2], and creatinine 1.8 mg/dL [1]."], parents
     )
-    assert "[2]" not in outcome.answer and "[1]" not in outcome.answer
+    assert outcome.answer == "Urea was 55 mg/dL [1], and creatinine 1.8 mg/dL [2]."
     assert [source.document_id for source in outcome.sources] == ["docB", "docA"]
     assert outcome.sources[0].reference_snippet == "Urea: 55 mg/dL"
     assert outcome.sources[0].doc_type == "lab_result"
@@ -256,16 +256,18 @@ def test_markers_are_stripped_and_sources_follow_first_citation_order():
 def test_hallucinated_citation_is_dropped_and_counted():
     parents = [make_parent()]
     outcome, _, _ = run_pipeline(["Creatinine 1.8 mg/dL [9]."], parents)
-    assert outcome.hallucinated_citations == 1
+    assert outcome.regenerated
     assert "[9]" not in outcome.answer
-    # No valid citation left -> every context parent is offered as a source.
+    # Regeneration supplies a supported citation.
     assert [source.document_id for source in outcome.sources] == ["doc1"]
 
 
-def test_answer_without_citations_falls_back_to_all_parents():
+def test_answer_without_citations_is_regenerated():
     parents = [make_parent("a#p0", "docA"), make_parent("b#p0", "docB")]
     outcome, _, _ = run_pipeline(["Creatinine 1.8 mg/dL."], parents)
-    assert [source.document_id for source in outcome.sources] == ["docA", "docB"]
+    assert outcome.regenerated
+    assert outcome.answer.endswith("[1].")
+    assert [source.document_id for source in outcome.sources] == ["docA"]
 
 
 def test_extract_citations_handles_repeated_and_adjacent_markers():
@@ -399,7 +401,7 @@ def test_context_uses_deidentified_text_end_to_end():
 # --------------------------------------------------------------------------- #
 # provider retries and fallback
 # --------------------------------------------------------------------------- #
-def test_provider_retries_rate_limit_then_succeeds():
+def test_provider_rate_limit_prompts_immediate_fallback():
     client = FakeClient([FakeRateLimit("429"), _response("ok")])
     provider = OpenAICompatibleProvider(
         name="test",
@@ -410,9 +412,10 @@ def test_provider_retries_rate_limit_then_succeeds():
         retry_attempts=3,
         retry_wait_seconds=0.0,
     )
-    result = provider.generate([prompt_module.LlmMessage(role="user", content="hi")])
+    fallback = FakeProvider(["ok"])
+    result = LlmChain([provider,fallback]).generate([prompt_module.LlmMessage(role="user", content="hi")])
     assert result.text == "ok"
-    assert client.completions.calls == 2
+    assert client.completions.calls == 1
 
 
 def test_provider_persistent_failure_raises_503():
@@ -429,7 +432,7 @@ def test_provider_persistent_failure_raises_503():
     with pytest.raises(DependencyUnavailable) as excinfo:
         provider.generate([prompt_module.LlmMessage(role="user", content="hi")])
     assert excinfo.value.status_code == 503
-    assert client.completions.calls == 3
+    assert client.completions.calls == 1
 
 
 def test_non_retryable_error_is_not_retried():
@@ -517,7 +520,7 @@ def test_answered_outcome_shape_and_timings():
     for key in ("rewrite_ms", "retrieval_ms", "context_ms", "generation_ms", "total_ms"):
         assert key in outcome.timings_ms
     assert outcome.tokens["prompt_tokens"] == 11
-    assert outcome.answer == "Creatinine 1.8 mg/dL."
+    assert outcome.answer == "Creatinine 1.8 mg/dL [1]."
 
 
 def test_sources_are_valid_contract_objects():

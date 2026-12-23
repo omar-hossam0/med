@@ -711,9 +711,60 @@ async function synchronizeRevocations(documentId = null) {
   return revoked;
 }
 
+// Index only the latest immutable correction. A unique version lets the worker
+// distinguish a completed replacement from a previous successful ingest.
+async function reconcileOcrCorrections(documentId = null) {
+  const { rows } = await pool.query(`SELECT d.id, d.patient_user_id, d.created_at, d.user_selected_type, d.user_selected_date,
+    r.id AS review_id,r.effective_text,r.effective_lines,r.verified_type,r.verified_date,
+    receipt.status AS receipt_status,receipt.attempt_count
+    FROM patient_documents d JOIN LATERAL (SELECT * FROM patient_document_ocr_reviews
+      WHERE document_version_id=d.current_version_id ORDER BY revision_number DESC LIMIT 1) r ON true
+    LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=r.id
+    WHERE d.deleted_at IS NULL AND r.requires_reindex AND (receipt.status IS DISTINCT FROM 'indexed')
+      AND ($1::uuid IS NULL OR d.id=$1) AND (receipt.next_attempt_at IS NULL OR receipt.next_attempt_at<=now()) ORDER BY r.created_at LIMIT 3`,[documentId]);
+  for (const row of rows) {
+    const version = row.review_id.replaceAll("-", "");
+    const claim = await pool.query(`INSERT INTO ocr_review_index_receipts(review_id,index_version,status,next_attempt_at)
+       VALUES ($1,$2,'pending',now()+interval '30 seconds') ON CONFLICT(review_id) DO UPDATE
+       SET next_attempt_at=now()+interval '30 seconds' WHERE ocr_review_index_receipts.status <> 'indexed'
+       AND ocr_review_index_receipts.next_attempt_at<=now() RETURNING attempt_count`,[row.review_id,version]);
+    if (!claim.rowCount) continue;
+    try {
+      const state = await ragClient.getDocumentStatus({patientId:row.patient_user_id, documentId:uploadDocumentId(row.id)});
+      if (state.status === "indexed" && state.version === version) {
+        await withTransaction(async client => {
+          const updated = await client.query(`UPDATE patient_documents d SET status='rag_indexed',rag_error_code=NULL,rag_error_message=NULL
+            WHERE d.id=$1 AND d.deleted_at IS NULL AND $2=(SELECT id FROM patient_document_ocr_reviews WHERE document_version_id=d.current_version_id ORDER BY revision_number DESC LIMIT 1)`,[row.id,row.review_id]);
+          if (updated.rowCount) await client.query(`UPDATE ocr_review_index_receipts SET status='indexed',confirmed_at=now() WHERE review_id=$1`,[row.review_id]);
+        });
+        continue;
+      }
+      if (state.status === "processing" && state.version === version) continue;
+      if (claim.rows[0].attempt_count >= MAX_RAG_ATTEMPTS) {
+        await withTransaction(async client=>{
+          await client.query(`UPDATE ocr_review_index_receipts SET status='failed',next_attempt_at=now()+interval '5 minutes' WHERE review_id=$1`,[row.review_id]);
+          await client.query(`UPDATE patient_documents SET rag_error_code='rag_index_unconfirmed' WHERE id=$1 AND deleted_at IS NULL`,[row.id]);
+        });
+        continue;
+      }
+      const latest = await pool.query(`SELECT 1 FROM patient_documents d WHERE id=$1 AND deleted_at IS NULL
+        AND $2=(SELECT id FROM patient_document_ocr_reviews WHERE document_version_id=d.current_version_id ORDER BY revision_number DESC LIMIT 1)`,[row.id,row.review_id]);
+      if (!latest.rowCount) continue;
+      await pool.query("UPDATE ocr_review_index_receipts SET attempt_count=attempt_count+1 WHERE review_id=$1",[row.review_id]);
+      await ragClient.ingestDocument({patient_id:row.patient_user_id,document_id:uploadDocumentId(row.id),index_version:version,
+        uploaded_at:new Date(row.created_at).toISOString(), user_selected_type:row.verified_type || row.user_selected_type,
+        user_selected_date:dateOnly(row.verified_date || row.user_selected_date),ocr_output:{raw_text:row.effective_text,lines:row.effective_lines}},
+        {requestId:requestIdFor(row.id)});
+    } catch (error) {
+      log("rag_correction_failed", {documentId:row.id,code:error.code || "rag_failed"});
+    }
+  }
+}
+
 async function reconcileRag() {
   if (!ragConfig.isConfigured()) return { reconciled: 0, retried: 0, revoked: 0 };
 
+  await reconcileOcrCorrections();
   const ingest = await reconcilePendingIngestions();
   const revoked = await synchronizeRevocations();
 
@@ -877,6 +928,7 @@ module.exports = {
   recoverExpiredOcrClaims,
   reconcileRag,
   reconcilePendingIngestions,
+  reconcileOcrCorrections,
   synchronizeRevocations,
   attemptRag,
   retryRag,

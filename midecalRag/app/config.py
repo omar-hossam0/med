@@ -3,14 +3,9 @@
 This is the ONLY module allowed to read the environment or the .env file.
 Other modules must call :func:`get_settings` (cached, read once).
 
-Owner overrides applied here (they win over the plan text):
-- OpenRouter (OpenAI-compatible API) is the primary generation provider.
-- Phase 5 owner instruction adds Gemini as a *query-expansion fallback only*
-  (never used for answer generation); both keys are optional at runtime.
-- Phase 6 owner instruction (2026-11-23) extends Gemini to a generation
-  fallback as well, so the answer path degrades instead of failing outright.
-- QDRANT_API_KEY is optional (empty allowed) so the local docker-compose
-  Qdrant works as a development fallback next to Qdrant Cloud.
+The current owner-approved provider order is Gemini primary, OpenRouter fallback.
+Both API keys are optional; the chain reports dependency unavailable when neither
+configured provider can serve a request. Qdrant credentials are optional for local use.
 """
 
 import functools
@@ -68,23 +63,19 @@ class Settings(BaseSettings):
     # --- manifest / audit database ---
     db_url: str = "sqlite:///./rag_manifest.db"
 
-    # --- LLM (OpenRouter is the ONLY provider; no fallback exists) ---
-    llm_provider: str = "openrouter"
-    # Required: Settings creation fails fast when missing/empty.
-    openrouter_api_key: SecretStr = Field(min_length=1)
+    # --- LLM provider order ---
+    llm_provider: str = "gemini"
+    openrouter_api_key: SecretStr = SecretStr("")
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_model: str = "google/gemma-4-31b-it:free"
     llm_temperature: float = 0.1
-    llm_timeout_seconds: int = 60
+    llm_timeout_seconds: int = 15
     # --- generation (Phase 6) ---
-    # Owner instruction (2026-11-23): OpenRouter primary with a Gemini fallback
-    # for generation too. This supersedes the plan's "no fallback provider"
-    # wording, exactly like the Phase 5 query-expansion override.
     # Reasoning-capable providers (Gemini 2.5) count thinking tokens against
     # this budget: 700 truncated a four-section brief mid-sentence at ~26
     # visible tokens, so the cap must cover thinking + the answer.
     llm_max_tokens: int = 2000
-    llm_retry_attempts: int = 3
+    llm_retry_attempts: int = 1
     llm_retry_wait_seconds: float = 1.0
 
     # --- patient summary / doctor brief (Phase 7) ---
@@ -97,9 +88,7 @@ class Settings(BaseSettings):
     summary_max_chars: int = 12000
 
     # --- query expansion / translation (Phase 5) ---
-    # OpenRouter is primary; Gemini is the fallback for this step only (owner
-    # instruction). Both are optional at runtime: a failure degrades to the
-    # original query and never blocks retrieval.
+    # Uses the same configured provider ordering as generation.
     query_expansion_enabled: bool = True
     query_expansion_max_variants: int = 3
     query_expansion_timeout_seconds: float = 10.0
@@ -284,14 +273,9 @@ def get_settings() -> Settings:
 
 
 def warn_if_llm_key_missing(settings: Settings | None = None) -> None:
-    """Log a WARNING when the OpenRouter API key is empty.
-
-    OPENROUTER_API_KEY is required (Settings fails fast when it is missing),
-    so this is defensive only. Only the variable NAME is ever logged, never a
-    value.
-    """
+    """Warn when an approved provider has no configured key."""
     active = settings or get_settings()
+    if not active.gemini_api_key.get_secret_value():
+        _logger.warning("Gemini API key is missing; Gemini is unavailable")
     if not active.openrouter_api_key.get_secret_value():
-        _logger.warning(
-            "LLM provider 'openrouter' is configured but its API key is empty; set OPENROUTER_API_KEY before LLM calls start"
-        )
+        _logger.warning("OpenRouter API key is missing; OpenRouter is unavailable")

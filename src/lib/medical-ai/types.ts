@@ -89,6 +89,7 @@ export type DoctorMessage = {
 export type AssistantStatus = "answered" | "insufficient";
 
 export type AssistantMessage = {
+  citationMapping?: boolean;
   id: string;
   role: "assistant";
   /** Plain answer text. Supports **bold** and [n] markers only. */

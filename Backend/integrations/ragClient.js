@@ -112,6 +112,7 @@ function classifyStatus(status, upstreamCode) {
       transient: false,
     };
   }
+  if (status === 504 && upstreamCode === "query_timeout") return { code: "rag_timeout", message: "The Medical AI request exceeded its processing deadline.", transient: true };
   if (status >= 500) {
     return { code: "rag_unavailable", message: "The Medical AI service is temporarily unavailable.", transient: true };
   }
@@ -158,6 +159,7 @@ function validateSource(source, operation, requestId) {
     docDate:
       typeof source.doc_date === "string" && ISO_DATE.test(source.doc_date) ? source.doc_date : null,
     referenceSnippet: source.reference_snippet,
+    ...(typeof source.index_version === "string" ? { indexVersion: source.index_version } : {}),
   };
 }
 
@@ -475,11 +477,11 @@ function createRagClient({
       return value;
     },
 
-    async askQuestion(payload, { requestId } = {}) {
+    async askQuestion(payload, { requestId, retries = config.readRetries } = {}) {
       const { value, attempts, durationMs } = await send("ask", "/rag/ask", {
         body: payload,
         timeoutMs: config.timeoutMs,
-        retries: config.readRetries,
+        retries,
         requestId: safeRequestId(requestId),
         validate: validateAskResponse,
       });

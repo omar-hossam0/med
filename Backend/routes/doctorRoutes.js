@@ -114,10 +114,11 @@ router.post("/proposals/:id/apply", mutate, doctorController.applyProposal);
 // Generated, evidence-cited answers from this patient's indexed documents.
 // The existing verbatim reference retrieval stays on /api/reference/rag/*;
 // these two routes are the only path to the Medical RAG service.
-router.post("/patients/:id/rag/ask", ...medicalAi, medicalRagController.ask);
-router.post("/patients/:id/rag/summary", ...medicalAi, medicalRagController.summary);
-router.get("/patients/:id/rag/conversations", readClinical, medicalRagController.listConversations);
-router.get("/rag/conversations/:id", readClinical, medicalRagController.getConversation);
+router.post("/patients/:id/rag/ask", privateNoStore, ...medicalAi, medicalRagController.ask);
+router.post("/patients/:id/rag/summary", privateNoStore, ...medicalAi, medicalRagController.summary);
+router.get("/patients/:id/rag/sources", privateNoStore, readClinical, medicalRagController.listEvidenceSources);
+router.get("/patients/:id/rag/conversations", privateNoStore, readClinical, medicalRagController.listConversations);
+router.get("/rag/conversations/:id", privateNoStore, readClinical, medicalRagController.getConversation);
 
 /* ------------------- AI scheduling clinical review ----------------------- */
 

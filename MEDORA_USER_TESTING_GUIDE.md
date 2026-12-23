@@ -69,7 +69,7 @@ Keep the PostgreSQL Windows service running. In the root terminal, run the read-
 npm --prefix Backend run db:test
 ```
 
-The expected output on this machine is `PostgreSQL connection successful. Database: medora_db`. The main `Backend/.env` uses `DB_HOST=127.0.0.1`, `DB_PORT=5432`, and `DB_NAME=medora_db`. Keep its existing database username and password. Check the correct target before using the application to change records. Database creation, migrations, seeding, admin bootstrap, and resets are outside this startup walkthrough.
+The expected output on this machine is `PostgreSQL connection successful. Database: medora_db`. The main `Backend/.env` uses `DB_HOST=127.0.0.1`, `DB_PORT=5432`, and `DB_NAME=medora_db`. Keep its existing database username and password. Check the correct target before using the application to change records. The Task 06 Medical RAG and OCR review changes require migration 032. It has been applied and verified on this local `medora_db`. On another database, run the canonical migration command after confirming the intended target and obtaining the database owner's authorization. Database creation, seeding, admin bootstrap, and resets are outside this startup walkthrough.
 
 If this terminal was used for disposable database tests, clear those process-specific overrides before starting the main backend. They can take precedence over the environment file.
 
@@ -129,7 +129,7 @@ Set-Location 'C:\Graduation Project\med\midecalRag'
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Local RAG is already configured with Qdrant Cloud, OpenRouter, and a Gemini fallback. Use the existing settings in `midecalRag/.env`. The shared `RAG_API_KEY` must match in that file and `Backend/.env`; Express points to `http://127.0.0.1:8000`. Wait for embedding and collection readiness and `Application startup complete`. A first startup can take longer while the embedding models download. If the virtual environment is missing, create `.venv` in this folder and install its `requirements.txt`. [Medical RAG setup details](RAG_DETAILED_GUIDE.md)
+Local RAG uses Qdrant and Gemini (`LLM_PROVIDER=gemini`) as the primary provider for query expansion, history rewrite, report-based answers and summaries. OpenRouter is the configured fallback. The provider order applies uniformly to authorized patient accounts. For the academic walkthrough use fictional inputs. Use the existing settings in `midecalRag/.env`. The shared `RAG_API_KEY` must match in that file and `Backend/.env`; Express points to `http://127.0.0.1:8000`. Wait for embedding and collection readiness and `Application startup complete`. A first startup can take longer while the embedding models download. If the virtual environment is missing, create `.venv` in this folder and install its `requirements.txt`. [Medical RAG setup details](RAG_DETAILED_GUIDE.md)
 
 ### 0.6 Start AI Smart Scheduling on port 8002
 
@@ -287,16 +287,17 @@ For a new patient, open **Patients → Register Patient**. Complete the demograp
 1. As the assigned doctor, open **Clinical → My Patients** (`/doctor/patients`). Click **View** beside the patient, then **Open Full Profile** in the quick profile. Select **Medical Records → Documents** in the full chart.
 2. Under **Patient-uploaded documents**, find the same file title. Select **Review / Correct** to open the comparison panel containing the authorized original and machine-read text, ordered lines, OCR engine and detected information. **Open original** is available as a separate action when needed. **Chart attachments** is a separate section.
 3. If extraction is correct, select **Confirm reviewed** after comparing the original. If correction is needed, select **Correct text**, enter the corrected text and reason, optionally confirm type/date, then select **Save as new correction**. Use **Review history** to inspect each revision and its reviewer. The machine extraction and original file are preserved. If another doctor saves first, the stale edit is rejected; refresh and compare the new revision before retrying.
-4. Correction reindexing is deferred to Task 06. The document shows **Correction awaiting indexing** and Medical AI is temporarily unavailable for that patient; the authorized doctor can still open the original and correction history.
+4. The correction is queued for indexing as a new exact review revision. The document shows **Correction awaiting indexing** until the RAG service confirms that revision; Medical AI is temporarily unavailable for that patient during this time. The original and correction history remain accessible. If the index fails, use the doctor's **Retry processing** action when offered. After confirmation, ask a question about the corrected text and verify that outdated evidence is withheld.
 5. If **Review / Correct** is unavailable, select **Refresh document status**. If reading or indexing fails, use the offered retry on the same document rather than uploading a duplicate.
 
 ### 4.3 Ask Medical AI about authorized evidence
 
 1. Open `/doctor/medical-ai` or choose **Ask Medical AI** in the chart. Confirm the selected patient in the context bar before submitting anything. **Back to patient record** returns to the chart when entering from it. Review evidence readiness, and select a suggested question to fill the composer for editing before sending.
-2. Ask the agreed question about the indexed document. The application sends the question through the deployed RAG service and stores it in the patient context, so use only the detail the check requires.
-3. Compare the reply to the original file. Inspect the citation and open its linked evidence when available and authorized. Note whether the citation supports the claim.
+2. In **Evidence source**, select the individual indexed document or indexed consultation report, or leave all indexed sources selected. Optionally restrict **Category**, **From date** and **To date**. Ask the agreed question. Check that evidence stays within the selected scope. Use **Reset filters** for an unrestricted question.
+3. Compare the reply with the original file or confirmed correction. Click the numbered citation and inspect the corresponding evidence row. Open the authorized source and confirm that the excerpt supports the claim. A question about a fact absent from the selected source should report insufficient evidence for that fact.
 4. If a question without supporting evidence is approved, expect an insufficient-evidence response. For cross-patient checks, use the specific assigned accounts and records, and verify that the other patient's evidence and conversation stay separate. When switching between authorized patients, confirm that unsent question text also clears.
-5. If OCR text is readable but the answer has no source, check the document's indexing state and the patient selection. An extracted file becomes RAG evidence after indexing. If a document correction awaits indexing, use the original and reviewed correction directly; the temporary patient-scoped Medical AI block prevents outdated new answers.
+5. If a request fails or its response is interrupted, click **Retry** on the same question. The application uses its saved request identifier and filters and recovers the original answer if it completed. Reopen the conversation from history after refresh. A completed answer should appear once; a pending request may require waiting briefly before retrying. Keep the displayed request ID for troubleshooting.
+6. If OCR text is readable but the answer has no source, check the document's indexing state and the patient selection. An extracted file becomes RAG evidence after indexing. If a document correction awaits indexing, use the original and reviewed correction directly; the temporary patient-scoped Medical AI block prevents outdated new answers.
 
 ## 5. Doctor consultation, Agent 1 and patient report
 

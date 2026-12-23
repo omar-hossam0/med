@@ -28,7 +28,7 @@ const ragClient = require("../integrations/ragClient");
 const { RagServiceError } = ragClient;
 const { Validator } = require("../utils/validators");
 const { httpError } = require("../utils/httpError");
-const { assertUuid, iso, withTransaction } = require("../utils/dbHelpers");
+const { assertUuid, iso, dateOnly, withTransaction } = require("../utils/dbHelpers");
 const { REPORT_1, REPORT_2, PROFILE_SECTIONS, reportPresentation } = require("../utils/reportContent");
 const {
   DOCUMENT_ID_MAX,
@@ -140,7 +140,13 @@ function readOptionalFilters(v, raw) {
     required: false,
     label: "From date",
   });
+  const dateTo = v.isoDate(raw.date_to, "optional_filters.date_to", { required: false, label: "To date" });
+  if (dateFrom && dateTo && dateFrom > dateTo) v.fail("optional_filters.date_to", "To date must be on or after from date.");
+  const documentId = raw.document_id;
+  if (documentId != null && (typeof documentId !== "string" || !parseDocumentId(documentId))) v.fail("optional_filters.document_id", "Select a valid indexed document.");
   const filters = {};
+  if (documentId) filters.document_id = documentId;
+  if (dateTo) filters.date_to = dateTo;
   if (docType) filters.doc_type = docType;
   if (dateFrom) filters.date_from = dateFrom;
   return filters;
@@ -158,7 +164,7 @@ function readOptionalFilters(v, raw) {
  * is offered. A source that maps to a *different patient* is not a gap, it is a
  * leak: the caller must discard the whole answer.
  */
-async function resolveSources(executor, patientId, sources) {
+async function resolveSources(executor, patientId, sources, { selection = false } = {}) {
   const reportIds = [];
   const uploadIds = [];
   for (const source of sources) {
@@ -174,7 +180,8 @@ async function resolveSources(executor, patientId, sources) {
   if (reportIds.length > 0) {
     const { rows } = await executor.query(
       `SELECT mr.id, mr.patient_user_id, mr.consultation_id, mr.report_type,
-              mr.status, mr.publication_state
+              mr.status, mr.publication_state,
+              (SELECT v.id FROM report_versions v WHERE v.report_id=mr.id AND v.review_decision='approved' ORDER BY v.version_number DESC LIMIT 1) AS version_id
          FROM medical_reports mr
         WHERE mr.id = ANY($1::uuid[])`,
       [reportIds]
@@ -189,6 +196,10 @@ async function resolveSources(executor, patientId, sources) {
       `SELECT d.id AS document_id, d.patient_user_id, d.deleted_at, d.user_selected_type,
               d.title, d.status, d.current_version_id,
               d.current_version_id AS version_id,
+              (SELECT receipt.index_version FROM patient_document_ocr_reviews review LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=review.id
+                WHERE review.document_version_id=d.current_version_id ORDER BY review.revision_number DESC LIMIT 1) AS corrected_index_version,
+              COALESCE((SELECT review.requires_reindex AND receipt.status IS DISTINCT FROM 'indexed' FROM patient_document_ocr_reviews review LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=review.id
+                WHERE review.document_version_id=d.current_version_id ORDER BY review.revision_number DESC LIMIT 1),false) AS correction_pending,
               (SELECT count(*)::int FROM patient_document_versions v
                 WHERE v.document_id = d.id) AS version_count
          FROM patient_documents d
@@ -199,7 +210,9 @@ async function resolveSources(executor, patientId, sources) {
 
     const byVersion = await executor.query(
       `SELECT v.id AS version_id, v.document_id, d.patient_user_id, d.deleted_at,
-              d.user_selected_type, d.title, d.status, d.current_version_id
+              d.user_selected_type, d.title, d.status, d.current_version_id,
+              (SELECT receipt.index_version FROM patient_document_ocr_reviews review LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=review.id WHERE review.document_version_id=v.id ORDER BY review.revision_number DESC LIMIT 1) AS corrected_index_version,
+              COALESCE((SELECT review.requires_reindex AND receipt.status IS DISTINCT FROM 'indexed' FROM patient_document_ocr_reviews review LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=review.id WHERE review.document_version_id=v.id ORDER BY review.revision_number DESC LIMIT 1),false) AS correction_pending
          FROM patient_document_versions v
          JOIN patient_documents d ON d.id = v.document_id
         WHERE v.id = ANY($1::uuid[])`,
@@ -240,6 +253,10 @@ async function resolveSources(executor, patientId, sources) {
       // cited text may belong to a superseded file, and opening the current one
       // would silently substitute a different document. Report the ambiguity
       // instead of guessing.
+      if (row.correction_pending) return { ...source, resolution:{ resolvable:false,reason:"ocr_correction_pending" } };
+      if (!selection && row.corrected_index_version && source.indexVersion !== row.corrected_index_version) {
+        return { ...source, resolution: {resolvable:false, reason:"ocr_correction_pending"} };
+      }
       const exactVersionId =
         row.matchedBy === "version" ? row.version_id : row.current_version_id;
 
@@ -275,6 +292,8 @@ async function resolveSources(executor, patientId, sources) {
     if (row.patient_user_id !== patientId) {
       return { ...source, resolution: { resolvable: false, reason: "patient_mismatch" } };
     }
+    if (!selection && row.version_id && source.indexVersion !== row.version_id.replaceAll("-", "")) return { ...source, resolution: {resolvable:false,reason:"version_ambiguous"} };
+    if (!["approved","released"].includes(row.status)) return { ...source, resolution: {resolvable:false,reason:"revoked"} };
     return {
       ...source,
       resolution: {
@@ -296,9 +315,9 @@ async function resolveSources(executor, patientId, sources) {
 /* Persistence                                                        */
 /* ------------------------------------------------------------------ */
 
-async function loadHistory(executor, conversationId, actorId) {
+async function loadHistory(executor, conversationId, actorId, patientId) {
   const { rows } = await executor.query(
-    `SELECT question, answer
+    `SELECT id, question, answer, answer_status
        FROM rag_queries
       WHERE conversation_id = $1 AND asked_by_user_id = $2 AND engine = $3
       ORDER BY created_at ASC`,
@@ -307,6 +326,11 @@ async function loadHistory(executor, conversationId, actorId) {
 
   const messages = [];
   for (const row of rows) {
+    if (row.id && row.answer) {
+      const {rows:citations}=await executor.query("SELECT source_document_id,source_index_version FROM rag_citations WHERE rag_query_id=$1",[row.id]);
+      const sources=await resolveSources(executor,patientId,citations.map(c=>({documentId:c.source_document_id,indexVersion:c.source_index_version})));
+      if((row.answer_status === "answered" && !sources.length) || sources.some(source=>!source.resolution.resolvable || source.resolution.superseded)) continue;
+    }
     messages.push({ role: "user", content: clip(row.question, HISTORY_CHARS) || "" });
     if (row.answer) messages.push({ role: "assistant", content: clip(row.answer, HISTORY_CHARS) || "" });
   }
@@ -323,7 +347,8 @@ async function assertConversationOwnership(executor, conversationId, actorId, pa
   const { rows } = await executor.query(
     `SELECT DISTINCT patient_user_id
        FROM rag_queries
-      WHERE conversation_id = $1 AND asked_by_user_id = $2 AND engine = $3`,
+      WHERE conversation_id = $1 AND asked_by_user_id = $2 AND engine = $3
+      UNION SELECT patient_user_id FROM medical_rag_requests WHERE conversation_id=$1 AND doctor_user_id=$2`,
     [conversationId, actorId, ENGINE]
   );
   if (rows.length === 0) {
@@ -353,8 +378,16 @@ async function persistExchange({
   latencyMs,
   requestId,
   context,
+  claim = null,
 }) {
   return withTransaction(async (client) => {
+    await accessService.assertCareAccess(client,{actorId,context},patientId);
+    await assertNoPendingOcrCorrection(client,patientId);
+    await assertNoPendingRevocation(client,patientId);
+    if (claim) {
+      const locked = await client.query("SELECT id FROM medical_rag_requests WHERE id=$1 AND attempt_token=$2 AND query_id IS NULL FOR UPDATE", [claim.id, claim.token]);
+      if (!locked.rowCount) throw httpError(409, "rag_request_replaced", "This request was superseded. Retry to recover the saved answer.");
+    }
     const inserted = await client.query(
       `INSERT INTO rag_queries
          (asked_by_user_id, patient_user_id, conversation_id, question, answer,
@@ -374,6 +407,7 @@ async function persistExchange({
       ]
     );
     const queryId = inserted.rows[0].id;
+    if (claim) await client.query("UPDATE medical_rag_requests SET query_id=$1 WHERE id=$2 AND attempt_token=$3", [queryId, claim.id, claim.token]);
 
     for (let index = 0; index < sources.length; index += 1) {
       const source = sources[index];
@@ -381,8 +415,8 @@ async function persistExchange({
         `INSERT INTO rag_citations
            (rag_query_id, chunk_id, rank, relevance_score, quoted_text,
             source_type, source_label, source_document_id, source_doc_type,
-            source_doc_date)
-         VALUES ($1, NULL, $2, NULL, $3, 'patient_document', $4, $5, $6, $7)`,
+            source_doc_date, source_index_version)
+         VALUES ($1, NULL, $2, NULL, $3, 'patient_document', $4, $5, $6, $7, $8)`,
         [
           queryId,
           index + 1,
@@ -391,6 +425,7 @@ async function persistExchange({
           source.documentId,
           source.docType,
           source.docDate,
+          source.indexVersion ?? null,
         ]
       );
     }
@@ -489,10 +524,43 @@ async function assertNoPendingRevocation(executor, patientId) {
 
 async function assertNoPendingOcrCorrection(executor, patientId) {
   const { rows } = await executor.query(
-    `SELECT 1 FROM patient_documents d JOIN patient_document_ocr_reviews review ON review.document_version_id=d.current_version_id
-      WHERE d.patient_user_id=$1 AND d.deleted_at IS NULL AND review.requires_reindex LIMIT 1`, [patientId]
+    `SELECT 1 FROM patient_documents d JOIN LATERAL (SELECT * FROM patient_document_ocr_reviews
+      WHERE document_version_id=d.current_version_id ORDER BY revision_number DESC LIMIT 1) review ON true
+      LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=review.id
+      WHERE d.patient_user_id=$1 AND d.deleted_at IS NULL AND review.requires_reindex AND receipt.status IS DISTINCT FROM 'indexed' LIMIT 1`, [patientId]
   );
   if (rows.length) throw httpError(409, "rag_correction_pending", "A reviewed document correction awaits indexing. Medical AI is temporarily unavailable for this patient.");
+}
+
+async function claimAsk(ctx, patientId, id, requestedConversationId, question, filters) {
+  const token = crypto.randomUUID();
+  const conversationId = requestedConversationId || crypto.randomUUID();
+  return withTransaction(async client => {
+    await client.query(`INSERT INTO medical_rag_requests(id,doctor_user_id,patient_user_id,conversation_id,question,filters,attempt_token,lease_until)
+      VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,now()+interval '75 seconds') ON CONFLICT (id) DO NOTHING`,
+      [id,ctx.actorId,patientId,conversationId,question,JSON.stringify(filters),token]);
+    const { rows:[row] } = await client.query(`SELECT *, filters=$2::jsonb AS same_filters, lease_until>now() AS active
+      FROM medical_rag_requests WHERE id=$1 FOR UPDATE`,[id,JSON.stringify(filters)]);
+    if (row.doctor_user_id !== ctx.actorId || row.patient_user_id !== patientId) throw httpError(404,"not_found","Request not found.");
+    if (row.question !== question || !row.same_filters || (requestedConversationId && requestedConversationId !== row.conversation_id)) throw httpError(409,"rag_request_conflict","This request belongs to a different question or evidence scope.");
+    if (row.query_id) return { id, conversationId:row.conversation_id, queryId:row.query_id };
+    if (row.attempt_token !== token && row.active) throw httpError(409,"rag_request_pending","The question is still being processed. Retry shortly to recover its answer.");
+    await client.query("UPDATE medical_rag_requests SET attempt_token=$2, lease_until=now()+interval '75 seconds' WHERE id=$1",[id,token]);
+    return { id, token, conversationId:row.conversation_id };
+  });
+}
+
+async function releaseAsk(claim) {
+  if (claim?.token) await pool.query("UPDATE medical_rag_requests SET lease_until=now() WHERE id=$1 AND attempt_token=$2 AND query_id IS NULL", [claim.id,claim.token]);
+}
+
+async function recoverAsk(ctx, patientId, claim) {
+  const { rows:[row] } = await pool.query("SELECT * FROM rag_queries WHERE id=$1 AND asked_by_user_id=$2 AND patient_user_id=$3", [claim.queryId,ctx.actorId,patientId]);
+  if (!row) throw httpError(404,"not_found","Saved answer not found.");
+  const { rows:citations } = await pool.query("SELECT * FROM rag_citations WHERE rag_query_id=$1 ORDER BY rank",[row.id]);
+  const sources = await resolveSources(pool,patientId,citations.map(c => ({documentId:c.source_document_id,docType:c.source_doc_type,docDate:dateOnly(c.source_doc_date),referenceSnippet:c.quoted_text,indexVersion:c.source_index_version})));
+  if (sources.some(source => !source.resolution.resolvable || source.resolution.superseded)) throw httpError(409,"rag_evidence_unavailable","The saved answer's evidence is no longer available.");
+  return { queryId:row.id,conversationId:row.conversation_id,patientId,question:row.question,answer:row.answer,answerStatus:row.answer_status,sources,citationMapping:true,requestId:row.request_id,createdAt:iso(row.created_at) };
 }
 
 async function ask(ctx) {
@@ -505,6 +573,7 @@ async function ask(ctx) {
     label: "Question",
   });
   const requestedConversationId = v.uuid(ctx.body.conversation_id, "conversation_id");
+  const logicalId = v.uuid(ctx.body.client_request_id, "client_request_id");
   const optionalFilters = readOptionalFilters(v, ctx.body.optional_filters);
   v.done();
 
@@ -514,13 +583,20 @@ async function ask(ctx) {
   await assertNoPendingOcrCorrection(pool, patientId);
   await assertNoPendingRevocation(pool, patientId);
 
-  const conversationId = requestedConversationId || crypto.randomUUID();
   if (requestedConversationId) {
     await assertConversationOwnership(pool, requestedConversationId, ctx.actorId, patientId);
   }
-  const history = await loadHistory(pool, conversationId, ctx.actorId);
+  if (optionalFilters?.document_id) {
+    const [source] = await resolveSources(pool,patientId,[{documentId:optionalFilters.document_id}], {selection:true});
+    if (!source.resolution.resolvable || source.resolution.superseded) throw httpError(404,"not_found","Indexed evidence not found.");
+  }
+  const claim = logicalId ? await claimAsk(ctx, patientId, logicalId, requestedConversationId, question, optionalFilters || {}) : null;
+  if (claim?.queryId) return recoverAsk(ctx, patientId, claim);
+  const conversationId = claim?.conversationId || requestedConversationId || crypto.randomUUID();
+  try {
+  const history = await loadHistory(pool, conversationId, ctx.actorId, patientId);
 
-  const requestId = requestIdOf(ctx);
+  const requestId = logicalId || requestIdOf(ctx);
   const payload = {
     patient_id: patientId,
     doctor_query: question,
@@ -530,7 +606,7 @@ async function ask(ctx) {
 
   let result;
   try {
-    result = await ragClient.askQuestion(payload, { requestId });
+    result = await ragClient.askQuestion(payload, { requestId, ...(claim ? {retries:0} : {}) });
   } catch (err) {
     await recordFailure(ctx, {
       patientId,
@@ -541,10 +617,11 @@ async function ask(ctx) {
     });
     const mapped = toHttpError(err);
     const retryAfter = retryAfterOf(err);
-    if (retryAfter && mapped.statusCode === 503) mapped.headers = { "Retry-After": retryAfter };
+    mapped.headers = { "X-Request-ID": requestId, ...(retryAfter && mapped.statusCode === 503 ? {"Retry-After":retryAfter} : {}) };
     throw mapped;
   }
 
+  await accessService.assertCareAccess(pool, ctx, patientId);
   await assertNoPendingOcrCorrection(pool, patientId);
   await assertNoPendingRevocation(pool, patientId);
   const resolved = await resolveSources(pool, patientId, result.sources);
@@ -569,6 +646,13 @@ async function ask(ctx) {
     );
   }
 
+  if (resolved.some(source => !source.resolution.resolvable || source.resolution.superseded ||
+      (optionalFilters?.document_id && source.documentId !== optionalFilters.document_id) ||
+      (optionalFilters?.doc_type && source.docType !== optionalFilters.doc_type) ||
+      (optionalFilters?.date_from && (!source.docDate || source.docDate < optionalFilters.date_from)) ||
+      (optionalFilters?.date_to && (!source.docDate || source.docDate > optionalFilters.date_to)))) {
+    throw httpError(409,"rag_evidence_unavailable","The answer's evidence is missing, outdated or outside the selected scope.");
+  }
   const answerStatus = resolved.length === 0 ? "insufficient_evidence" : "answered";
   const persisted = await persistExchange({
     actorId: ctx.actorId,
@@ -581,6 +665,7 @@ async function ask(ctx) {
     latencyMs: Math.round(result.durationMs ?? 0),
     requestId,
     context: ctx.context,
+    claim,
   });
 
   return {
@@ -591,9 +676,13 @@ async function ask(ctx) {
     answer: result.answer,
     answerStatus,
     sources: resolved,
+    citationMapping: Boolean(claim),
     requestId,
     createdAt: persisted.createdAt,
   };
+  } finally {
+    await releaseAsk(claim);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -615,6 +704,10 @@ async function summary(ctx) {
   await assertNoPendingOcrCorrection(pool, patientId);
   await assertNoPendingRevocation(pool, patientId);
 
+  if (optionalFilters?.document_id) {
+    const [source] = await resolveSources(pool,patientId,[{documentId:optionalFilters.document_id}], {selection:true});
+    if (!source.resolution.resolvable || source.resolution.superseded) throw httpError(404,"not_found","Indexed evidence not found.");
+  }
   const requestId = requestIdOf(ctx);
   const payload = { patient_id: patientId };
   if (language) payload.language = language;
@@ -638,6 +731,7 @@ async function summary(ctx) {
     throw mapped;
   }
 
+  await accessService.assertCareAccess(pool,ctx,patientId);
   await assertNoPendingOcrCorrection(pool, patientId);
   await assertNoPendingRevocation(pool, patientId);
   const resolvedSources = await resolveSources(pool, patientId, result.sources);
@@ -657,13 +751,21 @@ async function summary(ctx) {
     );
   }
 
+  const isOutsideScope = source => !source.resolution.resolvable || source.resolution.superseded ||
+    (optionalFilters?.document_id && source.documentId !== optionalFilters.document_id) ||
+    (optionalFilters?.doc_type && source.docType !== optionalFilters.doc_type) ||
+    (optionalFilters?.date_from && (!source.docDate || source.docDate < optionalFilters.date_from)) ||
+    (optionalFilters?.date_to && (!source.docDate || source.docDate > optionalFilters.date_to));
+  if (resolvedSources.some(isOutsideScope)) throw httpError(409,"rag_evidence_unavailable","The summary evidence is no longer available or outside the selected scope.");
   const sections = [];
   for (const section of result.sections) {
+    const sectionSources = await resolveSources(pool,patientId,section.sources);
+    if (sectionSources.some(isOutsideScope)) throw httpError(409,"rag_evidence_unavailable","The summary evidence is no longer available or outside the selected scope.");
     sections.push({
       key: section.key,
       title: section.title,
       content: section.content,
-      sources: await resolveSources(pool, patientId, section.sources),
+      sources: sectionSources,
     });
   }
 
@@ -718,6 +820,25 @@ async function summary(ctx) {
  * Authorization is re-checked on every call: a conversation id is not a
  * capability, so revoked care access also revokes access to its history.
  */
+async function listEvidenceSources(ctx) {
+  const patientId=assertUuid(ctx.params.id,"Patient");
+  await accessService.assertCareAccess(pool,ctx,patientId);
+  const {rows:reports}=await pool.query(`SELECT mr.id,mr.report_type,c.started_at,
+    (SELECT v.id FROM report_versions v WHERE v.report_id=mr.id AND v.review_decision='approved' ORDER BY v.version_number DESC LIMIT 1) AS version_id
+    FROM medical_reports mr JOIN consultations c ON c.id=mr.consultation_id WHERE mr.patient_user_id=$1 AND mr.status IN ('approved','released')
+    ORDER BY c.started_at DESC LIMIT 20`,[patientId]);
+  const sources=[];
+  for (const row of reports) {
+    if (!row.version_id) continue;
+    try {
+      const id=reportDocumentId(row.id);
+      const status=await ragClient.getDocumentStatus({patientId,documentId:id});
+      if(status.status==='indexed' && status.version===row.version_id.replaceAll("-", "")) sources.push({documentId:id,label:`Consultation report · ${dateOnly(row.started_at) || "Date unavailable"} · ${row.report_type}`});
+    } catch { break; }
+  }
+  return {sources};
+}
+
 async function listConversations(ctx) {
   const patientId = assertUuid(ctx.params.id, "Patient");
   await accessService.assertCareAccess(pool, ctx, patientId);
@@ -728,11 +849,10 @@ async function listConversations(ctx) {
             max(created_at) AS last_at,
             count(*)::int AS messages,
             (array_agg(question ORDER BY created_at))[1] AS title
-       FROM rag_queries
-      WHERE asked_by_user_id = $1
-        AND patient_user_id = $2
-        AND engine = $3
-        AND conversation_id IS NOT NULL
+       FROM (SELECT conversation_id,created_at,question FROM rag_queries
+        WHERE asked_by_user_id=$1 AND patient_user_id=$2 AND engine=$3 AND conversation_id IS NOT NULL
+        UNION ALL SELECT conversation_id,created_at,question FROM medical_rag_requests
+        WHERE doctor_user_id=$1 AND patient_user_id=$2 AND query_id IS NULL) threads
       GROUP BY conversation_id
       ORDER BY last_at DESC
       LIMIT 50`,
@@ -755,9 +875,14 @@ async function listConversations(ctx) {
 async function getConversation(ctx) {
   const conversationId = assertUuid(ctx.params.id, "Conversation");
   const { rows } = await pool.query(
-    `SELECT id, patient_user_id, question, answer, answer_status, created_at
+    `SELECT id, patient_user_id, question, answer, answer_status, created_at,
+       EXISTS (SELECT 1 FROM medical_rag_requests req WHERE req.query_id=rag_queries.id) AS citation_mapping,
+       NULL::uuid AS client_request_id,NULL::jsonb AS filters
        FROM rag_queries
       WHERE conversation_id = $1 AND asked_by_user_id = $2 AND engine = $3
+      UNION ALL SELECT id,patient_user_id,question,NULL AS answer,
+        CASE WHEN lease_until>now() THEN 'pending' ELSE 'failed' END,created_at,false,id,filters
+      FROM medical_rag_requests WHERE conversation_id=$1 AND doctor_user_id=$2 AND query_id IS NULL
       ORDER BY created_at ASC`,
     [conversationId, ctx.actorId, ENGINE]
   );
@@ -768,20 +893,13 @@ async function getConversation(ctx) {
 
   const { rows: citations } = await pool.query(
     `SELECT rag_query_id, rank, quoted_text, source_label, source_document_id,
-            source_doc_type, source_doc_date
+            source_doc_type, source_doc_date, source_index_version
        FROM rag_citations
       WHERE rag_query_id = ANY($1::uuid[])
       ORDER BY rag_query_id, rank`,
     [rows.map((row) => row.id)]
   );
 
-  const { rows: corrected } = await pool.query(
-    `SELECT DISTINCT d.id, v.id AS version_id FROM patient_documents d
-       JOIN patient_document_versions v ON v.document_id=d.id
-       JOIN patient_document_ocr_reviews r ON r.document_version_id=v.id
-      WHERE d.patient_user_id=$1 AND r.requires_reindex`, [patientId]
-  );
-  const correctedIds = new Set(corrected.flatMap(item => [uploadDocumentId(item.id), uploadDocumentId(item.version_id)]));
   const byQuery = new Map();
   for (const citation of citations) {
     const list = byQuery.get(citation.rag_query_id) || [];
@@ -789,6 +907,8 @@ async function getConversation(ctx) {
     byQuery.set(citation.rag_query_id, list);
   }
 
+  const historicalSources = await resolveSources(pool,patientId,citations.map(c => ({documentId:c.source_document_id,docType:c.source_doc_type,docDate:dateOnly(c.source_doc_date),referenceSnippet:c.quoted_text,indexVersion:c.source_index_version})));
+  const sourceByRank = new Map(citations.map((c,i)=>[`${c.rag_query_id}:${c.rank}`, historicalSources[i]]));
   return {
     conversation: {
       id: conversationId,
@@ -799,18 +919,22 @@ async function getConversation(ctx) {
       messages: rows.map((row) => ({
         id: row.id,
         question: row.question,
-        answer: row.answer,
-        answerStatus: row.answer_status,
+        answer: (byQuery.get(row.id) || []).some(c => (!sourceByRank.get(`${c.rag_query_id}:${c.rank}`)?.resolution.resolvable || sourceByRank.get(`${c.rag_query_id}:${c.rank}`)?.resolution.superseded)) ? "The previous answer's evidence is no longer available." : row.answer,
+        answerStatus: (byQuery.get(row.id) || []).some(c => (!sourceByRank.get(`${c.rag_query_id}:${c.rank}`)?.resolution.resolvable || sourceByRank.get(`${c.rag_query_id}:${c.rank}`)?.resolution.superseded)) ? "insufficient_evidence" : row.answer_status,
         createdAt: iso(row.created_at),
+        citationMapping: Boolean(row.citation_mapping),
+        clientRequestId: row.client_request_id,
+        filters: row.filters,
         sources: (byQuery.get(row.id) || []).map((citation) => ({
           documentId: citation.source_document_id,
           docType: citation.source_doc_type,
           docDate: citation.source_doc_date ? iso(citation.source_doc_date).slice(0, 10) : null,
-          referenceSnippet: citation.quoted_text,
+          indexVersion: citation.source_index_version,
+          referenceSnippet: sourceByRank.get(`${citation.rag_query_id}:${citation.rank}`)?.resolution.resolvable ? citation.quoted_text : "",
           sourceLabel: citation.source_label,
           // Stored citations are shown as evidence only; the resolution is
           // recomputed on the ask response, not trusted from history.
-          resolution: { resolvable: false, reason: correctedIds.has(citation.source_document_id) ? "ocr_correction_pending" : "no_local_record" },
+          resolution: sourceByRank.get(`${citation.rag_query_id}:${citation.rank}`).resolution,
         })),
       })),
     },
@@ -828,7 +952,7 @@ async function getConversation(ctx) {
  * approval. Only the latest doctor-approved version of an approved report is
  * ever read, and the caller cannot supply the clinical text at all.
  */
-async function buildSessionReportFromApprovedReport(client, reportId, patientId) {
+async function buildSessionReportFromApprovedReport(client, reportId, patientId, { includeVersion = false } = {}) {
   const { rows } = await client.query(
     `SELECT mr.id, mr.patient_user_id, mr.consultation_id, mr.report_type,
             mr.status, mr.publication_state,
@@ -893,7 +1017,7 @@ async function buildSessionReportFromApprovedReport(client, reportId, patientId)
   if (consultationDate) data.consultation_date = consultationDate;
   if (report.reviewed_at instanceof Date) data.approved_at = report.reviewed_at.toISOString();
 
-  return data;
+  return includeVersion ? {data,version:report.version_id.replaceAll("-", "")} : data;
 }
 
 async function assertPatientExists(executor, patientId) {
@@ -989,14 +1113,16 @@ async function ingest(ctx) {
       if (selectedType !== "session_report") {
         throw httpError(400, "validation_error", "report_id requires user_selected_type 'session_report'.");
       }
+      const approved = await buildSessionReportFromApprovedReport(client,rawReportId,patientId,{includeVersion:true});
       payload = {
         patient_id: patientId,
         document_id: reportDocumentId(rawReportId),
+        index_version: approved.version,
         uploaded_at: uploadedAt,
         user_selected_type: "session_report",
         user_selected_date: selectedDate,
         ocr_output: null,
-        session_report_data: await buildSessionReportFromApprovedReport(client, rawReportId, patientId),
+        session_report_data: approved.data,
       };
     } else {
       if (selectedType !== "session_report") {
@@ -1138,6 +1264,7 @@ module.exports = {
   summary,
   ingest,
   listConversations,
+  listEvidenceSources,
   getConversation,
   readiness,
   resolveSources,

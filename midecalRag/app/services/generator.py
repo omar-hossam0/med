@@ -42,7 +42,7 @@ from app.services.verifier import VerificationResult, verify_answer
 
 logger = logging.getLogger(__name__)
 
-_CITATION = re.compile(r"\[(\d{1,2})\]")
+_CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([.,;:!?])")
 _MULTI_SPACE = re.compile(r"[ \t]{2,}")
 
@@ -79,12 +79,13 @@ def extract_citations(
 
     def _replace(match: re.Match[str]) -> str:
         nonlocal hallucinated
-        index = int(match.group(1))
-        if 1 <= index <= parent_count:
-            if index not in order:
-                order.append(index)
-        else:
-            hallucinated += 1
+        for value in match.group(1).split(","):
+            index = int(value)
+            if 1 <= index <= parent_count:
+                if index not in order:
+                    order.append(index)
+            else:
+                hallucinated += 1
         return " "
 
     cleaned = _CITATION.sub(_replace, answer or "")
@@ -104,6 +105,7 @@ def _to_source(parent: Any) -> Source | None:
             doc_type=parent.doc_type,
             doc_date=str(parent.doc_date),
             reference_snippet=snippet,
+            index_version=getattr(parent,"index_version",None),
         )
     except Exception as exc:  # noqa: BLE001 - an invalid parent is skipped
         logger.warning("source_skipped class=%s", type(exc).__name__)
@@ -195,7 +197,9 @@ def answer_question(
     }
 
     cleaned, order, hallucinated = extract_citations(result.text, len(parents))
-    verification = verify_answer(cleaned, context_texts)
+    verification = verify_answer(cleaned, [context_texts[index - 1] for index in order])
+    if hallucinated or not order:
+        verification = VerificationResult(ok=False, missing_numbers=("invalid_citations",))
     if is_truncated(result):
         # A cut-off answer can still pass the number check (the value may be
         # complete while the sentence is not), so truncation is a hard failure.
@@ -223,7 +227,9 @@ def answer_question(
             retry_cleaned, retry_order, retry_hallucinated = extract_citations(
                 retry.text, len(parents)
             )
-            retry_verification = verify_answer(retry_cleaned, context_texts)
+            retry_verification = verify_answer(retry_cleaned, [context_texts[index - 1] for index in retry_order])
+            if retry_hallucinated or not retry_order:
+                retry_verification = VerificationResult(ok=False, missing_numbers=("invalid_citations",))
             if is_truncated(retry):
                 retry_verification = VerificationResult(
                     ok=False, missing_numbers=("truncated",)
@@ -270,7 +276,21 @@ def answer_question(
     # 7. citations: first-citation order, else every context parent --------
     if not order:
         order = list(range(1, len(parents) + 1))
-    sources = _sources_for(parents, order)
+    sources = []
+    source_positions = {}
+    citation_positions = {}
+    for index in order:
+        source = _to_source(parents[index - 1])
+        if source is None:
+            return GeneratedAnswer(answer=unverified_message(doctor_query), sources=[], mode=mode, result_type="verification_failed")
+        key = (source.document_id, source.reference_snippet)
+        if key not in source_positions:
+            sources.append(source)
+            source_positions[key] = len(sources)
+        citation_positions[index] = source_positions[key]
+    def renumber(match):
+        return " ".join(f"[{citation_positions[int(value)]}]" for value in match.group(1).split(","))
+    cleaned = _CITATION.sub(renumber, result.text).strip()
 
     timings["total_ms"] = round((time.perf_counter() - started) * 1000, 2)
     logger.info(

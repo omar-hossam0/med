@@ -1445,7 +1445,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
   }, [patientUserId, reloadToken]);
 
   useEffect(() => { detailRequest.current++; setOpenId(null); setDetail(null); setReviewId(null); }, [patientUserId]);
-  const pendingDocuments = Boolean(documents?.some(item => ["uploaded", "ocr_pending", "ocr_running", "rag_pending"].includes(item.status)));
+  const pendingDocuments = Boolean(documents?.some(item => item.review?.requiresReindex || ["uploaded", "ocr_pending", "ocr_running", "rag_pending"].includes(item.status)));
   useVisibleInterval(() => setReloadToken(value => value + 1), 5000, pendingDocuments);
   useEffect(() => {
     const refresh = () => { if (window.document.visibilityState === "visible") setReloadToken(value => value + 1); };
@@ -1519,7 +1519,7 @@ function UploadedPatientDocuments({ patientUserId }: { patientUserId: string }) 
                     {openId === document.id ? "Hide text" : "Read text"}
                   </button>
                 ) : null}
-                {document.canRetry ? (
+                {document.canRetry || document.review?.requiresReindex && document.rag.errorCode === "rag_index_unconfirmed" ? (
                   <button
                     type="button"
                     onClick={() => void retry(document.id)}

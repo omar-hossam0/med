@@ -12,6 +12,8 @@ import type { DirectoryMember } from "@/lib/mock/doctorsStaff";
 export class ApiError extends Error {
   status: number;
   code?: string;
+  retryAfter?: string;
+  requestId?: string;
   errors?: { field: string; message: string }[];
 
   constructor(
@@ -159,12 +161,15 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ApiError(
+    const error = new ApiError(
       data?.message || "The request could not be completed.",
       response.status,
       data?.code,
       data?.errors,
     );
+    error.retryAfter = response.headers.get("Retry-After") || undefined;
+    error.requestId = response.headers.get("X-Request-ID") || undefined;
+    throw error;
   }
 
   return data as T;

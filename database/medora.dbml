@@ -1097,6 +1097,7 @@ Table rag_citations {
   source_label text [note: 'Migration 015. Human-readable citation label shown to the clinician.']
   source_document_id varchar(128) [note: 'Migration 021. RAG document identifier: report:<uuid> for an approved clinical report, doc:<uuid> for an uploaded document.']
   source_doc_type varchar(32) [note: 'Migration 021. lab_result | prescription | radiology | medical_report | session_report.']
+  source_index_version varchar(64) [note: "Exact RAG vector version when available."]
   source_doc_date date [note: 'Migration 021. Resolved document date, NULL when the service could not resolve one.']
   created_at timestamptz [not null, default: `now()`]
 
@@ -1659,4 +1660,27 @@ TableGroup "Operations" {
 
 TableGroup "Infrastructure" {
   schema_migrations
+}
+
+
+Table medical_rag_requests {
+  id uuid [pk]
+  doctor_user_id uuid [not null, ref: > users.id]
+  patient_user_id uuid [not null, ref: > users.id]
+  conversation_id uuid [not null]
+  question text [not null]
+  filters jsonb [not null]
+  attempt_token uuid [not null]
+  lease_until timestamptz [not null]
+  query_id uuid [unique, ref: > rag_queries.id]
+  created_at timestamptz [not null]
+}
+
+Table ocr_review_index_receipts {
+  review_id uuid [pk, ref: > patient_document_ocr_reviews.id]
+  index_version varchar(64) [not null]
+  status varchar(16) [not null]
+  attempt_count integer [not null]
+  next_attempt_at timestamptz [not null]
+  confirmed_at timestamptz
 }

@@ -81,6 +81,7 @@ class IngestRequest(BaseModel):
     patient_id: str = Field(min_length=1, max_length=128)
     document_id: str = Field(min_length=1, max_length=128)
     uploaded_at: datetime
+    index_version: str | None = Field(default=None, pattern=r"^[a-f0-9]{32,64}$")
     user_selected_type: DocType
     user_selected_date: date | None = None  # null when the user did not enter a date
     ocr_output: OcrOutput | None = None  # required unless session_report_data is used
@@ -126,7 +127,15 @@ class OptionalFilters(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     doc_type: DocType | None = None  # hard filter when present
-    date_from: date | None = None  # ISO date; Backend converts chips such as "Last 3 Months"
+    date_from: date | None = None
+    date_to: date | None = None
+    document_id: str | None = Field(default=None, min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_dates(self):
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError("date_from must not exceed date_to")
+        return self
 
 
 class AskRequest(BaseModel):
@@ -143,6 +152,7 @@ class Source(BaseModel):
     doc_type: DocType
     doc_date: str  # ISO YYYY-MM-DD
     reference_snippet: str  # the matching original line or text (raw_snippet)
+    index_version: str | None = None
 
 
 class AskResponse(BaseModel):

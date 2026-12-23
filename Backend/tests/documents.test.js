@@ -467,7 +467,7 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     const original=await fetch(`${baseUrl}/api/patient/documents/${id}/file`,{headers:{Cookie:patientSession.cookie}});assert.equal(original.status,200);
   });
 
-  it("saves immutable clinician OCR revisions, rejects stale edits, and blocks outdated RAG evidence", async () => {
+  it("saves immutable clinician OCR revisions and confirms only the exact corrected index version", async t => {
     const created = await uploadLab();
     const id = created.body.document.id;
     await drainJobs();
@@ -497,6 +497,27 @@ describe("Patient documents (DB)", { skip: !DB_ENABLED }, () => {
     assert.equal((await fixtures.api(baseUrl,`/api/patient/documents/${id}/retry`,{method:"POST",session:patientSession})).body.code,"ocr_review_reindex_pending");
     const blocked=await fixtures.api(baseUrl,`/api/doctor/patients/${patient.id}/rag/ask`,{method:"POST",session:doctorSession,body:{question:"What does the fictional document say?"}});
     assert.equal(blocked.status,409);assert.equal(blocked.body.code,"rag_correction_pending");
+    const reviewId=history.body.reviews[0].id;
+    const expectedVersion=reviewId.replaceAll("-", "");
+    const rag=require("../integrations/ragClient");
+    let upstreamVersion="old-index", payload;
+    t.mock.method(rag,"getDocumentStatus",async()=>({status:"indexed",version:upstreamVersion}));
+    t.mock.method(rag,"ingestDocument",async input=>{ payload=input;return {status:"processing"}; });
+    await documentJobRunner.reconcileOcrCorrections(id);
+    assert.equal(payload.ocr_output.raw_text,correction.text);
+    assert.equal(payload.index_version,expectedVersion);
+    assert.equal((await detail(id)).body.document.review.requiresReindex,true);
+    upstreamVersion=expectedVersion;
+    await pool.query("UPDATE ocr_review_index_receipts SET next_attempt_at=now() WHERE review_id=$1",[reviewId]);
+    await documentJobRunner.reconcileOcrCorrections(id);
+    const confirmedDocument=(await detail(id)).body.document;
+    assert.equal(confirmedDocument.review.requiresReindex,false);
+    assert.equal(confirmedDocument.rag.status,"indexed");
+    const sources = await require("../services/medicalRagService").resolveSources(pool,patient.id,[
+      {documentId:`doc:${id}`,indexVersion:"old-index"},{documentId:`doc:${id}`,indexVersion:expectedVersion}]);
+    assert.equal(sources[0].resolution.resolvable,false);
+    assert.equal(sources[1].resolution.resolvable,true);
+
   });
 
   it("soft-deletes a document and removes the stored object", async () => {

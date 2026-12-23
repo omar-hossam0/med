@@ -34,7 +34,8 @@ async function documentForReview(client, ctx, lock = false) {
 async function list(ctx) {
   const document = await documentForReview(pool, ctx);
   const { rows } = await pool.query(
-    `SELECT r.*,u.full_name AS reviewer_name FROM patient_document_ocr_reviews r
+    `SELECT r.*, (r.requires_reindex AND receipt.status IS DISTINCT FROM 'indexed') AS requires_reindex,u.full_name AS reviewer_name FROM patient_document_ocr_reviews r
+       LEFT JOIN ocr_review_index_receipts receipt ON receipt.review_id=r.id
        JOIN users u ON u.id=r.reviewer_user_id WHERE document_version_id=$1 ORDER BY revision_number DESC`,
     [document.current_version_id]
   );

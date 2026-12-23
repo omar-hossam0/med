@@ -76,6 +76,7 @@ class SummaryRecord:
     doc_date: str
     parent_text: str
     snippet: str
+    index_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,9 @@ def collect_recent_records(
             patient_id,
             doc_type=doc_type,
             date_from=date_from,
+            date_to=_as_iso_date(_filter_value(filters, "date_to")),
+            document_id=_filter_value(filters, "document_id"),
+            indexed_only=True,
             limit=max(per_type * 10, 30),
             client=client,
         )
@@ -159,7 +163,15 @@ def collect_recent_records(
             document_id = payload.get("document_id")
             if not document_id:
                 continue
-            if payload.get("patient_id") not in (None, patient_id):
+            if _filter_value(filters,"document_id") and document_id != _filter_value(filters,"document_id"):
+                continue
+            if payload.get("doc_type") != doc_type:
+                continue
+            doc_date = payload.get("doc_date") or ""
+            date_to = _as_iso_date(_filter_value(filters,"date_to"))
+            if (date_from and doc_date < date_from) or (date_to and (not doc_date or doc_date > date_to)):
+                continue
+            if payload.get("patient_id") != patient_id:
                 logger.warning("summary_point_skipped reason=foreign_patient")
                 continue
             if document_id not in documents:
@@ -186,6 +198,7 @@ def collect_recent_records(
                         document_id=str(document_id),
                         doc_type=str(payload.get("doc_type") or doc_type),
                         doc_date=str(payload.get("doc_date") or ""),
+                        index_version=payload.get("version"),
                         parent_text=str(payload.get("parent_text") or ""),
                         snippet=str(payload.get("raw_snippet") or ""),
                     )
@@ -243,6 +256,7 @@ def _source(record: SummaryRecord) -> Any:
         doc_type=record.doc_type,
         doc_date=record.doc_date,
         reference_snippet=(record.snippet or record.parent_text or "").strip()[:400],
+        index_version=record.index_version,
     )
 
 
@@ -269,17 +283,19 @@ def _assemble(
     parsed = parse_sections(text)
     sections: list[SummarySection] = []
     hallucinated_total = 0
+    missing = []
     for key in SUMMARY_SECTIONS:
         body = parsed.get(key)
         if not body:
             continue
         cleaned, order, hallucinated = extract_citations(body, len(records))
         hallucinated_total += hallucinated
-        sources = (
-            _dedupe_sources([_source(records[index - 1]) for index in order])
-            if order
-            else _fallback_sources(records, key)
-        )
+        sources = _dedupe_sources([_source(records[index - 1]) for index in order])
+        if hallucinated or not order:
+            missing.append("invalid_citations")
+        else:
+            result = verify_answer(cleaned, [context_texts[index - 1] for index in order])
+            missing.extend(result.missing)
         sections.append(
             SummarySection(
                 key=key,  # type: ignore[arg-type]
@@ -288,12 +304,9 @@ def _assemble(
                 sources=sources,
             )
         )
-    joined = "\n".join(section.content for section in sections)
-    verification = (
-        verify_answer(joined, context_texts)
-        if joined
-        else VerificationResult(ok=False, missing_numbers=("no_sections",))
-    )
+    if not sections:
+        missing.append("no_sections")
+    verification = VerificationResult(ok=not missing, missing_numbers=tuple(missing))
     return sections, verification, hallucinated_total
 
 

@@ -601,27 +601,13 @@ describe("Medical RAG routes — authorization", () => {
     assert.equal(upstreamCalls.ask, 0);
   });
 
-  it("answers an authorized doctor and records the exchange", async () => {
+  it("withholds an answer whose evidence does not resolve to an authorized record", async () => {
     careAccessGranted = true;
     const result = await api(ASK, { method: "POST", body: { question: "latest creatinine?" }, session: doctor });
-
-    assert.equal(result.status, 200);
-    assert.equal(result.body.success, true);
-    assert.equal(result.body.answerStatus, "answered");
-    assert.equal(result.body.answer, "The latest documented creatinine is 1.8 mg/dL.");
-    assert.equal(result.body.sources.length, 1);
-    assert.equal(result.body.sources[0].documentId, "doc:integration-test-lab-a-002");
-    assert.equal(result.body.sources[0].resolution.resolvable, false);
-    // The id is now resolved against patient_document_versions. This fixture id
-    // is not a UUID, so it can never name a row: the honest answer is "not
-    // found", not "this namespace is never resolvable".
-    assert.equal(result.body.sources[0].resolution.reason, "not_found");
-    assert.equal(result.body.conversationId.length, 36);
+    assert.equal(result.status, 409);
+    assert.equal(result.body.code, "rag_evidence_unavailable");
     assert.equal(upstreamCalls.ask, 1);
-
-    assert.ok(capturedQueries.some((sql) => sql.includes("INSERT INTO rag_queries")));
-    assert.ok(capturedQueries.some((sql) => sql.includes("INSERT INTO rag_citations")));
-    assert.ok(capturedQueries.some((sql) => sql.includes("INSERT INTO audit_logs")));
+    assert.ok(!capturedQueries.some(sql => sql.includes("INSERT INTO rag_queries")));
   });
 
   it("404 when the conversation belongs to another patient", async () => {

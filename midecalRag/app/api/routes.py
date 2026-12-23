@@ -26,7 +26,8 @@ from app.schemas.contract import (
     IngestAccepted,
     IngestRequest,
 )
-from app.schemas.errors import ApiError, invalid_request, text_too_large
+from app.schemas.errors import ApiError, DependencyUnavailable, invalid_request, text_too_large, rate_limited
+from app.services.llm.base import request_deadline
 from app.schemas.summary import PatientSummaryRequest, PatientSummaryResponse
 from app.services.audit import get_audit_logger
 from app.services.generator import answer_question
@@ -40,6 +41,26 @@ logger = logging.getLogger(__name__)
 router = APIRouter(
     dependencies=[Depends(require_api_key), Depends(require_rate_limit)]
 )
+
+
+_query_capacity = asyncio.Semaphore(4)
+
+
+async def _run_query(operation, *args):
+    if _query_capacity.locked():
+        raise rate_limited(5)
+    await _query_capacity.acquire()
+    token = request_deadline.set(time.monotonic() + 45)
+    # Keep the capacity slot occupied until the worker actually finishes, even
+    # when the HTTP deadline expires. Running threads cannot be cancelled safely.
+    worker = asyncio.create_task(asyncio.to_thread(operation, *args))
+    worker.add_done_callback(lambda task: (_query_capacity.release(), task.exception() if not task.cancelled() else None))
+    try:
+        return await asyncio.wait_for(asyncio.shield(worker), timeout=45)
+    except asyncio.TimeoutError as exc:
+        raise ApiError(504,"query_timeout","The Medical AI request exceeded its processing deadline.") from exc
+    finally:
+        request_deadline.reset(token)
 
 
 def _request_id(http_request: Request) -> str:
@@ -100,7 +121,7 @@ async def ingest(
         approved_at=report.approved_at if report else None,
     )
 
-    version = uuid.uuid4().hex
+    version = request.index_version or uuid.uuid4().hex
     manifest.create_processing(
         document_id=request.document_id,
         patient_id=request.patient_id,
@@ -120,6 +141,7 @@ async def ingest(
         doc_date,
         date_source,
         version=version,
+        require_current=True,
     )
     accepted = IngestAccepted(document_id=request.document_id, status="processing")
     get_audit_logger().record(
@@ -242,7 +264,7 @@ async def ask(request: AskRequest, http_request: Request) -> JSONResponse:
     started = time.perf_counter()
     # Retrieval, embedding and the LLM call are all blocking: run them in a
     # worker thread so the event loop keeps serving /health and other requests.
-    outcome = await asyncio.to_thread(
+    outcome = await _run_query(
         answer_question,
         request.patient_id,
         request.doctor_query,
@@ -263,7 +285,7 @@ async def ask(request: AskRequest, http_request: Request) -> JSONResponse:
             "latency_ms": latency_ms,
         },
     )
-    body = AskResponse(answer=outcome.answer, sources=outcome.sources)
+    body = AskResponse(answer=outcome.answer, sources=outcome.sources if outcome.result_type == "answered" else [])
     get_audit_logger().record(
         request_id=_request_id(http_request),
         endpoint="/rag/ask",
@@ -283,7 +305,7 @@ async def patient_summary(
 ) -> JSONResponse:
     """Return a grounded doctor brief built from this patient's own documents."""
     started = time.perf_counter()
-    outcome = await asyncio.to_thread(
+    outcome = await _run_query(
         build_patient_summary,
         request.patient_id,
         request.optional_filters,

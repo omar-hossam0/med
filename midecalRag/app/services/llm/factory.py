@@ -1,7 +1,8 @@
-"""Provider factory: one cached chain (OpenRouter primary, Gemini fallback)."""
+"""Provider factory: one cached configurable chain (Gemini default)."""
 
 from __future__ import annotations
 
+from app.config import get_settings
 from app.services.llm.base import LlmChain
 from app.services.llm.gemini import GeminiProvider
 from app.services.llm.openrouter import OpenRouterProvider
@@ -11,7 +12,10 @@ _chain: LlmChain | None = None
 
 def build_llm_chain() -> LlmChain:
     """Fresh chain from the current configuration (used at startup and in tests)."""
-    return LlmChain([OpenRouterProvider(), GeminiProvider()])
+    providers = [GeminiProvider(), OpenRouterProvider()]
+    if get_settings().llm_provider == "openrouter":
+        providers.reverse()
+    return LlmChain(providers)
 
 
 def get_llm_chain() -> LlmChain:

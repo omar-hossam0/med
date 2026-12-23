@@ -89,6 +89,8 @@ def patient_filter(
     patient_id: str,
     doc_type: str | None = None,
     date_from: str | None = None,
+    date_to: str | None = None,
+    document_id: str | None = None,
 ) -> models.Filter:
     """Mandatory patient filter. Raises (400) unless patient_id is non-empty.
 
@@ -105,10 +107,12 @@ def patient_filter(
             models.FieldCondition(key="doc_type", match=models.MatchValue(value=doc_type))
         )
     flt = models.Filter(must=must)
-    if date_from:
+    if document_id:
+        flt.must.append(models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id)))
+    if date_from or date_to:
         flt.must.append(
             models.FieldCondition(
-                key="doc_date", range=models.DatetimeRange(gte=date_from)
+                key="doc_date", range=models.DatetimeRange(gte=date_from, lte=date_to)
             )
         )
     return flt
@@ -378,6 +382,24 @@ def count_for_patient(
     return int(result.count)
 
 
+def _confirmed_points(points, patient_id):
+    """Only serve the manifest-confirmed vector revision to clinical queries."""
+    from app.db import manifest
+    snapshots = {}
+    confirmed = []
+    for point in points:
+        payload = getattr(point, "payload", None) or {}
+        document_id = payload.get("document_id")
+        if not document_id or payload.get("patient_id") != patient_id:
+            continue
+        if document_id not in snapshots:
+            snapshots[document_id] = manifest.get_document_status(document_id)
+        current = snapshots[document_id]
+        if current and current["patient_id"] == patient_id and current["status"] == "indexed" and current["version"] == payload.get("version"):
+            confirmed.append(point)
+    return confirmed
+
+
 def search_dense(
     patient_id: str,
     dense_vector: list[float],
@@ -386,10 +408,14 @@ def search_dense(
     limit: int | None = None,
     collection_name: str | None = None,
     client: QdrantClient | None = None,
+    *,
+    date_to: str | None = None,
+    document_id: str | None = None,
+    indexed_only: bool = False,
 ) -> list[models.ScoredPoint]:
     """Single-branch dense search (used for the relevance signal in Phase 5)."""
     c = client or _client()
-    flt = patient_filter(patient_id, doc_type, date_from)
+    flt = patient_filter(patient_id, doc_type, date_from, date_to, document_id)
     result = _call(
         c.query_points,
         collection_name=_collection_name(collection_name),
@@ -399,7 +425,7 @@ def search_dense(
         query_filter=flt,
         with_payload=True,
     )
-    return list(result.points)
+    return _confirmed_points(result.points, patient_id) if indexed_only else list(result.points)
 
 
 def search_sparse(
@@ -410,10 +436,13 @@ def search_sparse(
     limit: int | None = None,
     collection_name: str | None = None,
     client: QdrantClient | None = None,
+    *,
+    date_to: str | None = None,
+    document_id: str | None = None,
 ) -> list[models.ScoredPoint]:
     """Single-branch BM25 search (exact terms, doses, lab values)."""
     c = client or _client()
-    flt = patient_filter(patient_id, doc_type, date_from)
+    flt = patient_filter(patient_id, doc_type, date_from, date_to, document_id)
     result = _call(
         c.query_points,
         collection_name=_collection_name(collection_name),
@@ -435,6 +464,10 @@ def hybrid_search(
     limit: int | None = None,
     collection_name: str | None = None,
     client: QdrantClient | None = None,
+    *,
+    date_to: str | None = None,
+    document_id: str | None = None,
+    indexed_only: bool = False,
 ) -> list[models.ScoredPoint]:
     """Fused dense+BM25 search via the Query API (RRF).
 
@@ -442,7 +475,7 @@ def hybrid_search(
     query (plan issue A6) so no other patient's point can enter the fusion.
     """
     c = client or _client()
-    flt = patient_filter(patient_id, doc_type, date_from)
+    flt = patient_filter(patient_id, doc_type, date_from, date_to, document_id)
     k = limit or get_settings().wide_k
     result = _call(
         c.query_points,
@@ -456,7 +489,7 @@ def hybrid_search(
         limit=k,
         with_payload=True,
     )
-    return list(result.points)
+    return _confirmed_points(result.points, patient_id) if indexed_only else list(result.points)
 
 
 def search_by_date(
@@ -467,12 +500,16 @@ def search_by_date(
     ascending: bool = False,
     collection_name: str | None = None,
     client: QdrantClient | None = None,
+    *,
+    date_to: str | None = None,
+    document_id: str | None = None,
+    indexed_only: bool = False,
 ) -> list[models.Record]:
     """Scroll ordered by the real medical date doc_date (newest first by
     default). order_by belongs to scroll, not to vector search - the "latest"
     logic in Phase 5 searches first, then orders the candidates."""
     c = client or _client()
-    flt = patient_filter(patient_id, doc_type, date_from)
+    flt = patient_filter(patient_id, doc_type, date_from, date_to, document_id)
     points, _next = _call(
         c.scroll,
         collection_name=_collection_name(collection_name),
@@ -485,4 +522,4 @@ def search_by_date(
             direction=models.Direction.ASC if ascending else models.Direction.DESC,
         ),
     )
-    return list(points)
+    return _confirmed_points(points, patient_id) if indexed_only else list(points)

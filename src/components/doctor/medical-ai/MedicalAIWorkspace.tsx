@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Brain, History, Layers, Loader2, RefreshCw, UserRound } from "lucide-react";
+import { SelectField } from "@/components/ui/SelectField";
 import { DoctorOverlay } from "@/components/doctor/overview/DoctorOverlay";
 import {
   ApiError,
@@ -11,6 +12,7 @@ import {
   type ApiMedicalRagConversation,
   type ApiMedicalRagSource,
   type ApiPatientRow,
+  type MedicalRagFilters,
 } from "@/lib/api/doctor";
 import type {
   AssistantMessage,
@@ -193,6 +195,8 @@ export function MedicalAIWorkspace() {
   /* --------------------- indexed-document readiness -------------------- */
   const [readiness, setReadiness] = useState<EvidenceReadiness | null>(null);
   const [readinessLoading, setReadinessLoading] = useState(false);
+  const [scope, setScope] = useState<MedicalRagFilters>({});
+  const [sourceOptions, setSourceOptions] = useState<{value:string;label:string}[]>([]);
 
   useEffect(() => {
     if (!patientId) {
@@ -201,12 +205,18 @@ export function MedicalAIWorkspace() {
     }
     let cancelled = false;
     setReadiness(null);
+    setScope({});
+    setSourceOptions([]);
     setReadinessLoading(true);
     doctorApi
       .listPatientDocuments(patientId, { limit: 100 })
       .then((result) => {
         if (cancelled) return;
         const docs = result.documents.filter((doc) => doc.status !== "deleted");
+        setSourceOptions(docs.filter(doc=>doc.status === "rag_indexed" && !doc.review?.requiresReindex).map(doc=>({value:`doc:${doc.id}`,label:doc.title || doc.typeLabel})));
+        void doctorApi.medicalRagSources(patientId).then(result=>{
+          if (!cancelled) setSourceOptions(current=>[...current,...result.sources.map(source=>({value:source.documentId,label:source.label}))]);
+        }).catch(()=>{});
         setReadiness({
           total: docs.length,
           ready: docs.filter((doc) => doc.status === "rag_indexed").length,
@@ -248,7 +258,8 @@ export function MedicalAIWorkspace() {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const requestToken = useRef(0);
-  const lastQuestion = useRef<string | null>(null);
+  const lastQuestion = useRef<{ patientId: string; conversationId: string; question: string; requestId: string; filters: MedicalRagFilters } | null>(null);
+  const sending = useRef(false);
 
   const conversations = patientId ? conversationsByPatient[patientId] ?? [] : [];
   const activeId = patientId ? activeByPatient[patientId] ?? null : null;
@@ -300,13 +311,18 @@ export function MedicalAIWorkspace() {
   }, [activeConversation]);
 
   const hydrateConversation = useCallback(
-    async (pid: string, conversationId: string) => {
-      if (loadedThreads[conversationId]) return;
+    async (pid: string, conversationId: string, force = false) => {
+      if (!force && loadedThreads[conversationId]) return;
       setLoadedThreads((current) => ({ ...current, [conversationId]: true }));
       try {
         const { conversation } = await doctorApi.getMedicalRagConversation(conversationId);
         if (activePatientRef.current !== pid) return;
         const messages: ChatMessage[] = [];
+        const pending = [...conversation.messages].reverse().find(message=>message.clientRequestId && !message.answer);
+        if (pending?.clientRequestId) {
+          lastQuestion.current={patientId:pid,conversationId,question:pending.question,requestId:pending.clientRequestId,filters:{documentId:pending.filters?.document_id,docType:pending.filters?.doc_type,dateFrom:pending.filters?.date_from,dateTo:pending.filters?.date_to}};
+          setError(pending.answerStatus === "pending" ? "This saved question may still be processing. Retry to recover its answer." : "This saved question was interrupted. Retry to continue.");
+        }
         for (const message of conversation.messages) {
           messages.push({
             id: `${message.id}-q`,
@@ -319,6 +335,7 @@ export function MedicalAIWorkspace() {
               id: `${message.id}-a`,
               role: "assistant",
               answer: message.answer,
+              citationMapping: message.citationMapping,
               sources: message.sources.map(toMedicalSource),
               createdAt: message.createdAt || new Date().toISOString(),
               status: message.answerStatus === "answered" ? "answered" : "insufficient",
@@ -337,11 +354,15 @@ export function MedicalAIWorkspace() {
 
   const selectConversation = (pid: string, conversationId: string) => {
     setActiveByPatient((current) => ({ ...current, [pid]: conversationId }));
-    void hydrateConversation(pid, conversationId);
+    setError(null);
+    lastQuestion.current=null;
+    void hydrateConversation(pid, conversationId, true);
   };
 
   const selectPatient = (next: MedicalAIPatient) => {
     requestToken.current += 1;
+    sending.current = false;
+    lastQuestion.current = null;
     setPatientId(next.id);
     setPickerOpen(false);
     setHistoryOpen(false);
@@ -376,8 +397,8 @@ export function MedicalAIWorkspace() {
     setTab("ask");
   };
 
-  const send = async (question: string) => {
-    if (!patientId || loading) return;
+  const send = async (question: string, retrying = false) => {
+    if (!patientId || loading || sending.current) return;
     const pid = patientId;
     const trimmed = question.trim();
     if (!trimmed) return;
@@ -386,6 +407,11 @@ export function MedicalAIWorkspace() {
     // first answer; until then it is a local placeholder that is replaced.
     const localConversationId = activeId;
     let targetConversationId = localConversationId;
+    const previous = lastQuestion.current;
+    if (retrying && (!previous || previous.patientId !== pid || previous.conversationId !== localConversationId)) return;
+    const logicalId = retrying && previous ? previous.requestId : crypto.randomUUID();
+    const filters = retrying && previous ? previous.filters : scope;
+    if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) { setError("Choose an end date on or after the start date."); return; }
 
     if (!targetConversationId) {
       const conversation: Conversation = {
@@ -407,7 +433,7 @@ export function MedicalAIWorkspace() {
       createdAt: new Date().toISOString(),
     };
 
-    setConversations(pid, (items) =>
+    if (!retrying) setConversations(pid, (items) =>
       items.map((conversation) =>
         conversation.id === targetConversationId
           ? {
@@ -420,7 +446,8 @@ export function MedicalAIWorkspace() {
       ),
     );
 
-    lastQuestion.current = trimmed;
+    lastQuestion.current = {patientId: pid, conversationId: targetConversationId, question: trimmed, requestId: logicalId, filters};
+    sending.current = true;
     setLoading(true);
     setError(null);
     const token = (requestToken.current += 1);
@@ -428,6 +455,8 @@ export function MedicalAIWorkspace() {
     try {
       const result = await doctorApi.medicalRagAsk(pid, {
         question: trimmed,
+        clientRequestId: logicalId,
+        filters,
         conversationId: isServerConversationId(targetConversationId) ? targetConversationId : null,
       });
 
@@ -437,6 +466,7 @@ export function MedicalAIWorkspace() {
         id: nowId("msg"),
         role: "assistant",
         answer: result.answer,
+        citationMapping: result.citationMapping,
         sources: result.sources.map(toMedicalSource),
         createdAt: result.createdAt || new Date().toISOString(),
         status: result.answerStatus === "answered" ? "answered" : "insufficient",
@@ -444,6 +474,7 @@ export function MedicalAIWorkspace() {
       };
 
       const serverId = result.conversationId;
+      lastQuestion.current = null;
       setConversations(pid, (items) => {
         const updated = items.map((conversation) =>
           conversation.id === targetConversationId
@@ -470,16 +501,18 @@ export function MedicalAIWorkspace() {
     } catch (caught) {
       if (requestToken.current !== token || activePatientRef.current !== pid) return;
       const described = describeError(caught);
-      setError(described.message);
+      const delay = caught instanceof ApiError && caught.retryAfter ? ` Retry after ${caught.retryAfter} seconds.` : "";
+      setError(`${described.message}${delay} Request ID: ${logicalId}`);
     } finally {
       if (requestToken.current === token && activePatientRef.current === pid) {
+        sending.current = false;
         setLoading(false);
       }
     }
   };
 
   const retry = () => {
-    if (lastQuestion.current) void send(lastQuestion.current);
+    if (lastQuestion.current) void send(lastQuestion.current.question, true);
   };
 
   const onCitation = (messageId: string, index: number) => {
@@ -498,7 +531,7 @@ export function MedicalAIWorkspace() {
     setSummary(null);
     setSummaryError(null);
     try {
-      const result = await doctorApi.medicalRagSummary(pid, { language });
+      const result = await doctorApi.medicalRagSummary(pid, { language, filters: scope });
       if (activePatientRef.current !== pid) return;
       setSummary({
         status: result.status,
@@ -572,6 +605,16 @@ export function MedicalAIWorkspace() {
         onCondition={setCondition}
         onChangePatient={() => setPickerOpen(true)}
       />
+
+      {patient ? (
+        <div className="grid gap-2 rounded-2xl border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <SelectField id="rag-source" label="Evidence source" placeholder="All indexed documents" value={scope.documentId || ""} onChange={value=>setScope(current=>({...current,documentId:value || undefined}))} options={[{value:"",label:"All indexed documents"},...sourceOptions]} />
+          <SelectField id="rag-category" label="Category" placeholder="All categories" value={scope.docType || ""} onChange={value=>setScope(current=>({...current,docType:value || undefined}))} options={[{value:"",label:"All categories"},{value:"lab_result",label:"Lab result"},{value:"prescription",label:"Prescription"},{value:"radiology",label:"Imaging report"},{value:"medical_report",label:"Medical report"},{value:"session_report",label:"Consultation report"}]} />
+          <label className="text-sm text-foreground">From date<input className="medora-field mt-1 w-full" type="date" value={scope.dateFrom || ""} onChange={event=>setScope(current=>({...current,dateFrom:event.target.value || undefined}))}/></label>
+          <label className="text-sm text-foreground">To date<input className="medora-field mt-1 w-full" type="date" value={scope.dateTo || ""} onChange={event=>setScope(current=>({...current,dateTo:event.target.value || undefined}))}/></label>
+          <button type="button" className="text-sm text-foreground underline" onClick={()=>setScope({})}>Reset filters</button>
+        </div>
+      ) : null}
 
       {patient ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[#E6EFEE] bg-white px-3 py-2 text-[11.5px] text-[#5B6B7C] shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)] dark:border-border dark:bg-surface dark:text-foreground-secondary">

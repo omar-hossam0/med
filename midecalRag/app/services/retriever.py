@@ -73,6 +73,7 @@ class RetrievedParent:
     relevance: float  # best dense cosine of its children (absolute signal)
     final_score: float  # mode-specific score used for ordering
     mode: str
+    index_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,7 @@ class _Child:
     parent_text: str
     score: float
     relevance: float = 0.0
+    index_version: str | None = None
 
 
 @dataclass
@@ -116,6 +118,7 @@ class _ParentAgg:
     doc_type: str
     doc_date: str
     parent_text: str
+    index_version: str | None = None
     best_child_raw_snippet: str = ""
     best_child_score: float = -math.inf
     relevance: float = 0.0
@@ -147,6 +150,8 @@ def _default_hybrid(
     date_from: str | None,
     limit: int,
     collection_name: str | None = None,
+    date_to: str | None = None,
+    document_id: str | None = None,
 ) -> list[Any]:
     from app.services.vectorstore import hybrid_search, make_sparse_vector
 
@@ -156,6 +161,9 @@ def _default_hybrid(
         make_sparse_vector(sparse[0], sparse[1]),
         doc_type=doc_type,
         date_from=date_from,
+        date_to=date_to,
+        document_id=document_id,
+        indexed_only=True,
         limit=limit,
         collection_name=collection_name,
     )
@@ -168,6 +176,8 @@ def _default_dense(
     date_from: str | None,
     limit: int,
     collection_name: str | None = None,
+    date_to: str | None = None,
+    document_id: str | None = None,
 ) -> list[Any]:
     from app.services.vectorstore import search_dense
 
@@ -176,6 +186,9 @@ def _default_dense(
         dense,
         doc_type=doc_type,
         date_from=date_from,
+        date_to=date_to,
+        document_id=document_id,
+        indexed_only=True,
         limit=limit,
         collection_name=collection_name,
     )
@@ -239,7 +252,7 @@ def _to_child(point: Any, patient_id: str) -> _Child | None:
     if any(not payload.get(key) for key in _REQUIRED_PAYLOAD):
         logger.warning("retrieval_point_skipped reason=incomplete_payload")
         return None
-    if payload.get("patient_id") not in (None, patient_id):
+    if payload.get("patient_id") != patient_id:
         # Defence in depth: the Qdrant filter should make this impossible.
         logger.warning("retrieval_point_skipped reason=foreign_patient")
         return None
@@ -248,6 +261,7 @@ def _to_child(point: Any, patient_id: str) -> _Child | None:
         parent_id=str(payload["parent_id"]),
         document_id=str(payload["document_id"]),
         doc_type=str(payload.get("doc_type") or ""),
+        index_version=payload.get("version"),
         doc_date=str(payload.get("doc_date") or ""),
         child_text=str(payload.get("child_text") or ""),
         raw_snippet=str(payload.get("raw_snippet") or ""),
@@ -267,6 +281,7 @@ def _group(children: list[_Child]) -> list[_ParentAgg]:
                 parent_id=child.parent_id,
                 document_id=child.document_id,
                 doc_type=child.doc_type,
+                index_version=child.index_version,
                 doc_date=child.doc_date,
                 parent_text=child.parent_text,
                 relevance=child.relevance,
@@ -285,6 +300,7 @@ def _finalize(agg: _ParentAgg, mode: str) -> RetrievedParent:
         parent_id=agg.parent_id,
         document_id=agg.document_id,
         doc_type=agg.doc_type,
+        index_version=agg.index_version,
         doc_date=agg.doc_date,
         parent_text=agg.parent_text,
         best_child_raw_snippet=agg.best_child_raw_snippet,
@@ -421,8 +437,11 @@ def retrieve_debug(
     inferred_from = analysis.date_from if analysis.trend else None
     effective_date_from = explicit_date_from or inferred_from
 
-    hybrid_fn = hybrid or _default_hybrid
-    dense_fn = dense or _default_dense
+    date_to = _as_iso_date(_filter_value(filters, "date_to"))
+    document_id = _filter_value(filters, "document_id")
+    from functools import partial
+    hybrid_fn = hybrid or partial(_default_hybrid, collection_name=collection_name, date_to=date_to, document_id=document_id)
+    dense_fn = dense or partial(_default_dense, collection_name=collection_name, date_to=date_to, document_id=document_id)
 
     # 5. candidate collection (memoized per doc_type so the hint retry reuses
     #    the search only when the hint actually changes the filter) ----------
@@ -441,6 +460,14 @@ def retrieve_debug(
             for point in hits:
                 child = _to_child(point, patient_id)
                 if child is None:
+                    continue
+                if document_id and child.document_id != document_id:
+                    continue
+                if doc_type and child.doc_type != doc_type:
+                    continue
+                if effective_date_from and child.doc_date < effective_date_from:
+                    continue
+                if date_to and (not child.doc_date or child.doc_date > date_to):
                     continue
                 previous = best.get(child.point_id)
                 if previous is None or child.score > previous.score:

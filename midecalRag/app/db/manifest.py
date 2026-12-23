@@ -119,6 +119,8 @@ def mark_indexed(
         row = session.get(Document, document_id)
         if row is None:
             return
+        if row.version != version:
+            return
         if row.status == "deleted":
             # Deleted while this job was embedding. The points are removed by
             # the deletion path; flipping the manifest back would make a

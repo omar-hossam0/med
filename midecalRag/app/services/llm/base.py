@@ -1,8 +1,6 @@
 """LLM provider interface, retries and the primary/fallback chain (Phase 6).
 
-Owner instruction (2026-11-23): OpenRouter is the primary provider and Gemini
-is the fallback for generation, exactly like the Phase 5 query-expansion step.
-This supersedes the plan's "single provider, no fallback" wording.
+Provider order follows LLM_PROVIDER; Gemini is the current default.
 
 Rules kept from the plan:
 - model ids and endpoints come from configuration only;
@@ -16,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import time
+from contextvars import ContextVar
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
@@ -24,6 +23,16 @@ from app.config import get_settings
 from app.schemas.errors import DependencyUnavailable
 
 logger = logging.getLogger(__name__)
+request_deadline: ContextVar[float | None] = ContextVar("rag_request_deadline", default=None)
+
+
+def remaining_timeout(limit: float) -> float:
+    deadline = request_deadline.get()
+    remaining = min(limit, deadline - time.monotonic()) if deadline is not None else limit
+    if remaining <= 0:
+        raise DependencyUnavailable("llm", detail="request_deadline")
+    return remaining
+
 
 Role = Literal["system", "user", "assistant"]
 
@@ -149,6 +158,7 @@ class OpenAICompatibleProvider:
         self._timeout = timeout
         self._retry_attempts = retry_attempts
         self._retry_wait = retry_wait_seconds
+        self._cooldown_until = 0.0
         self._client = client
 
     def available(self) -> bool:
@@ -164,6 +174,7 @@ class OpenAICompatibleProvider:
                 api_key=self._api_key,
                 base_url=self._base_url,
                 timeout=float(self._timeout or settings.llm_timeout_seconds),
+                max_retries=0,
             )
         return self._client
 
@@ -176,6 +187,8 @@ class OpenAICompatibleProvider:
         timeout: float | None = None,
     ) -> LlmResult:
         settings = get_settings()
+        if time.monotonic() < self._cooldown_until:
+            raise DependencyUnavailable("llm", detail=f"{self.name}_rate_limited")
         if not self.available():
             raise DependencyUnavailable("llm", detail=f"{self.name}_no_key")
 
@@ -202,7 +215,7 @@ class OpenAICompatibleProvider:
                         else float(temperature)
                     ),
                     max_tokens=int(max_tokens or settings.llm_max_tokens),
-                    timeout=float(timeout or self._timeout or settings.llm_timeout_seconds),
+                    timeout=remaining_timeout(float(timeout or self._timeout or settings.llm_timeout_seconds)),
                 )
                 text = ""
                 finish_reason = None
@@ -249,6 +262,9 @@ class OpenAICompatibleProvider:
                     type(exc).__name__,
                     retryable,
                 )
+                if getattr(exc, "status_code", None) == 429:
+                    self._cooldown_until = time.monotonic() + max(1.0, min(_retry_after_seconds(exc) or 30.0, 120.0))
+                    break
                 if not retryable or attempt >= attempts:
                     break
                 delay = min(base_wait * (2 ** (attempt - 1)), 8.0)
@@ -261,7 +277,7 @@ class OpenAICompatibleProvider:
                     attempt,
                     delay,
                 )
-                time.sleep(delay)
+                time.sleep(remaining_timeout(delay) if delay else 0)
 
         logger.warning(
             "llm_unavailable provider=%s class=%s",
@@ -310,7 +326,7 @@ class LlmChain:
                     messages,
                     temperature=temperature,
                     max_tokens=max_tokens,
-                    timeout=timeout,
+                    timeout=remaining_timeout(float(timeout or get_settings().llm_timeout_seconds)),
                 )
             except DependencyUnavailable as exc:
                 last = exc

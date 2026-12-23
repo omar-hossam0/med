@@ -2,7 +2,7 @@
 
 | Planning field | Details |
 | --- | --- |
-| Status | Proposed, implementation pending |
+| Status | Implemented and locally verified; migration 032 applied to the local main database after owner approval |
 | Priority | High |
 | Owners | Medical AI frontend + Express gateway + RAG service owner |
 | Depends on | [Task 05](05-ocr-document-review.md) indexed revision and evidence contract |
@@ -87,3 +87,31 @@ Confirm approved provider selection/fallback, total user-facing latency budget a
 - `midecalRag/app/schemas/contract.py`, `app/api/routes.py`, `app/services/{retriever,vectorstore,generator,verifier,history,query_expander,patient_summary}.py`, `app/services/llm/`, `app/config.py`, `app/db/manifest.py`.
 - `src/components/doctor/medical-ai/{MedicalAIWorkspace,MedicalAIChat,EvidencePanel,PatientSummaryView,PatientContextBar}.tsx`, `src/lib/medical-ai/types.ts`, `src/lib/api/doctor.ts`.
 - [RAG completion](../backend-tasks/21-rag-completion.md), [RAG evidence](../backend-tasks/22-rag-evidence.md), [Omar's UX report](../MEDORA_DOCTOR_DASHBOARD_UX_ENHANCEMENT_REPORT.md).
+
+
+## 8. Implementation and verification handoff
+
+Owner decisions confirmed on 23 December 2026: Gemini primary, OpenRouter fallback, durable logical requests, document and date filtering, withholding unsafe historical answers and isolated synthetic testing. Provider order is uniform for authorized patient accounts. Local `midecalRag/.env` and the tracked example use `LLM_PROVIDER=gemini`; application defaults match. No clinical records were used for new external provider probes.
+
+- Migration 032 creates `medical_rag_requests` with a unique logical ID, request ownership and scope, attempt token and lease, and atomic link to the persisted query. It also creates mutable OCR index receipts independently of immutable reviews and adds exact index-version provenance to citations. Applied to retained `medora_test_ux02`; second run matched historical checksums and applied zero migrations.
+- Gemini is used first by generation and query expansion. The SDK's nested retries are disabled, rate-limited generation providers enter a short cooldown, and request capacity and a 45-second processing budget constrain Python query work. New identified asks disable gateway retries; explicit Retry recovers the logical request.
+- Filters are validated by Express and passed to Qdrant's hybrid, dense and summary searches. Corrected OCR data is indexed under the review's exact version, and a receipt is confirmed only when that version is indexed. Until confirmation, the patient's RAG remains blocked. A review correction does not mutate the raw OCR or review history. Approved report ingestion supplies the report version identity; old report vectors without verifiable version provenance require reindexing.
+- Citation groups are normalized to first-use ordered sources, unsupported markers cause regeneration or withholding, and gateway evidence checks reject stale or out-of-scope sources. Browser retries retain the question and scope, and successful history can be reopened with authorized source links.
+
+### Executed checks
+
+| Check | Result |
+| --- | --- |
+| Backend offline suite | 239/239 passed |
+| RAG document lifecycle suite | 7/7 passed |
+| Retained database request recovery | Passed; two concurrent calls produced one successful persisted query, retry recovered the exact query, changed question and unauthorized actor rejected |
+| Retained database document suite | 21/21 passed, including exact correction receipt and stale source refusal |
+| Doctor workspace + durable query recovery | 17/17 passed |
+| Real browser with retained DB and deterministic RAG answer | Response deliberately lost after persistence, Retry recovered one answer and one visible question, exact filter forwarded, source marker opened the evidence panel, authorized PDF bytes matched, refresh recovered history, 14 viewport/theme overflow checks passed |
+| Python phases 0, 2–9 | 228 passed |
+| TypeScript | Passed |
+| Next lint | Passed with three pre-existing consultation/OCR component warnings |
+| Live provider probe | Gemini `gemini-2.5-flash`, 3.10 s, expected fictional 120/80 present |
+| Live isolated Qdrant + embeddings + Gemini retrieval | Both fictional reports indexed; selected document question answered in 3.35 s with 120/80, explicit absence of follow-up interval, one source and no 14-day value from competing older report. Final live rerun used document plus date bounds, 4.50 s, and patient summary succeeded in 9.42 s with only the selected source. |
+
+The live workflow used a separate local Qdrant instance and SQLite manifest, not the shared cloud collection. The isolated PostgreSQL test database and synthetic immutable clinical records are retained. Browser evidence under `.test-artifacts/ux-rag-recovery/`; scripts `scripts/verify-medical-rag-recovery.cjs` and `Backend/tests/medicalRagRecoveryDb.test.js` use the retained database guard. The full cross-module and deployment regression is Task 07. Exhaustive contrast, delayed-provider saturation, cloud collection deployment and comprehensive cross-role regression remain unverified. After owner approval, migration 032 was applied to `medora_db`, the repeat run applied zero migrations and matched all 31 existing migration checksums, and the new request, receipt and citation provenance columns were read back successfully. Other developers must apply the new migration on their own local targets.
