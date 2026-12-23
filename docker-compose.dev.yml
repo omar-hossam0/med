@@ -15,6 +15,10 @@ services:
         target: /app/Backend/config
         read_only: true
       - type: bind
+        source: ./Backend/fixtures
+        target: /app/Backend/fixtures
+        read_only: true
+      - type: bind
         source: ./Backend/controllers
         target: /app/Backend/controllers
         read_only: true
@@ -62,7 +66,7 @@ services:
       NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:-}
       NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:-}
       NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
-    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    command: ["npm", "run", "dev:frontend", "--", "--hostname", "0.0.0.0"]
     volumes:
       - type: bind
         source: ./src
@@ -170,6 +174,10 @@ services:
       - type: bind
         source: ./Backend/config
         target: /app/Backend/config
+        read_only: true
+      - type: bind
+        source: ./Backend/fixtures
+        target: /app/Backend/fixtures
         read_only: true
       - type: bind
         source: ./Backend/controllers

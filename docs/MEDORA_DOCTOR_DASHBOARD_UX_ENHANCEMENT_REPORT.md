@@ -16,7 +16,7 @@ Key outcomes:
 - Every counter, shortcut and appointment row opens the correct existing destination and shows real patient identity — no fixture patients, no fabricated specialty/MRN, no receptionist-only actions.
 - The final pass added protection for unsaved clinical work (recording, transcript, availability), accurate and recoverable error feedback (report review/publish, report generation, transcript/recording saves), patient isolation in Medical AI, and preservation of list context (search/filters/date) across patient chart visits.
 - **0** new Doctor pages/routes/sidebar destinations/modules. **0** production backend changes in the final pass (Task 02 kept one additive dashboard payload change: `checkedInAt` / `waitingAt`).
-- Local changes are inside the Docker build context and dev bind mounts; no Docker Compose/Dockerfile edit was required. Rebuilding the `frontend` and `backend` images picks them up (see §7).
+- Docker was running stale images built before the Doctor UX work. The stack was switched to the dev overlay (bind-mounted `src/` and `Backend/` with Fast Refresh + nodemon) so local edits apply automatically; dev-mode Dockerfile/Compose defects were fixed and production images were rebuilt from the current tree (see §7).
 
 ---
 
@@ -110,6 +110,11 @@ Tests / test-only fixtures:
 - `Backend/tests/documents.test.js` — added original-file authorization/deletion test
 - `playwright.doctor.config.ts`, `playwright.config.ts`
 
+Docker (dev auto-sync):
+- `Dockerfile.frontend` — dev stage runs `next dev` directly and no longer chowns `node_modules`
+- `Backend/Dockerfile` — dev stage healthcheck for Compose dependency health
+- `docker-compose.dev.yml` — `dev:frontend` command; `./Backend/fixtures` bind mount for backend/report-worker
+
 Reports:
 
 - `docs/MEDORA_TASK02_DOCTOR_UX_IMPLEMENTATION_REPORT.md`
@@ -154,41 +159,48 @@ Evidence: `docs/ux-evidence/task02/before|after/` (30 + 30 screenshots) and `doc
 
 ---
 
-## 7. Local changes and Docker Compose parity
+## 7. Local code ↔ Docker (automatic sync)
 
-**Result: all local changes are already inside the Docker build context and dev bind mounts; no `compose.yaml`, `docker-compose.dev.yml`, `Dockerfile.frontend`, `Backend/Dockerfile` or `.dockerignore` change was required.**
+### What was wrong
 
-Why the same source is used by Docker:
+The running Docker stack was built on **2026-12-16** (`medora-frontend:local`, `medora-backend:local`) with **no bind mounts**, so local Doctor UX changes made afterwards were not present in Docker. Checked directly: the old backend container's `services/doctorDashboardService.js` had no `checkedInAt` and the old frontend image had no `UnsavedWorkGuard` / new Doctor strings.
 
-| Deployment path | How source reaches the container | Coverage of these changes |
-|---|---|---|
-| Production frontend (`compose.yaml` → `frontend`) | `context: .`, `dockerfile: Dockerfile.frontend`; builder stage runs `COPY . .` then `npm run build` with `NEXT_OUTPUT=standalone` | All modified/new `src/**` files (including `src/components/doctor/UnsavedWorkGuard.tsx`, `src/lib/hooks/useBeforeUnload.ts`) are copied and compiled into the standalone build. |
-| Production backend (`compose.yaml` → `backend`, `migrate`, `report-worker`) | `context: .`, `dockerfile: Backend/Dockerfile`; runner stage runs `COPY Backend/ ./` | `Backend/services/doctorDashboardService.js` (Task 02 additive fields) is included. New backend test/fixture files are not required at runtime. |
-| Development overlay (`compose.yaml` + `docker-compose.dev.yml`) | Frontend bind-mounts `./src` → `/app/src` (read-only); backend bind-mounts `./Backend/{services,scripts,routes,controllers,middleware,config,integrations,utils}` | `./src` covers every new/changed Doctor component and hook; `Backend/services` and `Backend/scripts` cover the dashboard service and fixture scripts. |
-| `.dockerignore` | Excludes `.git`, `node_modules`, `.next*`, `.env*`, `docs`, `*.md`, `**/tests`, storage/runtime data | None of the changed/new production source files match an ignore rule. Docs and tests are intentionally not baked into images. |
+### What was changed
 
-Validation performed in this environment:
+| File | Change |
+|---|---|
+| `Dockerfile.frontend` (dev stage) | Run `npm run dev:frontend` (`next dev`) instead of root `npm run dev` (root `dev` runs `scripts/dev.js`, which is not copied into the image and tries to start local Python services). Also chown only `/app`, `.next` and `public` (non-recursive) instead of `chown -R /app` (which walked `node_modules` and stalled builds), while keeping `/app` writable so Next dev can write `next-env.d.ts`. |
+| `docker-compose.dev.yml` | Frontend command → `npm run dev:frontend -- --hostname 0.0.0.0`; added `./Backend/fixtures` bind mount to `backend` and `report-worker` (required at startup by `services/colabDemo.js` in dev mode). Existing mounts already cover `./src` and `./Backend/{server.js,config,controllers,integrations,middleware,routes,scripts,services,utils}`. |
+| `Backend/Dockerfile` (dev stage) | Added the same `/health` HEALTHCHECK as the production stage so `frontend.depends_on.backend.service_healthy` is satisfied in dev mode. |
 
-- `docker compose --env-file .env.docker.example -f compose.yaml config` → OK.
-- `docker compose --env-file .env.docker.example -f compose.yaml -f docker-compose.dev.yml config` → OK; resolved mounts show `D:\med\src → /app/src`, `./Backend/services`, `./Backend/scripts`.
-- Local standalone build with the Dockerfile builder environment (`NEXT_OUTPUT=standalone`) → exit 0 and `standalone/server.js` produced.
-- `docker info` → daemon unavailable in this environment, so the actual image rebuild/container run could not be executed here.
+No change was needed to `compose.yaml`, `.dockerignore`, `.env.docker`, volumes, ports or services. All local changes are in the build context (`context: .`), and `.dockerignore` does not exclude any changed source file (only docs/tests/env/runtime data are excluded by design).
 
-Rebuild commands (run on the machine with Docker Desktop running):
+### Current running state (verified in this environment)
+
+- `medora-frontend` → **`medora-frontend:dev`** (Next dev on `http://127.0.0.1:3000`), bind-mounts `D:\med\src → /app/src` (read-only) plus config files, with `frontend_dev_node_modules` and `frontend_dev_next_cache` volumes.
+- `medora-backend` → **`medora-backend:dev`** (nodemon on `http://127.0.0.1:5000`, **healthy**), bind-mounts `D:\med\Backend\{server.js,config,fixtures,controllers,integrations,middleware,routes,scripts,services,utils}`.
+- `postgres`, `ocr`, `rag`, `agent-one` left running; named volumes (`medora_postgres_data`, `medora_document_storage`, `medora_rag_*`, `medora_agent_one_data`) preserved.
+- Container sees local files: `/app/src/components/doctor/UnsavedWorkGuard.tsx` and `/app/src/lib/hooks/useBeforeUnload.ts` exist with local content; backend `services/doctorDashboardService.js` contains `checkedInAt`.
+- Auto-reload verified by touching local files: `src/components/doctor/UnsavedWorkGuard.tsx` triggered a Next dev recompile (`✓ Compiled in 2.4s`); `Backend/services/doctorDashboardService.js` triggered a nodemon restart and the backend returned healthy.
+- `curl http://127.0.0.1:3000/login` → 200; `curl http://127.0.0.1:5000/health` → 200.
+
+### Production images
+
+`medora-frontend:local` and `medora-backend:local` were also rebuilt from the current working tree (frontend image contains the new Doctor UI strings; backend image contains `checkedInAt`), so a later `docker compose -f compose.yaml up -d` will not serve stale code. Production images bake the code and do **not** auto-sync future edits; the dev overlay is the automatic mode.
+
+### Commands
 
 ```powershell
-# Production configuration (no source mounts, baked standalone build)
-docker compose --env-file .env.docker -f compose.yaml up -d --build
-
-# Development configuration (source mounts + file watchers)
+# Automatic mode (what is running now): local src/ and Backend/ are mounted and hot-reload
 docker compose --env-file .env.docker -f compose.yaml -f docker-compose.dev.yml up -d --build
 
-# Or rebuild only the images affected by these changes
-docker compose --env-file .env.docker -f compose.yaml build frontend backend
-docker compose --env-file .env.docker -f compose.yaml up -d frontend backend
+# Production mode (baked build): run after future edits
+docker compose --env-file .env.docker -f compose.yaml up -d --build
 ```
 
-`--build` (or `build`) is required because Compose otherwise reuses the existing `medora-frontend:local` / `medora-backend:local` image. No new environment variables, ports, volumes, services or migrations were introduced, so `.env.docker` and the compose files need no edits.
+- Dev overlay: edits under `src/` and `Backend/` appear immediately via Next Fast Refresh / nodemon; restarting these containers from Docker Desktop keeps the mounts. Do not recreate them with `-f compose.yaml` alone unless you intend production mode.
+- If `docker-compose.dev.yml` or a Dockerfile changes, rebuild once with the dev command above.
+- First load after a fresh dev container is slower because Next compiles routes on demand.
 
 Note: the `.dockerignore` excludes `docs/` and `*.md`; this report and other documentation are not baked into images by design.
 

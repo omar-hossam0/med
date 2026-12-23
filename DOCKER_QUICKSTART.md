@@ -59,6 +59,12 @@ worktree. Frontend Fast Refresh and backend/Python file watchers reload ordinary
 source changes without rebuilding. The initial build takes several minutes;
 later builds are cached.
 
+> **Automatic sync:** in development mode, `src/` and `Backend/` are bind-mounted
+> from the worktree — edits appear in the running containers without rebuilding.
+> Do not recreate the stack with `-f compose.yaml` alone if you want this behavior;
+> production mode bakes the code and needs `--build` after each change.
+> If a Dockerfile or `docker-compose.dev.yml` changes, rebuild once with the dev command above.
+
 To run the production configuration instead (no source bind mounts):
 
 ```powershell

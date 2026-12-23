@@ -30,6 +30,8 @@ RUN mkdir -p storage && chown -R medora:medora /app/Backend
 
 USER medora
 EXPOSE 5000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD node -e "fetch('http://127.0.0.1:5000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["npx", "nodemon", "--legacy-watch", "--watch", "server.js", "--watch", "config", "--watch", "controllers", "--watch", "integrations", "--watch", "middleware", "--watch", "routes", "--watch", "scripts", "--watch", "services", "--watch", "utils", "--ext", "js,json", "--ignore", "storage/**", "--ignore", "logs/**", "--ignore", "**/*.log", "--exec", "node server.js"]
 
 FROM node:22-bookworm-slim AS runner
