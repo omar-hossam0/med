@@ -1,6 +1,8 @@
 node_modules/
 .next/
 /.next-*/
+/.tmp-cdp-patients/
+/.cleanup-review/
 out/
 build/
 .DS_Store

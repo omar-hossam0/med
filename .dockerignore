@@ -1,6 +1,7 @@
 # Root build context (frontend, backend, scheduler).
 .git
 .gitignore
+.cleanup-review
 
 # Node / Next
 node_modules

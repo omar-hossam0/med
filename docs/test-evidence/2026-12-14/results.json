@@ -1,8 +1,0 @@
-[
-  {
-    "id": "ERR",
-    "name": "Harness failure",
-    "status": "Failed",
-    "detail": "WebSocket is not open: readyState 3 (CLOSED)"
-  }
-]
