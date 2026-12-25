@@ -1651,6 +1651,8 @@ TableGroup "OCR & RAG" {
   patient_documents
   patient_document_versions
   patient_document_ocr_reviews
+  medical_rag_requests
+  ocr_review_index_receipts
 }
 
 TableGroup "Operations" {

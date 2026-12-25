@@ -54,6 +54,7 @@ const CONSENT_2 = "e2e00000-0000-4000-8000-000000000232";
 const CONSENT_3 = "e2e00000-0000-4000-8000-000000000233";
 const CONSENT_4 = "e2e00000-0000-4000-8000-000000000234";
 const CONSENT_5 = "e2e00000-0000-4000-8000-000000000235";
+const CONSENT_6 = "e2e00000-0000-4000-8000-000000000236";
 
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
@@ -218,9 +219,10 @@ async function main() {
     `INSERT INTO consultation_consents
        (id, consultation_id, patient_user_id, consent_type, status, method, recorded_by_user_id, granted_at)
      VALUES ($1, $2, $3, 'audio_recording', 'granted', 'in_person_verbal', $4, now() - interval '6 minutes'),
-            ($5, $2, $3, 'transcription', 'granted', 'in_person_verbal', $4, now() - interval '6 minutes')
+            ($5, $2, $3, 'transcription', 'granted', 'in_person_verbal', $4, now() - interval '6 minutes'),
+            ($6, $2, $3, 'ai_assisted_documentation', 'granted', 'in_person_verbal', $4, now() - interval '6 minutes')
      ON CONFLICT (consultation_id, consent_type) DO NOTHING`,
-    [CONSENT_1, CONSULT_ACTIVE, patientD, doctorA, CONSENT_2],
+    [CONSENT_1, CONSULT_ACTIVE, patientD, doctorA, CONSENT_2, CONSENT_6],
   );
 
   // Consent for the report-review encounter, so its stage is the report review.

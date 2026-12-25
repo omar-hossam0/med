@@ -28,12 +28,11 @@ const DBML_PATH = path.resolve(__dirname, "../../database/medora.dbml");
 /**
  * Expected physical base-table count.
  *
- * 56 = 52 declared before the patient-documents and AI-scheduling merge,
- * plus the four tables those features created (023 and 022). The merge kept
- * the TableGroups and Refs but dropped the Table blocks; they are restored
- * here so the DBML and the live schema agree again.
+ * 59 = 56 declared before migrations 031/032, plus medical_rag_requests (032)
+ * and ocr_review_index_receipts (031). Update this only together with the
+ * migration and DBML that introduce/remove a physical table.
  */
-const EXPECTED_TABLE_COUNT = 56;
+const EXPECTED_TABLE_COUNT = 59;
 
 const RETIRED_TABLES = [
   "appointment_status_history",

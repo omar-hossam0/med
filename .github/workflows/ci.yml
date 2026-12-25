@@ -137,12 +137,15 @@ jobs:
         run: npm --prefix Backend ci
       - name: Wait for PostgreSQL
         run: |
-          for i in $(seq 1 30); do
-            if (echo > /dev/tcp/127.0.0.1/5432) 2>/dev/null; then exit 0; fi
+          attempt=0
+          until (echo > /dev/tcp/127.0.0.1/5432) 2>/dev/null; do
+            attempt=$((attempt + 1))
+            if [ "$attempt" -ge 30 ]; then
+              echo "PostgreSQL did not become reachable"
+              exit 1
+            fi
             sleep 2
           done
-          echo "PostgreSQL did not become reachable"
-          exit 1
       - name: Apply migrations
         run: npm --prefix Backend run db:migrate
       - name: Validate DBML schema against migrated database
@@ -505,7 +508,9 @@ jobs:
           PORT=3000 HOSTNAME=127.0.0.1 nohup npm start > "$RUNNER_TEMP/frontend.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/frontend.pid"
           ready=0
-          for i in $(seq 1 60); do
+          attempt=0
+          while [ "$attempt" -lt 60 ]; do
+            attempt=$((attempt + 1))
             if curl -fsS http://127.0.0.1:5000/ready >/dev/null 2>&1 && curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; then
               ready=1
               break
@@ -632,7 +637,9 @@ jobs:
           PORT=3000 HOSTNAME=127.0.0.1 nohup npm start > "$RUNNER_TEMP/frontend.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/frontend.pid"
           ready=0
-          for i in $(seq 1 60); do
+          attempt=0
+          while [ "$attempt" -lt 60 ]; do
+            attempt=$((attempt + 1))
             if curl -fsS http://127.0.0.1:5000/ready >/dev/null 2>&1 && curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; then
               ready=1
               break

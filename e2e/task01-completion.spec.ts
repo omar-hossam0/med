@@ -119,7 +119,7 @@ test.describe("Task 01 completion — booking, management, records, profile", ()
     );
     expect(target, "a submitted request exists").toBeTruthy();
     await page.goto(`/patient/appointments?appointment=${target!.id}`);
-    await expect(page.getByText("Dr. E2E Doctor").first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Dr. E2E Doctor").filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: /Cancel Appointment/ })).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: /Cancel Appointment/ }).click();
     await expect(page.getByText("Cancel Appointment?")).toBeVisible();

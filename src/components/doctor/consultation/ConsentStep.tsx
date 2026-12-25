@@ -97,6 +97,7 @@ export function ConsentStep({
   const recorded = Boolean(state.consent.recordedAt);
   const canContinue = recorded;
   const audioGranted = state.consent.audio;
+  const noSelection = !decision.audio && !decision.transcription && !decision.ai;
 
   return (
     <StepCard>
@@ -244,7 +245,7 @@ export function ConsentStep({
                 const saved = await onRecord(decision);
                 if (saved) onContinue();
               }}
-              disabled={busy === "consent"}
+              disabled={busy === "consent" || noSelection}
               arrow
             >
               {busy === "consent" ? "Saving…" : "Record Consent"}

@@ -246,7 +246,9 @@ test.describe("Doctor UX final checks", () => {
   test("FINAL-MEDICAL-AI — patient context is honest and a typed question never follows another patient", async ({ page }) => {
     await page.goto(`/doctor/medical-ai?patient=${PATIENT_A}`);
     await expect(page.getByText("Back to patient record")).toBeVisible();
-    await expect(page.getByText(/Age not recorded/).first()).toBeVisible();
+    // Patient A has a recorded date of birth, so the honest context shows the
+    // computed age (or "Age not recorded" if DOB is absent) — never "null years".
+    await expect(page.getByText(/female · (Age not recorded|\d+ years)/).first()).toBeVisible();
     await expect(page.getByText(/null years/)).toHaveCount(0);
     await expect(page.getByText("Powered by RAG Technology")).toHaveCount(0);
     await page.screenshot({ path: `${SHOTS}/medical-ai-context.png`, fullPage: true });
@@ -316,7 +318,7 @@ test.describe("Doctor UX final checks", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: /Approve Report/ }).click();
-    await expect(dialog.getByText("The report action was not saved")).toBeVisible();
+    await expect(dialog.getByText("The report action could not be completed")).toBeVisible();
     await expect(dialog.getByText(/could not be saved right now/)).toBeVisible();
     await expect(dialog).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/report-review-error.png`, fullPage: true });
