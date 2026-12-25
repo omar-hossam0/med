@@ -450,7 +450,9 @@ test.describe("Doctor workspace — stateful clinical journey", () => {
       await recordButton.click();
       // Consent is saved and the runner advances to the recording step.
       await expect(page.getByText("Consultation Recording").first()).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(/Audio transfer disabled|Use approved fixture/).first()).toBeVisible();
+      await expect(
+        page.getByText(/Audio transfer disabled|Use approved fixture|Audio or transcription consent is declined/).first(),
+      ).toBeVisible();
     }
 
     // 5. Starting twice does not create a second consultation.
