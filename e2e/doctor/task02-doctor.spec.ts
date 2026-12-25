@@ -480,6 +480,9 @@ test.describe("Doctor workspace — stateful clinical journey", () => {
     await expect(publish).toBeVisible({ timeout: 15_000 });
     page.once("dialog", (dialog) => dialog.accept());
     await publish.click();
+    // Publishing keeps the dialog open with the published state and Withdraw action.
+    await expect(reviewDialog.getByText("Published to patient").first()).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
     await expect(summaryCard.getByText("Published to patient").first()).toBeVisible();
 
