@@ -474,22 +474,13 @@ test.describe("Doctor workspace — stateful clinical journey", () => {
     const approve = reviewDialog.getByRole("button", { name: /Approve Report/ });
     if (await approve.count()) {
       await approve.click();
-      await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
-    } else {
-      await page.keyboard.press("Escape");
     }
-
-    // Re-open to publish (the dialog closes after a successful action).
-    await summaryCard.getByRole("button", { name: /^(Review|View)$/ }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    const publish = page.getByRole("dialog").getByRole("button", { name: /Publish to Patient/ });
-    if (await publish.count()) {
-      page.once("dialog", (dialog) => dialog.accept());
-      await publish.click();
-      await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
-    } else {
-      await page.keyboard.press("Escape");
-    }
+    // Approval keeps the dialog open so the doctor can publish the approved summary.
+    const publish = reviewDialog.getByRole("button", { name: /Publish to Patient/ });
+    await expect(publish).toBeVisible({ timeout: 15_000 });
+    page.once("dialog", (dialog) => dialog.accept());
+    await publish.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
     await expect(summaryCard.getByText("Published to patient").first()).toBeVisible();
 
     // 7. Finish: completion summary and confirmation.
