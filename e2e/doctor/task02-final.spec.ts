@@ -293,23 +293,19 @@ test.describe("Doctor UX final checks", () => {
           }),
         });
       }
-      return route.fulfill({
-        status: 202,
-        contentType: "application/json",
-        body: JSON.stringify({ queued: true, duplicate: false }),
-      });
+      return route.continue();
     });
 
     await page.goto(`/doctor/consultation/${APPT_FINAL_GEN}?step=reports`);
     await expect(page.getByRole("button", { name: "Generate reports" })).toBeEnabled();
     await page.getByRole("button", { name: "Generate reports" }).click();
-    await expect(page.getByText("Report generation could not be started")).toBeVisible();
+    await expect(page.getByText("The report action failed")).toBeVisible();
     await expect(page.getByText(/not configured in this deployment/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Generate reports" })).toBeEnabled();
 
     await page.getByRole("button", { name: "Generate reports" }).click();
-    await expect(page.getByText("Generation requested")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Requested" })).toBeDisabled();
+    await expect(page.getByText(/Waiting for worker|Generating drafts|Generation in progress/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Generation in progress" })).toBeDisabled();
     expect(attempts).toBe(2);
     await page.screenshot({ path: `${SHOTS}/report-generation-requested.png`, fullPage: true });
     await page.unroute("**/api/doctor/transcript-versions/*/regenerate");
