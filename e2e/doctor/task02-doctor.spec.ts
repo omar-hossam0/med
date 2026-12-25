@@ -470,6 +470,7 @@ test.describe("Doctor workspace — stateful clinical journey", () => {
     await reviewButton.click();
 
     const reviewDialog = page.getByRole("dialog");
+    await expect(reviewDialog).toBeVisible();
     const approve = reviewDialog.getByRole("button", { name: /Approve Report/ });
     if (await approve.count()) {
       await approve.click();
@@ -480,6 +481,7 @@ test.describe("Doctor workspace — stateful clinical journey", () => {
 
     // Re-open to publish (the dialog closes after a successful action).
     await summaryCard.getByRole("button", { name: /^(Review|View)$/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
     const publish = page.getByRole("dialog").getByRole("button", { name: /Publish to Patient/ });
     if (await publish.count()) {
       page.once("dialog", (dialog) => dialog.accept());
