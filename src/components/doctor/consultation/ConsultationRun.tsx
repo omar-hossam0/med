@@ -340,8 +340,8 @@ export function ConsultationRun({
               "Revoked during consultation",
             )
           }
-          onContinue={() =>
-            go(state.consent.audio ? "recording" : "transcript")
+          onContinue={(audioGranted) =>
+            go((audioGranted ?? state.consent.audio) ? "recording" : "transcript")
           }
           onBack={() => router.push("/doctor/consultation")}
         />

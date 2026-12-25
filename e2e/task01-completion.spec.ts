@@ -129,7 +129,7 @@ test.describe("Task 01 completion — booking, management, records, profile", ()
     await page.getByRole("dialog").locator("select").selectOption({ index: 1 });
     await expect(confirmCancel).toBeEnabled();
     await confirmCancel.click();
-    await expect(page.getByText(/Cancelled/i).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/Cancelled/i).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
     await page.screenshot({ path: `${SHOTS}/appointment-cancelled.png`, fullPage: true });
   });
 

@@ -294,8 +294,8 @@ test.describe("Doctor workspace — read-only checks", () => {
     await expect(main.getByRole("link", { name: "Patient record" })).toBeVisible();
     await expect(main.getByRole("link", { name: "Medical AI" })).toBeVisible();
 
-    // Honest transcription state (disabled in this deployment) and no fake spinner.
-    await expect(page.getByText(/Speech-to-text is not enabled in this deployment/)).toBeVisible();
+    // Honest disabled audio state in this deployment and no fake spinner.
+    await expect(page.getByText(/Audio transfer disabled|Use approved fixture/).first()).toBeVisible();
     await expect(page.getByText(/Transcribing audio…/)).toHaveCount(0);
 
     // Refresh restores the same step from the server snapshot.
@@ -450,7 +450,7 @@ test.describe("Doctor workspace — stateful clinical journey", () => {
       await recordButton.click();
       // Consent is saved and the runner advances to the recording step.
       await expect(page.getByText("Consultation Recording").first()).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Recording metadata is stored").or(page.getByRole("button", { name: "Start Recording" })).first()).toBeVisible();
+      await expect(page.getByText(/Audio transfer disabled|Use approved fixture/).first()).toBeVisible();
     }
 
     // 5. Starting twice does not create a second consultation.

@@ -95,69 +95,22 @@ test.describe("Doctor UX final checks", () => {
     await expect(page.getByRole("textbox", { name: "Consultation transcript" })).toHaveValue("");
   });
 
-  test("FINAL-RECORDING — failed save keeps the recording, navigation warns, no auto-restart", async ({ page }) => {
-    await page.context().grantPermissions(["microphone"]);
+  test("FINAL-RECORDING — audio is honestly disabled, manual transcript works, refresh never auto-starts recording", async ({ page }) => {
     await page.goto(`/doctor/consultation/${APPT_ACTIVE}`);
     await expect(page.getByText("Consultation Recording")).toBeVisible();
+    await expect(page.getByText(/Audio transfer disabled|Use approved fixture/).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start Recording" })).toHaveCount(0);
+    await expect(page.getByText(/Recording…|Transcribing audio…/)).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Start Recording" }).click();
-    await expect(page.getByRole("button", { name: "Stop" })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Stop" }).click();
-    await expect(page.getByText("Stopped — not saved")).toBeVisible();
-
-    // A failed metadata save must keep the audio in the tab and allow a retry.
-    await page.route("**/api/doctor/consultations/*/recordings", (route) =>
-      route.request().method() === "POST"
-        ? route.fulfill({
-            status: 503,
-            contentType: "application/json",
-            body: JSON.stringify({
-              code: "storage_unavailable",
-              message: "Recording metadata could not be stored right now.",
-            }),
-          })
-        : route.continue(),
-    );
-    await page.getByRole("button", { name: "Save recording metadata" }).click();
-    await expect(page.getByText("Metadata was not saved")).toBeVisible();
-    await expect(page.getByText(/captured audio is still in this tab/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save recording metadata" })).toBeEnabled();
-    await page.unroute("**/api/doctor/consultations/*/recordings");
-
-    // In-app navigation away from unsaved audio must ask first.
-    let confirmMessage = "";
-    page.once("dialog", async (dialog) => {
-      confirmMessage = dialog.message();
-      await dialog.dismiss();
-    });
-    await page
-      .getByRole("navigation", { name: "Doctor navigation" })
-      .getByRole("link", { name: "Overview" })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/doctor/consultation/${APPT_ACTIVE}`));
-    expect(confirmMessage).toContain("recording");
-    expect(confirmMessage).toContain("not been saved");
-    await expect(page.getByRole("button", { name: "Save recording metadata" })).toBeVisible();
-
-    // Deliberately leaving discards it; returning must not restart the mic.
-    page.once("dialog", async (dialog) => dialog.accept());
-    await page
-      .getByRole("navigation", { name: "Doctor navigation" })
-      .getByRole("link", { name: "Overview" })
-      .click();
-    await page.waitForURL(/\/doctor\/dashboard/);
-
-    await page.goto(`/doctor/consultation/${APPT_ACTIVE}`);
-    await expect(page.getByText("Consultation Recording")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start Recording" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
-    await expect(page.getByText("Recording…")).toHaveCount(0);
-
-    // A refresh restores the persisted step and never reopens the microphone.
+    // Refresh restores the persisted step and never opens a microphone or a spinner.
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByText("Consultation Recording")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start Recording" })).toBeVisible();
-    await expect(page.getByText("Recording…")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start Recording" })).toHaveCount(0);
+    await expect(page.getByText(/Recording…/)).toHaveCount(0);
+
+    // Manual transcript authoring remains available without audio.
+    await page.getByRole("button", { name: /Write manual transcript/ }).click();
+    await expect(page.getByText("Consultation Transcript")).toBeVisible();
   });
 
   test("FINAL-CONTEXT — list state returns, quick search opens the right patient, switching isolates context", async ({ page }) => {

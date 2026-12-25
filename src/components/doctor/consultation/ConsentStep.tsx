@@ -77,7 +77,7 @@ export function ConsentStep({
   }) => Promise<boolean>;
   onDecline: () => Promise<boolean>;
   onRevoke: (consentId: string) => Promise<boolean>;
-  onContinue: () => void;
+  onContinue: (audioGranted?: boolean) => void;
   onBack: () => void;
 }) {
   const [decision, setDecision] = useState({
@@ -243,7 +243,7 @@ export function ConsentStep({
             <PrimaryButton
               onClick={async () => {
                 const saved = await onRecord(decision);
-                if (saved) onContinue();
+                if (saved) onContinue(decision.audio);
               }}
               disabled={busy === "consent" || noSelection}
               arrow
@@ -261,7 +261,7 @@ export function ConsentStep({
                 {busy === "consent" ? "Saving…" : "Retry recording"}
               </OutlineButton>
             ) : null}
-            <PrimaryButton onClick={onContinue} disabled={!canContinue} arrow>
+            <PrimaryButton onClick={() => onContinue(state.consent.audio)} disabled={!canContinue} arrow>
               {audioGranted
                 ? "Continue to Recording"
                 : "Continue to Transcript"}

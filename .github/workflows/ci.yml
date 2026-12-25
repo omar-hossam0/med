@@ -59,9 +59,13 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            Backend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm --prefix Backend ci
       - name: TypeScript check
         run: npx tsc --noEmit
       - name: ESLint
@@ -148,6 +152,12 @@ jobs:
           done
       - name: Apply migrations
         run: npm --prefix Backend run db:migrate
+      - name: Bootstrap synthetic admin account for admin tests
+        env:
+          ADMIN_NAME: CI Administrator
+          ADMIN_EMAIL: ci.admin@medora.test
+          ADMIN_PASSWORD: ci-test-AdminPass123
+        run: npm --prefix Backend run bootstrap:admin
       - name: Validate DBML schema against migrated database
         run: npm --prefix Backend run db:validate
       - name: Database integration tests
@@ -652,10 +662,52 @@ jobs:
             tail -80 "$RUNNER_TEMP/frontend.log" || true
             exit 1
           fi
-      - name: Run doctor Playwright suite
+      - name: Run doctor workspace Playwright suite
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
-        run: npx playwright test -c playwright.doctor.config.ts
+        run: |
+          npx playwright test -c playwright.doctor.config.ts --project=doctor-setup
+          npx playwright test -c playwright.doctor.config.ts --project=doctor e2e/doctor/task02-doctor.spec.ts
+      - name: Restart backend to reset in-memory rate limiters between suites
+        env:
+          DB_NAME: medora_test_e2e
+          NODE_ENV: development
+          PORT: "5000"
+          APP_URL: http://127.0.0.1:3000
+          FRONTEND_ORIGIN: http://127.0.0.1:3000
+          OCR_SERVICE_URL: http://127.0.0.1:8001
+          OCR_SERVICE_API_KEY: ci-test-ocr-key-0123456789
+          RAG_BASE_URL: http://127.0.0.1:8000
+          RAG_API_KEY: ci-test-rag-key-0123456789
+          RAG_REQUEST_TIMEOUT_MS: "3000"
+          SCHEDULER_ENABLED: "false"
+          SCHEDULER_BASE_URL: http://127.0.0.1:8002
+          SCHEDULER_API_KEY: ci-test-scheduler-key-0123456789
+          AGENT_SERVICE_TOKEN: ci-test-agent-token-0123456789
+          STORAGE_PROVIDER: local
+          STORAGE_LOCAL_ROOT: ${{ runner.temp }}/medora-e2e-storage
+          RAG_ALLOW_SYNTHETIC_REPORTS: "0"
+          SYNTHETIC_TRANSCRIPTION_ENABLED: "false"
+        run: |
+          kill "$(cat "$RUNNER_TEMP/backend.pid")" 2>/dev/null || true
+          sleep 1
+          cd Backend
+          nohup node server.js > "$RUNNER_TEMP/backend-final.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+          cd ..
+          attempt=0
+          until curl -fsS http://127.0.0.1:5000/ready >/dev/null 2>&1; do
+            attempt=$((attempt + 1))
+            if [ "$attempt" -ge 30 ]; then
+              echo "Backend did not restart"
+              exit 1
+            fi
+            sleep 2
+          done
+      - name: Run doctor final UX Playwright suite
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+        run: npx playwright test -c playwright.doctor.config.ts --project=doctor e2e/doctor/task02-final.spec.ts
       - name: Collect sanitized diagnostics on failure
         if: failure()
         run: |
