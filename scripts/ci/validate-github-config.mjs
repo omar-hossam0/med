@@ -8,15 +8,18 @@
  */
 import fs from "node:fs";
 
-const REQUIRED_SECRETS = [
-  { name: "POSTGRES_PASSWORD", owner: "PostgreSQL / Backend / Migrate" },
-  { name: "OCR_SERVICE_API_KEY", owner: "Backend <-> OCR" },
-  { name: "RAG_API_KEY", owner: "Backend <-> RAG <-> Agent One" },
-  { name: "SCHEDULER_API_KEY", owner: "Backend <-> Scheduler" },
-  { name: "AGENT_SERVICE_TOKEN", owner: "Backend internal agent routes" },
-  { name: "QDRANT_API_KEY", owner: "RAG -> Qdrant Cloud" },
-  { name: "OPENROUTER_API_KEY", owner: "RAG -> OpenRouter" },
-  { name: "GROQ_API_KEY", owner: "Scheduler / Agent One -> Groq" },
+const REQUIRED_CI_SECRETS = [
+  { name: "QDRANT_API_KEY", owner: "RAG -> Qdrant Cloud (used in live-provider-verification)" },
+  { name: "OPENROUTER_API_KEY", owner: "RAG -> OpenRouter (used in live-provider-verification)" },
+  { name: "GROQ_API_KEY", owner: "Scheduler / Agent One -> Groq (used in live-provider-verification)" },
+];
+
+const DEPLOYMENT_INTERNAL_SECRETS = [
+  { name: "POSTGRES_PASSWORD", owner: "PostgreSQL / Backend / Migrate (CI uses synthetic password)" },
+  { name: "OCR_SERVICE_API_KEY", owner: "Backend <-> OCR (CI uses synthetic key)" },
+  { name: "RAG_API_KEY", owner: "Backend <-> RAG <-> Agent One (CI uses synthetic key)" },
+  { name: "SCHEDULER_API_KEY", owner: "Backend <-> Scheduler (CI uses synthetic key)" },
+  { name: "AGENT_SERVICE_TOKEN", owner: "Backend internal agent routes (CI uses synthetic token)" },
 ];
 
 const OPTIONAL_REGISTERED_SECRETS = [
@@ -87,22 +90,27 @@ const failures = [];
 const warnings = [];
 const summaryRows = [];
 
-function checkSecretPresence(name, required, detail) {
+function checkSecretPresence(name, policy, detail) {
   const present = process.env[`HAS_${name}`] === "true";
   if (present) {
     summaryRows.push({ kind: "Secret", name, status: "CONFIGURED", detail });
-  } else if (required) {
-    failures.push(`Missing required GitHub Secret: ${name} (${detail})`);
+  } else if (policy === "required-ci") {
+    failures.push(`Missing required CI GitHub Secret: ${name} (${detail})`);
     summaryRows.push({ kind: "Secret", name, status: "FAIL (missing)", detail });
+  } else if (policy === "deployment-internal") {
+    const msg = `Genuinely missing from GitHub Secrets: ${name} (${detail})`;
+    warnings.push(msg);
+    summaryRows.push({ kind: "Secret", name, status: "WARN (missing deployment secret)", detail });
   } else {
     warnings.push(`Optional GitHub Secret not set: ${name} (${detail})`);
     summaryRows.push({ kind: "Secret", name, status: "MISSING (optional)", detail });
   }
 }
 
-for (const s of REQUIRED_SECRETS) checkSecretPresence(s.name, true, s.owner);
-for (const s of OPTIONAL_REGISTERED_SECRETS) checkSecretPresence(s.name, false, s.owner);
-for (const s of OPTIONAL_UNCONFIGURED_SECRETS) checkSecretPresence(s.name, false, s.reason);
+for (const s of REQUIRED_CI_SECRETS) checkSecretPresence(s.name, "required-ci", s.owner);
+for (const s of DEPLOYMENT_INTERNAL_SECRETS) checkSecretPresence(s.name, "deployment-internal", s.owner);
+for (const s of OPTIONAL_REGISTERED_SECRETS) checkSecretPresence(s.name, "optional", s.owner);
+for (const s of OPTIONAL_UNCONFIGURED_SECRETS) checkSecretPresence(s.name, "optional", s.reason);
 
 function isValidUrl(raw) {
   try {

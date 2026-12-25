@@ -794,7 +794,6 @@ jobs:
 
   live-provider-verification:
     name: live-provider-verification
-    needs: [github-config-validation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

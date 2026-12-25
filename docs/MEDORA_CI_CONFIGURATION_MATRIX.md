@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|
 | `POSTGRES_PASSWORD` | **Confirmed** | Docker PostgreSQL / Backend / migrate / worker | Presence check only (`github-config-validation`) | Yes (Compose stack) | DB/E2E/Compose CI jobs use ephemeral isolated `ci-test-password` |
 | `OCR_SERVICE_API_KEY` | **Confirmed** | Backend ↔ OCR shared key | Presence check only (`github-config-validation`) | Yes | Maps to OCR `CAREOS_API_KEY`; Compose/E2E CI use synthetic key |
-| `RAG_API_KEY` | **Confirmed** | Backend ↔ RAG ↔ Agent One | Presence check only (`github-config-validation`) | Yes | Local `.env.docker` value was weak (18 chars); rotate before deployment |
+| `RAG_API_KEY` | **Missing in GitHub Secrets** (verified absent in `gh secret list`) | Backend ↔ RAG ↔ Agent One | Presence check (`WARN` in `github-config-validation`) | Yes | Genuinely missing in GitHub Secrets; CI uses isolated synthetic key. Local `.env.docker` value was weak (18 chars); register a strong rotated value before deployment |
 | `SCHEDULER_API_KEY` | **Confirmed** | Backend ↔ Scheduler | Presence check only (`github-config-validation`) | Yes | Must differ from `GROQ_API_KEY` |
 | `AGENT_SERVICE_TOKEN` | **Confirmed** | `/api/internal/agents/*`, report worker | Presence check only (`github-config-validation`) | Yes (if report dispatch enabled) | Must be ≥16 chars, not placeholder |
 | `QDRANT_API_KEY` | **Confirmed** | RAG → Qdrant Cloud | Yes (`live-provider-verification` read-only + presence check) | Yes | Never injected into `rag` or `docker-integration` (preserves zero-mutation isolation) |
@@ -31,7 +31,7 @@
 | `FIREBASE_PRIVATE_KEY` | Firebase Admin alternate credential mode | No | Optional | Prefer mounted service-account file |
 | `AUDIT_HASH_SALT` | Stable RAG audit hash salt | No | Optional | Register if audit retention required |
 
-**Core Secrets missing that are required by CI: NONE.** All 8 core operational secrets + optional `GEMINI_API_KEY` are registered.
+**CI-consumed Secrets missing: NONE.** All 3 mandatory live-provider CI secrets (`QDRANT_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`) + optional `GEMINI_API_KEY` are registered. **Genuinely missing deployment secret:** `RAG_API_KEY` is not yet registered in GitHub Secrets (flagged as `WARN` by `github-config-validation`).
 
 ---
 

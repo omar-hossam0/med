@@ -21,7 +21,7 @@ A single unified GitHub Actions workflow (`CI`) in `.github/workflows/ci.yml` au
 - **Docker build & Compose integration (`docker-integration`):** Buildx builds all 6 images with GHA cache, generates `.env.ci` via `scripts/ci/write-compose-env.mjs` from registered `vars.*` plus isolated CI credentials and local Qdrant (`http://qdrant:6333`, `careos_ci_test`), starts `medora-ci`, runs `compose-smoke.mjs`, uploads redacted diagnostics only on failure, and always cleans up `medora-ci`.
 - **Playwright E2E (`e2e-patient`, `e2e-doctor`):** isolated `medora_test_e2e` databases, synthetic seeds, Next.js + Express startup, patient and doctor Chromium suites (backend restarted between doctor suites to reset in-memory rate limiters), sanitized failure artifacts (`.auth` excluded).
 - **Security checks (`security`):** `pip-audit` + `npm audit` baseline gate (`audit-dependencies.mjs`), `gitleaks` v8.30.1 tracked-tree scan, and Trivy report-only filesystem scan.
-- **Authorized live provider verification (`live-provider-verification`):** runs after `github-config-validation`, receives only the 4 external provider secrets (`QDRANT_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`), and performs bounded, synthetic, read-only / non-destructive checks via `scripts/ci/verify-live-providers.mjs`.
+- **Authorized live provider verification (`live-provider-verification`):** runs in parallel on `main` pushes, receives only the 4 external provider secrets (`QDRANT_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`), and performs bounded, synthetic, read-only / non-destructive checks via `scripts/ci/verify-live-providers.mjs`.
 - **Aggregate gate (`ci-summary`):** `if: always()`, waits for all 14 mandatory jobs, writes a Markdown table to `$GITHUB_STEP_SUMMARY`, and fails if any mandatory job did not finish with `success`.
 
 ---
@@ -54,20 +54,20 @@ Removed triggers (enforced by `scripts/ci/check-repo-hygiene.mjs`):
 ## 3. CI job graph
 
 ```
-config-validation ─────────────────────────────┐
-github-config-validation ─┬────────────────────┤
-                          └─▶ live-provider-verification ──┤
-frontend ──────────────────────────────────────┤
-backend-offline ───────────────────────────────┤
-database ──────────────────────────────────────┼──▶ ci-summary (required aggregate gate)
-ocr ───────────────────────────────────────────┤
-rag ───────────────────────────────────────────┤
-scheduler ─────────────────────────────────────┤
-agent-one ─────────────────────────────────────┤
-docker-integration ────────────────────────────┤
-e2e-patient ───────────────────────────────────┤
-e2e-doctor ────────────────────────────────────┤
-security ──────────────────────────────────────┘
+config-validation ───────────┐
+github-config-validation ────┤
+live-provider-verification ──┤
+frontend ────────────────────┤
+backend-offline ─────────────┤
+database ────────────────────┼──▶ ci-summary (required aggregate gate)
+ocr ─────────────────────────┤
+rag ─────────────────────────┤
+scheduler ───────────────────┤
+agent-one ───────────────────┤
+docker-integration ──────────┤
+e2e-patient ─────────────────┤
+e2e-doctor ──────────────────┤
+security ────────────────────┘
 ```
 
 ---
