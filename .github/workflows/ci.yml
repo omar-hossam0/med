@@ -2,10 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
-  workflow_dispatch:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -46,6 +44,78 @@ jobs:
           docker compose -f midecalRag/docker-compose.yml config --quiet
       - name: Validate init script syntax
         run: sh -n database/docker/00-create-app-db.sh
+
+  github-config-validation:
+    name: github-config-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Validate registered GitHub Secrets (presence-only) and Variables
+        env:
+          HAS_POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD != '' }}
+          HAS_OCR_SERVICE_API_KEY: ${{ secrets.OCR_SERVICE_API_KEY != '' }}
+          HAS_RAG_API_KEY: ${{ secrets.RAG_API_KEY != '' }}
+          HAS_SCHEDULER_API_KEY: ${{ secrets.SCHEDULER_API_KEY != '' }}
+          HAS_AGENT_SERVICE_TOKEN: ${{ secrets.AGENT_SERVICE_TOKEN != '' }}
+          HAS_QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY != '' }}
+          HAS_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
+          HAS_GROQ_API_KEY: ${{ secrets.GROQ_API_KEY != '' }}
+          HAS_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+          HAS_REMOTE_STT_API_KEY: ${{ secrets.REMOTE_STT_API_KEY != '' }}
+          HAS_REPORT_PROVIDER_TOKEN: ${{ secrets.REPORT_PROVIDER_TOKEN != '' }}
+          HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
+          HAS_SMTP_USER: ${{ secrets.SMTP_USER != '' }}
+          HAS_SMTP_PASS: ${{ secrets.SMTP_PASS != '' }}
+          HAS_FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY != '' }}
+          HAS_AUDIT_HASH_SALT: ${{ secrets.AUDIT_HASH_SALT != '' }}
+          FRONTEND_HOST_PORT: ${{ vars.FRONTEND_HOST_PORT }}
+          BACKEND_HOST_PORT: ${{ vars.BACKEND_HOST_PORT }}
+          OCR_HOST_PORT: ${{ vars.OCR_HOST_PORT }}
+          RAG_HOST_PORT: ${{ vars.RAG_HOST_PORT }}
+          SCHEDULER_HOST_PORT: ${{ vars.SCHEDULER_HOST_PORT }}
+          AGENT_ONE_HOST_PORT: ${{ vars.AGENT_ONE_HOST_PORT }}
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+          APP_DB_NAME: ${{ vars.APP_DB_NAME }}
+          APT_MIRROR: ${{ vars.APT_MIRROR }}
+          OCR_ENGINE: ${{ vars.OCR_ENGINE }}
+          TESSERACT_LANGS: ${{ vars.TESSERACT_LANGS }}
+          OCR_PATIENT_ENGINE: ${{ vars.OCR_PATIENT_ENGINE }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          QDRANT_URL: ${{ vars.QDRANT_URL }}
+          COLLECTION_NAME: ${{ vars.COLLECTION_NAME }}
+          DENSE_MODEL: ${{ vars.DENSE_MODEL }}
+          SPARSE_MODEL: ${{ vars.SPARSE_MODEL }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
+          DB_URL: ${{ vars.DB_URL }}
+          SCHEDULER_ENABLED: ${{ vars.SCHEDULER_ENABLED }}
+          SCHEDULER_ALLOW_REAL_PATIENTS: ${{ vars.SCHEDULER_ALLOW_REAL_PATIENTS }}
+          APP_URL: ${{ vars.APP_URL }}
+          REMOTE_STT_URL: ${{ vars.REMOTE_STT_URL }}
+          AGENT_DISPATCH_ENABLED: ${{ vars.AGENT_DISPATCH_ENABLED }}
+          REPORT_PROVIDER_URL: ${{ vars.REPORT_PROVIDER_URL }}
+          REPORT_PROVIDER: ${{ vars.REPORT_PROVIDER }}
+          REPORT_MODEL: ${{ vars.REPORT_MODEL }}
+          REPORT_MODEL_VERSION: ${{ vars.REPORT_MODEL_VERSION }}
+          REPORT_PROMPT_VERSION: ${{ vars.REPORT_PROMPT_VERSION }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
+        run: node scripts/ci/validate-github-config.mjs
 
   frontend:
     name: frontend
@@ -110,22 +180,22 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: medora
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
           POSTGRES_PASSWORD: ci-test-password
           POSTGRES_DB: medora_test_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U medora -d medora_test_ci"
+          --health-cmd "pg_isready -U ${{ vars.POSTGRES_USER }} -d medora_test_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: "5432"
-      DB_USER: medora
+      DB_USER: ${{ vars.POSTGRES_USER }}
       DB_PASSWORD: ci-test-password
-      DB_NAME: medora
+      DB_NAME: ${{ vars.POSTGRES_DB }}
       MEDORA_RUN_DB_TESTS: "1"
       MEDORA_TEST_DB_NAME: medora_test_ci
     steps:
@@ -209,7 +279,7 @@ jobs:
       QDRANT_API_KEY: ""
       OPENROUTER_API_KEY: ""
       GEMINI_API_KEY: ""
-      LLM_PROVIDER: openrouter
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -271,6 +341,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build frontend image
@@ -335,82 +409,31 @@ jobs:
           cache-from: type=gha,scope=medora-agent-one
           cache-to: type=gha,mode=max,scope=medora-agent-one
       - name: Generate isolated CI environment
+        env:
+          FRONTEND_HOST_PORT: ${{ vars.FRONTEND_HOST_PORT }}
+          BACKEND_HOST_PORT: ${{ vars.BACKEND_HOST_PORT }}
+          OCR_HOST_PORT: ${{ vars.OCR_HOST_PORT }}
+          RAG_HOST_PORT: ${{ vars.RAG_HOST_PORT }}
+          SCHEDULER_HOST_PORT: ${{ vars.SCHEDULER_HOST_PORT }}
+          AGENT_ONE_HOST_PORT: ${{ vars.AGENT_ONE_HOST_PORT }}
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+          APP_DB_NAME: ${{ vars.APP_DB_NAME }}
+          APT_MIRROR: ${{ vars.APT_MIRROR }}
+          OCR_ENGINE: ${{ vars.OCR_ENGINE }}
+          TESSERACT_LANGS: ${{ vars.TESSERACT_LANGS }}
+          OCR_PATIENT_ENGINE: ${{ vars.OCR_PATIENT_ENGINE }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          DENSE_MODEL: ${{ vars.DENSE_MODEL }}
+          SPARSE_MODEL: ${{ vars.SPARSE_MODEL }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
+          SCHEDULER_ENABLED: ${{ vars.SCHEDULER_ENABLED }}
+          SCHEDULER_ALLOW_REAL_PATIENTS: ${{ vars.SCHEDULER_ALLOW_REAL_PATIENTS }}
         run: |
-          cat > .env.ci <<'EOF'
-          APP_URL=http://127.0.0.1:3000
-          FRONTEND_HOST_PORT=3000
-          BACKEND_HOST_PORT=5000
-          OCR_HOST_PORT=8001
-          RAG_HOST_PORT=8000
-          SCHEDULER_HOST_PORT=8002
-          AGENT_ONE_HOST_PORT=8003
-          POSTGRES_USER=medora
-          POSTGRES_PASSWORD=ci-test-password
-          POSTGRES_DB=medora
-          APP_DB_NAME=medora_ci
-          OCR_SERVICE_API_KEY=ci-test-ocr-key-0123456789
-          RAG_API_KEY=ci-test-rag-key-0123456789
-          SCHEDULER_API_KEY=ci-test-scheduler-key-0123456789
-          AGENT_SERVICE_TOKEN=ci-test-agent-token-0123456789
-          APT_MIRROR=
-          OCR_APP_ENV=production
-          OCR_ENGINE=tesseract
-          TESSERACT_LANGS=ara+eng
-          OCR_PATIENT_ENGINE=tesseract
-          OCR_MAX_UPLOAD_MB=20
-          OCR_MAX_PDF_PAGES=50
-          OCR_RATE_LIMIT_PER_MINUTE=120
-          OCR_TIMEOUT_MS=120000
-          OCR_MAX_RETRIES=2
-          OCR_MAX_BYTES=20971520
-          GEMINI_API_KEY=
-          GEMINI_MODEL=gemini-3.5-flash-lite
-          QDRANT_URL=http://qdrant:6333
-          QDRANT_API_KEY=
-          COLLECTION_NAME=careos_ci_test
-          DENSE_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-          SPARSE_MODEL=Qdrant/bm25
-          LLM_PROVIDER=openrouter
-          OPENROUTER_API_KEY=
-          OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-          OPENROUTER_MODEL=google/gemma-4-31b-it:free
-          GEMINI_FALLBACK_MODEL=gemini-2.5-flash
-          RAG_REQUEST_TIMEOUT_MS=60000
-          RAG_ALLOW_SYNTHETIC_REPORTS=0
-          SCHEDULER_ENABLED=true
-          SCHEDULER_ALLOW_REAL_PATIENTS=false
-          SCHEDULER_PROVIDER_TIMEOUT_SECONDS=45
-          SCHEDULER_MAX_BATCH=25
-          SCHEDULER_MAX_SLOTS=200
-          SCHEDULER_REQUEST_TIMEOUT_MS=60000
-          SCHEDULER_LOG_LEVEL=INFO
-          GROQ_API_KEY=ci-test-groq-key-0123456789
-          AGENT_ONE_APP_ENV=development
-          AGENT_ONE_DEBUG=false
-          STT_PROVIDER=remote_gpu
-          REMOTE_STT_URL=
-          REMOTE_STT_API_KEY=
-          LLM_BASE_URL=https://api.groq.com/openai/v1
-          LLM_MODEL=llama-3.3-70b-versatile
-          SYNTHETIC_TRANSCRIPTION_ENABLED=false
-          MEDORA_COLAB_DEMO=0
-          STORAGE_MAX_BYTES=20971520
-          FIREBASE_PROJECT_ID=
-          FIREBASE_SERVICE_ACCOUNT_PATH=
-          AGENT_DISPATCH_ENABLED=false
-          REPORT_PROVIDER_URL=
-          REPORT_PROVIDER_TOKEN=
-          REPORT_PROVIDER=
-          REPORT_MODEL=
-          REPORT_MODEL_VERSION=
-          REPORT_PROMPT_VERSION=
-          NEXT_PUBLIC_FIREBASE_API_KEY=
-          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-          NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
-          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-          NEXT_PUBLIC_FIREBASE_APP_ID=
-          EOF
+          node scripts/ci/write-compose-env.mjs
           docker compose --env-file .env.ci -f compose.yaml -f compose.ci.yaml -p medora-ci config --quiet
       - name: Start isolated Compose stack
         run: |
@@ -444,20 +467,20 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: medora
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
           POSTGRES_PASSWORD: ci-test-password
           POSTGRES_DB: medora_test_e2e
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U medora -d medora_test_e2e"
+          --health-cmd "pg_isready -U ${{ vars.POSTGRES_USER }} -d medora_test_e2e"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: "5432"
-      DB_USER: medora
+      DB_USER: ${{ vars.POSTGRES_USER }}
       DB_PASSWORD: ci-test-password
     steps:
       - name: Checkout
@@ -478,7 +501,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Migrate and seed synthetic patient fixtures
         env:
-          DB_NAME: medora
+          DB_NAME: ${{ vars.POSTGRES_DB }}
           MEDORA_RUN_DB_TESTS: "1"
           MEDORA_TEST_DB_NAME: medora_test_e2e
         run: |
@@ -571,20 +594,20 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: medora
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
           POSTGRES_PASSWORD: ci-test-password
           POSTGRES_DB: medora_test_e2e
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U medora -d medora_test_e2e"
+          --health-cmd "pg_isready -U ${{ vars.POSTGRES_USER }} -d medora_test_e2e"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: "5432"
-      DB_USER: medora
+      DB_USER: ${{ vars.POSTGRES_USER }}
       DB_PASSWORD: ci-test-password
     steps:
       - name: Checkout
@@ -605,7 +628,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Migrate and seed synthetic doctor fixtures
         env:
-          DB_NAME: medora
+          DB_NAME: ${{ vars.POSTGRES_DB }}
           MEDORA_RUN_DB_TESTS: "1"
           MEDORA_TEST_DB_NAME: medora_test_e2e
         run: |
@@ -769,12 +792,40 @@ jobs:
           exit-code: "0"
           skip-dirs: node_modules,.git,docs
 
+  live-provider-verification:
+    name: live-provider-verification
+    needs: [github-config-validation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Verify live providers (bounded, synthetic, non-destructive)
+        env:
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          QDRANT_URL: ${{ vars.QDRANT_URL }}
+          COLLECTION_NAME: ${{ vars.COLLECTION_NAME }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: node scripts/ci/verify-live-providers.mjs
+
   ci-summary:
     name: ci-summary
     runs-on: ubuntu-latest
     if: always()
     needs:
       - config-validation
+      - github-config-validation
       - frontend
       - backend-offline
       - database
@@ -786,6 +837,7 @@ jobs:
       - e2e-patient
       - e2e-doctor
       - security
+      - live-provider-verification
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

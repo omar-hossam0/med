@@ -55,6 +55,9 @@ const REQUIRED_FILES = [
   "playwright.config.ts",
   "playwright.doctor.config.ts",
   "scripts/ci/audit-dependencies.mjs",
+  "scripts/ci/validate-github-config.mjs",
+  "scripts/ci/verify-live-providers.mjs",
+  "scripts/ci/write-compose-env.mjs",
   ".gitleaks.toml",
   ".github/security/dependency-baseline.json",
 ];
@@ -97,6 +100,17 @@ if (fs.existsSync(workflowDir)) {
     }
     if (/pull_request_target\s*:/.test(text)) {
       failures.push(`Workflow ${name} uses pull_request_target`);
+    }
+    if (name === "ci.yml") {
+      if (/\bpull_request\s*:/.test(text)) {
+        failures.push(`Workflow ${name} must not define pull_request trigger (direct push to main strategy)`);
+      }
+      if (/\bworkflow_dispatch\s*:/.test(text)) {
+        failures.push(`Workflow ${name} must not define workflow_dispatch trigger (automatic push to main only)`);
+      }
+      if (/(branches:\s*\[[^\]]*\bdevelop\b|^\s*-\s*develop\s*$)/m.test(text)) {
+        failures.push(`Workflow ${name} must not reference develop branch triggers`);
+      }
     }
   }
 } else {

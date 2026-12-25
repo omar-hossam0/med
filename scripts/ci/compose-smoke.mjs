@@ -98,23 +98,30 @@ function internalChecks() {
 
 async function main() {
   const schedulerKey = envValue("SCHEDULER_API_KEY");
-  await waitFor("backend readiness", "http://127.0.0.1:5000/ready", [200]);
-  await waitFor("frontend login", "http://127.0.0.1:3000/login", [200]);
+  const frontendPort = envValue("FRONTEND_HOST_PORT") || "3000";
+  const backendPort = envValue("BACKEND_HOST_PORT") || "5000";
+  const ocrPort = envValue("OCR_HOST_PORT") || "8001";
+  const ragPort = envValue("RAG_HOST_PORT") || "8000";
+  const schedulerPort = envValue("SCHEDULER_HOST_PORT") || "8002";
+  const agentOnePort = envValue("AGENT_ONE_HOST_PORT") || "8003";
 
-  await expectStatus("backend liveness", "http://127.0.0.1:5000/health", [200]);
-  await expectStatus("backend readiness", "http://127.0.0.1:5000/ready", [200]);
-  await expectStatus("frontend proxy -> backend auth", "http://127.0.0.1:3000/api/auth/me", [401]);
-  await expectStatus("ocr liveness", "http://127.0.0.1:8001/health", [200]);
-  await expectStatus("rag liveness", "http://127.0.0.1:8000/health", [200]);
-  await expectStatus("scheduler liveness", "http://127.0.0.1:8002/health", [200]);
-  await expectStatus("scheduler auth (missing key)", "http://127.0.0.1:8002/ready", [401]);
+  await waitFor("backend readiness", `http://127.0.0.1:${backendPort}/ready`, [200]);
+  await waitFor("frontend login", `http://127.0.0.1:${frontendPort}/login`, [200]);
+
+  await expectStatus("backend liveness", `http://127.0.0.1:${backendPort}/health`, [200]);
+  await expectStatus("backend readiness", `http://127.0.0.1:${backendPort}/ready`, [200]);
+  await expectStatus("frontend proxy -> backend auth", `http://127.0.0.1:${frontendPort}/api/auth/me`, [401]);
+  await expectStatus("ocr liveness", `http://127.0.0.1:${ocrPort}/health`, [200]);
+  await expectStatus("rag liveness", `http://127.0.0.1:${ragPort}/health`, [200]);
+  await expectStatus("scheduler liveness", `http://127.0.0.1:${schedulerPort}/health`, [200]);
+  await expectStatus("scheduler auth (missing key)", `http://127.0.0.1:${schedulerPort}/ready`, [401]);
   await expectStatus(
     "scheduler auth (service key)",
-    "http://127.0.0.1:8002/ready",
+    `http://127.0.0.1:${schedulerPort}/ready`,
     [200],
     { headers: { "X-API-Key": schedulerKey } },
   );
-  await expectStatus("agent-one liveness", "http://127.0.0.1:8003/health", [200]);
+  await expectStatus("agent-one liveness", `http://127.0.0.1:${agentOnePort}/health`, [200]);
   internalChecks();
 
   const ps = compose(["ps", "--format", "table {{.Service}}\\t{{.State}}\\t{{.Health}}"]);
