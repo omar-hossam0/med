@@ -635,6 +635,7 @@ jobs:
           SCHEDULER_BASE_URL: http://127.0.0.1:8002
           SCHEDULER_API_KEY: ci-test-scheduler-key-0123456789
           AGENT_SERVICE_TOKEN: ci-test-agent-token-0123456789
+          AGENT_DISPATCH_ENABLED: "true"
           STORAGE_PROVIDER: local
           STORAGE_LOCAL_ROOT: ${{ runner.temp }}/medora-e2e-storage
           RAG_ALLOW_SYNTHETIC_REPORTS: "0"
@@ -685,6 +686,7 @@ jobs:
           SCHEDULER_BASE_URL: http://127.0.0.1:8002
           SCHEDULER_API_KEY: ci-test-scheduler-key-0123456789
           AGENT_SERVICE_TOKEN: ci-test-agent-token-0123456789
+          AGENT_DISPATCH_ENABLED: "true"
           STORAGE_PROVIDER: local
           STORAGE_LOCAL_ROOT: ${{ runner.temp }}/medora-e2e-storage
           RAG_ALLOW_SYNTHETIC_REPORTS: "0"
