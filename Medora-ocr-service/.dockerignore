@@ -9,3 +9,5 @@ tests
 tessdata
 *.md
 *.log
+.vscode
+storage

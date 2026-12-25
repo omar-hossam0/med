@@ -18,19 +18,43 @@ const PASSWORD = process.env.E2E_PATIENT_PASSWORD || "E2ePatient!2345";
 const NEW_EMAIL = process.env.E2E_NEW_PATIENT_EMAIL || "e2e.newpatient@medora.test";
 const NEW_PASSWORD = process.env.E2E_NEW_PATIENT_PASSWORD || "E2ePatient!2345";
 
-async function ensurePatient({ email, password, fullName }) {
+// Fixed synthetic patient id: the doctor browser suites link directly to this
+// patient's chart and Medical AI context, so a fresh CI database must use the
+// same id as an already-seeded developer database.
+const PATIENT_A_ID = "aa3a1077-ec22-4e33-a870-13d368d808a3";
+
+async function ensurePatient({ id, email, password, fullName, dateOfBirth, phone, gender }) {
   const existing = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
   let userId;
   if (existing.rowCount > 0) {
     userId = existing.rows[0].id;
+  } else if (id) {
+    // Direct insert with a fixed id (same shape as e2e-handoff-seed.js).
+    const hash = await authService.hashPassword(password);
+    await pool.query(
+      `INSERT INTO users (id, full_name, email, password_hash, status, email_verified_at)
+       VALUES ($1, $2, $3, $4, 'active', now())`,
+      [id, fullName, email, hash],
+    );
+    await pool.query(
+      `INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE name = 'patient'
+       ON CONFLICT DO NOTHING`,
+      [id],
+    );
+    await pool.query(
+      `INSERT INTO patient_profiles (user_id, date_of_birth, phone, gender)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING`,
+      [id, dateOfBirth, phone, gender],
+    );
+    userId = id;
   } else {
     const result = await authService.registerPatient({
       fullName,
       email,
       password,
-      dateOfBirth: "1990-01-01",
-      phone: "+201000000000",
-      gender: "female",
+      dateOfBirth,
+      phone,
+      gender,
     });
     userId = result.user?.id || result.userId || result.id;
   }
@@ -42,8 +66,23 @@ async function main() {
   if (!pool.isTestDatabase) {
     throw new Error("Refusing to seed: target is not a disposable test database.");
   }
-  const userId = await ensurePatient({ email: EMAIL, password: PASSWORD, fullName: "E2E Patient" });
-  const newUserId = await ensurePatient({ email: NEW_EMAIL, password: NEW_PASSWORD, fullName: "E2E New Patient" });
+  const userId = await ensurePatient({
+    id: PATIENT_A_ID,
+    email: EMAIL,
+    password: PASSWORD,
+    fullName: "E2E Patient",
+    dateOfBirth: "1990-01-01",
+    phone: "+201000000000",
+    gender: "female",
+  });
+  const newUserId = await ensurePatient({
+    email: NEW_EMAIL,
+    password: NEW_PASSWORD,
+    fullName: "E2E New Patient",
+    dateOfBirth: "1990-01-01",
+    phone: "+201000000000",
+    gender: "female",
+  });
   console.log(JSON.stringify({
     email: EMAIL, password: PASSWORD, userId,
     newPatientEmail: NEW_EMAIL, newPatientPassword: NEW_PASSWORD, newUserId,

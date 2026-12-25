@@ -7,11 +7,10 @@ out/
 build/
 .DS_Store
 *.log
+*.tmp
+/.tmp-ci-pg/
 .env
 .env.*
-!.env.example
-!.env.docker.example
-!/.env.scheduler.example
 /.venv-scheduler/
 __pycache__/
 .pytest_cache/
@@ -29,6 +28,8 @@ backups/
 firebase-admin*.json
 
 # Playwright: saved browser session (cookies) and transient run artefacts
+docs/ux-evidence/**/.auth/
+docs/ux-evidence/**/run-*/
 docs/ux-evidence/phase2/.auth/
 docs/ux-evidence/phase2/run-*/
 docs/ux-evidence/phase2/artifacts/

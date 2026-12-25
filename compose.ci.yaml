@@ -1,0 +1,10 @@
+# CI-only overrides for Docker Compose integration checks.
+# Never used for development or deployment.
+services:
+  rag:
+    environment:
+      # Avoid downloading/loading FastEmbed models during the CI smoke check.
+      EMBED_WARMUP_ON_STARTUP: "false"
+  backend:
+    environment:
+      RAG_ALLOW_SYNTHETIC_REPORTS: "0"

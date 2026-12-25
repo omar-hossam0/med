@@ -1,0 +1,69 @@
+{
+  "updatedAt": "2026-12-25",
+  "policy": "Existing advisories are recorded so CI only fails on newly introduced npm high/critical advisories or new pip-audit findings. Do not treat this baseline as acceptance of risk; plan upgrades separately.",
+  "npm": {
+    "frontend": [
+      "GHSA-2464-FHR4-W9XW",
+      "GHSA-2XP9-VWFH-VXW4",
+      "GHSA-36QX-FR4F-26G5",
+      "GHSA-3G8H-86W9-WVMQ",
+      "GHSA-3H52-269P-CP9R",
+      "GHSA-3X4C-7XQ6-9PQ8",
+      "GHSA-4342-X723-CH2F",
+      "GHSA-4633-3J49-MH5Q",
+      "GHSA-4C39-4CCG-62R3",
+      "GHSA-5J59-XGG2-R9C4",
+      "GHSA-68G3-V927-F742",
+      "GHSA-6G55-P6WH-862Q",
+      "GHSA-7M27-7GHC-44W9",
+      "GHSA-89XV-2M56-2M9X",
+      "GHSA-8H8Q-6873-Q5FJ",
+      "GHSA-955P-X3MX-JCVP",
+      "GHSA-9G9P-9GW9-JX7F",
+      "GHSA-C4J6-FC7J-M34R",
+      "GHSA-F596-WHHP-79R4",
+      "GHSA-F82V-JWR5-MFFW",
+      "GHSA-FFHC-5MCF-PF4Q",
+      "GHSA-FXQJ-RQCC-2CMP",
+      "GHSA-G5QG-72QW-GW5V",
+      "GHSA-GGV3-7P47-PFV8",
+      "GHSA-GX5P-JG67-6X7H",
+      "GHSA-H25M-26QC-WCJF",
+      "GHSA-H64F-5H5J-JQJH",
+      "GHSA-M99W-X7HQ-7VFJ",
+      "GHSA-M9GG-HP2V-232J",
+      "GHSA-MWV6-3258-Q52C",
+      "GHSA-P293-QW3H-JR36",
+      "GHSA-P3M5-59MP-JV5R",
+      "GHSA-P9J2-GV94-2WF4",
+      "GHSA-PC58-HWJQ-P385",
+      "GHSA-Q4GF-8MX6-V5V3",
+      "GHSA-QPJV-V59X-3QC4",
+      "GHSA-QX2V-QP2M-JG93",
+      "GHSA-R28C-9Q8G-F849",
+      "GHSA-RFGR-CJWV-66J6",
+      "GHSA-VFV6-92FF-J949",
+      "GHSA-WFC6-R584-VFW7",
+      "GHSA-XV57-4MR9-WG8V"
+    ],
+    "backend": [
+      "GHSA-27R3-JXMH-P828",
+      "GHSA-GHV9-86VM-4V8M",
+      "GHSA-M6QR-M48X-3XHH",
+      "GHSA-RFGR-CJWV-66J6",
+      "GHSA-W3GC-668G-RF8F"
+    ]
+  },
+  "pip": {
+    "ocr": [
+      "CVE-2026-137940"
+    ],
+    "rag": [
+      "CVE-2026-137940"
+    ],
+    "scheduler": [],
+    "agent-one": [
+      "PYSEC-2026-1845"
+    ]
+  }
+}

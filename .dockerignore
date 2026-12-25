@@ -53,5 +53,31 @@ tmp
 .tmp-*
 coverage
 
+# Local database dumps and backups — never bake clinical data into an image.
+# `backups/` is git-ignored but still part of the Docker build context unless
+# it is excluded here.
+backups
+**/backups
+Backend/backups
+
+# Temporary browser audit helpers (not part of the application)
+public/__audit-sw.js
+public/__audit-sw-slow.js
+
+# Other services build from their own contexts (./Medora-ocr-service,
+# ./midecalRag, ./STT_and_Agent1); keep them out of the root build context.
+Medora-ocr-service
+midecalRag
+STT_and_Agent1
+
+# Local tooling and workspace metadata
+e2e
+.workbuddy-ai
+.vscode
+playwright.config.ts
+playwright.doctor.config.ts
+start-medora.cjs
+wiring-scan.js
+
 # Archived historical documentation and local evidence
 Data dump files/

@@ -1,0 +1,26 @@
+# Gitleaks configuration for Medora CI.
+# Uses the default rule set, with explicit allowlists for synthetic test values
+# and documentation placeholders that are not real credentials.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic test fixtures and documentation placeholders (no real credentials)"
+paths = [
+  '''^Backend/tests/''',
+  '''^Medora-ocr-service/README\.md$''',
+  '''^midecalRag/static/index\.html$''',
+  '''^midecalRag/scripts/verify_phase_3\.py$''',
+  '''^docs/ux-improvement-tasks/01-persistent-ai-scheduling\.md$''',
+  '''^e2e/''',
+  '''^Backend/scripts/e2e-.*\.js$''',
+]
+regexes = [
+  '''E2ePatient!2345''',
+  '''FixturePassword123''',
+  '''phase3-verify''',
+  '''your_careos_key''',
+  '''test-key-not-real''',
+  '''PATIENT-SECRET-HEMOGLOBIN-13\.8''',
+  '''ci-test-[a-z0-9-]+''',
+]

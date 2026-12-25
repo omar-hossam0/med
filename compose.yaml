@@ -24,8 +24,12 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-medora}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.docker}
       POSTGRES_DB: ${POSTGRES_DB:-medora}
+      # Used only by the init script on a fresh volume to create APP_DB_NAME
+      # when it differs from POSTGRES_DB (e.g. a restored database name).
+      APP_DB_NAME: ${APP_DB_NAME:-${POSTGRES_DB:-medora}}
     volumes:
       - postgres_data:/var/lib/postgresql
+      - ./database/docker/00-create-app-db.sh:/docker-entrypoint-initdb.d/00-create-app-db.sh:ro
     # ports:
     #   - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
     healthcheck:
@@ -81,13 +85,13 @@ services:
 
       # Internal AI services (Docker DNS — never localhost)
       OCR_SERVICE_URL: http://ocr:8001
-      OCR_SERVICE_API_KEY: ${OCR_SERVICE_API_KEY}
+      OCR_SERVICE_API_KEY: ${OCR_SERVICE_API_KEY:?OCR_SERVICE_API_KEY must be set in .env.docker}
       OCR_PATIENT_ENGINE: ${OCR_PATIENT_ENGINE:-tesseract}
       OCR_TIMEOUT_MS: ${OCR_TIMEOUT_MS:-120000}
       OCR_MAX_RETRIES: ${OCR_MAX_RETRIES:-2}
       OCR_MAX_BYTES: ${OCR_MAX_BYTES:-20971520}
       RAG_BASE_URL: http://rag:8000
-      RAG_API_KEY: ${RAG_API_KEY}
+      RAG_API_KEY: ${RAG_API_KEY:?RAG_API_KEY must be set in .env.docker}
       RAG_REQUEST_TIMEOUT_MS: ${RAG_REQUEST_TIMEOUT_MS:-60000}
       RAG_ALLOW_SYNTHETIC_REPORTS: ${RAG_ALLOW_SYNTHETIC_REPORTS:-0}
       SCHEDULER_BASE_URL: http://scheduler:8002
@@ -103,6 +107,13 @@ services:
       # Internal agent workflow (report dispatch is disabled unless configured)
       AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
       AGENT_DISPATCH_ENABLED: ${AGENT_DISPATCH_ENABLED:-false}
+
+      # Consultation transcription: synthetic fixture is disabled in
+      # production; the Colab demo is development-only. Live STT is not wired
+      # to the agent-one container in this stack (documented in DevOps-01).
+      SYNTHETIC_TRANSCRIPTION_ENABLED: ${SYNTHETIC_TRANSCRIPTION_ENABLED:-false}
+      REMOTE_STT_URL: ${REMOTE_STT_URL:-}
+      MEDORA_COLAB_DEMO: ${MEDORA_COLAB_DEMO:-0}
 
       # Storage (original documents + avatars in DB)
       STORAGE_PROVIDER: local
@@ -122,9 +133,9 @@ services:
       migrate:
         condition: service_completed_successfully
       ocr:
-        condition: service_started
+        condition: service_healthy
       rag:
-        condition: service_started
+        condition: service_healthy
     networks:
       - medora_network
 
@@ -176,10 +187,12 @@ services:
     container_name: medora-ocr
     restart: unless-stopped
     environment:
-      APP_ENV: ${OCR_APP_ENV:-development}
+      # Production-safe default: the browser test UI is only mounted when
+      # OCR_APP_ENV=development is set explicitly in .env.docker.
+      APP_ENV: ${OCR_APP_ENV:-production}
       OCR_ENGINE: ${OCR_ENGINE:-tesseract}
       TESSERACT_LANGS: ${TESSERACT_LANGS:-ara+eng}
-      CAREOS_API_KEY: ${OCR_SERVICE_API_KEY}
+      CAREOS_API_KEY: ${OCR_SERVICE_API_KEY:?OCR_SERVICE_API_KEY must be set in .env.docker}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       MAX_UPLOAD_MB: ${OCR_MAX_UPLOAD_MB:-20}
@@ -203,7 +216,7 @@ services:
     container_name: medora-rag
     restart: unless-stopped
     environment:
-      RAG_API_KEY: ${RAG_API_KEY}
+      RAG_API_KEY: ${RAG_API_KEY:?RAG_API_KEY must be set in .env.docker}
       QDRANT_URL: ${QDRANT_URL}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       COLLECTION_NAME: ${COLLECTION_NAME:-careos_medical_records}
@@ -268,10 +281,16 @@ services:
       PORT: 8003
       STT_PROVIDER: ${STT_PROVIDER:-remote_gpu}
       REMOTE_STT_URL: ${REMOTE_STT_URL:-}
+      REMOTE_STT_API_KEY: ${REMOTE_STT_API_KEY:-}
       LLM_API_KEY: ${GROQ_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       LLM_MODEL: ${LLM_MODEL:-llama-3.3-70b-versatile}
+      # Agent 1 writes RAG outbox rows and audio under storage_path. Both must
+      # point at the internal service and the persistent volume.
+      RAG_BASE_URL: http://rag:8000
+      RAG_API_KEY: ${RAG_API_KEY:?RAG_API_KEY must be set in .env.docker}
       DATABASE_URL: sqlite:////app/data/careos_agent1.db
+      STORAGE_DIR: /app/data/storage
     volumes:
       - agent_one_data:/app/data
     ports:
@@ -289,6 +308,10 @@ services:
     container_name: medora-report-worker
     restart: unless-stopped
     profiles: ["workers"]
+    # The worker's endpoint guard only permits http://127.0.0.1 for local
+    # calls (SSRF protection). Sharing the backend network namespace lets it
+    # reach the API at 127.0.0.1:5000 without weakening that guard.
+    network_mode: "service:backend"
     command: ["npm", "run", "worker:reports"]
     environment:
       NODE_ENV: production
@@ -299,7 +322,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.docker}
       AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
       AGENT_DISPATCH_ENABLED: "true"
-      AGENT_API_URL: http://backend:5000/api/internal/agents/reports
+      AGENT_API_URL: http://127.0.0.1:5000/api/internal/agents/reports
       REPORT_PROVIDER_URL: ${REPORT_PROVIDER_URL:-}
       REPORT_PROVIDER_TOKEN: ${REPORT_PROVIDER_TOKEN:-}
       REPORT_PROVIDER: ${REPORT_PROVIDER:-}
@@ -309,8 +332,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    networks:
-      - medora_network
 
 networks:
   medora_network:

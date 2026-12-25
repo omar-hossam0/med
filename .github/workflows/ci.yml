@@ -1,0 +1,733 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  config-validation:
+    name: config-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Repository hygiene checks
+        run: node scripts/ci/check-repo-hygiene.mjs
+      - name: Install actionlint
+        run: |
+          curl -sSfL -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          tar -xzf actionlint.tar.gz actionlint
+          sudo mv actionlint /usr/local/bin/actionlint
+          actionlint -color
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose --env-file .env.docker.example -f compose.yaml config --quiet
+          docker compose --env-file .env.docker.example -f compose.yaml -f docker-compose.dev.yml config --quiet
+          docker compose --env-file .env.docker.example -f compose.yaml --profile workers config --quiet
+          docker compose -f midecalRag/docker-compose.yml config --quiet
+      - name: Validate init script syntax
+        run: sh -n database/docker/00-create-app-db.sh
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: ESLint
+        run: npm run lint
+      - name: Production build (standalone, Docker-compatible)
+        env:
+          NEXT_OUTPUT: standalone
+          BACKEND_INTERNAL_URL: http://backend:5000
+        run: |
+          npm run build
+          test -f .next/standalone/server.js
+      - name: Report adapter contract tests
+        run: node --test scripts/report-adapters.test.cjs
+
+  backend-offline:
+    name: backend-offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - name: Install backend dependencies
+        run: npm --prefix Backend ci
+      - name: Offline backend tests
+        run: npm --prefix Backend run test:offline
+      - name: Additional offline contract suites
+        run: |
+          cd Backend
+          node --test tests/aiScheduling.test.js tests/ragDocumentLifecycle.test.js tests/avatar.test.js tests/documentOcrConsent.test.js
+
+  database:
+    name: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: medora
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: medora_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U medora -d medora_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_USER: medora
+      DB_PASSWORD: ci-test-password
+      DB_NAME: medora
+      MEDORA_RUN_DB_TESTS: "1"
+      MEDORA_TEST_DB_NAME: medora_test_ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - name: Install backend dependencies
+        run: npm --prefix Backend ci
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 30); do
+            if (echo > /dev/tcp/127.0.0.1/5432) 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "PostgreSQL did not become reachable"
+          exit 1
+      - name: Apply migrations
+        run: npm --prefix Backend run db:migrate
+      - name: Validate DBML schema against migrated database
+        run: npm --prefix Backend run db:validate
+      - name: Database integration tests
+        run: npm --prefix Backend run test:db
+      - name: Document integration tests
+        run: npm --prefix Backend run test:documents
+      - name: Reception integration tests
+        run: npm --prefix Backend run test:reception
+      - name: Report release tests
+        run: npm --prefix Backend run test:report-release
+      - name: Persistent scheduling tests
+        run: npm --prefix Backend run test:persistent-scheduling
+
+  ocr:
+    name: ocr
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: Medora-ocr-service/requirements.txt
+      - name: Install Tesseract and system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng libgl1 libglib2.0-0
+          tesseract --version | head -1
+          tesseract --list-langs | grep -qx ara
+          tesseract --list-langs | grep -qx eng
+      - name: Install Python dependencies
+        run: python -m pip install -r Medora-ocr-service/requirements.txt
+      - name: Run OCR tests
+        run: |
+          cd Medora-ocr-service
+          python -m pytest -q
+
+  rag:
+    name: rag
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RAG_API_KEY: ci-test-rag-key-0123456789
+      QDRANT_URL: http://127.0.0.1:6333
+      QDRANT_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+      GEMINI_API_KEY: ""
+      LLM_PROVIDER: openrouter
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: midecalRag/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r midecalRag/requirements.txt
+      - name: Run RAG tests (isolated collection + temp SQLite manifest)
+        run: |
+          cd midecalRag
+          python -m pytest tests -q
+
+  scheduler:
+    name: scheduler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scheduler_requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r scheduler_requirements.txt
+      - name: Run scheduler tests (mocked provider)
+        run: python -m pytest scheduler_tests -q
+
+  agent-one:
+    name: agent-one
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: STT_and_Agent1/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r STT_and_Agent1/requirements.txt
+      - name: Run Agent One contract tests (fake STT/RAG)
+        run: |
+          cd STT_and_Agent1/stt_pipeline
+          python -m pytest -q
+
+  docker-integration:
+    name: docker-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build frontend image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile.frontend
+          tags: medora-frontend:local
+          load: true
+          push: false
+          build-args: BACKEND_INTERNAL_URL=http://backend:5000
+          cache-from: type=gha,scope=medora-frontend
+          cache-to: type=gha,mode=max,scope=medora-frontend
+      - name: Build backend image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Backend/Dockerfile
+          tags: medora-backend:local
+          load: true
+          push: false
+          cache-from: type=gha,scope=medora-backend
+          cache-to: type=gha,mode=max,scope=medora-backend
+      - name: Build scheduler image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile.scheduler
+          tags: medora-scheduler:local
+          load: true
+          push: false
+          cache-from: type=gha,scope=medora-scheduler
+          cache-to: type=gha,mode=max,scope=medora-scheduler
+      - name: Build OCR image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./Medora-ocr-service
+          file: ./Medora-ocr-service/Dockerfile
+          tags: medora-ocr:local
+          load: true
+          push: false
+          cache-from: type=gha,scope=medora-ocr
+          cache-to: type=gha,mode=max,scope=medora-ocr
+      - name: Build RAG image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./midecalRag
+          file: ./midecalRag/Dockerfile
+          tags: medora-rag:local
+          load: true
+          push: false
+          cache-from: type=gha,scope=medora-rag
+          cache-to: type=gha,mode=max,scope=medora-rag
+      - name: Build Agent One image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./STT_and_Agent1
+          file: ./STT_and_Agent1/Dockerfile
+          tags: medora-agent-one:local
+          load: true
+          push: false
+          cache-from: type=gha,scope=medora-agent-one
+          cache-to: type=gha,mode=max,scope=medora-agent-one
+      - name: Generate isolated CI environment
+        run: |
+          cat > .env.ci <<'EOF'
+          APP_URL=http://127.0.0.1:3000
+          FRONTEND_HOST_PORT=3000
+          BACKEND_HOST_PORT=5000
+          OCR_HOST_PORT=8001
+          RAG_HOST_PORT=8000
+          SCHEDULER_HOST_PORT=8002
+          AGENT_ONE_HOST_PORT=8003
+          POSTGRES_USER=medora
+          POSTGRES_PASSWORD=ci-test-password
+          POSTGRES_DB=medora
+          APP_DB_NAME=medora_ci
+          OCR_SERVICE_API_KEY=ci-test-ocr-key-0123456789
+          RAG_API_KEY=ci-test-rag-key-0123456789
+          SCHEDULER_API_KEY=ci-test-scheduler-key-0123456789
+          AGENT_SERVICE_TOKEN=ci-test-agent-token-0123456789
+          APT_MIRROR=
+          OCR_APP_ENV=production
+          OCR_ENGINE=tesseract
+          TESSERACT_LANGS=ara+eng
+          OCR_PATIENT_ENGINE=tesseract
+          OCR_MAX_UPLOAD_MB=20
+          OCR_MAX_PDF_PAGES=50
+          OCR_RATE_LIMIT_PER_MINUTE=120
+          OCR_TIMEOUT_MS=120000
+          OCR_MAX_RETRIES=2
+          OCR_MAX_BYTES=20971520
+          GEMINI_API_KEY=
+          GEMINI_MODEL=gemini-3.5-flash-lite
+          QDRANT_URL=http://qdrant:6333
+          QDRANT_API_KEY=
+          COLLECTION_NAME=careos_ci_test
+          DENSE_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+          SPARSE_MODEL=Qdrant/bm25
+          LLM_PROVIDER=openrouter
+          OPENROUTER_API_KEY=
+          OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+          OPENROUTER_MODEL=google/gemma-4-31b-it:free
+          GEMINI_FALLBACK_MODEL=gemini-2.5-flash
+          RAG_REQUEST_TIMEOUT_MS=60000
+          RAG_ALLOW_SYNTHETIC_REPORTS=0
+          SCHEDULER_ENABLED=true
+          SCHEDULER_ALLOW_REAL_PATIENTS=false
+          SCHEDULER_PROVIDER_TIMEOUT_SECONDS=45
+          SCHEDULER_MAX_BATCH=25
+          SCHEDULER_MAX_SLOTS=200
+          SCHEDULER_REQUEST_TIMEOUT_MS=60000
+          SCHEDULER_LOG_LEVEL=INFO
+          GROQ_API_KEY=ci-test-groq-key-0123456789
+          AGENT_ONE_APP_ENV=development
+          AGENT_ONE_DEBUG=false
+          STT_PROVIDER=remote_gpu
+          REMOTE_STT_URL=
+          REMOTE_STT_API_KEY=
+          LLM_BASE_URL=https://api.groq.com/openai/v1
+          LLM_MODEL=llama-3.3-70b-versatile
+          SYNTHETIC_TRANSCRIPTION_ENABLED=false
+          MEDORA_COLAB_DEMO=0
+          STORAGE_MAX_BYTES=20971520
+          FIREBASE_PROJECT_ID=
+          FIREBASE_SERVICE_ACCOUNT_PATH=
+          AGENT_DISPATCH_ENABLED=false
+          REPORT_PROVIDER_URL=
+          REPORT_PROVIDER_TOKEN=
+          REPORT_PROVIDER=
+          REPORT_MODEL=
+          REPORT_MODEL_VERSION=
+          REPORT_PROMPT_VERSION=
+          NEXT_PUBLIC_FIREBASE_API_KEY=
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+          NEXT_PUBLIC_FIREBASE_APP_ID=
+          EOF
+          docker compose --env-file .env.ci -f compose.yaml -f compose.ci.yaml -p medora-ci config --quiet
+      - name: Start isolated Compose stack
+        run: |
+          docker compose --env-file .env.ci -f compose.yaml -f compose.ci.yaml -p medora-ci up -d --no-build
+      - name: Compose smoke checks
+        run: node scripts/ci/compose-smoke.mjs --env-file .env.ci
+      - name: Collect sanitized diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p ci-logs
+          docker compose --env-file .env.ci -f compose.yaml -f compose.ci.yaml -p medora-ci ps -a > ci-logs/compose-ps.txt || true
+          docker compose --env-file .env.ci -f compose.yaml -f compose.ci.yaml -p medora-ci logs --no-color --tail=150 > ci-logs/compose-logs.txt || true
+          sed -i -E 's/(PASSWORD|TOKEN|SECRET|COOKIE|API_KEY)[^ =]*[=:][^ ]+/\1=[REDACTED]/Ig' ci-logs/compose-logs.txt || true
+      - name: Upload sanitized diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: compose-diagnostics
+          path: ci-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean up isolated CI stack
+        if: always()
+        run: docker compose --env-file .env.ci -f compose.yaml -f compose.ci.yaml -p medora-ci down -v --remove-orphans || true
+
+  e2e-patient:
+    name: e2e-patient
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: medora
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: medora_test_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U medora -d medora_test_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_USER: medora
+      DB_PASSWORD: ci-test-password
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            Backend/package-lock.json
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix Backend ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Migrate and seed synthetic patient fixtures
+        env:
+          DB_NAME: medora
+          MEDORA_RUN_DB_TESTS: "1"
+          MEDORA_TEST_DB_NAME: medora_test_e2e
+        run: |
+          npm --prefix Backend run db:migrate
+          node Backend/scripts/e2e-setup.js
+          node Backend/scripts/e2e-patient-data.js
+          node Backend/scripts/e2e-handoff-seed.js
+      - name: Build frontend
+        env:
+          BACKEND_INTERNAL_URL: http://127.0.0.1:5000
+        run: npm run build
+      - name: Start backend and frontend
+        env:
+          DB_NAME: medora_test_e2e
+          NODE_ENV: development
+          PORT: "5000"
+          APP_URL: http://127.0.0.1:3000
+          FRONTEND_ORIGIN: http://127.0.0.1:3000
+          OCR_SERVICE_URL: http://127.0.0.1:8001
+          OCR_SERVICE_API_KEY: ci-test-ocr-key-0123456789
+          RAG_BASE_URL: http://127.0.0.1:8000
+          RAG_API_KEY: ci-test-rag-key-0123456789
+          RAG_REQUEST_TIMEOUT_MS: "3000"
+          SCHEDULER_ENABLED: "false"
+          SCHEDULER_BASE_URL: http://127.0.0.1:8002
+          SCHEDULER_API_KEY: ci-test-scheduler-key-0123456789
+          AGENT_SERVICE_TOKEN: ci-test-agent-token-0123456789
+          STORAGE_PROVIDER: local
+          STORAGE_LOCAL_ROOT: ${{ runner.temp }}/medora-e2e-storage
+          RAG_ALLOW_SYNTHETIC_REPORTS: "0"
+          SYNTHETIC_TRANSCRIPTION_ENABLED: "false"
+        run: |
+          mkdir -p "$STORAGE_LOCAL_ROOT"
+          cd Backend
+          nohup node server.js > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+          cd ..
+          PORT=3000 HOSTNAME=127.0.0.1 nohup npm start > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/frontend.pid"
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5000/ready >/dev/null 2>&1 && curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" != "1" ]; then
+            echo "Application did not become ready"
+            tail -80 "$RUNNER_TEMP/backend.log" || true
+            tail -80 "$RUNNER_TEMP/frontend.log" || true
+            exit 1
+          fi
+      - name: Run patient Playwright suite
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+        run: npx playwright test
+      - name: Collect sanitized diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-logs"
+          sed -E 's/(password|token|secret|cookie|api[-_]?key)[^ ]*/\1=[REDACTED]/Ig' "$RUNNER_TEMP/backend.log" > "$RUNNER_TEMP/ci-logs/backend.log" || true
+          sed -E 's/(password|token|secret|cookie|api[-_]?key)[^ ]*/\1=[REDACTED]/Ig' "$RUNNER_TEMP/frontend.log" > "$RUNNER_TEMP/ci-logs/frontend.log" || true
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-patient-failure
+          path: |
+            docs/ux-evidence/phase2/run-*/
+            docs/ux-evidence/phase2/playwright-report.json
+            docs/ux-evidence/task01/*.png
+            ${{ runner.temp }}/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop servers
+        if: always()
+        run: |
+          for pidfile in "$RUNNER_TEMP/backend.pid" "$RUNNER_TEMP/frontend.pid"; do
+            if [ -f "$pidfile" ]; then kill "$(cat "$pidfile")" 2>/dev/null || true; fi
+          done
+
+  e2e-doctor:
+    name: e2e-doctor
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: medora
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: medora_test_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U medora -d medora_test_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_USER: medora
+      DB_PASSWORD: ci-test-password
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            Backend/package-lock.json
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix Backend ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Migrate and seed synthetic doctor fixtures
+        env:
+          DB_NAME: medora
+          MEDORA_RUN_DB_TESTS: "1"
+          MEDORA_TEST_DB_NAME: medora_test_e2e
+        run: |
+          npm --prefix Backend run db:migrate
+          node Backend/scripts/e2e-setup.js
+          node Backend/scripts/e2e-patient-data.js
+          node Backend/scripts/e2e-handoff-seed.js
+          node Backend/scripts/e2e-doctor-data.js
+          node Backend/scripts/e2e-final-doctor-data.js
+      - name: Build frontend
+        env:
+          BACKEND_INTERNAL_URL: http://127.0.0.1:5000
+        run: npm run build
+      - name: Start backend and frontend
+        env:
+          DB_NAME: medora_test_e2e
+          NODE_ENV: development
+          PORT: "5000"
+          APP_URL: http://127.0.0.1:3000
+          FRONTEND_ORIGIN: http://127.0.0.1:3000
+          OCR_SERVICE_URL: http://127.0.0.1:8001
+          OCR_SERVICE_API_KEY: ci-test-ocr-key-0123456789
+          RAG_BASE_URL: http://127.0.0.1:8000
+          RAG_API_KEY: ci-test-rag-key-0123456789
+          RAG_REQUEST_TIMEOUT_MS: "3000"
+          SCHEDULER_ENABLED: "false"
+          SCHEDULER_BASE_URL: http://127.0.0.1:8002
+          SCHEDULER_API_KEY: ci-test-scheduler-key-0123456789
+          AGENT_SERVICE_TOKEN: ci-test-agent-token-0123456789
+          STORAGE_PROVIDER: local
+          STORAGE_LOCAL_ROOT: ${{ runner.temp }}/medora-e2e-storage
+          RAG_ALLOW_SYNTHETIC_REPORTS: "0"
+          SYNTHETIC_TRANSCRIPTION_ENABLED: "false"
+        run: |
+          mkdir -p "$STORAGE_LOCAL_ROOT"
+          cd Backend
+          nohup node server.js > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+          cd ..
+          PORT=3000 HOSTNAME=127.0.0.1 nohup npm start > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/frontend.pid"
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5000/ready >/dev/null 2>&1 && curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" != "1" ]; then
+            echo "Application did not become ready"
+            tail -80 "$RUNNER_TEMP/backend.log" || true
+            tail -80 "$RUNNER_TEMP/frontend.log" || true
+            exit 1
+          fi
+      - name: Run doctor Playwright suite
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+        run: npx playwright test -c playwright.doctor.config.ts
+      - name: Collect sanitized diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-logs"
+          sed -E 's/(password|token|secret|cookie|api[-_]?key)[^ ]*/\1=[REDACTED]/Ig' "$RUNNER_TEMP/backend.log" > "$RUNNER_TEMP/ci-logs/backend.log" || true
+          sed -E 's/(password|token|secret|cookie|api[-_]?key)[^ ]*/\1=[REDACTED]/Ig' "$RUNNER_TEMP/frontend.log" > "$RUNNER_TEMP/ci-logs/frontend.log" || true
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-doctor-failure
+          path: |
+            docs/ux-evidence/task02/run-*/
+            docs/ux-evidence/task02/playwright-doctor-report.json
+            ${{ runner.temp }}/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop servers
+        if: always()
+        run: |
+          for pidfile in "$RUNNER_TEMP/backend.pid" "$RUNNER_TEMP/frontend.pid"; do
+            if [ -f "$pidfile" ]; then kill "$(cat "$pidfile")" 2>/dev/null || true; fi
+          done
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit
+        run: python -m pip install --disable-pip-version-check pip-audit==2.10.1
+      - name: Dependency audit against recorded baseline
+        run: node scripts/ci/audit-dependencies.mjs
+      - name: Secret scan (gitleaks, tracked working tree)
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1 \
+            dir . --config .gitleaks.toml --no-banner --redact
+      - name: Container/dependency vulnerability report (Trivy, report-only baseline)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+          skip-dirs: node_modules,.git,docs
+
+  ci-summary:
+    name: ci-summary
+    runs-on: ubuntu-latest
+    if: always()
+    needs:
+      - config-validation
+      - frontend
+      - backend-offline
+      - database
+      - ocr
+      - rag
+      - scheduler
+      - agent-one
+      - docker-integration
+      - e2e-patient
+      - e2e-doctor
+      - security
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Aggregate mandatory job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: node scripts/ci/ci-summary.mjs
