@@ -17,6 +17,8 @@ __pycache__/
 .vercel
 *.tsbuildinfo
 
+*.md 
+*.txt
 # Local database dumps (pre-maintenance backups)
 Backend/backups/
 backups/
@@ -35,3 +37,5 @@ docs/ux-evidence/phase2/artifacts/
 
 # Archived historical documentation and local evidence
 /Data dump files/local-only/
+
+
