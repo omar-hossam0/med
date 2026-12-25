@@ -482,6 +482,7 @@ test.describe("Doctor workspace — stateful clinical journey", () => {
     await summaryCard.getByRole("button", { name: /^(Review|View)$/ }).click();
     const publish = page.getByRole("dialog").getByRole("button", { name: /Publish to Patient/ });
     if (await publish.count()) {
+      page.once("dialog", (dialog) => dialog.accept());
       await publish.click();
       await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
     } else {
