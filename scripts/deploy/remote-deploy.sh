@@ -42,11 +42,12 @@ if [ -f "$SECRETS_FILE" ]; then
     value="${line#*=}"
     [ -n "$value" ] || continue
     case "$key" in
-      GROQ_API_KEY|GEMINI_API_KEY|OPENROUTER_API_KEY|QDRANT_API_KEY|OCR_SERVICE_API_KEY|SCHEDULER_API_KEY|AGENT_SERVICE_TOKEN|AUDIT_HASH_SALT) ;;
+      GROQ_API_KEY|GEMINI_API_KEY|OPENROUTER_API_KEY|QDRANT_API_KEY|OCR_SERVICE_API_KEY|SCHEDULER_API_KEY|AGENT_SERVICE_TOKEN|AUDIT_HASH_SALT|FIREBASE_PROJECT_ID|FIREBASE_CLIENT_EMAIL|FIREBASE_PRIVATE_KEY) ;;
       *) continue ;;
     esac
     if grep -q "^${key}=" .env; then
-      awk -v k="$key" -v v="$value" 'BEGIN{FS=OFS="="} $1==k{print k"="v; next} {print}' .env > .env.tmp
+      # ENVIRON keeps the value verbatim (awk -v would expand \n in the PEM key).
+      KEY="$key" VALUE="$value" awk 'BEGIN{FS=OFS="="; k=ENVIRON["KEY"]; v=ENVIRON["VALUE"]} $1==k{print k"="v; next} {print}' .env > .env.tmp
       mv .env.tmp .env
     else
       printf '%s=%s\n' "$key" "$value" >> .env

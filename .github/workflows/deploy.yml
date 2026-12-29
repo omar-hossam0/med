@@ -55,11 +55,17 @@ jobs:
           SCHEDULER_API_KEY: ${{ secrets.SCHEDULER_API_KEY }}
           AGENT_SERVICE_TOKEN: ${{ secrets.AGENT_SERVICE_TOKEN }}
           AUDIT_HASH_SALT: ${{ secrets.AUDIT_HASH_SALT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
+          FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           umask 077
+          # .env is line based: collapse real newlines in the PEM key to literal \n
+          # (the backend expands them back with privateKey.replace(/\\n/g, "\n")).
+          firebase_key="$(printf '%s' "$FIREBASE_PRIVATE_KEY" | tr -d '\r' | sed ':a;N;$!ba;s/\n/\\n/g')"
           {
             printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY"
             printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY"
@@ -69,6 +75,9 @@ jobs:
             printf 'SCHEDULER_API_KEY=%s\n' "$SCHEDULER_API_KEY"
             printf 'AGENT_SERVICE_TOKEN=%s\n' "$AGENT_SERVICE_TOKEN"
             printf 'AUDIT_HASH_SALT=%s\n' "$AUDIT_HASH_SALT"
+            printf 'FIREBASE_PROJECT_ID=%s\n' "$FIREBASE_PROJECT_ID"
+            printf 'FIREBASE_CLIENT_EMAIL=%s\n' "$FIREBASE_CLIENT_EMAIL"
+            printf 'FIREBASE_PRIVATE_KEY=%s\n' "$firebase_key"
           } > /tmp/medora-secrets.env
           scp -i ~/.ssh/medora_deploy -P "${DEPLOY_PORT:-22}" \
             -o BatchMode=yes -o StrictHostKeyChecking=yes \
