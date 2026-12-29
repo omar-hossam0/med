@@ -52,11 +52,21 @@ if [ "$resolved" != "$public_ip" ]; then
 fi
 
 # --- 3. nginx site (HTTP) ----------------------------------------------------
+# Keep the previous domain as an alias so links already shared keep working
+# while the new name takes over.
+OLD_DOMAIN=""
+if [ -f "$SITE" ]; then
+  OLD_DOMAIN="$(awk '/^[[:space:]]*server_name /{for(i=2;i<=NF;i++){gsub(";","",$i); print $i}}' "$SITE" \
+    | grep -v "^${DOMAIN}$" | head -n1 || true)"
+fi
+ALIAS=""
+if [ -n "$OLD_DOMAIN" ]; then ALIAS=" ${OLD_DOMAIN}"; fi
+
 cat > "$SITE" <<EOF
 server {
     listen 80;
     listen [::]:80;
-    server_name ${DOMAIN};
+    server_name ${DOMAIN}${ALIAS};
 
     client_max_body_size 25m;
 
@@ -81,7 +91,9 @@ systemctl reload nginx
 
 # --- 4. TLS certificate ------------------------------------------------------
 if [ ! -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]; then
-  certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos \
+  CERT_ARGS=(-d "$DOMAIN")
+  if [ -n "$OLD_DOMAIN" ]; then CERT_ARGS+=(-d "$OLD_DOMAIN"); fi
+  certbot --nginx "${CERT_ARGS[@]}" --non-interactive --agree-tos \
     --register-unsafely-without-email --redirect
 fi
 systemctl reload nginx
