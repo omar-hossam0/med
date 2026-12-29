@@ -7,7 +7,7 @@
 #        bash scripts/deploy/bootstrap-ec2.sh
 #
 # Installs Docker Engine + Compose plugin, adds 2 GB swap, creates /opt/medora,
-# optionally clones the repo and configures Caddy as the HTTPS front for
+# optionally clones the repo and configures nginx + certbot as the HTTPS front for
 # 127.0.0.1:3000. Safe to re-run. Contains no secrets.
 # =============================================================================
 set -euo pipefail
@@ -47,22 +47,38 @@ if [ -n "$REPO_URL" ] && [ ! -d "$APP_DIR/.git" ]; then
   sudo -u "$TARGET_USER" git clone "$REPO_URL" "$APP_DIR"
 fi
 
-if [ -n "${MEDORA_DOMAIN:-}" ] && ! command -v caddy >/dev/null 2>&1; then
+if [ -n "${MEDORA_DOMAIN:-}" ]; then
   apt-get update -y
-  apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
-  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
-    | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
-    > /etc/apt/sources.list.d/caddy-stable.list
-  apt-get update -y
-  apt-get install -y caddy
-  cat > /etc/caddy/Caddyfile <<EOF
-${MEDORA_DOMAIN} {
-    encode zstd gzip
-    reverse_proxy 127.0.0.1:3000
+  apt-get install -y nginx certbot python3-certbot-nginx
+  cat > /etc/nginx/sites-available/medora.conf <<EOF
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${MEDORA_DOMAIN};
+
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
 }
 EOF
-  systemctl reload caddy || systemctl restart caddy
+  ln -sf /etc/nginx/sites-available/medora.conf /etc/nginx/sites-enabled/medora.conf
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t && systemctl reload nginx || systemctl restart nginx
+  if [ ! -f "/etc/letsencrypt/live/${MEDORA_DOMAIN}/fullchain.pem" ]; then
+    certbot --nginx -d "${MEDORA_DOMAIN}" --non-interactive --agree-tos \
+      --register-unsafely-without-email --redirect
+  fi
 fi
 
 cat <<EOF

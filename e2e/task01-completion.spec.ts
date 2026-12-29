@@ -26,7 +26,19 @@ async function pickFirstDateAndSlot(
   await expect(dates.first()).toBeVisible({ timeout: 20_000 });
   const count = await dates.count();
   for (let i = 1; i < Math.min(count, 20); i += 1) {
+    // Selecting a date fetches that day's availability, but the dialog keeps
+    // rendering the previous day's slots until the response lands (no loading
+    // state). Wait for the request so we never click a stale slot that is
+    // about to become disabled (unavailable, or the appointment's own slot).
+    const responsePromise = page
+      .waitForResponse((res) => res.url().includes("/api/patient/availability/slots"), {
+        timeout: 3_000,
+      })
+      .catch(() => null);
     await dates.nth(i).click();
+    await responsePromise;
+    await page.waitForTimeout(150);
+
     const slots = slotsRoot
       .getByRole("button", { name: SLOT_RE })
       .and(page.locator("button:not([disabled])"));
@@ -36,7 +48,11 @@ async function pickFirstDateAndSlot(
       continue;
     }
     const label = (await slots.first().textContent())?.trim() ?? "";
-    await slots.first().click();
+    try {
+      await slots.first().click({ timeout: 5_000 });
+    } catch {
+      continue;
+    }
     return label;
   }
   throw new Error("No available slot found on any selectable date");

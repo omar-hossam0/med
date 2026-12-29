@@ -126,46 +126,89 @@
       changed_when: false
       when: medora_repo_url | length > 0
 
-    - name: Configure Caddy as the HTTPS front for the frontend
+    - name: Configure nginx + Let's Encrypt as the HTTPS front for the frontend
       when: medora_domain | length > 0
       block:
-        - name: Add the Caddy repository key
-          ansible.builtin.get_url:
-            url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
-            dest: /usr/share/keyrings/caddy-stable-archive-keyring.asc
-            mode: "0644"
-
-        - name: Add the Caddy apt repository
-          ansible.builtin.apt_repository:
-            repo: "deb [signed-by=/usr/share/keyrings/caddy-stable-archive-keyring.asc] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main"
-            filename: caddy-stable
-            state: present
-
-        - name: Install Caddy
+        # Caddy was the previous front; remove it so it cannot hold 80/443.
+        - name: Remove Caddy when it is still installed
           ansible.builtin.apt:
             name: caddy
+            state: absent
+
+        - name: Install nginx and certbot
+          ansible.builtin.apt:
+            name:
+              - nginx
+              - certbot
+              - python3-certbot-nginx
             state: present
             update_cache: true
 
-        - name: Write the Caddyfile
+        # Created once and then owned by certbot, which rewrites it in place to
+        # add the 443 server block and the redirect; never overwrite it here.
+        - name: Write the nginx reverse-proxy site (first provision only)
           ansible.builtin.copy:
-            dest: /etc/caddy/Caddyfile
+            dest: /etc/nginx/sites-available/medora.conf
+            force: false
             mode: "0644"
             content: |
-              {{ medora_domain }} {
-                  encode zstd gzip
-                  reverse_proxy 127.0.0.1:3000
-              }
-          notify: Reload Caddy
+              server {
+                  listen 80;
+                  listen [::]:80;
+                  server_name {{ medora_domain }};
 
-        - name: Ensure Caddy is enabled and running
+                  client_max_body_size 25m;
+
+                  location / {
+                      proxy_pass http://127.0.0.1:3000;
+                      proxy_http_version 1.1;
+                      proxy_set_header Host $host;
+                      proxy_set_header X-Real-IP $remote_addr;
+                      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                      proxy_set_header X-Forwarded-Proto $scheme;
+                      proxy_set_header Upgrade $http_upgrade;
+                      proxy_set_header Connection "upgrade";
+                      proxy_read_timeout 120s;
+                      proxy_send_timeout 120s;
+                  }
+              }
+          notify: Reload nginx
+
+        - name: Enable the Medora nginx site
+          ansible.builtin.file:
+            src: /etc/nginx/sites-available/medora.conf
+            dest: /etc/nginx/sites-enabled/medora.conf
+            state: link
+          notify: Reload nginx
+
+        - name: Remove the default nginx site
+          ansible.builtin.file:
+            path: /etc/nginx/sites-enabled/default
+            state: absent
+          notify: Reload nginx
+
+        - name: Ensure nginx is enabled and running
           ansible.builtin.systemd:
-            name: caddy
+            name: nginx
             state: started
             enabled: true
 
+        - name: Check whether the TLS certificate is already issued
+          ansible.builtin.stat:
+            path: "/etc/letsencrypt/live/{{ medora_domain }}/fullchain.pem"
+          register: medora_cert
+
+        - name: Obtain the certificate and enable HTTPS redirect
+          ansible.builtin.command:
+            cmd: >-
+              certbot --nginx -d {{ medora_domain }} --non-interactive
+              --agree-tos --register-unsafely-without-email --redirect
+          when: not medora_cert.stat.exists
+          changed_when: true
+          notify: Reload nginx
+
   handlers:
-    - name: Reload Caddy
+    - name: Reload nginx
       ansible.builtin.systemd:
-        name: caddy
+        name: nginx
         state: reloaded
