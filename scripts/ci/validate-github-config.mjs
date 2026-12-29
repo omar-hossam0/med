@@ -78,12 +78,6 @@ const OPTIONAL_VARIABLES = [
   { name: "REPORT_PROMPT_VERSION", note: "Required only when report worker is enabled" },
   { name: "LLM_BASE_URL", note: "Compose defaults to https://api.groq.com/openai/v1" },
   { name: "LLM_MODEL", note: "Compose defaults to llama-3.3-70b-versatile" },
-  { name: "NEXT_PUBLIC_FIREBASE_API_KEY", note: "Optional browser Firebase web config" },
-  { name: "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN", note: "Optional browser Firebase web config" },
-  { name: "NEXT_PUBLIC_FIREBASE_PROJECT_ID", note: "Optional browser Firebase web config" },
-  { name: "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", note: "Optional browser Firebase web config" },
-  { name: "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID", note: "Optional browser Firebase web config" },
-  { name: "NEXT_PUBLIC_FIREBASE_APP_ID", note: "Optional browser Firebase web config" },
 ];
 
 const failures = [];
@@ -112,10 +106,20 @@ for (const s of DEPLOYMENT_INTERNAL_SECRETS) checkSecretPresence(s.name, "deploy
 for (const s of OPTIONAL_REGISTERED_SECRETS) checkSecretPresence(s.name, "optional", s.owner);
 for (const s of OPTIONAL_UNCONFIGURED_SECRETS) checkSecretPresence(s.name, "optional", s.reason);
 
-function isValidUrl(raw) {
+function isTrustedProviderUrl(name, raw) {
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
+      return false;
+    }
+    if (name === "QDRANT_URL") {
+      return parsed.hostname.endsWith(".cloud.qdrant.io") &&
+        ["", "443", "6333"].includes(parsed.port) &&
+        ["", "/"].includes(parsed.pathname);
+    }
+    return parsed.hostname === "openrouter.ai" &&
+      ["", "443"].includes(parsed.port) &&
+      ["/api/v1", "/api/v1/"].includes(parsed.pathname);
   } catch {
     return false;
   }
@@ -140,9 +144,9 @@ for (const name of REQUIRED_VARIABLES) {
     continue;
   }
 
-  if ((name === "QDRANT_URL" || name === "OPENROUTER_BASE_URL") && !isValidUrl(value)) {
-    failures.push(`Invalid URL in GitHub Variable ${name}`);
-    summaryRows.push({ kind: "Variable", name, status: "FAIL (invalid URL)", detail: "Expected http(s) URL" });
+  if ((name === "QDRANT_URL" || name === "OPENROUTER_BASE_URL") && !isTrustedProviderUrl(name, value)) {
+    failures.push(`Untrusted or invalid HTTPS provider URL in GitHub Variable ${name}`);
+    summaryRows.push({ kind: "Variable", name, status: "FAIL (invalid URL)", detail: "Expected the provider's trusted HTTPS endpoint" });
     continue;
   }
 
@@ -174,12 +178,14 @@ for (const name of REQUIRED_VARIABLES) {
       kind: "Variable",
       name,
       status: "VALID",
-      detail: `Target app DB "${value}" (CI DB/E2E jobs stay isolated on medora_test_*)`,
+      detail: "Configured application database name; test jobs override all writable targets with disposable databases",
     });
     continue;
   }
 
-  const safeDetail = name === "QDRANT_URL" ? "Configured HTTPS endpoint" : `Set (${value})`;
+  const safeDetail = ["QDRANT_URL", "OPENROUTER_BASE_URL"].includes(name)
+    ? "Configured trusted HTTPS provider endpoint"
+    : `Set (${value})`;
   summaryRows.push({ kind: "Variable", name, status: "VALID", detail: safeDetail });
 }
 

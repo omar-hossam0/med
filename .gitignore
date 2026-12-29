@@ -19,6 +19,8 @@ __pycache__/
 
 *.md 
 *.txt
+!docs/MEDORA_CI_FINAL_COMPLETION_REPORT.md
+!docs/MEDORA_CI_FINAL_TEST_REPORT.md
 # Local database dumps (pre-maintenance backups)
 Backend/backups/
 backups/

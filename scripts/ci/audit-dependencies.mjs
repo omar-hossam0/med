@@ -44,9 +44,19 @@ function run(command, args, options = {}) {
     cwd: options.cwd || ROOT,
     encoding: "utf8",
     shell: process.platform === "win32",
+    timeout: 10 * 60 * 1000,
     maxBuffer: 64 * 1024 * 1024,
     env: process.env,
   });
+}
+
+function assertAuditCompleted(result, label, hasFindings) {
+  if (result.error || result.signal || result.status === null) {
+    throw new Error(`${label} did not complete successfully (${result.error?.code || result.signal || "spawn error"}).`);
+  }
+  if (result.status !== 0 && !(result.status === 1 && hasFindings)) {
+    throw new Error(`${label} exited unexpectedly with status ${result.status}.`);
+  }
 }
 
 function collectNpmAudit(cwd) {
@@ -58,8 +68,10 @@ function collectNpmAudit(cwd) {
   } catch {
     throw new Error(`npm audit did not return JSON (${cwd}).`);
   }
+  const vulnerabilityEntries = Object.entries(parsed.vulnerabilities || {});
+  assertAuditCompleted(result, `npm audit (${cwd})`, vulnerabilityEntries.length > 0);
   const findings = new Map();
-  for (const [pkg, entry] of Object.entries(parsed.vulnerabilities || {})) {
+  for (const [pkg, entry] of vulnerabilityEntries) {
     for (const via of entry.via || []) {
       if (typeof via !== "object" || !via.url) continue;
       const match = String(via.url).match(/GHSA-[a-z0-9-]+/i);
@@ -84,8 +96,11 @@ function collectPipAudit(requirements) {
   } catch {
     throw new Error(`pip-audit did not return JSON for ${requirements}. Install with: python -m pip install pip-audit`);
   }
+  const dependencies = parsed.dependencies || [];
+  const hasFindings = dependencies.some((dependency) => (dependency.vulns || []).length > 0);
+  assertAuditCompleted(result, `pip-audit (${requirements})`, hasFindings);
   const findings = new Map();
-  for (const dep of parsed.dependencies || []) {
+  for (const dep of dependencies) {
     for (const vuln of dep.vulns || []) {
       if (!vuln.id) continue;
       findings.set(vuln.id, {

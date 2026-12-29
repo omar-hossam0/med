@@ -8,6 +8,19 @@ const { localDateIn } = require("../utils/dbHelpers");
 const { randomUUID } = require("node:crypto");
 
 test("persistent scheduling: interrupted reception, review, retry and replacement", { skip: !pool.isTestDatabase }, async (t) => {
+  let server;
+  let releaseProvider;
+  t.after(async () => {
+    releaseProvider?.();
+    if (server?.listening) {
+      await new Promise((resolve, reject) => {
+        server.close((error) => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
+    }
+    await pool.end();
+  });
+
   const users = [], hashes = [];
   const refs = await fixtures.referenceIds();
   const doctor = await fixtures.createDoctor("saved-ai", users, refs);
@@ -26,7 +39,7 @@ test("persistent scheduling: interrupted reception, review, retry and replacemen
   const savedConfig = { enabled:schedulerConfig.enabled, allowRealPatients:schedulerConfig.allowRealPatients, baseUrl:schedulerConfig.baseUrl,apiKey:schedulerConfig.apiKey };
   Object.assign(schedulerConfig,{enabled:true,allowRealPatients:true,baseUrl:"http://127.0.0.1:1",apiKey:"fixture-key"});
   t.after(()=>Object.assign(schedulerConfig,savedConfig));
-  let providerCalls=0, releaseProvider, startedProvider, shouldFail=false, noSlot=false;
+  let providerCalls=0, startedProvider, shouldFail=false, noSlot=false;
   t.mock.method(scheduler,"generateSchedule",async payload=>{
     if(payload.patients[0]?.id === "booking") return [{level:4}];
     providerCalls++;
@@ -34,8 +47,9 @@ test("persistent scheduling: interrupted reception, review, retry and replacemen
     if(shouldFail) throw new scheduler.SchedulerError({code:"scheduler_unavailable",message:"Fixture provider unavailable"});
     return {generatedAt:new Date(), rows:payload.patients.map((p,index)=>({patientId:p.id,level:4,reason:"Synthetic assessment",redFlags:[],score:1,maxSafeWaitHours:240,latestSafeSlot:null,needsHumanReview:true,appointment:noSlot?null:new Date(payload.freedate[index]),statusCode:noSlot?"waiting_list":"proposed"}))};
   });
-  const {server,baseUrl}=await fixtures.startServer();
-  t.after(async()=>{await new Promise(resolve=>server.close(resolve));await pool.end();});
+  const startedServer=await fixtures.startServer();
+  server=startedServer.server;
+  const {baseUrl}=startedServer;
   // All records are isolated in the explicitly authorized disposable DB; its
   // owner removes the entire test database after the suite, preserving audit.
   const call=(path,session,body,method=body?"POST":"GET")=>fixtures.api(baseUrl,`/api/${path}`,{session,body,method});
@@ -71,7 +85,10 @@ test("persistent scheduling: interrupted reception, review, retry and replacemen
   };
   await progress(first.id,"request_received");
   assert.equal((await call(`patient/appointments/${first.id}`,otherPatientSession)).status,404);
-  const starting=new Promise(resolve=>{startedProvider=resolve;});
+  const starting=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error("Scheduling provider was not called within 10 seconds.")),10000);
+    startedProvider=()=>{clearTimeout(timer);resolve();};
+  });
   const generating=call(runs,staffSession,payload);
   await starting;
   await progress(first.id,"request_received");

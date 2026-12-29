@@ -1,5 +1,7 @@
 # Medora — Continuous Integration Implementation Report (DEVOPS-02)
 
+> **Historical implementation snapshot:** This document predates the current full-history Gitleaks findings and Firebase environment-file exception. Do not treat it as verification of the current uncommitted changes; see [MEDORA_CI_FINAL_COMPLETION_REPORT.md](./MEDORA_CI_FINAL_COMPLETION_REPORT.md) and [MEDORA_CI_CONFIGURATION_MATRIX.md](./MEDORA_CI_CONFIGURATION_MATRIX.md).
+
 **Date:** 25 December 2026  
 **Scope:** GitHub Actions Continuous Integration only (no GHCR publishing, no CD, no cloud provisioning).  
 **Repository:** `omar-hossam0/med` (public), primary branch `main`.  

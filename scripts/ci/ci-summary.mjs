@@ -5,6 +5,23 @@
  */
 import fs from "node:fs";
 
+const MANDATORY_JOBS = [
+  "config-validation",
+  "github-config-validation",
+  "frontend",
+  "backend-offline",
+  "database",
+  "ocr",
+  "rag",
+  "scheduler",
+  "agent-one",
+  "docker-integration",
+  "e2e-patient",
+  "e2e-doctor",
+  "security",
+  "live-provider-verification",
+];
+
 const raw = process.env.NEEDS_JSON || "{}";
 let needs;
 try {
@@ -13,10 +30,14 @@ try {
   console.error("Invalid NEEDS_JSON payload.");
   process.exit(1);
 }
+if (!needs || typeof needs !== "object" || Array.isArray(needs)) {
+  console.error("Invalid NEEDS_JSON payload.");
+  process.exit(1);
+}
 
-const rows = Object.entries(needs).map(([name, value]) => ({
-  job: name,
-  result: value?.result || "unknown",
+const rows = MANDATORY_JOBS.map((job) => ({
+  job,
+  result: Object.hasOwn(needs, job) ? needs[job]?.result || "unknown" : "missing",
 }));
 rows.sort((a, b) => a.job.localeCompare(b.job));
 
@@ -38,8 +59,8 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 }
 
 const failed = rows.filter((row) => row.result !== "success");
-if (failed.length || rows.length === 0) {
-  console.error(`\nCI FAILED: ${failed.map((row) => `${row.job}=${row.result}`).join(", ") || "no jobs"}`);
+if (failed.length) {
+  console.error(`\nCI FAILED: ${failed.map((row) => `${row.job}=${row.result}`).join(", ")}`);
   process.exit(1);
 }
-console.log(`\nCI PASSED: all ${rows.length} mandatory jobs succeeded.`);
+console.log(`\nCI PASSED: all ${MANDATORY_JOBS.length} mandatory jobs succeeded.`);

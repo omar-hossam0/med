@@ -4,6 +4,8 @@
 **Verification method:** `gh secret list` / `gh variable list` against `omar-hossam0/med` (names/timestamps/variable values only; secret values were never read or printed). Repository is public; primary branch `main` (direct-push workflow).  
 **Centralized configuration policy:** `.github/workflows/ci.yml` runs exclusively on `push` to `main`, consumes registered `${{ vars.* }}` for applicable non-secret settings (avoiding duplicated hardcoded defaults), validates secret registration presence via `${{ secrets.* != '' }}` in `github-config-validation`, and injects only the 4 external provider secrets strictly into the trusted `live-provider-verification` job. Deterministic DB, RAG, E2E, and Compose smoke jobs remain isolated on synthetic credentials and local/ephemeral endpoints.
 
+> **Current status:** This matrix includes the Firebase environment-file exception and the local full-history secret-scan result. CI remains incomplete; see [MEDORA_CI_FINAL_COMPLETION_REPORT.md](./MEDORA_CI_FINAL_COMPLETION_REPORT.md) and [MEDORA_CI_FINAL_TEST_REPORT.md](./MEDORA_CI_FINAL_TEST_REPORT.md). Earlier green runs are not evidence for the current uncommitted changes.
+
 ---
 
 ## 1. GitHub Secrets — verified registration status
@@ -13,12 +15,12 @@
 | `POSTGRES_PASSWORD` | **Confirmed** | Docker PostgreSQL / Backend / migrate / worker | Presence check only (`github-config-validation`) | Yes (Compose stack) | DB/E2E/Compose CI jobs use ephemeral isolated `ci-test-password` |
 | `OCR_SERVICE_API_KEY` | **Confirmed** | Backend ↔ OCR shared key | Presence check only (`github-config-validation`) | Yes | Maps to OCR `CAREOS_API_KEY`; Compose/E2E CI use synthetic key |
 | `RAG_API_KEY` | **Missing in GitHub Secrets** (verified absent in `gh secret list`) | Backend ↔ RAG ↔ Agent One | Presence check (`WARN` in `github-config-validation`) | Yes | Genuinely missing in GitHub Secrets; CI uses isolated synthetic key. Local `.env.docker` value was weak (18 chars); register a strong rotated value before deployment |
-| `SCHEDULER_API_KEY` | **Confirmed** | Backend ↔ Scheduler | Presence check only (`github-config-validation`) | Yes | Must differ from `GROQ_API_KEY` |
+| `SCHEDULER_API_KEY` | **Confirmed** | Backend ↔ Scheduler | Presence check only (`github-config-validation`) | Yes | Must differ from `GROQ_API_KEY`; a historical example-file finding requires owner review and rotation unless proven to be a placeholder |
 | `AGENT_SERVICE_TOKEN` | **Confirmed** | `/api/internal/agents/*`, report worker | Presence check only (`github-config-validation`) | Yes (if report dispatch enabled) | Must be ≥16 chars, not placeholder |
 | `QDRANT_API_KEY` | **Confirmed** | RAG → Qdrant Cloud | Yes (`live-provider-verification` read-only + presence check) | Yes | Never injected into `rag` or `docker-integration` (preserves zero-mutation isolation) |
 | `OPENROUTER_API_KEY` | **Confirmed** | RAG → OpenRouter | Yes (`live-provider-verification` + presence check) | Yes (current RAG primary) | Bounded synthetic prompt only |
 | `GEMINI_API_KEY` | **Confirmed** | RAG fallback / OCR optional Gemini | Yes (`live-provider-verification` optional + presence check) | Optional | Docker RAG primary is `openrouter` |
-| `GROQ_API_KEY` | **Confirmed** | Scheduler + Agent One LLM | Yes (`live-provider-verification` + presence check) | Yes | Maps to Agent One `LLM_API_KEY` |
+| `GROQ_API_KEY` | **Confirmed** | Scheduler + Agent One LLM | Yes (`live-provider-verification` + presence check) | Yes | Maps to Agent One `LLM_API_KEY`; the same Groq-format credential was found in historical `.env` and `.env.scheduler.example`; rotate/revoke before deployment. The latest live check using the GitHub secret returned 401; its value was not read and may not be the historical credential. |
 
 ### Optional / future secrets (genuinely missing — confirmed absent)
 
@@ -80,8 +82,19 @@ Registered (25 names, confirmed via `gh variable list`):
 | `REMOTE_STT_URL` | No | **Required for live transcription** (`STT_PROVIDER=remote_gpu`) | Obtain approved HTTPS endpoint; empty means transcription disabled |
 | `AGENT_DISPATCH_ENABLED` | No | Optional (default `false`) | Set `true` only with report worker configured |
 | `REPORT_PROVIDER_URL`, `REPORT_PROVIDER`, `REPORT_MODEL`, `REPORT_MODEL_VERSION`, `REPORT_PROMPT_VERSION` | No | **Required only if report worker enabled** | Provider-specific values; do not invent |
-| `NEXT_PUBLIC_FIREBASE_*` (6 variables) | No | Optional (empty disables Firebase client auth) | Public browser config build args |
 | `MAIL_PROVIDER`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` | No | Optional | Email features disabled in Docker unless configured |
+
+### 2.2 Firebase public configuration — explicit environment-file exception
+
+These six public Firebase Web SDK values are intentionally **not** registered in GitHub Variables or Secrets. Their current local sources are `.env.local` for Next.js development and `.env.docker` for Compose development. Both files contain all six non-empty entries; their values are private local configuration and are not reproduced here. The committed `.env.example` and `.env.docker.example` contain the same names with empty values.
+
+| Environment | Loading mechanism | Firebase values | Result |
+|---|---|---|---|
+| Local Next.js development | Next.js auto-loads `.env.local` | Present locally | Google sign-in can initialize when the configuration is complete |
+| Local Docker Compose | `docker compose --env-file .env.docker ...` (as documented in `compose.yaml`) | Present locally and interpolated into frontend build args | Firebase configuration is preserved for local Docker builds |
+| GitHub-hosted CI | Cannot access developer-local, untracked environment files; the six `${{ vars.NEXT_PUBLIC_FIREBASE_* }}` references were removed | Empty in generated `.env.ci`; Dockerfile args default to empty | Frontend build and isolated tests run without live Firebase; Google sign-in is not configured in CI |
+
+`src/lib/firebase/client.ts` reads the six values from `process.env`; it does not hardcode Firebase configuration. `isFirebaseConfigured()` guards Firebase initialization. `Dockerfile.frontend` has empty defaults for the six build arguments, and Compose passes empty defaults when no local env-file is provided. If a future hosted deployment requires Firebase, obtain approval for a delivery mechanism before changing this policy. `FIREBASE_PRIVATE_KEY` is a separate optional server credential and is not included in this six-variable exception.
 
 ---
 
@@ -121,3 +134,37 @@ Registered (25 names, confirmed via `gh variable list`):
 | `BACKEND_INTERNAL_URL` | Next rewrite destination (build-time) | `Dockerfile.frontend` / `next.config.mjs` |
 
 Do not create duplicate GitHub Secrets for aliases.
+
+---
+
+## 6. Current historical secret-scan findings
+
+The local Gitleaks v8.30.1 full-history scan examined 101 commits and returned **129 findings** (124 `generic-api-key`, 5 `aws-access-token`). Only redacted metadata was used for this review; no credential values are included in this document.
+
+- Two historical `.env` findings are the same Groq-format credential, also present in `.env.scheduler.example`. Treat it as exposed and revoke/rotate it with Groq, then update the authorized GitHub secret and local configuration. The latest provider check using the GitHub secret returned HTTP 401; its value was not read, so it may not be the historical credential and does not prove revocation.
+- One `SCHEDULER_API_KEY` finding exists in the historical example file. Treat it as exposed and rotate it before deployment unless the repository owner independently verifies that the historical value was only a placeholder.
+- The other 125 findings are in the historical `.tmp-cdp-patients` browser-profile tree (including five AWS access-key-like matches). The tree is absent from the current index and is excluded by `.gitignore`, but deletion from the current tree did not remove it from Git history. Classify any genuine cloud keys and revoke them; invalidate any potentially captured browser sessions. These matches are not asserted to be valid credentials.
+
+Do not add broad path allowlists. Keep the full-history scan failing until findings are classified and credentials are remediated; only then add narrowly scoped, owner-reviewed fingerprint exceptions for confirmed harmless matches or already-rotated findings.
+
+## 7. Verification status
+
+- The current working tree changes are uncommitted and have not been verified by a GitHub Actions run.
+- Latest run: [51842194182](https://github.com/omar-hossam0/med/actions/runs/51842194182), SHA `a869b214c0844063b85f56ac506822e42d34f5e9`; overall cancelled and `ci-summary` failed. Actual provider results: Qdrant PASS (read-only), Groq FAIL (HTTP 401), OpenRouter auth HTTP 200 then completion WARN (HTTP 429), optional Gemini WARN (model-list and completion HTTP 200; fallback variable misconfigured, so the check used `gemini-2.5-flash`).
+- The same run completed migration, synthetic Admin bootstrap, and DBML validation; database integration tests were cancelled. E2E and Docker integration were cancelled before builds/tests. The security job's old workflow scanned the tracked tree and ran the filesystem Trivy report; it did not run the newly added full-history scan or image scans.
+- Last successful run: [51839253582](https://github.com/omar-hossam0/med/actions/runs/51839253582), SHA `25ecc16478120c977411cc5e067554bc23aceb1a`. Historical only; it does not validate current uncommitted workflow changes.
+- Local Docker is unavailable, so current Compose runtime, ephemeral DB integration, E2E, and image scans were not verified locally. `test:persistent-scheduling` remains excluded pending a clean-database run.
+
+## 8. Database target mapping
+
+| Workflow operations | Target database | Isolation proof |
+|---|---|---|
+| `database`: `db:migrate`, `bootstrap:admin`, `db:validate`, `test:db`, documents, reception, report-release | `medora_test_ci` | PostgreSQL service starts with that database. `MEDORA_RUN_DB_TESTS=1` and `MEDORA_TEST_DB_NAME=medora_test_ci` make the shared pool override `DB_NAME` and verify `current_database()`/`public` on every new connection. Migrations and Admin bootstrap use that pool. |
+| `e2e-patient`, `e2e-doctor`: migration and seed steps | `medora_test_e2e` | Service database and guarded `MEDORA_TEST_DB_NAME` both use this disposable name. The app process also sets `DB_NAME=medora_test_e2e`. |
+| `docker-integration`: Compose migrate/backend services | `medora_test_ci_app` | CI `.env.ci` sets `POSTGRES_DB=medora_test_ci` and `APP_DB_NAME=medora_test_ci_app`; the PostgreSQL init script creates the app DB. Compose cleanup removes only project `medora-ci` and its disposable volume. |
+
+`test:persistent-scheduling` blocker root cause: the test awaited a `startedProvider` promise without a timeout. `createRun()` returns a completed empty run without calling the scheduler when `fetchEligible()` returns no rows, leaving that promise unresolved. The wait now times out after 10 seconds and teardown releases the mock. Why the clean-database run yielded zero eligible requests was not captured and remains unverified until the test runs against a disposable PostgreSQL instance.
+
+## 9. Trivy image baseline
+
+There is **no approved per-image vulnerability baseline or measured result yet**. The six current image steps scan `HIGH,CRITICAL`, set `ignore-unfixed: true`, and use `exit-code: "0"` so known pre-existing image findings do not unexpectedly block CI before owners review an initial report and approve a threshold. The latest hosted run predates these steps and its Docker job was cancelled before image builds; the local machine has no Docker daemon. The separate filesystem Trivy report and npm/pip dependency baseline are not image baselines. After the first complete image scan, record per-image results, agree on accepted exceptions and a failing threshold, then change the policy with owner approval.

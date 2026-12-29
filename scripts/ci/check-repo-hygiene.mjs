@@ -77,6 +77,7 @@ const files = trackedFiles();
 const forbidden = [
   { re: /(^|\/)\.env$/, label: "real .env file" },
   { re: /(^|\/)\.env\.(local|docker)$/, label: "local/docker .env file" },
+  { re: /(^|\/)\.env\.ci$/, label: "generated CI environment file" },
   { re: /(^|\/)backups\//, label: "database backup directory" },
   { re: /\.(dump|sql\.gz|pem|key|p12)$/i, label: "credential/dump artifact" },
   { re: /firebase-adminsdk.*\.json$/i, label: "Firebase service-account key" },
