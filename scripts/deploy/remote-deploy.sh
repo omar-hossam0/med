@@ -30,6 +30,33 @@ git fetch --prune origin
 git checkout -q main
 git merge --ff-only origin/main
 
+# Provider/service credentials live in GitHub Secrets and are synced on every
+# deploy (the workflow uploads them to $MEDORA_SECRETS_FILE). Only keys listed
+# here are touched; POSTGRES_PASSWORD is deliberately excluded because it must
+# keep matching the already-initialised database volume.
+SECRETS_FILE="${MEDORA_SECRETS_FILE:-/tmp/medora-secrets.env}"
+if [ -f "$SECRETS_FILE" ]; then
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    key="${line%%=*}"
+    value="${line#*=}"
+    [ -n "$value" ] || continue
+    case "$key" in
+      GROQ_API_KEY|GEMINI_API_KEY|OPENROUTER_API_KEY|QDRANT_API_KEY|OCR_SERVICE_API_KEY|SCHEDULER_API_KEY|AGENT_SERVICE_TOKEN|AUDIT_HASH_SALT) ;;
+      *) continue ;;
+    esac
+    if grep -q "^${key}=" .env; then
+      awk -v k="$key" -v v="$value" 'BEGIN{FS=OFS="="} $1==k{print k"="v; next} {print}' .env > .env.tmp
+      mv .env.tmp .env
+    else
+      printf '%s=%s\n' "$key" "$value" >> .env
+    fi
+    echo "Synced ${key} from deployment secrets."
+  done < "$SECRETS_FILE"
+  rm -f "$SECRETS_FILE"
+  chmod 600 .env
+fi
+
 printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG" > .env.deploy
 
 COMPOSE=(docker compose --env-file .env --env-file .env.deploy -f compose.yaml -f compose.deploy.yaml)

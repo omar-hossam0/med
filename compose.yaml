@@ -232,6 +232,9 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-gemini-2.5-flash}
       DB_URL: sqlite:////app/data/rag_manifest.db
+      # Keeps audit hashes comparable across restarts; empty falls back to a
+      # random per-process salt (with a startup warning in the logs).
+      AUDIT_HASH_SALT: ${AUDIT_HASH_SALT:-}
     volumes:
       - rag_manifest_data:/app/data
       - rag_model_cache:/home/medora/.cache

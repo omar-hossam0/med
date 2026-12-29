@@ -45,6 +45,35 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/medora_deploy
           chmod 600 ~/.ssh/medora_deploy
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+      - name: Upload deployment secrets
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+          OCR_SERVICE_API_KEY: ${{ secrets.OCR_SERVICE_API_KEY }}
+          SCHEDULER_API_KEY: ${{ secrets.SCHEDULER_API_KEY }}
+          AGENT_SERVICE_TOKEN: ${{ secrets.AGENT_SERVICE_TOKEN }}
+          AUDIT_HASH_SALT: ${{ secrets.AUDIT_HASH_SALT }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          umask 077
+          {
+            printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY"
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY"
+            printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY"
+            printf 'QDRANT_API_KEY=%s\n' "$QDRANT_API_KEY"
+            printf 'OCR_SERVICE_API_KEY=%s\n' "$OCR_SERVICE_API_KEY"
+            printf 'SCHEDULER_API_KEY=%s\n' "$SCHEDULER_API_KEY"
+            printf 'AGENT_SERVICE_TOKEN=%s\n' "$AGENT_SERVICE_TOKEN"
+            printf 'AUDIT_HASH_SALT=%s\n' "$AUDIT_HASH_SALT"
+          } > /tmp/medora-secrets.env
+          scp -i ~/.ssh/medora_deploy -P "${DEPLOY_PORT:-22}" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            /tmp/medora-secrets.env "$DEPLOY_USER@$DEPLOY_HOST:/tmp/medora-secrets.env"
+          rm -f /tmp/medora-secrets.env
       - name: Deploy over SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
