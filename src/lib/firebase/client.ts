@@ -23,6 +23,7 @@ const firebaseConfig = {
 };
 
 let auth: Auth | null = null;
+const GOOGLE_SESSION_TIMEOUT_MS = 15_000;
 
 export function isFirebaseConfigured(): boolean {
   return Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId);
@@ -75,10 +76,55 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
         message: "Google sign-in is not enabled in Firebase. Enable it under Authentication → Sign-in method → Google.",
       };
     }
+    if (code === "auth/api-key-not-valid" || code === "auth/invalid-api-key") {
+      return {
+        ok: false,
+        message: "Firebase rejected the web API key. Check the Firebase web app configuration and restart the frontend.",
+      };
+    }
+    if (code === "auth/configuration-not-found") {
+      return {
+        ok: false,
+        message: "Firebase Authentication is not configured for this project. Check the Firebase sign-in settings.",
+      };
+    }
+    if (code === "auth/network-request-failed") {
+      return {
+        ok: false,
+        message: "Could not reach Firebase. Check your connection and try again.",
+      };
+    }
 
     return {
       ok: false,
       message: "Google sign-in could not be completed. Please try again.",
     };
+  }
+}
+
+export async function exchangeGoogleIdToken(idToken: string): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    GOOGLE_SESSION_TIMEOUT_MS
+  );
+
+  try {
+    return await fetch("/api/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      credentials: "include",
+      signal: controller.signal,
+      body: JSON.stringify({ idToken }),
+    });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(
+        "Google authenticated you, but Medora's server did not respond. Please try again."
+      );
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
   }
 }

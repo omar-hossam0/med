@@ -31,7 +31,7 @@ const reveal = (i: number) => ({ animationDelay: `${i * 30}ms` });
 
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { signInWithGoogle } from "@/lib/firebase/client";
+import { exchangeGoogleIdToken, signInWithGoogle } from "@/lib/firebase/client";
 
 type Errors = Partial<
   Record<
@@ -184,12 +184,7 @@ export function SignUpPage() {
         return;
       }
 
-      const res = await fetch("/api/auth/google", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ idToken: google.idToken }),
-      });
+      const res = await exchangeGoogleIdToken(google.idToken);
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {

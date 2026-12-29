@@ -24,7 +24,7 @@ import { cn } from "@/lib/cn";
 
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { signInWithGoogle } from "@/lib/firebase/client";
+import { exchangeGoogleIdToken, signInWithGoogle } from "@/lib/firebase/client";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -141,12 +141,7 @@ export function LoginPage() {
         return;
       }
 
-      const res = await fetch("/api/auth/google", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ idToken: google.idToken }),
-      });
+      const res = await exchangeGoogleIdToken(google.idToken);
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {

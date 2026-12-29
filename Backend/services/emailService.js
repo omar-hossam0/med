@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const MAIL_REQUEST_TIMEOUT_MS = 10_000;
 
 /**
  * Transactional email adapter.
@@ -114,6 +115,7 @@ async function sendViaResend({ to, subject, html, text }) {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
     },
+    signal: AbortSignal.timeout(MAIL_REQUEST_TIMEOUT_MS),
     body: JSON.stringify({
       from: process.env.MAIL_FROM,
       to: [to],
@@ -135,6 +137,9 @@ async function sendViaSmtp({ to, subject, html, text }) {
     host: process.env.SMTP_HOST,
     port,
     secure: port === 465,
+    connectionTimeout: MAIL_REQUEST_TIMEOUT_MS,
+    greetingTimeout: MAIL_REQUEST_TIMEOUT_MS,
+    socketTimeout: MAIL_REQUEST_TIMEOUT_MS,
     auth:
       process.env.SMTP_USER && process.env.SMTP_PASS
         ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
