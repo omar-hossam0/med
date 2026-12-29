@@ -235,8 +235,10 @@ export function SignUpPage() {
   };
 
   return (
-    <div className="h-[100svh] w-full overflow-hidden bg-surface-subtle p-2 dark:bg-transparent sm:p-3 xl:p-4">
-      <div className="relative mx-auto h-full w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border sm:rounded-[24px] lg:rounded-[28px] lg:shadow-pop">
+    // Phones scroll the page naturally; the fixed viewport shell (and its
+    // clipped overflow) only applies from lg up, where the form fits.
+    <div className="min-h-[100svh] w-full bg-surface-subtle p-2 dark:bg-transparent sm:p-3 xl:p-4 lg:h-[100svh] lg:overflow-hidden">
+      <div className="relative mx-auto w-full max-w-[1440px] overflow-hidden bg-surface shadow-soft dark:border dark:border-border sm:rounded-[24px] lg:h-full lg:rounded-[28px] lg:shadow-pop">
         {/* ---------- Right: clinic image (identical to Login) ---------- */}
         <div className="absolute inset-y-0 right-0 z-0 hidden w-[56%] bg-[linear-gradient(135deg,#eafaf7_0%,#d6f2ee_100%)] dark:bg-[linear-gradient(135deg,#19372E_0%,#25483E_100%)] lg:block">
           <Image

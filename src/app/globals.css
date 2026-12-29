@@ -933,6 +933,19 @@ textarea[aria-invalid="true"]:focus-visible {
   }
 }
 
+/* Grid items default to min-width:auto, so the inputs' intrinsic width made
+   the two-column grid wider than a phone viewport and clipped the right-hand
+   column. Let every field shrink to its track. */
+.signup-content .signup-fields > * {
+  min-width: 0;
+}
+
+.signup-content .signup-fields input,
+.signup-content .signup-fields #su-dob,
+.signup-content .signup-fields #su-gender {
+  min-width: 0;
+}
+
 @media (max-height: 760px) {
   .signup-content,
   .auth-login-content {
