@@ -7,6 +7,7 @@
  * and only a doctor-approved Report 1 may be published to a patient.
  */
 const pool = require("../config/db");
+const { generateProfileProposals } = require("./profileProposals");
 const reportDispatch = require("./reportDispatch");
 const auditService = require("./auditService");
 const accessService = require("./accessService");
@@ -358,7 +359,7 @@ async function getReportVersion(ctx) {
 // from this report's encounter. Authorization for another chart is irrelevant.
 async function assertApprovedTranscriptVersion(client, versionId, consultationId, patientId) {
   const { rows } = await client.query(
-    `SELECT tv.review_decision, t.consultation_id, c.patient_user_id
+    `SELECT tv.review_decision, t.consultation_id, c.patient_user_id, c.status AS visit_status
        FROM transcript_versions tv
        JOIN transcripts t ON t.id = tv.transcript_id
        JOIN consultations c ON c.id = t.consultation_id
@@ -369,6 +370,7 @@ async function assertApprovedTranscriptVersion(client, versionId, consultationId
   if (!source || source.consultation_id !== consultationId || source.patient_user_id !== patientId) {
     throw httpError(404, "not_found", "Transcript version not found.");
   }
+  if (source.visit_status === "cancelled") throw httpError(409, "consultation_cancelled", "The consultation was cancelled.");
   if (source.review_decision !== "approved") {
     throw httpError(409, "transcript_not_approved", "A doctor-approved transcript version is required.");
   }
@@ -455,6 +457,11 @@ async function reviewReportVersion(ctx) {
         WHERE id = $4 RETURNING *`,
       [decision, ctx.actorId, note, versionId]
     );
+    let generation;
+    if (decision === "approved" && current.report_type === REPORT_2) {
+      await assertApprovedTranscriptVersion(client, current.source_transcript_version_id, current.consultation_id, current.patient_user_id);
+      generation = await generateProfileProposals(client, current, ctx.actorId);
+    }
     await auditService.recordMutation(client, {
       actorUserId: ctx.actorId,
       eventType: "report.reviewed",
@@ -464,10 +471,10 @@ async function reviewReportVersion(ctx) {
       patientUserId: current.patient_user_id,
       before: { review_decision: null },
       after: { review_decision: decision },
-      metadata: { report_id: current.report_id, version_number: current.version_number },
+      metadata: { report_id: current.report_id, version_number: current.version_number, ...generation },
       context: ctx.context,
     });
-    return { version: reportVersionRow(rows[0], { reportType: current.report_type }) };
+    return { version: reportVersionRow(rows[0], { reportType: current.report_type }), ...generation };
   });
 }
 

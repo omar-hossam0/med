@@ -253,14 +253,16 @@ async function getDashboard({ user }) {
               count(*) FILTER (WHERE status IN ('queued', 'running'))::int AS pending,
               count(*)::int AS total
          FROM agent_executions
-        WHERE created_at >= $1 AND created_at < $2`,
+        WHERE agent_code <> 'agent_2_profile_organization'
+          AND created_at >= $1 AND created_at < $2`,
       [sevenDaysAgo, tomorrowStart]
     ),
     pool.query(
       `SELECT date_trunc('day', created_at)::date AS day,
               count(*) FILTER (WHERE status = 'succeeded')::int AS successes
          FROM agent_executions
-        WHERE created_at >= $1 AND created_at < $2
+        WHERE agent_code <> 'agent_2_profile_organization'
+          AND created_at >= $1 AND created_at < $2
         GROUP BY 1
         ORDER BY 1`,
       [eightDaysAgo, tomorrowStart]

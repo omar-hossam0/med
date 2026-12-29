@@ -97,7 +97,7 @@ router.post(
 router.post("/reports/:id/publish", requirePermission("reports.approve"), mutate, doctorController.publishReport);
 router.post("/reports/:id/withdraw", requirePermission("reports.approve"), mutate, doctorController.withdrawReport);
 
-/* --------------------- Agent 2 + patient chart -------------------------- */
+/* --------------------- Record updates + chart -------------------------- */
 
 // Directory of patients this doctor has seen. Declared before the
 // /patients/:id/* routes so the literal path is unambiguous.

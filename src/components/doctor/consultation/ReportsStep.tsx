@@ -50,7 +50,7 @@ const META: Record<
     title: "Structured Clinical Profile",
     subtitle: "Source for record updates",
     description:
-      "Structured clinical data used by Agent 2 to propose medical-record updates.",
+      "Approving this profile creates medical history proposals for you to review and apply.",
     tone: "blue",
     icon: Database,
     accent: "#3B6EF6",

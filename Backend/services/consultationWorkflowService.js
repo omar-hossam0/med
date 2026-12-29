@@ -228,7 +228,8 @@ async function loadProposals(client, consultation) {
        JOIN medical_reports mr ON mr.id = rv.report_id
       WHERE mr.consultation_id = $1
         AND mr.patient_user_id = $2 AND p.patient_user_id = $2 AND mr.doctor_user_id = $3
-      ORDER BY p.created_at`,
+      ORDER BY (p.status IN ('proposed','approved')) DESC, rv.version_number DESC,
+               p.created_at, p.id`,
     [consultation.id, consultation.patient_user_id, consultation.doctor_user_id]
   );
   return rows.map(serializeProposal);

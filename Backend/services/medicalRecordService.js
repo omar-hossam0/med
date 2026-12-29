@@ -1,5 +1,5 @@
 /**
- * Agent 2 proposals, longitudinal record writes and the doctor's chart read.
+ * Report-based proposals, longitudinal record writes and the doctor's chart read.
  *
  * Every clinical fact written here carries provenance. Corrections create a
  * new row and link the previous row via superseded_by_id — no clinical fact is
@@ -236,19 +236,19 @@ async function applyProposal(ctx) {
           `UPDATE test_results tr SET superseded_by_id = $1
              FROM test_orders tor
             WHERE tr.id = $2 AND tor.id = tr.test_order_id
-              AND tor.patient_user_id = $3`,
+              AND tor.patient_user_id = $3 AND tr.superseded_by_id IS NULL`,
           [fact.id, proposal.target_entity_id, proposal.patient_user_id]
         );
         if (orderScope.rowCount === 0) {
-          throw httpError(404, "not_found", "The record to supersede was not found for this patient.");
+          throw httpError(409, "stale_proposal", "The original record is no longer current. Refresh the chart before proceeding.");
         }
       } else {
         const updated = await client.query(
-          `UPDATE ${definition.table} SET superseded_by_id = $1 WHERE id = $2 AND patient_user_id = $3`,
+          `UPDATE ${definition.table} SET superseded_by_id = $1 WHERE id = $2 AND patient_user_id = $3 AND superseded_by_id IS NULL`,
           [fact.id, proposal.target_entity_id, proposal.patient_user_id]
         );
         if (updated.rowCount === 0) {
-          throw httpError(404, "not_found", "The record to supersede was not found for this patient.");
+          throw httpError(409, "stale_proposal", "The original record is no longer current. Refresh the chart before proceeding.");
         }
       }
     }

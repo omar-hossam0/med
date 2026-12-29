@@ -37,7 +37,7 @@ async function main() {
     async function measure(surface) {
       const controls = {
         recording: 'Use approved fixture', transcript: 'Use approved fictional correction',
-        'manual-transcript': 'Save Version', reports: 'Review', review: 'Edit as new version', editor: 'Save new version',
+        'manual-transcript': 'Save Version', reports: 'Review', updates: 'Review Later', review: 'Edit as new version', editor: 'Save new version',
       };
       for (const theme of ['light','dark']) {
         await page.evaluate(t=>{localStorage.setItem('medora-theme',t);document.documentElement.setAttribute('data-theme',t);},theme);
@@ -135,6 +135,26 @@ async function main() {
     await reportDialog.getByRole('button',{name:'Save new version'}).click();await reportDialog.getByRole('button',{name:'Approve Report'}).click();
     await expect(reportDialog.getByText(/Version .* approved/)).toBeVisible();
     await reportDialog.getByRole('button',{name:'Close',exact:true}).last().click();
+    await page.getByRole('button',{name:'Record Updates',exact:true}).click();
+    await expect(page.getByText('Proposed Record Updates',{exact:true})).toBeVisible();
+    const plan = page.getByRole('checkbox',{name:'Select Treatment Plan'});
+    await expect(plan).not.toBeChecked();
+    await plan.focus(); await plan.press('Space');
+    await measure('updates');
+    await page.getByRole('button',{name:'Approve (1)',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Apply to chart (0)'})).toBeVisible();
+    await page.reload();
+    await expect(plan).toBeEnabled();
+    await plan.focus(); await plan.press('Space');
+    await page.getByRole('button',{name:'Apply to chart (1)'}).click();
+    await expect(page.getByText('1 update applied to the patient record')).toBeVisible();
+    const remaining = page.getByRole('checkbox',{name:/^Select /,disabled:false});
+    const count = await remaining.count();
+    if(count){
+      for(const item of await remaining.all()){await item.focus();await item.press('Space');}
+      await page.getByRole('button',{name:`Reject (${count})`}).click();
+      await expect(page.getByRole('button',{name:'Continue to Follow-up'})).toBeVisible();
+    }
     await page.goto(`${url}?step=completed`);await page.getByRole('button',{name:'Complete Consultation'}).click();
     await expect.poll(async()=> (await pool.query('SELECT status FROM appointments WHERE id=$1',[appt.id])).rows[0].status).toBe('completed');
     console.log('Browser workflow, exact-version release, withdrawal, Report 2 edit and completion verified');

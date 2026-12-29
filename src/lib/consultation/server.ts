@@ -121,6 +121,7 @@ function toReport(report: ApiReport): Report {
 
 function toProposal(proposal: ApiProposal, sourceLabel: string): RecordProposal {
   const changes = proposal.proposedChanges ?? {};
+  const history = proposal.targetEntityType === "medical_history_entry";
   const conflictText = proposal.conflictDetected
     ? describeChanges((proposal.conflictDetails ?? {}) as Record<string, unknown>) || "A conflict was detected."
     : undefined;
@@ -129,13 +130,17 @@ function toProposal(proposal: ApiProposal, sourceLabel: string): RecordProposal 
     id: proposal.id,
     category: PROPOSAL_CATEGORIES[proposal.targetEntityType] ?? "history",
     action: proposal.proposalType === "create" ? "new" : "update",
-    title: PROPOSAL_TITLES[proposal.targetEntityType] ?? "Update Record",
-    detail: proposal.rationale || describeChanges(changes),
+    title: history && typeof changes.title === "string"
+      ? changes.title
+      : PROPOSAL_TITLES[proposal.targetEntityType] ?? "Update Record",
+    detail: history && typeof changes.description === "string"
+      ? changes.description
+      : proposal.rationale || describeChanges(changes),
     proposed: describeChanges(changes) || undefined,
     source: sourceLabel,
     conflict: conflictText,
     status: proposal.status,
-    selected: proposal.status === "proposed",
+    selected: false,
     applied: proposal.status === "applied",
   };
 }
@@ -182,11 +187,11 @@ export function toConsultationState(workflow: ApiConsultationWorkflow): Consulta
   const proposalStatus: ConsultationState["recordUpdates"]["status"] =
     proposals.length === 0
       ? "empty"
-      : proposals.some((proposal) => proposal.applied)
-        ? "applied"
-        : proposals.every((proposal) => proposal.status === "rejected")
-          ? "deferred"
-          : "pending";
+      : proposals.some(({ status }) => status === "proposed" || status === "approved")
+        ? "pending"
+        : proposals.some((proposal) => proposal.applied)
+          ? "applied"
+          : "deferred";
 
   const followUp = workflow.followUps[0] ?? null;
   const followUpStatus: ConsultationState["followUp"]["status"] = !followUp
@@ -320,7 +325,7 @@ function isStepDone(state: ConsultationState, step: StepKey): boolean {
       return Boolean(state.reports.report1?.approvedVersionId && state.reports.report2?.approvedVersionId);
     }
     case "record-updates":
-      return state.recordUpdates.status === "applied" || state.recordUpdates.status === "deferred";
+      return state.recordUpdates.status !== "pending";
     case "follow-up":
       return state.followUp.status !== "none" && state.followUp.status !== "recommended";
     default:

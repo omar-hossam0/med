@@ -286,7 +286,7 @@ export function chartToRecord(payload: ApiPatientRecord): PatientRecord | null {
       return {
         id: str(row, "id") ?? `note-${index}`,
         date: day(str(row, "occurred_on") ?? str(row, "recorded_at") ?? str(row, "created_at")),
-        author: historySourceLabel(str(row, "source_type")),
+        author: str(row, "source_proposal_id") ? "Derived from approved report" : historySourceLabel(str(row, "source_type")),
         text: [title, description].filter(Boolean).join(" — "),
       };
     }),
@@ -306,8 +306,6 @@ function historySourceLabel(source: string | null): string {
       return "Patient reported";
     case "doctor_entered":
       return "Doctor entered";
-    case "agent_2_derived":
-      return "Derived from approved report";
     case "imported":
       return "Imported record";
     default:

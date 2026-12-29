@@ -80,6 +80,7 @@ async function loadReports({ start, end }) {
        LEFT JOIN departments d       ON d.id = dp.department_id
        LEFT JOIN departments dsp     ON dsp.specialty_id = s.id
       WHERE ae.created_at >= $1 AND ae.created_at < $2
+        AND ae.agent_code <> 'agent_2_profile_organization'
       ORDER BY ae.created_at DESC`,
     [start, end]
   );
@@ -210,7 +211,8 @@ async function getHealth({ query = {} } = {}) {
     pool.query(
       `SELECT status, count(*)::int AS total, created_at::date AS day
          FROM agent_executions
-        WHERE created_at >= $1 AND created_at < $2
+        WHERE agent_code <> 'agent_2_profile_organization'
+          AND created_at >= $1 AND created_at < $2
         GROUP BY status, created_at::date`,
       [start, end]
     ),
@@ -220,7 +222,8 @@ async function getHealth({ query = {} } = {}) {
     pool.query(
       `SELECT count(*)::int AS total
          FROM agent_executions
-        WHERE status IN ('queued', 'running')`
+        WHERE agent_code <> 'agent_2_profile_organization'
+          AND status IN ('queued', 'running')`
     ),
   ]);
   const summary = summarize(period);
@@ -305,6 +308,7 @@ async function getActivities({ query }) {
     `SELECT a.id, a.event_type, a.occurred_at, a.entity_type, a.entity_id
        FROM audit_logs a
       WHERE a.event_type = ANY($1::text[])
+        AND a.metadata->>'agent_code' IS DISTINCT FROM 'agent_2_profile_organization'
         AND (${subjectExists})
       ORDER BY a.occurred_at DESC LIMIT $2`,
     [Object.keys(ACTIVITY_TITLES), limit]
@@ -332,7 +336,7 @@ async function getReportEvents({ params }) {
   }
   const { rows } = await pool.query(
     `SELECT id, agent_code, status, created_at, started_at, completed_at, error_code
-       FROM agent_executions WHERE id = $1`,
+       FROM agent_executions WHERE id = $1 AND agent_code <> 'agent_2_profile_organization'`,
     [params.id]
   );
   if (rows.length === 0) return { events: [] };
