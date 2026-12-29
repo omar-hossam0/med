@@ -116,6 +116,16 @@
         force: false
         mode: "0600"
 
+    # The deploy runs over a non-interactive SSH session with no agent, so git
+    # must use the deploy key explicitly instead of the default identity.
+    - name: Pin the deploy key for git operations in the checkout
+      become_user: "{{ medora_user }}"
+      ansible.builtin.command:
+        cmd: "git config core.sshCommand 'ssh -i {{ medora_ssh_key_file }} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new'"
+        chdir: "{{ medora_app_dir }}"
+      changed_when: false
+      when: medora_repo_url | length > 0
+
     - name: Configure Caddy as the HTTPS front for the frontend
       when: medora_domain | length > 0
       block:
