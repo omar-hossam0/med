@@ -60,7 +60,7 @@ GROQ_API_KEY = (os.environ.get("GROQ_API_KEY") or "").strip()
 if not GROQ_API_KEY:
     raise RuntimeError("Set GROQ_API_KEY in the scheduler environment or .env.scheduler.")
 
-MODEL_NAME = "openai/gpt-oss-120b"
+MODEL_NAME = "qwen/qwen3.8-27b"
 PROVIDER_BASE_URL = "https://api.groq.com/openai/v1"
 
 SCHEDULER_API_KEY = (os.environ.get("SCHEDULER_API_KEY") or "").strip()
