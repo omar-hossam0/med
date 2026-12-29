@@ -163,7 +163,9 @@ async function verifyQdrant() {
 async function verifyGroq() {
   const key = (process.env.GROQ_API_KEY || "").trim();
   const baseUrl = "https://api.groq.com/openai/v1";
-  const model = (process.env.LLM_MODEL || "").trim() || "llama-3.3-70b-versatile";
+  // Groq shut down llama-3.3-70b-versatile for free/developer tiers on
+  // 2026-08-16; openai/gpt-oss-120b is the current production replacement.
+  const model = (process.env.LLM_MODEL || "").trim() || "openai/gpt-oss-120b";
 
   if (!key) {
     failures.push("Groq API: missing GROQ_API_KEY");

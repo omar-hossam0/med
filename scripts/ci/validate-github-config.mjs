@@ -77,7 +77,7 @@ const OPTIONAL_VARIABLES = [
   { name: "REPORT_MODEL_VERSION", note: "Required only when report worker is enabled" },
   { name: "REPORT_PROMPT_VERSION", note: "Required only when report worker is enabled" },
   { name: "LLM_BASE_URL", note: "Compose defaults to https://api.groq.com/openai/v1" },
-  { name: "LLM_MODEL", note: "Compose defaults to llama-3.3-70b-versatile" },
+  { name: "LLM_MODEL", note: "Compose defaults to openai/gpt-oss-120b" },
 ];
 
 const failures = [];

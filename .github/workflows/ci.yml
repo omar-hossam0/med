@@ -911,29 +911,17 @@ jobs:
         run: node scripts/ci/ci-summary.mjs
 
   # ---------------------------------------------------------------------------
-  # Publish immutable images to GHCR. Gated on every build/test job: a failing
-  # test never produces a deployable tag. The aggregate ci-summary gate also
-  # includes environment-dependent checks (live provider credentials, full
-  # history secret scan); those remain separate signals and do not block
-  # publishing an image whose code passed the test matrix. The deployment host
-  # pulls these images and never builds (see compose.deploy.yaml, deploy.yml).
+  # Publish immutable images to GHCR. Gated on the aggregate ci-summary result,
+  # so images are only built when every mandatory check is green (tests, e2e,
+  # live providers, secret scan). The deployment host pulls these images and
+  # never builds (see compose.deploy.yaml, deploy.yml).
   # ---------------------------------------------------------------------------
   publish:
     name: publish
     runs-on: ubuntu-latest
     timeout-minutes: 45
     needs:
-      - config-validation
-      - frontend
-      - backend-offline
-      - database
-      - ocr
-      - rag
-      - scheduler
-      - agent-one
-      - docker-integration
-      - e2e-patient
-      - e2e-doctor
+      - ci-summary
     # success() is explicit: a custom `if` would otherwise drop the implicit
     # "all needs succeeded" check.
     if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'

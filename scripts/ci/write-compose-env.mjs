@@ -62,7 +62,7 @@ const envVars = [
   ["REMOTE_STT_URL", ""],
   ["REMOTE_STT_API_KEY", ""],
   ["LLM_BASE_URL", "https://api.groq.com/openai/v1"],
-  ["LLM_MODEL", "llama-3.3-70b-versatile"],
+  ["LLM_MODEL", "openai/gpt-oss-120b"],
   ["SYNTHETIC_TRANSCRIPTION_ENABLED", "false"],
   ["MEDORA_COLAB_DEMO", "0"],
   ["STORAGE_MAX_BYTES", "20971520"],

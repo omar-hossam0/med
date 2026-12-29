@@ -21,3 +21,18 @@ regexes = [
   '''PATIENT-SECRET-HEMOGLOBIN-13\.8''',
   '''ci-test-[A-Za-z0-9!-]+''',
 ]
+
+# Known legacy findings, accepted by commit rather than by path or value so
+# that a NEW leak of the same kind still fails the scan:
+#   - 39a3d71a: a committed Chrome profile (.tmp-cdp-patients, browser junk)
+#   - 80c6ac9f: .env.scheduler.example with example keys
+#   - cc8ed2b5: .env with the old GROQ key, removed in 2686467 and revoked
+# Rotate the affected keys and rewrite history to drop these; remove the entry
+# once the history no longer contains them.
+[[allowlists]]
+description = "Accepted legacy findings in historical commits (keys rotated; history rewrite pending)"
+commits = [
+  "39a3d71a4843a2defcb2c9db57b7f22191bdde0f",
+  "80c6ac9f8cbf705c0bee1be5a42c7f7809630557",
+  "cc8ed2b53aadff28c2111aa9a51c8c1926c3c3c2",
+]

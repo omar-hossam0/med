@@ -109,7 +109,7 @@ class Settings(BaseSettings):
     # ------------------------------------------------------ llm (agent 1) --
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str | None = None
-    llm_model: str = "llama-3.3-70b-versatile"
+    llm_model: str = "openai/gpt-oss-120b"
     llm_temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     llm_timeout_seconds: float = Field(default=120.0, gt=0.0)
     llm_max_concurrency: int = Field(default=3, ge=1, le=8)
