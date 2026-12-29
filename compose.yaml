@@ -248,7 +248,9 @@ services:
       dockerfile: Dockerfile.scheduler
     image: medora-scheduler:local
     container_name: medora-scheduler
-    restart: "no"
+    # Restart on crash/reboot; without GROQ_API_KEY the process exits at import,
+    # so a misconfigured host shows up as a visible restart loop.
+    restart: unless-stopped
     environment:
       SCHEDULER_API_KEY: ${SCHEDULER_API_KEY}
       GROQ_API_KEY: ${GROQ_API_KEY:-}

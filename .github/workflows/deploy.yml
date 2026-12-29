@@ -1,0 +1,80 @@
+name: Deploy
+
+# Runs after the CI workflow on main completes. CI publishes immutable
+# `sha-<commit>` images to GHCR when the build/test matrix is green; this
+# workflow checks that the `publish` job actually succeeded for that run, then
+# tells the deployment host to pull that exact tag. No build happens on the
+# server. The aggregate ci-summary gate also covers environment-dependent
+# checks (live provider keys, full-history secret scan); those do not block
+# deployment of an image that was built and tested.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    # Add protection rules (required reviewers) to this environment in
+    # Settings -> Environments to make production deploys manual-approval.
+    environment: production
+    steps:
+      - name: Require a successful publish job
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          conclusion="$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "publish") | .conclusion' | head -n 1)"
+          echo "publish job conclusion: ${conclusion:-<missing>}"
+          if [ "$conclusion" != "success" ]; then
+            echo "::notice::No successful publish job in run ${RUN_ID}; skipping deployment."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout deploy scripts
+        if: steps.gate.outputs.deploy == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+      - name: Configure SSH
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/medora_deploy
+          chmod 600 ~/.ssh/medora_deploy
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+      - name: Deploy over SSH
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          port="${DEPLOY_PORT:-22}"
+          app_dir="${DEPLOY_PATH:-/opt/medora}"
+          ssh -i ~/.ssh/medora_deploy -p "$port" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash -s -- '$RELEASE_SHA' '$app_dir'" < scripts/deploy/remote-deploy.sh

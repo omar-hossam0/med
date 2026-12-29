@@ -352,7 +352,7 @@ def test_ready_requires_the_service_key(client):
     assert ok.status_code == 200
     body = ok.json()
     assert body["service_key_configured"] is True
-    assert body["model"] == "openai/gpt-oss-120b"
+    assert body["model"] == "qwen/qwen3.8-27b"
 
 
 def test_schedule_requires_the_service_key(client):

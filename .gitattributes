@@ -1,0 +1,5 @@
+# Shell scripts and compose/ansible files are executed on Linux hosts: keep LF.
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.ini text eol=lf

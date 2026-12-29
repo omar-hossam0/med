@@ -23,6 +23,16 @@ const app = express();
 const port = process.env.PORT || 5000;
 const isProduction = process.env.NODE_ENV === "production";
 
+// Behind the production reverse proxy (Caddy/Cloudflare -> Next rewrite ->
+// Express) the TCP peer is a loopback/container address, and Next's rewrite
+// forwards X-Forwarded-For unchanged. Trust exactly one proxy hop so req.ip,
+// rate limiters and audit records see the real client instead of the proxy.
+// Set TRUST_PROXY_HOPS=0 to disable when Express is exposed directly.
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS ?? "1", 10);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
+  app.set("trust proxy", trustProxyHops);
+}
+
 // Explicit origins for credentialed CORS. In development any loopback origin is
 // also accepted, because Next falls back to :3001, :3002, ... when :3000 is
 // already in use — and a blocked origin used to surface as a generic 500.

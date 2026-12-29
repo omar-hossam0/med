@@ -44,6 +44,13 @@ jobs:
           docker compose --env-file .env.docker.example -f compose.yaml -f docker-compose.dev.yml config --quiet
           docker compose --env-file .env.docker.example -f compose.yaml --profile workers config --quiet
           docker compose -f midecalRag/docker-compose.yml config --quiet
+      - name: Validate deployment compose override (pull-only, registry images)
+        env:
+          MEDORA_IMAGE_PREFIX: ghcr.io/example
+          IMAGE_TAG: sha-0000000000000000000000000000000000000000
+        run: |
+          docker compose --env-file .env.docker.example -f compose.yaml -f compose.deploy.yaml config --quiet
+          docker compose --env-file .env.docker.example -f compose.yaml -f compose.deploy.yaml --profile workers config --quiet
       - name: Validate init script syntax
         run: sh -n database/docker/00-create-app-db.sh
 
@@ -902,3 +909,141 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: node scripts/ci/ci-summary.mjs
+
+  # ---------------------------------------------------------------------------
+  # Publish immutable images to GHCR. Gated on every build/test job: a failing
+  # test never produces a deployable tag. The aggregate ci-summary gate also
+  # includes environment-dependent checks (live provider credentials, full
+  # history secret scan); those remain separate signals and do not block
+  # publishing an image whose code passed the test matrix. The deployment host
+  # pulls these images and never builds (see compose.deploy.yaml, deploy.yml).
+  # ---------------------------------------------------------------------------
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs:
+      - config-validation
+      - frontend
+      - backend-offline
+      - database
+      - ocr
+      - rag
+      - scheduler
+      - agent-one
+      - docker-integration
+      - e2e-patient
+      - e2e-doctor
+    # success() is explicit: a custom `if` would otherwise drop the implicit
+    # "all needs succeeded" check.
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Resolve image prefix and immutable tag
+        run: |
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          {
+            echo "IMAGE_PREFIX=${REGISTRY}/${owner}"
+            echo "IMAGE_TAG=sha-${GITHUB_SHA}"
+          } >> "$GITHUB_ENV"
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Log in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GH_TOKEN" | docker login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
+      - name: Build and push frontend
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile.frontend
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/medora-frontend:${{ env.IMAGE_TAG }}
+            ${{ env.IMAGE_PREFIX }}/medora-frontend:latest
+          build-args: |
+            BACKEND_INTERNAL_URL=http://backend:5000
+            NEXT_PUBLIC_FIREBASE_API_KEY=${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+            NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+            NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+            NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+            NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+            NEXT_PUBLIC_FIREBASE_APP_ID=${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
+          cache-from: type=gha,scope=medora-frontend
+          cache-to: type=gha,mode=max,scope=medora-frontend
+      - name: Build and push backend
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/medora-backend:${{ env.IMAGE_TAG }}
+            ${{ env.IMAGE_PREFIX }}/medora-backend:latest
+          cache-from: type=gha,scope=medora-backend
+          cache-to: type=gha,mode=max,scope=medora-backend
+      - name: Build and push scheduler
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile.scheduler
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/medora-scheduler:${{ env.IMAGE_TAG }}
+            ${{ env.IMAGE_PREFIX }}/medora-scheduler:latest
+          cache-from: type=gha,scope=medora-scheduler
+          cache-to: type=gha,mode=max,scope=medora-scheduler
+      - name: Build and push OCR
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./Medora-ocr-service
+          file: ./Medora-ocr-service/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/medora-ocr:${{ env.IMAGE_TAG }}
+            ${{ env.IMAGE_PREFIX }}/medora-ocr:latest
+          build-args: |
+            APT_MIRROR=${{ vars.APT_MIRROR }}
+          cache-from: type=gha,scope=medora-ocr
+          cache-to: type=gha,mode=max,scope=medora-ocr
+      - name: Build and push RAG
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./midecalRag
+          file: ./midecalRag/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/medora-rag:${{ env.IMAGE_TAG }}
+            ${{ env.IMAGE_PREFIX }}/medora-rag:latest
+          cache-from: type=gha,scope=medora-rag
+          cache-to: type=gha,mode=max,scope=medora-rag
+      - name: Build and push Agent One
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./STT_and_Agent1
+          file: ./STT_and_Agent1/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/medora-agent-one:${{ env.IMAGE_TAG }}
+            ${{ env.IMAGE_PREFIX }}/medora-agent-one:latest
+          cache-from: type=gha,scope=medora-agent-one
+          cache-to: type=gha,mode=max,scope=medora-agent-one
+      - name: Publish summary
+        run: |
+          {
+            echo "### Published images"
+            echo ""
+            echo "Tag: \`${IMAGE_TAG}\`"
+            echo ""
+            echo "| Image |"
+            echo "|---|"
+            for name in frontend backend ocr rag scheduler agent-one; do
+              echo "| \`${IMAGE_PREFIX}/medora-${name}:${IMAGE_TAG}\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

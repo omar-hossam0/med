@@ -1,0 +1,50 @@
+# =============================================================================
+# Medora — deployment override (pull-only server)
+#
+# The deployment host never builds images. CI publishes them to a registry and
+# this override replaces every locally-built tag with the published one.
+#
+#   .env         -> MEDORA_IMAGE_PREFIX=ghcr.io/<owner>     (persistent, per host)
+#   .env.deploy  -> IMAGE_TAG=sha-<full commit sha>         (written per release)
+#
+#   docker compose --env-file .env --env-file .env.deploy \
+#     -f compose.yaml -f compose.deploy.yaml pull
+#   docker compose --env-file .env --env-file .env.deploy \
+#     -f compose.yaml -f compose.deploy.yaml up -d --remove-orphans
+#
+# Both variables are required (:?) so an accidental plain `docker compose up`
+# cannot silently fall back to a stale local image.
+# =============================================================================
+
+services:
+  migrate:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-backend:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
+
+  backend:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-backend:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
+
+  frontend:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-frontend:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
+
+  ocr:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-ocr:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
+
+  rag:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-rag:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
+
+  scheduler:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-scheduler:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
+
+  agent-one:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-agent-one:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
+
+  report-worker:
+    image: ${MEDORA_IMAGE_PREFIX:?set MEDORA_IMAGE_PREFIX (e.g. ghcr.io/<owner>)}/medora-backend:${IMAGE_TAG:?set IMAGE_TAG (sha-<commit>)}
+    pull_policy: always
