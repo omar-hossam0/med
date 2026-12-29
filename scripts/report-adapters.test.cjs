@@ -51,3 +51,27 @@ test("legacy API responses remain readable before the new projections arrive", (
     assert.deepEqual(toUiReport(legacy).sections, expected);
   }
 });
+
+test("record updates keep approved and partially applied work actionable", () => {
+  const stateFor = (...statuses) => toConsultationState({
+    consultation: { consents: [], recordings: [] }, transcript: null, followUps: [],
+    reports: [{ reportType: "report_2_structured_profile", versions: [{ id: "version", versionNumber: 4 }] }],
+    proposals: statuses.map((status, id) => ({
+      id: String(id), status, sourceReportVersionId: "version", targetEntityType: "medical_history_entry",
+      proposalType: "correct", proposedChanges: { title: "Treatment Plan", description: "Revised fictional plan." },
+      conflictDetected: true, conflictDetails: { previous_text: "Earlier plan." },
+    })),
+  }).recordUpdates;
+  const partial = stateFor("approved", "applied", "rejected");
+  assert.equal(partial.status, "pending");
+  const item = partial.proposals[0];
+  assert.equal(item.title, "Treatment Plan");
+  assert.equal(item.detail, "Revised fictional plan.");
+  assert.match(item.source, /v4/);
+  assert.match(item.conflict, /Earlier plan/);
+  assert.equal(item.selected, false);
+  assert.equal(stateFor("proposed", "applied").status, "pending");
+  assert.equal(stateFor("superseded", "rejected").status, "deferred");
+  assert.equal(stateFor("applied", "rejected").status, "applied");
+  assert.equal(stateFor().status, "empty");
+});

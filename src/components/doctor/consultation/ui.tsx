@@ -89,7 +89,7 @@ export function PrimaryButton({
       className={cn(
         BASE,
         SIZES[size],
-        "bg-primary text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-primary-hover disabled:bg-surface-muted disabled:text-foreground-muted disabled:shadow-none",
+        "bg-primary text-primary-foreground shadow-[0_12px_24px_-16px_rgba(10,145,137,0.9)] hover:bg-primary-hover disabled:bg-surface-muted disabled:text-foreground-secondary disabled:shadow-none",
         className,
       )}
     >
@@ -134,7 +134,7 @@ export function OutlineButton({
       className={cn(
         BASE,
         SIZES[size],
-        "border border-border bg-surface text-foreground hover:border-[#BFE8E2] dark:hover:border-primary/50 dark:border-border hover:bg-[#F8FCFB] dark:hover:bg-surface-hover dark:bg-surface-muted hover:text-primary disabled:text-[#A8B6C4] dark:text-foreground-muted dark:hover:border-primary/50 dark:hover:bg-surface-hover dark:hover:text-primary-dark dark:disabled:text-foreground-muted",
+        "border border-border bg-surface text-foreground hover:border-primary/50 hover:bg-surface-hover disabled:text-foreground-secondary dark:bg-surface-muted",
         className,
       )}
     >

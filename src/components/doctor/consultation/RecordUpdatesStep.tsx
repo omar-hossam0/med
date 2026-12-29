@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -43,7 +43,7 @@ const CATEGORY: Record<
 };
 
 /**
- * Screen 07 — Medical Record Updates (Agent 2).
+ * Screen 07 — Medical Record Updates.
  *
  * Proposals are suggestions. Approving a proposal and applying it are two
  * server transitions: review records the decision, apply writes the clinical
@@ -68,30 +68,24 @@ export function RecordUpdatesStep({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSelected(
-      proposals
-        .filter((proposal) => proposal.status === "proposed")
-        .map((proposal) => proposal.id),
-    );
-  }, [proposals]);
-
-  const selectable = proposals.filter(
-    (proposal) => proposal.status === "proposed",
-  );
+  const [saving, setSaving] = useState(false);
+  const locked = saving || busy !== null;
+  const pending = proposals.filter(({ status }) => status === "proposed" || status === "approved");
+  const chosen = pending.filter(({ id }) => selected.includes(id));
+  const toReview = chosen.filter(({ status }) => status === "proposed");
+  const toApply = chosen.filter(({ status }) => status === "approved");
   const applied = proposals.filter((proposal) => proposal.applied);
   const appliedState = applied.length > 0;
   const counts = {
-    total: proposals.length,
-    new: proposals.filter((proposal) => proposal.action === "new").length,
-    updates: proposals.filter((proposal) => proposal.action === "update")
+    total: pending.length,
+    new: pending.filter((proposal) => proposal.action === "new").length,
+    updates: pending.filter((proposal) => proposal.action === "update")
       .length,
-    meds: proposals.filter((proposal) => proposal.category === "medication")
+    meds: pending.filter((proposal) => proposal.category === "medication")
       .length,
-    tests: proposals.filter((proposal) => proposal.category === "test").length,
-    conflicts: proposals.filter((proposal) => proposal.conflict).length,
-    selected: selected.length,
+    tests: pending.filter((proposal) => proposal.category === "test").length,
+    conflicts: pending.filter((proposal) => proposal.conflict).length,
+    selected: chosen.length,
   };
 
   const toggle = (id: string) =>
@@ -101,48 +95,23 @@ export function RecordUpdatesStep({
         : [...current, id],
     );
 
-  const approveAndApply = async () => {
+  const save = async (decision: "approved" | "rejected" | "apply") => {
+    const targets = decision === "apply" ? toApply : toReview;
     setError(null);
-    const targets = proposals.filter((proposal) =>
-      selected.includes(proposal.id),
-    );
-    for (const proposal of targets) {
-      if (proposal.status === "proposed") {
-        const reviewed = await workflow.reviewProposal(
-          state.consultationId,
-          proposal.id,
-          "approved",
-        );
-        if (!reviewed) {
-          setError(workflow.lastActionError() ?? "A proposal could not be approved.");
+    setSaving(true);
+    try {
+      for (const { id } of targets) {
+        const ok = decision === "apply"
+          ? await workflow.applyProposal(state.consultationId, id)
+          : await workflow.reviewProposal(state.consultationId, id, decision);
+        if (!ok) {
+          setError(workflow.lastActionError() ?? "Check the saved decisions before retrying.");
           return;
         }
+        setSelected((current) => current.filter((item) => item !== id));
       }
-    }
-    for (const proposal of targets) {
-      const appliedOk = await workflow.applyProposal(
-        state.consultationId,
-        proposal.id,
-      );
-      if (!appliedOk) {
-        setError(workflow.lastActionError() ?? "A proposal could not be applied.");
-        return;
-      }
-    }
-  };
-
-  const rejectAll = async () => {
-    setError(null);
-    for (const proposal of selectable) {
-      const ok = await workflow.reviewProposal(
-        state.consultationId,
-        proposal.id,
-        "rejected",
-      );
-      if (!ok) {
-        setError(workflow.lastActionError() ?? "A proposal could not be rejected.");
-        return;
-      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -152,7 +121,7 @@ export function RecordUpdatesStep({
         <div className="px-4 pt-4 sm:px-5">
           <StepHeading
             title="Proposed Record Updates"
-            description="Agent 2 proposes changes from the approved structured profile. You approve each proposal, then apply the approved ones to the record."
+            description="Medora prepares proposals from approved Report 2 sections. Review each change, then select approved items to apply them to the chart."
             badge={
               status === "applied" ? (
                 <Chip tone="green">
@@ -161,15 +130,15 @@ export function RecordUpdatesStep({
                 </Chip>
               ) : status === "deferred" ? (
                 <Chip tone="gray" dot>
-                  No updates
+                  No pending updates
                 </Chip>
               ) : status === "empty" ? (
                 <Chip tone="gray" dot>
-                  Not available yet
+                  No proposals
                 </Chip>
               ) : (
                 <Chip tone="amber" dot>
-                  Awaiting review
+                  {pending.some((item) => item.status === "proposed") ? "Awaiting review" : "Ready to apply"}
                 </Chip>
               )
             }
@@ -178,20 +147,19 @@ export function RecordUpdatesStep({
 
         <div className="space-y-2 px-4 pb-4 pt-3.5 sm:px-5">
           {appliedState ? (
-            <div className="flex items-start gap-2 rounded-xl border border-[#C9EEE7]/50 dark:border-primary dark:border-primary/30 bg-[#F2FBF9] dark:bg-surface-muted/50 dark:bg-primary dark:bg-primary/10 px-3 py-2.5">
+            <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-muted px-3 py-2.5">
               <ShieldCheck
                 size={14}
                 aria-hidden
-                className="mt-[1px] shrink-0 text-[#0A9189] dark:text-primary-dark"
+                className="mt-[1px] shrink-0 text-foreground"
               />
               <div>
-                <p className="text-[12.5px] font-semibold text-[#0A9189] dark:text-primary-dark">
+                <p className="text-[12.5px] font-semibold text-foreground">
                   {applied.length} update{applied.length === 1 ? "" : "s"}{" "}
                   applied to the patient record
                 </p>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-foreground-secondary">
-                  Previous values are preserved as superseded rows; nothing was
-                  overwritten in place.
+                <p className="mt-0.5 whitespace-pre-wrap text-[12px] leading-relaxed text-foreground-secondary">
+                  When an entry changes, its previous version stays in the record history.
                 </p>
               </div>
             </div>
@@ -203,9 +171,7 @@ export function RecordUpdatesStep({
                 No record update proposals
               </p>
               <p className="mx-auto mt-1 max-w-[420px] text-[12px] leading-relaxed text-foreground-secondary">
-                Agent 2 produces proposals only from an approved structured profile. Nothing is
-                proposed for this consultation, so there is nothing to review or apply. You can
-                continue to the follow-up stage.
+                No changes are waiting for review. You can continue to follow-up.
               </p>
             </div>
           ) : null}
@@ -215,14 +181,14 @@ export function RecordUpdatesStep({
               key={proposal.id}
               proposal={proposal}
               expanded={expanded === proposal.id}
-              selected={selected.includes(proposal.id)}
+              selected={chosen.some((item) => item.id === proposal.id)}
               onToggleExpand={() =>
                 setExpanded((current) =>
                   current === proposal.id ? null : proposal.id,
                 )
               }
               onSelect={() => toggle(proposal.id)}
-              disabled={proposal.status !== "proposed"}
+              disabled={locked || (proposal.status !== "proposed" && proposal.status !== "approved")}
             />
           ))}
 
@@ -233,14 +199,12 @@ export function RecordUpdatesStep({
           ) : null}
 
           <InfoNote>
-            Conflicts are surfaced instead of overwriting an existing clinical
-            fact. Applying a proposal keeps its source report version as
-            provenance.
+            Check the source report and any previous entry before applying a change.
           </InfoNote>
         </div>
 
         <ActionBar className="mt-auto">
-          <OutlineButton onClick={onBack} className="mr-auto">
+          <OutlineButton onClick={onBack} disabled={locked} className="mr-auto">
             <ArrowLeft size={13} aria-hidden />
             Back
           </OutlineButton>
@@ -252,25 +216,26 @@ export function RecordUpdatesStep({
             </PrimaryButton>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={() => void rejectAll()}
-                disabled={selectable.length === 0 || busy !== null}
-                className="h-9 rounded-full px-3 text-[12.5px] font-semibold text-foreground-muted transition hover:text-[#C0353B] disabled:opacity-50 dark:hover:text-[#FFC9D1]"
-              >
-                Reject All
-              </button>
-              <OutlineButton onClick={onContinue} disabled={busy !== null}>
+              <OutlineButton onClick={onContinue} disabled={locked}>
                 Review Later
               </OutlineButton>
-              <PrimaryButton
-                onClick={() => void approveAndApply()}
-                disabled={selected.length === 0 || busy !== null}
-                arrow
-              >
-                <CheckCheck size={13} aria-hidden />
-                {busy ? "Applying…" : `Approve & Apply (${selected.length})`}
-              </PrimaryButton>
+              {pending.some(({ status }) => status === "proposed") && (
+                <>
+                  <OutlineButton onClick={() => void save("rejected")} disabled={!toReview.length || locked}>
+                    Reject ({toReview.length})
+                  </OutlineButton>
+                  <PrimaryButton onClick={() => void save("approved")} disabled={!toReview.length || locked}>
+                    <Check size={13} aria-hidden />
+                    Approve ({toReview.length})
+                  </PrimaryButton>
+                </>
+              )}
+              {pending.some(({ status }) => status === "approved") && (
+                <PrimaryButton onClick={() => void save("apply")} disabled={!toApply.length || locked}>
+                  <CheckCheck size={13} aria-hidden />
+                  Apply to chart ({toApply.length})
+                </PrimaryButton>
+              )}
             </>
           )}
         </ActionBar>
@@ -281,7 +246,7 @@ export function RecordUpdatesStep({
           Update Summary
         </h3>
         <ul className="mt-2.5 space-y-2">
-          <SummaryRow label="Proposed changes" value={counts.total} />
+          <SummaryRow label="Pending changes" value={counts.total} />
           <SummaryRow label="New records" value={counts.new} />
           <SummaryRow label="Updated records" value={counts.updates} />
           <SummaryRow label="Medication updates" value={counts.meds} />
@@ -293,23 +258,22 @@ export function RecordUpdatesStep({
           />
         </ul>
 
-        <div className="mt-3 rounded-xl bg-[#F7FCFB] px-3 py-2 dark:bg-surface-elevated/30">
+        <div className="mt-3 rounded-xl bg-surface-muted px-3 py-2">
           <p className="text-[12px] font-semibold text-foreground">
             {counts.selected} of {counts.total} selected
           </p>
-          <p className="mt-0.5 text-[11.5px] leading-relaxed text-foreground-muted">
-            Only selected proposals are approved and applied. Unselected ones
-            stay pending.
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-foreground-secondary">
+            After approval, select the items again to apply them. Unselected items stay pending.
           </p>
         </div>
 
-        <p className="mt-2.5 flex items-start gap-1.5 text-[11.5px] leading-relaxed text-foreground-muted">
+        <p className="mt-2.5 flex items-start gap-1.5 text-[11.5px] leading-relaxed text-foreground-secondary">
           <ShieldCheck
             size={10}
             aria-hidden
             className="mt-[1px] shrink-0 text-primary"
           />
-          Approving and applying are separate server transitions.
+          Only Apply to chart changes the medical record.
         </p>
       </StepCard>
     </div>
@@ -340,19 +304,21 @@ function ProposalCard({
         ? "Approved"
         : proposal.status === "rejected"
           ? "Rejected"
-          : "Proposed";
+          : proposal.status === "superseded"
+            ? "Superseded"
+            : "Proposed";
 
   return (
     <article
       className={cn(
-        "rounded-xl border border-border bg-surface transition-colors duration-150",
+        "min-w-0 [overflow-wrap:anywhere] rounded-xl border border-border bg-surface transition-colors duration-150",
         selected && !disabled
           ? "border-primary/50"
           : "border-border/50 dark:border-border/30",
       )}
     >
       <div className="flex items-start gap-2.5 px-3 py-2.5">
-        <label className="mt-[2px] flex cursor-pointer items-center">
+        <label className="flex min-h-6 min-w-6 cursor-pointer items-center justify-center">
           <input
             type="checkbox"
             checked={selected}
@@ -366,8 +332,8 @@ function ProposalCard({
             className={cn(
               "grid h-[17px] w-[17px] place-items-center rounded-[4px] border transition peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--focus-ring)]",
               selected
-                ? "border-primary bg-primary text-white"
-                : "border-border/50 text-transparent dark:border-border/30",
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-foreground-secondary text-transparent",
               disabled && "opacity-60",
             )}
           >
@@ -383,7 +349,8 @@ function ProposalCard({
           <p className="text-[12px] font-bold text-foreground">
             {proposal.title}
           </p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-foreground-secondary">
+          <p className="mt-0.5 text-[11.5px] text-foreground-secondary">{proposal.source}</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-[12px] leading-relaxed text-foreground-secondary">
             {proposal.detail}
           </p>
         </div>
@@ -395,19 +362,19 @@ function ProposalCard({
                 ? "green"
                 : proposal.status === "rejected"
                   ? "red"
-                  : "green"
+                  : proposal.status === "superseded" ? "gray" : "green"
             }
           >
             {proposal.action === "new" ? "New" : "Update"}
           </Chip>
-          <span className="text-[11px] text-foreground-muted">
+          <span className="text-[11px] text-foreground-secondary">
             {statusLabel}
           </span>
           <button
             type="button"
             onClick={onToggleExpand}
             aria-expanded={expanded}
-            className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-foreground-muted transition hover:text-primary"
+            className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-foreground-secondary transition hover:text-foreground"
           >
             Details
             <ChevronDown
@@ -419,36 +386,28 @@ function ProposalCard({
         </div>
       </div>
 
+      {proposal.conflict ? (
+        <p className="mx-3 mb-2 flex items-start gap-1.5 rounded-lg bg-surface-muted px-2.5 py-1.5 text-[12px] leading-relaxed text-foreground">
+          <AlertTriangle
+            size={10}
+            aria-hidden
+            className="mt-[1px] shrink-0"
+          />
+          <span>Previous entry · {proposal.conflict}</span>
+        </p>
+      ) : null}
       {expanded ? (
         <div className="border-t border-border/50 px-3 py-2.5 dark:border-border/30">
-          <dl className="grid gap-2 sm:grid-cols-2">
+          <dl>
             <div>
-              <dt className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">
+              <dt className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground-secondary">
                 Proposed
               </dt>
               <dd className="mt-0.5 text-[12px] font-medium text-foreground">
                 {proposal.proposed ?? "No field changes supplied."}
               </dd>
             </div>
-            <div>
-              <dt className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground-muted">
-                Source
-              </dt>
-              <dd className="mt-0.5 text-[12px] text-foreground-secondary">
-                {proposal.source}
-              </dd>
-            </div>
           </dl>
-          {proposal.conflict ? (
-            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#FFF8EC] px-2.5 py-1.5 text-[12px] leading-relaxed text-[#8A6A1E] dark:bg-[#C77A0A]/10 dark:text-[#FCD34D]/80">
-              <AlertTriangle
-                size={10}
-                aria-hidden
-                className="mt-[1px] shrink-0"
-              />
-              {proposal.conflict}
-            </p>
-          ) : null}
         </div>
       ) : null}
     </article>
@@ -471,7 +430,7 @@ function SummaryRow({
         className={cn(
           "text-[12.5px] font-bold",
           tone === "amber" && value > 0
-            ? "text-[#C77A0A] dark:text-[#FCD34D]"
+            ? "text-foreground font-extrabold"
             : "text-foreground",
         )}
       >

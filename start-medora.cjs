@@ -2,7 +2,8 @@
 /* Run from VS Code PowerShell with node .\start-medora.cjs. */
 const options = {
   // Set the approved Agent 1 provider endpoint or the current Colab Quick Tunnel.
-  agent1Url: "https://exist-occurring-anonymous-snow.trycloudflare.com",
+  // Empty string disables Agent 1 (no report worker); the rest of Medora runs normally.
+  agent1Url: "",
   database: "medora_db",
   postgresService: "postgresql-x64-18",
   replacePreviousDemo: true,

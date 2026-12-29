@@ -161,7 +161,7 @@ export function ConsultationStepper({
     <div className="space-y-2">
       <nav
         aria-label="Consultation phases"
-        className="overflow-x-auto rounded-2xl border border-[#E6EFEE] bg-white px-2 py-1.5 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-border dark:bg-surface"
+        className="overflow-x-auto rounded-2xl border border-border bg-surface px-2 py-1.5 shadow-[0_10px_30px_-26px_rgba(15,45,74,0.35)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <ol className="flex min-w-max items-center gap-1">
           {PHASES.map((phase, index) => {
@@ -173,7 +173,7 @@ export function ConsultationStepper({
             return (
               <li key={phase.key} className="flex items-center">
                 {index > 0 ? (
-                  <span aria-hidden className="mx-1 h-4 w-px bg-[#EDF3F3] dark:bg-border" />
+                  <span aria-hidden className="mx-1 h-4 w-px bg-border" />
                 ) : null}
                 <button
                   type="button"
@@ -184,14 +184,14 @@ export function ConsultationStepper({
                   className={cn(
                     "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-150",
                     isActive &&
-                      "bg-[#0A9189] text-white shadow-[0_8px_18px_-12px_rgba(10,145,137,0.9)] dark:bg-primary dark:text-primary-foreground",
+                      "bg-primary text-primary-foreground shadow-sm",
                     !isActive &&
                       status === "done" &&
-                      "bg-[#EAFBF7] text-[#0A9189] hover:bg-[#DDF7F2] dark:bg-primary/20 dark:text-[#F4F8F5] dark:hover:bg-primary/30",
+                      "bg-primary/10 text-foreground hover:bg-primary/20",
                     !isActive &&
                       status === "available" &&
-                      "text-[#5B6B7C] hover:bg-[#F5FAFA] dark:text-foreground-secondary dark:hover:bg-surface-hover",
-                    locked && "cursor-not-allowed text-[#B6C2CE] dark:text-foreground-muted",
+                      "text-foreground-secondary hover:bg-surface-hover",
+                    locked && "cursor-not-allowed text-foreground-secondary",
                   )}
                 >
                   <PhaseGlyph status={status} active={isActive} index={index + 1} />
@@ -206,7 +206,7 @@ export function ConsultationStepper({
 
       {/* Sub-steps of the active phase keep every existing step reachable. */}
       <div className="flex flex-wrap items-center gap-1.5 px-1" role="tablist" aria-label="Steps in this phase">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9AA9B8] dark:text-foreground-muted">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground-secondary">
           {activePhaseDef.label}
         </span>
         {subSteps.map((stepKey) => {
@@ -238,10 +238,10 @@ export function ConsultationStepper({
               className={cn(
                 "rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors",
                 active
-                  ? "bg-[#EAFBF7] text-[#0A9189] ring-1 ring-[#0A9189]/30 dark:bg-primary/20 dark:text-primary-dark"
+                  ? "bg-primary/10 text-foreground ring-1 ring-primary/40"
                   : locked
-                    ? "cursor-not-allowed text-[#B6C2CE] dark:text-foreground-muted"
-                    : "text-[#5B6B7C] hover:bg-[#F5FAFA] dark:text-foreground-secondary dark:hover:bg-surface-hover",
+                    ? "cursor-not-allowed text-foreground-secondary"
+                    : "text-foreground-secondary hover:bg-surface-hover",
               )}
             >
               {locked ? <Lock size={9} aria-hidden className="mr-1 inline" /> : null}
